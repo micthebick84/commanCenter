@@ -1,0 +1,5 @@
+{
+  "workerId": "w-1",
+  "status": "PR_CREATED",
+  "deployLog": "container netis-task-9000001 중지/제거"
+}

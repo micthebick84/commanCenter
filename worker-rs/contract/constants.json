@@ -61,5 +61,18 @@
     "baseSync",
     "closeKeepBranch",
     "deployOverrides"
-  ]
+  ],
+  "deployDefaults": {
+    "portRange": "19000-19099",
+    "defaultPort": 8080,
+    "buildTimeoutMinutes": 30,
+    "dockerfileTimeoutMinutes": 10,
+    "prebuildTimeoutMinutes": 20,
+    "healthcheckSeconds": 15,
+    "readinessSeconds": 40,
+    "readinessPath": "/",
+    "publicNetwork": "netis-deploy"
+  },
+  "deployOverrideContainerDir": "/opt/netis-override",
+  "imageDirArtifact": "/opt/netis-artifact"
 }

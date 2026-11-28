@@ -1,0 +1,521 @@
+{
+  "rules": {
+    "noBuild": "\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n",
+    "configOverride": "\n## 설정 파일 덮어쓰기 (필수)\n- 최종 런타임 단계는 공식 `tomcat` 이미지를 쓰고 `tomcat:<버전>` 태그를 명시하세요(예: `tomcat:7.0.109-jdk8-openjdk-slim`).\n  태그 없이 `tomcat`이나 `latest`를 쓰면 안 됩니다. 워커가 태그에서 Tomcat 주 버전을 읽습니다.\n- 설정 파일 덮어쓰기 장치를 직접 만들지 마세요: 엔트리포인트 스크립트, `context.xml`의 Loader·Resources 수정\n  (VirtualWebappLoader·PreResources), `/opt/netis-override` 디렉터리 생성이 모두 해당합니다.\n  워커가 Dockerfile 끝에 `/opt/netis-override/WEB-INF/classes`를 WAR의 classes보다 먼저 읽게 하는 블록을 붙입니다.\n",
+    "regenerate": "\n## 다시 생성 (필수)\n- 방금 쓴 Dockerfile의 FROM 이미지가 레지스트리에 없습니다: %s\n  (워커의 `docker manifest inspect` 결과 no such manifest — 그 태그가 없다는 뜻입니다.)\n- 실제로 있는 이미지:태그로 FROM을 고쳐 Dockerfile을 다시 쓰세요. 다른 내용은 필요할 때만 바꾸세요.\n- 고른 태그는 `docker manifest inspect <이미지:태그>`로 있는지 확인하고 쓰세요.\n",
+    "prebuildSection": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/{staged}` (원래 위치 `{artifact}`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n"
+  },
+  "blocks": {
+    "javaLocale": "# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n",
+    "artifactCopy": "# 종료 산출물 납품 파일 (Symphony 워커가 붙임)\nCOPY .netis-prebuild/artifact/ /opt/netis-artifact/\n",
+    "configOverrideTomcat7": "# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n",
+    "configOverrideTomcat8": "# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n",
+    "dockerignorePrebuild": "*\n!.netis-prebuild/\n!.netis-prebuild/**\n"
+  },
+  "startupFailureMarkers": [
+    "One or more listeners failed to start",
+    "One or more Filters failed to start",
+    "startup failed due to previous errors",
+    "Error deploying web application archive",
+    "Context initialization failed",
+    "APPLICATION FAILED TO START"
+  ],
+  "fragments": [
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "head 브랜치 정보 없음 (PR생성 안 된 task?)"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "미리 빌드 실행기가 없음"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "설정 파일 덮어쓰기는 미리 빌드가 켜진 레포에서만 됩니다"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "설정 파일 덮어쓰기는 WAR 산출물에만 됩니다: "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "레포에 Dockerfile이 있어 설정 파일 덮어쓰기를 붙이지 않습니다 — "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "베이스 이미지가 레지스트리에 없음: "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": " (다시 생성할 시간이 남지 않음)"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "생성한 Dockerfile이 Tomcat 설정을 직접 바꿨습니다 — 다시 배포하세요"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "설정 파일 덮어쓰기는 tomcat 이미지에서만 됩니다: "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "WAR에 설정 파일이 없습니다: "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "컨테이너 중지 실패: "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "Dockerfile 생성 claude exit="
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "claude가 Dockerfile을 생성하지 못함"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[Dockerfile 없음 → claude 생성]"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[베이스 이미지 없음] "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": " → claude 다시 생성"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[로케일] JAVA_TOOL_OPTIONS=-Duser.language=ko -Duser.country=KR 추가"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[로케일] Dockerfile이 이미 정함 — 그대로 둠"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[설정 덮어쓰기] tomcat "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": " 블록 추가"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[납품 파일] COPY "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "/ → "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "/ 추가"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[빌드 컨텍스트] .dockerignore를 미리 빌드 산출물만 보내도록 씀"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": " (레포의 .dockerignore 교체)"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[기존 Dockerfile 사용]"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[경고] Dockerfile이 "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "/를 쓰지 않음 — 납품 파일이 이미지에 들어가지 않음"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "/를 쓰지 않음 — 미리 빌드 산출물이 이미지에 들어가지 않을 수 있음"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[containerPort="
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[env 주입: "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "개 키]"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[DB 연결] "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[베이스 이미지] "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "확인 못 함"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[빌드 커밋] "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": " — 기록된 head_sha는 "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": ", 브랜치 끝을 빌드"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "[빌드 커밋] 확인 못 함 — 기록된 head_sha로 이미지 태그"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "40자 커밋이 아님: "
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "배포 덮어쓰기 사본 정리 실패 {}건: {}"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "남은 배포 덮어쓰기 사본 정리 실패 {}건: {}"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "배포 덮어쓰기 사본 폴더를 읽지 못함"
+    },
+    {
+      "file": "workerdaemon/DeployService.java",
+      "text": "빌드 커밋 확인 실패(기록된 head_sha로 이미지 태그)"
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 도구: {}"
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 산출물 복사 실패: "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "[미리 빌드 산출물] "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "[미리 빌드] $ "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 도구 '"
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "'가 이 워커에 설정되지 않음"
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 시간 초과("
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 실행 실패: "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 중단(인터럽트)"
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 실패 (exit="
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "[미리 빌드 납품] "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 납품 파일은 "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "/ 바로 아래 하나여야 함("
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "확장자 밖: "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "파일 없음"
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "여러 개: "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "복사 실패: "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "읽기 실패: "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 산출물 없음: "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 산출물이 일반 파일이 아님: "
+    },
+    {
+      "file": "workerdaemon/DeployPrebuilder.java",
+      "text": "미리 빌드 산출물이 여러 개: "
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost={}"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "DOCKER_HOST가 원격인데 DEPLOY_PUBLIC_HOST="
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": " — readiness 확인과 deploy_url이 워커 PC를 가리켜 배포가 실패한다. 원격 PC 주소로 설정할 것"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "docker build 실패 (exit="
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "설정 파일 사본을 컨테이너에 넣지 못했습니다"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "[헬스체크: 최대 "
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "초 — 생존 확인 + HTTP readiness("
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "[헬스체크 실패: 컨테이너가 기동 직후 종료 (exit="
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "--- container logs ---"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "컨테이너가 기동 직후 종료됨 (exit="
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "). 앱 부팅 실패 가능 — 컨테이너 로그 확인."
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "[헬스체크 통과: "
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "초 — HTTP readiness 확인("
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "초간 생존했으나 HTTP 응답 미확인 — liveness 기준으로 배포완료 처리(비-HTTP 앱 가능)]"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "[재시작 정책 부여: --restart unless-stopped]"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "[경고: 재시작 정책 부여 실패 (exit="
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": ") — 데몬 재시작 시 자동 복구 안 됨]"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "[헬스체크 실패: 앱 기동 실패 ("
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "앱 기동 실패 — 컨테이너는 떴지만 앱이 올라오지 않음("
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "). 컨테이너 로그 확인."
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "HTTP 응답 없음, "
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "(docker logs 조회 실패: "
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "docker update --restart 실패 (배포는 계속): {}"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "배포 완료: container={} url={}"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "컨테이너 중지/제거: {}"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "앱 기동 실패 컨테이너 중지 실패 {}"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "베이스 이미지 확인 실패 (빌드에 맡김)"
+    },
+    {
+      "file": "workerdaemon/deploy/LocalDockerTarget.java",
+      "text": "docker ps 포트 조회 실패 (계속)"
+    },
+    {
+      "file": "workerdaemon/deploy/DnsRegisteringDeployTarget.java",
+      "text": "[공개 주소 DNS 등록 실패: "
+    },
+    {
+      "file": "workerdaemon/deploy/DnsRegisteringDeployTarget.java",
+      "text": "공개 주소 DNS 등록 실패: "
+    },
+    {
+      "file": "workerdaemon/deploy/DnsRegisteringDeployTarget.java",
+      "text": "[공개 주소 DNS 등록: "
+    },
+    {
+      "file": "workerdaemon/deploy/DnsRegisteringDeployTarget.java",
+      "text": "DNS 등록 실패 후 컨테이너 정리 실패"
+    },
+    {
+      "file": "workerdaemon/deploy/DnsRegisteringDeployTarget.java",
+      "text": "공개 주소 DNS 삭제 실패 (다음 GC에서 재시도)"
+    },
+    {
+      "file": "workerdaemon/deploy/DnsRegisteringDeployTarget.java",
+      "text": "공개 주소 DNS 목록 조회 실패 — 이번 주기 DNS 정리 스킵"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "처리 중 예외: "
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "중지 실패: "
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "container netis-task-"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": " 중지/제거"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "배포 완료: task={} url={} 빌드 커밋={}"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "(모름)"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "배포 중지 완료: task={}"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "작업 claim: id={} kind={} repo={}/{}"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "작업 처리 중 예외 task={}: {}"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "next-task 폴링 실패: {}"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "이전 프로세스가 남긴 배포 덮어쓰기 사본 {}개를 지웠다"
+    },
+    {
+      "file": "workerdaemon/WorkerMainLoop.java",
+      "text": "남은 배포 덮어쓰기 사본 청소 실패(다음 폴링에 다시): {}"
+    },
+    {
+      "file": "workerdaemon/ProcessRunner.java",
+      "text": "process timeout ("
+    },
+    {
+      "file": "workerdaemon/ProcessRunner.java",
+      "text": "process failed ("
+    },
+    {
+      "file": "workerdaemon/ProcessRunner.java",
+      "text": "--- output ---"
+    },
+    {
+      "file": "workerdaemon/deploy/WarPropertiesOverride.java",
+      "text": "# Symphony 배포 덮어쓰기"
+    },
+    {
+      "file": "workerdaemon/deploy/WarPropertiesOverride.java",
+      "text": "덮어쓰기 경로가 루트 밖입니다: "
+    },
+    {
+      "file": "workerdaemon/deploy/PortAllocator.java",
+      "text": "사용 가능한 포트가 범위에 없음: "
+    },
+    {
+      "file": "workerdaemon/deploy/CloudflareDnsRegistrar.java",
+      "text": "DEPLOY_PUBLIC_DNS_PROVIDER=cloudflare는 DEPLOY_PUBLIC_ACCESS_ENABLED=true일 때만 쓸 수 있다"
+    },
+    {
+      "file": "workerdaemon/deploy/CloudflareDnsRegistrar.java",
+      "text": "Cloudflare DNS 설정 누락: "
+    },
+    {
+      "file": "workerdaemon/deploy/CloudflareDnsRegistrar.java",
+      "text": "Cloudflare API "
+    },
+    {
+      "file": "workerdaemon/deploy/CloudflareDnsRegistrar.java",
+      "text": " 실패 (HTTP "
+    },
+    {
+      "file": "workerdaemon/deploy/CloudflareDnsRegistrar.java",
+      "text": "(오류 메시지 없음)"
+    },
+    {
+      "file": "workerdaemon/deploy/CloudflareDnsRegistrar.java",
+      "text": "공개 주소 DNS upsert: {} → {}"
+    },
+    {
+      "file": "workerdaemon/deploy/CloudflareDnsRegistrar.java",
+      "text": "공개 주소 DNS 삭제: {}"
+    }
+  ]
+}

@@ -128,7 +128,7 @@ class UsageRsContractTest {
                 .doesNotContain(required(sources, "spring.datasource.password"));
     }
 
-    private static void price(ObjectNode out, ModelPrice p) {
+    static void price(ObjectNode out, ModelPrice p) {
         out.put("input", p.input().toPlainString());
         out.put("output", p.output().toPlainString());
         out.put("cacheWrite5m", p.cacheWrite5m().toPlainString());
@@ -156,7 +156,7 @@ class UsageRsContractTest {
     }
 
     /** application.yml만 읽는다 - 환경변수(USAGE_COUNT_FROM 등)가 시험 결과를 바꾸지 않게 시스템 속성은 넣지 않는다. */
-    private static MutablePropertySources ymlSources() throws IOException {
+    static MutablePropertySources ymlSources() throws IOException {
         MutablePropertySources sources = new MutablePropertySources();
         for (PropertySource<?> ps : new YamlPropertySourceLoader().load("application", new FileSystemResource(APPLICATION_YML))) {
             sources.addLast(ps);
@@ -164,7 +164,7 @@ class UsageRsContractTest {
         return sources;
     }
 
-    private static UsageProperties boundProperties(MutablePropertySources sources) {
+    static UsageProperties boundProperties(MutablePropertySources sources) {
         return new Binder(ConfigurationPropertySources.from(sources), new PropertySourcesPlaceholdersResolver(sources))
                 .bind("app.usage", UsageProperties.class).get();
     }

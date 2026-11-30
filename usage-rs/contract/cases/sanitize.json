@@ -1,0 +1,2819 @@
+[
+  {
+    "name": "sanitize/empty-list",
+    "input": {
+      "fn": "sanitize",
+      "events": [ ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 0,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/null-list",
+    "input": {
+      "fn": "sanitize",
+      "events": null
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 0,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/null-element",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        null,
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        null
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 2,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/key-null",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": null,
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/key-empty",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/key-spaces",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "   ",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/key-unicode-whitespace-is-blank",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "\u2003\u2003",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/key-nbsp-is-not-blank",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "\u00a0",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "\u00a0",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/key-not-trimmed",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": " a ",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": " a ",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/key-200-chars-kept",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/key-201-chars-skipped",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/key-100-emoji-is-200-utf16-units-kept",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/key-101-emoji-is-202-utf16-units-skipped",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/key-with-nul-skipped-not-fixed",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a\u0000b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "ab",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "ab",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 1,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/category-null",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": null,
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/category-lowercase",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "symphony",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/category-unknown",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "OTHER",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/category-both-valid",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/occurred-at-null",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": null,
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 1,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/model-null-is-unknown",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": null,
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "unknown",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/model-empty-is-unknown",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "unknown",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/model-spaces-is-unknown",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "   ",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "unknown",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/model-only-nul-is-unknown",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "\u0000\u0000",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "unknown",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/model-nul-removed",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "claude\u0000-opus",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "claude-opus",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/model-not-trimmed",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": " m ",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": " m ",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/model-100-chars-kept",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/model-101-chars-cut-to-100",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/model-51-emoji-cut-at-100-utf16-units",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/text-columns-null",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/text-columns-empty-and-spaces-kept",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": "",
+          "serviceTier": "  ",
+          "entrypoint": "",
+          "sessionId": " ",
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": "",
+          "serviceTier": "  ",
+          "entrypoint": "",
+          "sessionId": " ",
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/text-columns-cut-to-20-30-30-100",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": "sssssssssssssssssssss",
+          "serviceTier": "ttttttttttttttttttttttttttttttt",
+          "entrypoint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "sessionId": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": "ssssssssssssssssssss",
+          "serviceTier": "tttttttttttttttttttttttttttttt",
+          "entrypoint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "sessionId": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/text-columns-at-limit-kept",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": "ssssssssssssssssssss",
+          "serviceTier": "tttttttttttttttttttttttttttttt",
+          "entrypoint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "sessionId": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": "ssssssssssssssssssss",
+          "serviceTier": "tttttttttttttttttttttttttttttt",
+          "entrypoint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "sessionId": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/text-columns-nul-removed-before-cut",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": "xxxxxxxxxxxxxxxxxxx\u0000yyyy",
+          "serviceTier": "a\u0000b",
+          "entrypoint": "\u0000",
+          "sessionId": "q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000q\u0000",
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "key-text",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": "xxxxxxxxxxxxxxxxxxxy",
+          "serviceTier": "ab",
+          "entrypoint": "",
+          "sessionId": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/negative-tokens-become-zero",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": -1,
+          "outputTokens": -2,
+          "cacheWrite5mTokens": -3,
+          "cacheWrite1hTokens": -4,
+          "cacheReadTokens": -5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": -9223372036854775808,
+          "outputTokens": 7,
+          "cacheWrite5mTokens": 0,
+          "cacheWrite1hTokens": -8,
+          "cacheReadTokens": -9223372036854775808
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheWrite5mTokens": 0,
+          "cacheWrite1hTokens": 0,
+          "cacheReadTokens": 0
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 0,
+          "outputTokens": 7,
+          "cacheWrite5mTokens": 0,
+          "cacheWrite1hTokens": 0,
+          "cacheReadTokens": 0
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/tokens-beyond-32-bits",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 3000000000,
+          "outputTokens": 5000000000,
+          "cacheWrite5mTokens": 4294967296,
+          "cacheWrite1hTokens": 9000000000000,
+          "cacheReadTokens": 9223372036854775807
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 3000000000,
+          "outputTokens": 5000000000,
+          "cacheWrite5mTokens": 4294967296,
+          "cacheWrite1hTokens": 9000000000000,
+          "cacheReadTokens": 9223372036854775807
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/sidechain-null-false-true",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        },
+        {
+          "eventKey": "c",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        },
+        {
+          "eventKey": "c",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": true,
+          "inputTokens": 1,
+          "outputTokens": 1,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 1,
+          "cacheReadTokens": 1
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/same-key-three-merged-by-column-max",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "model-first",
+          "speed": "fast",
+          "serviceTier": "standard",
+          "entrypoint": "cli",
+          "sessionId": "s-1",
+          "sidechain": true,
+          "inputTokens": 10,
+          "outputTokens": 50,
+          "cacheWrite5mTokens": 0,
+          "cacheWrite1hTokens": 7,
+          "cacheReadTokens": 100
+        },
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:05:00+09:00",
+          "category": "DIRECT",
+          "model": "model-second",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 20,
+          "outputTokens": 40,
+          "cacheWrite5mTokens": 9,
+          "cacheWrite1hTokens": 3,
+          "cacheReadTokens": 90
+        },
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:09:00+09:00",
+          "category": "DIRECT",
+          "model": "model-third",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 5,
+          "outputTokens": 60,
+          "cacheWrite5mTokens": 1,
+          "cacheWrite1hTokens": 8,
+          "cacheReadTokens": 200
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "model-first",
+          "speed": "fast",
+          "serviceTier": "standard",
+          "entrypoint": "cli",
+          "sessionId": "s-1",
+          "sidechain": true,
+          "inputTokens": 20,
+          "outputTokens": 60,
+          "cacheWrite5mTokens": 9,
+          "cacheWrite1hTokens": 8,
+          "cacheReadTokens": 200
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/same-key-skipped-first-does-not-merge",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "OTHER",
+          "model": "bad",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 4,
+          "outputTokens": 4,
+          "cacheWrite5mTokens": 4,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 4
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 4,
+          "outputTokens": 4,
+          "cacheWrite5mTokens": 4,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 4
+        }
+      ],
+      "skipped": 1,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/same-key-first-model-unknown-wins",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "DIRECT",
+          "model": "unknown",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/same-key-negative-and-positive",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": -5,
+          "outputTokens": 3,
+          "cacheWrite5mTokens": 0,
+          "cacheWrite1hTokens": 0,
+          "cacheReadTokens": 0
+        },
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 2,
+          "outputTokens": -9,
+          "cacheWrite5mTokens": 0,
+          "cacheWrite1hTokens": 0,
+          "cacheReadTokens": 0
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 2,
+          "outputTokens": 3,
+          "cacheWrite5mTokens": 0,
+          "cacheWrite1hTokens": 0,
+          "cacheReadTokens": 0
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/sorted-by-key-utf16-order",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "B",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "A",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "a-1",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "a_",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "10",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "9",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "10",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "9",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "A",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "B",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "a-1",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "a_",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/sort-order-supplementary-before-fullwidth-tilde-in-utf16",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "k-～",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "k-😀",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "k-z",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "k-é",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "k-z",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "k-é",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "k-😀",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "k-～",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/last-event-latest-instant",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T01:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T11:00:00+09:00",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "c",
+          "occurredAt": "2026-11-15T01:30:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T01:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T11:00:00+09:00",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "c",
+          "occurredAt": "2026-11-15T01:30:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T11:00:00+09:00"
+    }
+  },
+  {
+    "name": "sanitize/last-event-tie-keeps-first-by-key-and-its-offset",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T12:00:00+09:00",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T03:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T03:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T12:00:00+09:00",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T03:00:00Z"
+    }
+  },
+  {
+    "name": "sanitize/last-event-ignores-skipped-event",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T01:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "   ",
+          "occurredAt": "2026-12-25T01:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T01:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 1,
+      "lastEventAt": "2026-11-15T01:00:00Z"
+    }
+  },
+  {
+    "name": "sanitize/last-event-nanosecond-precision",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T01:02:03.123456789Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T01:02:03.123456788Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T01:02:03.123456789Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "b",
+          "occurredAt": "2026-11-15T01:02:03.123456788Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T01:02:03.123456789Z"
+    }
+  },
+  {
+    "name": "sanitize/merged-event-keeps-first-occurred-at",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T01:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-16T01:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "dup",
+          "occurredAt": "2026-11-15T01:00:00Z",
+          "category": "DIRECT",
+          "model": "claude-sonnet-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 0,
+      "lastEventAt": "2026-11-15T01:00:00Z"
+    }
+  },
+  {
+    "name": "sanitize/all-skipped",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "a",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "x",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "   ",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [ ],
+      "skipped": 3,
+      "lastEventAt": null
+    }
+  },
+  {
+    "name": "sanitize/mixed-valid-and-invalid-counts",
+    "input": {
+      "fn": "sanitize",
+      "events": [
+        {
+          "eventKey": "ok-1",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "ok-2",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "bad-cat",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "x",
+          "model": "m",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "ok-1",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": null,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ]
+    },
+    "expected": {
+      "events": [
+        {
+          "eventKey": "ok-1",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        },
+        {
+          "eventKey": "ok-2",
+          "occurredAt": "2026-11-15T10:00:00+09:00",
+          "category": "SYMPHONY",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "serviceTier": null,
+          "entrypoint": null,
+          "sessionId": null,
+          "sidechain": false,
+          "inputTokens": 1,
+          "outputTokens": 2,
+          "cacheWrite5mTokens": 3,
+          "cacheWrite1hTokens": 4,
+          "cacheReadTokens": 5
+        }
+      ],
+      "skipped": 2,
+      "lastEventAt": "2026-11-15T10:00:00+09:00"
+    }
+  }
+]

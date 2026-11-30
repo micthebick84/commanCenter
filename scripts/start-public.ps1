@@ -42,7 +42,10 @@
 #   PG_DIR                      zip-installed PostgreSQL root; started if :5432 is not listening
 #   INTERVIEW_CONCURRENCY       interview service: question/interview turns run at once (default 1 = serial)
 #   WORKER_RS_ENABLED           true = also start worker-rs with -WithWorkers (WORKER_RS_ID default win-rs-worker-1,
-#                               WORKER_RS_KINDS default ANALYSIS); anything else = worker-rs is not touched at all
+#                               WORKER_RS_KINDS default ANALYSIS; ANALYSIS,DEPLOY,UNDEPLOY takes deploys over from the
+#                               Java worker, which then needs WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE;
+#                               other deploy settings come from this file like the Java worker's);
+#                               anything else = worker-rs is not touched at all
 # Secrets are read from there too, never stored in this file:
 #   SPRING_DATASOURCE_PASSWORD  DB password (both Spring apps; falls back to application.yml)
 #   WORKER_API_KEY              shared secret for API <-> worker/interview (dev default if unset)
@@ -578,6 +581,9 @@ if ($WithWorkers) {
                         CLAUDE_CLI     = $claudeCli
                         WORKER_ID      = $rsId
                         WORKER_KINDS   = $(if ($env:WORKER_RS_KINDS) { $env:WORKER_RS_KINDS } else { 'ANALYSIS' })
+                        # DNS records this worker creates carry the Java worker's name as owner tag, so the Java
+                        # worker's DNS GC still reclaims them. Only read when WORKER_RS_KINDS includes DEPLOY.
+                        DEPLOY_DNS_OWNER_ID = (Get-EffectiveWorkerId $env:WORKER_ID 'win-worker-1')
                         WORKER_VERSION = "rs-$($script:workerRsSha7)"
                     }
                     # Find-AppPid's worker-rs lookup takes the exe path (the process is the wrapper's child running it)

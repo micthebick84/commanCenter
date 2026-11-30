@@ -1,6 +1,6 @@
 # worker-rs
 
-Rust pilot of the NetisMaker worker daemon (analysis, deploy and undeploy tasks). Pure-Rust dependencies, no C compiler needed.
+Rust pilot of the NetisMaker worker daemon (analysis, deploy and undeploy tasks). Pure-Rust dependencies, no C compiler needed (https uses the OS TLS stack: SChannel on Windows; Linux builds need `libssl-dev` and `pkg-config`).
 
 ## Build and test
 
@@ -11,7 +11,7 @@ cargo fmt --check && cargo clippy --all-targets --features test-bins -- -D warni
 cargo build --release --locked         # target/release/netis-worker-rs(.exe)
 ```
 
-`contract/` holds golden files shared with the Java side. A Java test owns and guards them; do not edit by hand.
+`contract/` holds golden files shared with the Java side. A Java test owns and guards them; do not edit by hand. `tests/contract_texts.rs` checks that every wording fragment in `contract/deploy-texts.json` appears in `src/**/*.rs` (a short exclusion list covers Java-only code, each with a reason). After a deploy-code change in Java, regenerate with `-Dcontract.update=true` and rerun the Rust tests.
 
 ## Environment
 

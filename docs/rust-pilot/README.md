@@ -1,7 +1,7 @@
 # Rust 워커 시범
 
 워커 데몬 일부를 Rust(`worker-rs/`)로 옮겨 보는 시범이다. 설계는 `docs/superpowers/specs/2026-11-28-rust-worker-skeleton-design.md`, 구현 계획은 `docs/superpowers/plans/2026-11-28-rust-worker-skeleton.md`.
-이 문서는 시범의 목적, 단계, 다음 단계로 가는 판단 기준과 측정 방법, 남긴 후속 항목을 모은다. 측정 결과는 `docs/rust-pilot/phase1-results.md`에 따로 적는다(아직 없음).
+이 문서는 시범의 목적, 단계, 다음 단계로 가는 판단 기준과 측정 방법, 남긴 후속 항목을 모은다. 측정 결과는 `docs/rust-pilot/phase1-results.md`(1단계)·`docs/rust-pilot/phase2-results.md`(2단계)에 따로 적는다(아직 없음). 2단계 설계는 `docs/superpowers/specs/2026-11-29-rust-worker-deploy-design.md`, 계획은 `docs/superpowers/plans/2026-11-29-rust-worker-deploy.md`.
 
 ## 시범의 목적 (세 가지)
 
@@ -14,7 +14,7 @@
 | 단계 | 범위 | 상태 |
 |---|---|---|
 | 1단계 | 뼈대 + 분석(ANALYSIS) 경로: 하트비트, 기동 알림, 폴링, git 캐시, claude 실행, 결과 파싱, 보고 재시도, 유실 보고 재전송, claude 로그인 판정. 기본은 꺼짐(`WORKER_RS_ENABLED=true`일 때만 기동) | 이 브랜치 |
-| 2단계 | 배포·배포 중지 처리 | 1단계 판단 기준(아래)을 모두 넘긴 뒤 |
+| 2단계 | 배포(DEPLOY)·배포 중지(UNDEPLOY) 처리: 미리 빌드, Dockerfile 생성, 설정 파일 덮어쓰기, docker, 공개 주소(Cloudflare DNS). 기본은 꺼짐(`WORKER_RS_KINDS`에 `DEPLOY`를 넣어야 함) | 구현됨, 라이브 전환은 사용자 결정 |
 | 이후 | 종료·구현·디자인 처리 여부 | 2단계 결과를 보고 결정 |
 
 숨기지 않을 사실: 분석 경로는 현재 운영에서 거의 도달하지 않는다(작업 등록은 승인대기 → 인터뷰로 가고, 워커 분석 큐는 `분석실패` 재시도 때만 생긴다). 1단계의 분석은 가장 짧은 끝-끝 경로라서 고른 시험용 레일이고, 실제 일감 검증은 2단계(배포)부터다.
@@ -24,6 +24,30 @@
 - 켜기: `public.env`에 `WORKER_RS_ENABLED=true`(선택: `WORKER_RS_ID`, `WORKER_RS_KINDS`, 기본 `win-rs-worker-1`·`ANALYSIS`) 추가 → `scripts\stop-public.ps1 -Only worker-rs` → 작업 스케줄러로 기동. worker-rs는 스위치에 더해 `start-public.ps1 -WithWorkers`일 때만 뜬다(작업 스케줄러 `netisMaker-public`은 이미 `-WithWorkers`를 넘긴다 — 손으로 띄울 때 빠뜨리지 말 것). 인터뷰 서비스 다음에 뜨고, 첫 빌드는 900초 안에 끝나야 하며, `WORKER_RS_ID`가 Java 워커의 `WORKER_ID`(기본 `win-worker-1`)와 같으면 띄우지 않는다. 스위치가 꺼져 있으면 시작 스크립트는 worker-rs에 대해 아무것도 하지 않는다.
 - 끄기: 스위치를 지우고 `stop-public.ps1 -Only worker-rs`. Java 워커는 손대지 않으므로 그것으로 원래 상태다. 하트비트 행은 "끊김"으로 남으니 필요하면 지운다.
 - 워커 DTO·비밀 env 목록·상태 이름·분석 프롬프트를 바꾸면 Java `WorkerRsContractTest`가 `worker-rs/contract/`와 달라 실패한다. 갱신: `./gradlew test --tests '*WorkerRsContractTest' -Dcontract.update=true --no-daemon`.
+
+## 2단계: 배포 전환·되돌리기·측정
+
+Rust 워커가 배포·배포 중지를 처리한다. 배포를 받는 설정은 `WORKER_RS_KINDS`에 `DEPLOY`(와 `UNDEPLOY`)를 넣는 것뿐이고, 기본(`ANALYSIS`)에서는 1단계와 똑같이 동작한다.
+
+**전환(전담 방식, 스펙 "전환 방식")** — 이 PC의 배포는 한 번에 한 건이어야 하므로 Java 워커는 배포를 내려놓는다. 진행 중인 작업이 없을 때 `public.env`에 두 줄을 넣고 두 워커를 재기동한다(`stop-public.ps1 -Only worker-rs`·`-Only worker` → 작업 스케줄러).
+
+```
+WORKER_RS_KINDS=ANALYSIS,DEPLOY,UNDEPLOY
+WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE
+```
+
+- 도커·미리 빌드·Cloudflare 설정은 `public.env`에서 Java 워커와 같은 값을 물려받는다(이름·기본값 동일, `worker-rs/README.md`의 표). 시작 스크립트는 `DEPLOY_DNS_OWNER_ID`만 Java 워커의 유효 이름(`WORKER_ID`, 기본 `win-worker-1`)으로 넘긴다 — Rust가 만든 DNS 레코드의 소유 태그가 Java의 것과 같아야 Java의 DNS 정리가 고아 레코드를 회수한다.
+- Rust 워커가 죽으면 배포대기·배포중지대기가 쌓인다(알림 없음, 관리 화면의 워커 상태와 대기 건수로만 보임). 전환 직후 며칠은 배포 건을 직접 확인한다. 재기동 전에는 자기 이름으로 진행 중인 배포가 없는지 본다.
+- 계속 Java가 하는 것: 상태 대조(reconcile), 컨테이너·DNS GC, 종료(CLOSE) 단계의 배포 중지(`docker rm -f`). 구현·디자인·종료도 Java다.
+- 덮어쓰기 사본(`deploy-override/task-<id>`) 청소는 DEPLOY를 받는 Rust 워커만 시작 때 한다(배포 중인 작업의 사본은 API 목록으로 가려 남긴다). **DEPLOY를 켠 Rust 워커를 운영이 아닌 곳에서 띄울 때(손 실행·격리 끝-끝)는 `REPOS_DIR`을 반드시 임시 폴더로 준다.** 사본 폴더가 `REPOS_DIR` 옆이라, 운영 폴더를 쓰면 청소가 운영 배포의 사본을 지운다.
+
+**되돌리기** — 두 줄을 지우고 `stop-public.ps1 -Only worker-rs`·`-Only worker` 후 작업 스케줄러로 재기동(진행 중 작업이 없을 때). 서버는 재기동으로 끊긴 `배포중`을 `배포실패(재기동으로 중단)`로 돌린다.
+
+**계약** — 배포 문구·Dockerfile 블록·기본값·시작 실패 표지는 `worker-rs/contract/`에 Java가 만든 목록으로 있고, Java 배포 코드를 바꾸면 `WorkerRsContractTest`·`WorkerRsDeployCasesTest`가 실패한다. 갱신은 `./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' -Dcontract.update=true --no-daemon` 뒤에 `cd worker-rs && cargo test --locked --features test-bins`로 Rust 쪽이 새 문구를 따라가는지 확인한다. `worker-rs/tests/contract_texts.rs`는 문구 목록의 모든 조각이 Rust 소스에 그대로 있는지 대조하고, Java에만 남는 코드의 문구(미리 빌드 실행기 부재, 인터럽트, DNS GC)만 이유와 함께 제외한다.
+
+**측정 항목** (`docs/rust-pilot/phase2-results.md`): Rust가 처리한 배포 건수와 성공·실패(Java 처리분과 나란히), 걸린 시간 비교, 상주 메모리, 코드·시험 줄 수와 같은 범위 Java 줄 수, 2단계 동안 Java 배포 코드가 바뀌어 계약 시험이 잡아 준 횟수.
+
+**다음으로 가는 조건** (종료·구현·디자인 이식 등): Rust 처리 배포 10건 이상에서 Rust 탓의 실패 0, 격리 끝-끝 전 항목 통과, 양쪽 CI 통과. 안 되면 원인과 함께 보고하고 멈춘다.
 
 ## 2단계로 가는 판단 기준 (다섯 가지, 스펙 §13)
 

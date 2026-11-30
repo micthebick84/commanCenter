@@ -483,6 +483,10 @@ fn de_opt_offset_date_time<'de, D: Deserializer<'de>>(
 /// Epoch results are at offset `Z`. Java then adjusts every value to UTC
 /// (`ADJUST_DATES_TO_CONTEXT_TIME_ZONE`); here a string keeps its own offset — the instant is
 /// the same and only `timestamptz` columns receive it.
+/// Jackson refuses number literals longer than this (`StreamReadConstraints` max number length);
+/// longer decimal text is refused here too, before any big-number work.
+pub const MAX_NUMBER_TEXT: usize = 1000;
+
 fn read_occurred_at(raw: &str) -> Result<Option<DateTime<FixedOffset>>, String> {
     const BAD: &str = "not a date-time Jackson accepts for OffsetDateTime";
     match raw.as_bytes().first() {
@@ -492,6 +496,9 @@ fn read_occurred_at(raw: &str) -> Result<Option<DateTime<FixedOffset>>, String> 
             from_string(&text).ok_or_else(|| BAD.to_string())
         }
         Some(b'-' | b'0'..=b'9') => {
+            if raw.len() > MAX_NUMBER_TEXT {
+                return Err(BAD.to_string());
+            }
             let t = if raw.contains(['.', 'e', 'E']) {
                 let d = Dec::parse(raw).map_err(|_| BAD.to_string())?;
                 epoch_from_decimal(&d)
@@ -510,6 +517,11 @@ fn from_string(text: &str) -> Option<Option<DateTime<FixedOffset>>> {
     let s = crate::jstr::trim(text);
     if s.is_empty() {
         return Some(None);
+    }
+    // Longer text is never a value Java accepts (a number that long is refused or out of range,
+    // a date-time is far shorter); refusing it here keeps the big-number work bounded.
+    if s.len() > MAX_NUMBER_TEXT {
+        return None;
     }
     if s.chars().all(|c| c.is_ascii_digit() || c == '.') {
         let as_number = match s.matches('.').count() {
@@ -633,6 +645,9 @@ fn de_opt_money<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Dec>, D::Error
     } else {
         text.to_string()
     };
+    if body.len() > MAX_NUMBER_TEXT {
+        return Err(de::Error::custom("number text too long"));
+    }
     Dec::parse(&body)
         .map(Some)
         .map_err(|_| de::Error::custom("not a decimal number"))

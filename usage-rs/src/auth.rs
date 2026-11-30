@@ -278,10 +278,8 @@ impl JwtVerifier {
                 *self.keys.write().unwrap_or_else(|e| e.into_inner()) = fresh.clone();
                 Ok(fresh)
             }
-            Fetch::Failed => {
-                crate::log::warn("JWKS request failed; report requests answer 503 until it works");
-                Err(AuthError::Unavailable)
-            }
+            // The request's log line says why it got 503; nothing is logged here.
+            Fetch::Failed => Err(AuthError::Unavailable),
         }
     }
 

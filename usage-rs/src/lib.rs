@@ -11,6 +11,7 @@ pub mod dto;
 #[cfg(feature = "test-bins")]
 pub mod fake_auth;
 pub mod fee;
+pub mod http;
 pub mod jstr;
 pub mod log;
 pub mod period;

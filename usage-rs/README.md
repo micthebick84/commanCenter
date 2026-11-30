@@ -27,7 +27,7 @@ Errors name the variable, never its value; any problem stops the start.
 | `SPRING_DATASOURCE_USERNAME` | no | `datasourceDefaults.username` |
 | `SPRING_DATASOURCE_PASSWORD` | yes | no default (a password is never compiled in) |
 | `WORKER_API_KEY` | yes | taken byte for byte; must equal what the workers send |
-| `USAGE_RS_JWKS_URL` | yes | `http(s)://…` of the auth server's public keys |
+| `USAGE_RS_JWKS_URL` | yes | `http://…` of the auth server's public keys (plain HTTP only: `https://` refuses to start, this build has no TLS) |
 | `USAGE_RS_ISSUER` | yes | the `iss` value tokens must carry |
 | `USAGE_COUNT_FROM` | no | `countFromDefault` (`YYYY-MM-DD`, Seoul midnight); blank = default |
 

@@ -173,7 +173,7 @@ pub fn remove_dir_no_follow(dir: &Path) -> io::Result<()> {
     }
 }
 
-fn is_link(meta: &std::fs::Metadata) -> bool {
+pub(crate) fn is_link(meta: &std::fs::Metadata) -> bool {
     if meta.file_type().is_symlink() {
         return true;
     }
@@ -189,7 +189,7 @@ fn is_link(meta: &std::fs::Metadata) -> bool {
 }
 
 /// Returns the number of entries that could not be removed and the first error.
-fn delete_tree(path: &Path) -> (usize, Option<io::Error>) {
+pub(crate) fn delete_tree(path: &Path) -> (usize, Option<io::Error>) {
     let meta = match std::fs::symlink_metadata(path) {
         Ok(m) => m,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return (0, None),

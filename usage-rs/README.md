@@ -33,13 +33,14 @@ Errors name the variable, never its value; any problem stops the start.
 
 ## Database tests
 
-The tests that need PostgreSQL are behind the Cargo feature `db-tests` and read `USAGE_RS_TEST_DATABASE_URL`. With the feature on and the variable missing they fail (they never skip). Each test creates its own database `usage_rs_t_*` and applies the repository real `V42__claude_usage.sql`.
+The tests that need PostgreSQL are behind the Cargo feature `db-tests` and read `USAGE_RS_TEST_DATABASE_URL`. With the feature on and the variable missing they **fail** (they never skip). Each test creates its own database `usage_rs_t_*` and applies the real `V42__claude_usage.sql` of the repository.
+
+The throwaway database is started with `scripts/test-db.sh` from Git Bash (the supported route on Windows; there is no PowerShell twin). It creates a cluster with `initdb` in a new temp folder (parent: `TEST_DB_ROOT`, default the system temp folder) on a free local port, bound to 127.0.0.1 with trust authentication, and `stop` deletes it. `PG_BIN` is the folder with `initdb` and `pg_ctl` (PostgreSQL 13 or newer); unset, they are taken from `PATH`. It is never the live database: own data folder, own port.
 
 ```bash
-# PG_BIN: folder with initdb and pg_ctl (unset = taken from PATH)
-export PG_BIN="$USERPROFILE/pgsql/bin"
-scripts/test-db.sh start          # prints USAGE_RS_TEST_DATABASE_URL=... and USAGE_RS_TEST_DATABASE_DIR=...
+export PG_BIN="$USERPROFILE/pgsql/bin"        # e.g. a zip install of PostgreSQL
+scripts/test-db.sh start                       # prints USAGE_RS_TEST_DATABASE_URL=... and USAGE_RS_TEST_DATABASE_DIR=...
 export USAGE_RS_TEST_DATABASE_URL="<the printed URL>"
 cargo test --locked --features test-bins,db-tests --no-fail-fast
-scripts/test-db.sh stop "<the printed DIR>"
+scripts/test-db.sh stop "<the printed DIR>"    # stops the server and deletes the folder
 ```

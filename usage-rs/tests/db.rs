@@ -47,33 +47,109 @@ fn batch(events: Vec<Event>) -> Sanitized {
     }
 }
 
-#[tokio::test]
-async fn db_down_is_an_error_not_a_panic() {
-    // a port nobody listens on: bind, remember, release
-    let port = {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        l.local_addr().unwrap().port()
-    };
-    let config = DbConfig {
+fn config_for(port: u16, params: Vec<(String, String)>) -> DbConfig {
+    DbConfig {
         host: "127.0.0.1".to_string(),
         port,
         database: "postgres".to_string(),
-        params: Vec::new(),
+        params,
         username: "postgres".to_string(),
         password: Secret::new("fake-password-123".to_string()),
-    };
+    }
+}
+
+fn assert_no_secrets(text: &str) {
+    assert!(!text.is_empty());
+    assert!(!text.contains("fake-password-123"), "{text}");
+    assert!(!text.contains("postgres://"), "{text}");
+    assert!(!text.to_lowercase().contains("password="), "{text}");
+}
+
+#[tokio::test]
+async fn db_down_is_an_error_not_a_panic() {
+    // The real hang: something accepts the connection and never answers. Streams stay open on a
+    // thread for the whole test.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (stop_tx, stop_rx) = std::sync::mpsc::channel::<()>();
+    let holder = std::thread::spawn(move || {
+        listener.set_nonblocking(true).unwrap();
+        let mut held = Vec::new();
+        while stop_rx.try_recv().is_err() {
+            match listener.accept() {
+                Ok((stream, _)) => held.push(stream),
+                Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            }
+        }
+    });
     let started = Instant::now();
-    let err = netis_usage_rs::db::Db::connect_with_timeout(&config, 2, Duration::from_secs(2))
-        .await
-        .expect_err("no database, so an error");
+    let err = netis_usage_rs::db::Db::connect_with_timeout(
+        &config_for(port, vec![]),
+        2,
+        Duration::from_secs(1),
+    )
+    .await
+    .expect_err("a server that never answers is an error");
+    // generous bound: only a hang (no limit at all) would fail it
     assert!(
-        started.elapsed() < Duration::from_secs(10),
+        started.elapsed() < Duration::from_secs(15),
         "gave up late: {:?}",
         started.elapsed()
     );
-    let text = err.to_string();
-    assert!(!text.is_empty());
-    assert!(!text.contains("fake-password-123"), "{text}");
+    assert_no_secrets(&err.to_string());
+    stop_tx.send(()).unwrap();
+    holder.join().unwrap();
+
+    // a closed port is an error too (no timing claim)
+    let closed = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let err = netis_usage_rs::db::Db::connect_with_timeout(
+        &config_for(closed, vec![]),
+        2,
+        Duration::from_secs(1),
+    )
+    .await
+    .expect_err("nothing listens");
+    assert_no_secrets(&err.to_string());
+}
+
+#[tokio::test]
+async fn tls_url_parameters_are_refused_not_downgraded() {
+    let closed = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let try_with = |key: &str, value: &str| {
+        let config = config_for(closed, vec![(key.to_string(), value.to_string())]);
+        async move {
+            netis_usage_rs::db::Db::connect_with_timeout(&config, 1, Duration::from_millis(500))
+                .await
+                .expect_err("nothing listens")
+                .to_string()
+        }
+    };
+    for (key, value) in [
+        ("ssl", "true"),
+        ("ssl", "TRUE"),
+        ("ssl", ""),
+        ("sslmode", "require"),
+        ("sslmode", "verify-full"),
+    ] {
+        let e = try_with(key, value).await;
+        assert!(e.contains("TLS"), "{key}={value}: {e}");
+        assert_no_secrets(&e);
+    }
+    // accepted: it gets as far as trying to connect
+    for (key, value) in [
+        ("ssl", "false"),
+        ("sslmode", "disable"),
+        ("sslmode", "prefer"),
+    ] {
+        let e = try_with(key, value).await;
+        assert!(!e.contains("TLS"), "{key}={value}: {e}");
+    }
 }
 
 #[cfg(feature = "db-tests")]
@@ -280,6 +356,123 @@ mod with_database {
                 .collect::<Vec<_>>(),
             vec!["pc-1"],
             "the failed batch did not touch its collector"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_collector_touch_is_inside_the_ingest_transaction() {
+        let t = TestDb::new().await;
+        // fails only at COMMIT: the events and the touch have both run by then
+        sqlx::raw_sql(
+            "CREATE FUNCTION com.boom_at_commit() RETURNS trigger LANGUAGE plpgsql AS \
+             $$ BEGIN RAISE EXCEPTION 'boom at commit'; END $$; \
+             CREATE CONSTRAINT TRIGGER boom AFTER INSERT ON com.claude_usage_event \
+             DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION com.boom_at_commit();",
+        )
+        .execute(&t.sql)
+        .await
+        .unwrap();
+        let b = batch(vec![
+            ev("a", "2026-11-01T10:00:00+09:00", [1, 1, 1, 1, 1]),
+            ev("b", "2026-11-01T10:01:00+09:00", [1, 1, 1, 1, 1]),
+        ]);
+        t.db.ingest("pc-1", Some(2), &b)
+            .await
+            .expect_err("the commit fails");
+        assert_eq!(count(&t, "claude_usage_event").await, 0);
+        assert_eq!(
+            count(&t, "claude_usage_collector").await,
+            0,
+            "the touch must not be committed on its own"
+        );
+    }
+
+    #[tokio::test]
+    async fn instants_are_rounded_half_up_to_the_microsecond_like_pgjdbc() {
+        let t = TestDb::new().await;
+        let events = vec![
+            // 7 digits: .1234565 -> .123457 (half-up; sqlx alone would truncate to .123456)
+            ev("up", "2026-11-01T10:00:00.1234565+09:00", [1, 0, 0, 0, 0]),
+            ev(
+                "down",
+                "2026-11-01T10:00:01.1234564+09:00",
+                [10, 0, 0, 0, 0],
+            ),
+            // carries into the next second
+            ev(
+                "carry",
+                "2026-11-01T10:00:02.9999995+09:00",
+                [100, 0, 0, 0, 0],
+            ),
+            ev(
+                "plain",
+                "2026-11-01T10:00:00.123456+09:00",
+                [1000, 0, 0, 0, 0],
+            ),
+        ];
+        t.db.ingest("pc-1", None, &batch(events)).await.unwrap();
+        let stored: Vec<(String, DateTime<Utc>)> = sqlx::query_as(
+            "SELECT event_key, occurred_at FROM com.claude_usage_event ORDER BY event_key",
+        )
+        .fetch_all(&t.sql)
+        .await
+        .unwrap();
+        let want = |text: &str| at(text).with_timezone(&Utc);
+        assert_eq!(
+            stored,
+            vec![
+                ("carry".to_string(), want("2026-11-01T10:00:03+09:00")),
+                ("down".to_string(), want("2026-11-01T10:00:01.123456+09:00")),
+                (
+                    "plain".to_string(),
+                    want("2026-11-01T10:00:00.123456+09:00")
+                ),
+                ("up".to_string(), want("2026-11-01T10:00:00.123457+09:00")),
+            ]
+        );
+        // collector last_event_at is rounded the same way
+        let c = t.db.collectors().await.unwrap();
+        assert_eq!(c[0].last_event_at, Some(at("2026-11-01T10:00:03+09:00")));
+
+        // a 9-digit window bound rounds half-up too: from .1234565 -> .123457 leaves out the
+        // event at .123456 (truncation would have kept it); to .123456500 -> .123457 leaves out
+        // the event at .123457
+        let one = |from: &str, to: &str| Window {
+            from: at(from),
+            to: at(to),
+        };
+        let w = one(
+            "2026-11-01T10:00:00.123456500+09:00",
+            "2026-11-01T10:00:00.999999999+09:00",
+        );
+        let rows = t.db.aggregate(&w, "day", &[]).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].tokens.input, 1, "only the event at .123457");
+        let w = one(
+            "2026-11-01T10:00:00+09:00",
+            "2026-11-01T10:00:00.123456500+09:00",
+        );
+        let rows = t.db.aggregate(&w, "day", &[]).await.unwrap();
+        assert_eq!(rows[0].tokens.input, 1000, "to = .123457 is exclusive");
+        // earliest_event_at: the bound is rounded as well
+        let found =
+            t.db.earliest_event_at(at("2026-11-01T10:00:00.1234565+09:00"))
+                .await
+                .unwrap();
+        assert_eq!(found, Some(at("2026-11-01T10:00:00.123457+09:00")));
+        // a fee's created_at goes through the same rounding
+        let d = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
+        t.db.save_fee(
+            d,
+            &Dec::parse("10").unwrap(),
+            "admin",
+            at("2026-11-15T12:00:00.1234565+09:00"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            t.db.fees().await.unwrap()[0].created_at,
+            at("2026-11-15T12:00:00.123457+09:00")
         );
     }
 

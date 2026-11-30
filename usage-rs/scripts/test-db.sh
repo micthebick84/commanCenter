@@ -52,29 +52,60 @@ free_port() {
   return 1
 }
 
+# Stops a postmaster that may be running in $1/data. Fails (non-zero) when it may still run.
+stop_server() {
+  local dir="$1"
+  [ -f "$dir/data/postmaster.pid" ] || return 0
+  if "$(bin pg_ctl)" -D "$dir/data" -m immediate -w stop >"$dir/pg_stop.log" 2>&1; then
+    return 0
+  fi
+  # exit status 3 of `pg_ctl status` = not running (a stale pid file)
+  local status=0
+  "$(bin pg_ctl)" -D "$dir/data" status >/dev/null 2>&1 || status=$?
+  [ "$status" = 3 ]
+}
+
+# Deletes a cluster folder: data first, the marker last, so an interrupted removal can be repeated.
+remove_dir() {
+  local dir="$1"
+  rm -rf "$dir/data"
+  if [ -e "$dir/data" ]; then
+    echo "could not delete $dir/data; the server may still hold files" >&2
+    return 1
+  fi
+  find "$dir" -mindepth 1 ! -name "$MARKER" -delete 2>/dev/null || true
+  rm -f "$dir/$MARKER"
+  rmdir "$dir" 2>/dev/null || true
+  if [ -e "$dir" ]; then
+    echo "could not delete $dir" >&2
+    return 1
+  fi
+}
+
 start() {
   local root dir port
   root="${TEST_DB_ROOT:-${TMPDIR:-/tmp}}"
   dir="$(mktemp -d "$root/usage-rs-pg.XXXXXX")"
   dir="$(native "$dir")"
   : >"$dir/$MARKER"
+  # any failure below leaves neither a postmaster nor the folder
+  STARTED_DIR="$dir"
+  trap 'stop_server "$STARTED_DIR" && remove_dir "$STARTED_DIR"; trap - EXIT' EXIT
   mkdir "$dir/data"
   "$(bin initdb)" -D "$dir/data" -U postgres -A trust -E UTF8 --no-sync >"$dir/initdb.log" 2>&1 || {
-    echo "initdb failed, see $dir/initdb.log" >&2
+    echo "initdb failed (is PG_BIN right?)" >&2
     return 1
   }
+  # a port nothing listens on (never the live database's)
   port="$(free_port)"
-  if [ "$port" = 5432 ]; then
-    echo "refusing port 5432" >&2
-    return 1
-  fi
   # fsync off: the data is thrown away. No unix socket: only 127.0.0.1.
   "$(bin pg_ctl)" -D "$dir/data" -l "$dir/server.log" -w -t 60 \
     -o "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=200" \
     start >"$dir/pg_ctl.log" 2>&1 || {
-    echo "pg_ctl start failed, see $dir/pg_ctl.log and $dir/server.log" >&2
+    echo "pg_ctl start failed" >&2
     return 1
   }
+  trap - EXIT
   echo "USAGE_RS_TEST_DATABASE_URL=postgres://postgres@127.0.0.1:$port/postgres"
   echo "USAGE_RS_TEST_DATABASE_DIR=$dir"
 }
@@ -85,10 +116,11 @@ stop() {
     echo "usage: test-db.sh stop <folder printed by start> (no marker file there)" >&2
     return 1
   fi
-  if [ -f "$dir/data/postmaster.pid" ]; then
-    "$(bin pg_ctl)" -D "$dir/data" -m immediate -w stop >"$dir/pg_stop.log" 2>&1 || true
+  if ! stop_server "$dir"; then
+    echo "pg_ctl stop failed; the server may still run. Nothing was deleted (see $dir/pg_stop.log)" >&2
+    return 1
   fi
-  rm -rf "$dir"
+  remove_dir "$dir"
   echo "stopped and removed $dir"
 }
 

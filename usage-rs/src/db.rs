@@ -14,7 +14,9 @@ use crate::sanitize::Sanitized;
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, Utc};
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode};
 use sqlx::{Postgres, Row, Transaction};
+use std::ffi::OsString;
 use std::fmt;
+use std::sync::Mutex;
 use std::time::Duration;
 
 /// How long a connection attempt may take before it is an error (a dead database must not hang
@@ -171,6 +173,60 @@ fn seoul(t: DateTime<Utc>) -> DateTime<FixedOffset> {
     t.with_timezone(&SEOUL)
 }
 
+/// pgjdbc sends instants as text rounded half-up to the microsecond; sqlx would truncate. Every
+/// instant that is bound goes through this, so stored values and the half-open window
+/// comparisons match Java.
+fn round_micros(t: DateTime<FixedOffset>) -> DateTime<FixedOffset> {
+    let nanos = i64::from(t.timestamp_subsec_nanos()).min(999_999_999);
+    let micros = t.timestamp() * 1_000_000 + (nanos + 500) / 1000;
+    DateTime::from_timestamp_micros(micros).map_or(t, |u| u.with_timezone(t.offset()))
+}
+
+/// Variables `PgConnectOptions::new_without_pgpass()` reads.
+const AMBIENT_PG_VARS: &[&str] = &[
+    "PGHOST",
+    "PGHOSTADDR",
+    "PGPORT",
+    "PGUSER",
+    "PGPASSWORD",
+    "PGDATABASE",
+    "PGSSLMODE",
+    "PGSSLROOTCERT",
+    "PGSSLCERT",
+    "PGSSLKEY",
+    "PGAPPNAME",
+    "PGOPTIONS",
+];
+
+static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+/// Default options built while the ambient `PG*` variables are hidden: sqlx has no way to clear
+/// `options` (PGOPTIONS) and the TLS file settings once read, so they must never be read. The
+/// variables are put back right after. Process-global, so calls are serialized here; the service
+/// connects once at start, before it serves.
+fn options_without_ambient_pg_vars() -> PgConnectOptions {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let saved: Vec<(&str, Option<OsString>)> = AMBIENT_PG_VARS
+        .iter()
+        .map(|name| (*name, std::env::var_os(name)))
+        .collect();
+    // SAFETY: serialized by ENV_LOCK against our own callers; nothing else here touches PG*.
+    unsafe {
+        for (name, _) in &saved {
+            std::env::remove_var(name);
+        }
+    }
+    let options = PgConnectOptions::new_without_pgpass();
+    unsafe {
+        for (name, value) in saved {
+            if let Some(value) = value {
+                std::env::set_var(name, value);
+            }
+        }
+    }
+    options
+}
+
 impl Db {
     /// A small pool (`max` connections); gives up after 5 seconds when the database does not
     /// answer.
@@ -183,9 +239,9 @@ impl Db {
         max: u32,
         timeout: Duration,
     ) -> Result<Db, DbError> {
-        // Only the standard pieces come from the config; nothing is read from PG* variables or
-        // a password file for the values set here.
-        let mut options = PgConnectOptions::new_without_pgpass()
+        // Every setting comes from the config or is fixed here; ambient PG* variables (PGOPTIONS,
+        // TLS files, ...) and the password file are not read at all.
+        let mut options = options_without_ambient_pg_vars()
             .host(&config.host)
             .port(config.port)
             .database(&config.database)
@@ -203,6 +259,12 @@ impl Db {
                     }
                     _ => {}
                 }
+            }
+            // legacy pgjdbc `ssl` (anything but `false`, also bare) means TLS with verification
+            if key.eq_ignore_ascii_case("ssl") && !value.eq_ignore_ascii_case("false") {
+                return Err(DbError::new(
+                    "the database URL asks for TLS (ssl), which this build does not support",
+                ));
             }
             if key.eq_ignore_ascii_case("ApplicationName") && !value.is_empty() {
                 options = options.application_name(value);
@@ -262,7 +324,7 @@ impl Db {
         }
         sqlx::query(TOUCH_SQL)
             .bind(machine)
-            .bind(batch.last_event_at)
+            .bind(batch.last_event_at.map(round_micros))
             .bind(unreadable.unwrap_or(0))
             .execute(&mut *tx)
             .await?;
@@ -311,8 +373,8 @@ FROM com.claude_usage_event
             query = query.bind(*t);
         }
         let rows = query
-            .bind(window.from)
-            .bind(window.to)
+            .bind(round_micros(window.from))
+            .bind(round_micros(window.to))
             .fetch_all(&self.pool)
             .await?;
         rows.iter()
@@ -365,7 +427,7 @@ FROM com.claude_usage_event
         not_before: DateTime<FixedOffset>,
     ) -> Result<Option<DateTime<FixedOffset>>, DbError> {
         let min: Option<DateTime<Utc>> = sqlx::query_scalar(EARLIEST_SQL)
-            .bind(not_before)
+            .bind(round_micros(not_before))
             .fetch_one(&self.pool)
             .await?;
         Ok(min.map(seoul))
@@ -405,7 +467,7 @@ FROM com.claude_usage_event
             .bind(effective_from)
             .bind(monthly_fee.to_plain_string())
             .bind(user)
-            .bind(now)
+            .bind(round_micros(now))
             .fetch_one(&self.pool)
             .await?;
         Ok(FeeView {
@@ -447,7 +509,7 @@ async fn upsert(
     for e in events {
         query = query
             .bind(&e.event_key)
-            .bind(e.occurred_at)
+            .bind(round_micros(e.occurred_at))
             .bind(machine)
             .bind(&e.category)
             .bind(&e.model)

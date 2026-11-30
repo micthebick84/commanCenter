@@ -1,0 +1,824 @@
+[
+  {
+    "name": "slug/0/no-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 0,
+      "suffix": ""
+    },
+    "expected": "task-0"
+  },
+  {
+    "name": "slug/0/-win",
+    "input": {
+      "fn": "slug",
+      "taskId": 0,
+      "suffix": "-win"
+    },
+    "expected": "task-0-win"
+  },
+  {
+    "name": "slug/0/-mac",
+    "input": {
+      "fn": "slug",
+      "taskId": 0,
+      "suffix": "-mac"
+    },
+    "expected": "task-0-mac"
+  },
+  {
+    "name": "slug/0/null-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 0,
+      "suffix": null
+    },
+    "expected": "task-0"
+  },
+  {
+    "name": "slug/1/no-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 1,
+      "suffix": ""
+    },
+    "expected": "task-1"
+  },
+  {
+    "name": "slug/1/-win",
+    "input": {
+      "fn": "slug",
+      "taskId": 1,
+      "suffix": "-win"
+    },
+    "expected": "task-1-win"
+  },
+  {
+    "name": "slug/1/-mac",
+    "input": {
+      "fn": "slug",
+      "taskId": 1,
+      "suffix": "-mac"
+    },
+    "expected": "task-1-mac"
+  },
+  {
+    "name": "slug/1/null-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 1,
+      "suffix": null
+    },
+    "expected": "task-1"
+  },
+  {
+    "name": "slug/7/no-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 7,
+      "suffix": ""
+    },
+    "expected": "task-7"
+  },
+  {
+    "name": "slug/7/-win",
+    "input": {
+      "fn": "slug",
+      "taskId": 7,
+      "suffix": "-win"
+    },
+    "expected": "task-7-win"
+  },
+  {
+    "name": "slug/7/-mac",
+    "input": {
+      "fn": "slug",
+      "taskId": 7,
+      "suffix": "-mac"
+    },
+    "expected": "task-7-mac"
+  },
+  {
+    "name": "slug/7/null-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 7,
+      "suffix": null
+    },
+    "expected": "task-7"
+  },
+  {
+    "name": "slug/54/no-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 54,
+      "suffix": ""
+    },
+    "expected": "task-54"
+  },
+  {
+    "name": "slug/54/-win",
+    "input": {
+      "fn": "slug",
+      "taskId": 54,
+      "suffix": "-win"
+    },
+    "expected": "task-54-win"
+  },
+  {
+    "name": "slug/54/-mac",
+    "input": {
+      "fn": "slug",
+      "taskId": 54,
+      "suffix": "-mac"
+    },
+    "expected": "task-54-mac"
+  },
+  {
+    "name": "slug/54/null-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 54,
+      "suffix": null
+    },
+    "expected": "task-54"
+  },
+  {
+    "name": "slug/123456789012/no-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 123456789012,
+      "suffix": ""
+    },
+    "expected": "task-123456789012"
+  },
+  {
+    "name": "slug/123456789012/-win",
+    "input": {
+      "fn": "slug",
+      "taskId": 123456789012,
+      "suffix": "-win"
+    },
+    "expected": "task-123456789012-win"
+  },
+  {
+    "name": "slug/123456789012/-mac",
+    "input": {
+      "fn": "slug",
+      "taskId": 123456789012,
+      "suffix": "-mac"
+    },
+    "expected": "task-123456789012-mac"
+  },
+  {
+    "name": "slug/123456789012/null-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 123456789012,
+      "suffix": null
+    },
+    "expected": "task-123456789012"
+  },
+  {
+    "name": "slug/9223372036854775807/no-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 9223372036854775807,
+      "suffix": ""
+    },
+    "expected": "task-9223372036854775807"
+  },
+  {
+    "name": "slug/9223372036854775807/-win",
+    "input": {
+      "fn": "slug",
+      "taskId": 9223372036854775807,
+      "suffix": "-win"
+    },
+    "expected": "task-9223372036854775807-win"
+  },
+  {
+    "name": "slug/9223372036854775807/-mac",
+    "input": {
+      "fn": "slug",
+      "taskId": 9223372036854775807,
+      "suffix": "-mac"
+    },
+    "expected": "task-9223372036854775807-mac"
+  },
+  {
+    "name": "slug/9223372036854775807/null-suffix",
+    "input": {
+      "fn": "slug",
+      "taskId": 9223372036854775807,
+      "suffix": null
+    },
+    "expected": "task-9223372036854775807"
+  },
+  {
+    "name": "slug/single-argument-form",
+    "input": {
+      "fn": "slug",
+      "taskId": 9,
+      "suffix": ""
+    },
+    "expected": "task-9"
+  },
+  {
+    "name": "slug/negative-id",
+    "input": {
+      "fn": "slug",
+      "taskId": -3,
+      "suffix": ""
+    },
+    "expected": "task--3"
+  },
+  {
+    "name": "hostname/apps.example.test/no-suffix",
+    "input": {
+      "fn": "hostname",
+      "taskId": 54,
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": "task-54.apps.example.test"
+  },
+  {
+    "name": "publicUrl/apps.example.test/no-suffix",
+    "input": {
+      "fn": "publicUrl",
+      "taskId": 54,
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": "https://task-54.apps.example.test"
+  },
+  {
+    "name": "dockerLabels/apps.example.test/no-suffix",
+    "input": {
+      "fn": "dockerLabels",
+      "taskId": 54,
+      "containerPort": 8080,
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": [
+      "traefik.enable=true",
+      "traefik.http.routers.task-54.rule=Host(`task-54.apps.example.test`)",
+      "traefik.http.services.task-54.loadbalancer.server.port=8080"
+    ]
+  },
+  {
+    "name": "hostname/apps.example.test/-win",
+    "input": {
+      "fn": "hostname",
+      "taskId": 54,
+      "baseDomain": "apps.example.test",
+      "suffix": "-win"
+    },
+    "expected": "task-54-win.apps.example.test"
+  },
+  {
+    "name": "publicUrl/apps.example.test/-win",
+    "input": {
+      "fn": "publicUrl",
+      "taskId": 54,
+      "baseDomain": "apps.example.test",
+      "suffix": "-win"
+    },
+    "expected": "https://task-54-win.apps.example.test"
+  },
+  {
+    "name": "dockerLabels/apps.example.test/-win",
+    "input": {
+      "fn": "dockerLabels",
+      "taskId": 54,
+      "containerPort": 8080,
+      "baseDomain": "apps.example.test",
+      "suffix": "-win"
+    },
+    "expected": [
+      "traefik.enable=true",
+      "traefik.http.routers.task-54-win.rule=Host(`task-54-win.apps.example.test`)",
+      "traefik.http.services.task-54-win.loadbalancer.server.port=8080"
+    ]
+  },
+  {
+    "name": "hostname/deploy.example.test/no-suffix",
+    "input": {
+      "fn": "hostname",
+      "taskId": 54,
+      "baseDomain": "deploy.example.test",
+      "suffix": ""
+    },
+    "expected": "task-54.deploy.example.test"
+  },
+  {
+    "name": "publicUrl/deploy.example.test/no-suffix",
+    "input": {
+      "fn": "publicUrl",
+      "taskId": 54,
+      "baseDomain": "deploy.example.test",
+      "suffix": ""
+    },
+    "expected": "https://task-54.deploy.example.test"
+  },
+  {
+    "name": "dockerLabels/deploy.example.test/no-suffix",
+    "input": {
+      "fn": "dockerLabels",
+      "taskId": 54,
+      "containerPort": 8080,
+      "baseDomain": "deploy.example.test",
+      "suffix": ""
+    },
+    "expected": [
+      "traefik.enable=true",
+      "traefik.http.routers.task-54.rule=Host(`task-54.deploy.example.test`)",
+      "traefik.http.services.task-54.loadbalancer.server.port=8080"
+    ]
+  },
+  {
+    "name": "hostname/deploy.example.test/-win",
+    "input": {
+      "fn": "hostname",
+      "taskId": 54,
+      "baseDomain": "deploy.example.test",
+      "suffix": "-win"
+    },
+    "expected": "task-54-win.deploy.example.test"
+  },
+  {
+    "name": "publicUrl/deploy.example.test/-win",
+    "input": {
+      "fn": "publicUrl",
+      "taskId": 54,
+      "baseDomain": "deploy.example.test",
+      "suffix": "-win"
+    },
+    "expected": "https://task-54-win.deploy.example.test"
+  },
+  {
+    "name": "dockerLabels/deploy.example.test/-win",
+    "input": {
+      "fn": "dockerLabels",
+      "taskId": 54,
+      "containerPort": 8080,
+      "baseDomain": "deploy.example.test",
+      "suffix": "-win"
+    },
+    "expected": [
+      "traefik.enable=true",
+      "traefik.http.routers.task-54-win.rule=Host(`task-54-win.deploy.example.test`)",
+      "traefik.http.services.task-54-win.loadbalancer.server.port=8080"
+    ]
+  },
+  {
+    "name": "hostname/a.b.c.example.test/no-suffix",
+    "input": {
+      "fn": "hostname",
+      "taskId": 54,
+      "baseDomain": "a.b.c.example.test",
+      "suffix": ""
+    },
+    "expected": "task-54.a.b.c.example.test"
+  },
+  {
+    "name": "publicUrl/a.b.c.example.test/no-suffix",
+    "input": {
+      "fn": "publicUrl",
+      "taskId": 54,
+      "baseDomain": "a.b.c.example.test",
+      "suffix": ""
+    },
+    "expected": "https://task-54.a.b.c.example.test"
+  },
+  {
+    "name": "dockerLabels/a.b.c.example.test/no-suffix",
+    "input": {
+      "fn": "dockerLabels",
+      "taskId": 54,
+      "containerPort": 8080,
+      "baseDomain": "a.b.c.example.test",
+      "suffix": ""
+    },
+    "expected": [
+      "traefik.enable=true",
+      "traefik.http.routers.task-54.rule=Host(`task-54.a.b.c.example.test`)",
+      "traefik.http.services.task-54.loadbalancer.server.port=8080"
+    ]
+  },
+  {
+    "name": "hostname/a.b.c.example.test/-win",
+    "input": {
+      "fn": "hostname",
+      "taskId": 54,
+      "baseDomain": "a.b.c.example.test",
+      "suffix": "-win"
+    },
+    "expected": "task-54-win.a.b.c.example.test"
+  },
+  {
+    "name": "publicUrl/a.b.c.example.test/-win",
+    "input": {
+      "fn": "publicUrl",
+      "taskId": 54,
+      "baseDomain": "a.b.c.example.test",
+      "suffix": "-win"
+    },
+    "expected": "https://task-54-win.a.b.c.example.test"
+  },
+  {
+    "name": "dockerLabels/a.b.c.example.test/-win",
+    "input": {
+      "fn": "dockerLabels",
+      "taskId": 54,
+      "containerPort": 8080,
+      "baseDomain": "a.b.c.example.test",
+      "suffix": "-win"
+    },
+    "expected": [
+      "traefik.enable=true",
+      "traefik.http.routers.task-54-win.rule=Host(`task-54-win.a.b.c.example.test`)",
+      "traefik.http.services.task-54-win.loadbalancer.server.port=8080"
+    ]
+  },
+  {
+    "name": "publicUrl/two-argument-form",
+    "input": {
+      "fn": "publicUrl",
+      "taskId": 5,
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": "https://task-5.apps.example.test"
+  },
+  {
+    "name": "dockerLabels/three-argument-form-high-port",
+    "input": {
+      "fn": "dockerLabels",
+      "taskId": 5,
+      "containerPort": 65535,
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": [
+      "traefik.enable=true",
+      "traefik.http.routers.task-5.rule=Host(`task-5.apps.example.test`)",
+      "traefik.http.services.task-5.loadbalancer.server.port=65535"
+    ]
+  },
+  {
+    "name": "dockerLabels/null-suffix-is-no-suffix",
+    "input": {
+      "fn": "dockerLabels",
+      "taskId": 6,
+      "containerPort": 80,
+      "baseDomain": "apps.example.test",
+      "suffix": null
+    },
+    "expected": [
+      "traefik.enable=true",
+      "traefik.http.routers.task-6.rule=Host(`task-6.apps.example.test`)",
+      "traefik.http.services.task-6.loadbalancer.server.port=80"
+    ]
+  },
+  {
+    "name": "taskIdOf/plain",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": 54
+  },
+  {
+    "name": "taskIdOf/with-suffix",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54-win.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": "-win"
+    },
+    "expected": 54
+  },
+  {
+    "name": "taskIdOf/suffix-expected-but-missing",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": "-win"
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/suffix-present-but-not-expected",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54-win.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/null-suffix-means-none",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": null
+    },
+    "expected": 54
+  },
+  {
+    "name": "taskIdOf/uppercase-host-is-lowered",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "TASK-54.APPS.EXAMPLE.TEST",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": 54
+  },
+  {
+    "name": "taskIdOf/uppercase-suffix-config-never-matches",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54-win.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": "-WIN"
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/uppercase-domain-config-never-matches",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.apps.example.test",
+      "baseDomain": "APPS.EXAMPLE.TEST",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/surrounding-spaces-trimmed",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "  task-54.apps.example.test  ",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": 54
+  },
+  {
+    "name": "taskIdOf/surrounding-control-chars-trimmed",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "\u0001task-54.apps.example.test\n",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": 54
+  },
+  {
+    "name": "taskIdOf/nbsp-around-is-not-trimmed",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "\u00a0task-54.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/leading-zeros",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-007.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": 7
+  },
+  {
+    "name": "taskIdOf/eighteen-digits",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-999999999999999999.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": 999999999999999999
+  },
+  {
+    "name": "taskIdOf/nineteen-digits-do-not-match",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-1000000000000000000.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/one-digit",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-0.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": 0
+  },
+  {
+    "name": "taskIdOf/no-digits",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/letters-after-digits",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54a.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/fullwidth-digits-do-not-match",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-\uff15\uff14.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/other-record-auth-win",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "auth-win.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": "-win"
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/other-prefix",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "mytask-54.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/extra-label-before",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "x.task-54.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/different-domain",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.other.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/parent-domain-only",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/subdomain-of-domain",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.sub.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/dot-in-domain-is-literal",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.appsXexample.test",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/dot-in-suffix-is-literal",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54-aXb.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": "-a.b"
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/regex-chars-in-suffix-are-literal",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54-a+b.apps.example.test",
+      "baseDomain": "apps.example.test",
+      "suffix": "-a+b"
+    },
+    "expected": 54
+  },
+  {
+    "name": "taskIdOf/trailing-dot",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.apps.example.test.",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/no-domain-part",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/empty-host",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "",
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/null-host",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": null,
+      "baseDomain": "apps.example.test",
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/null-domain",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.apps.example.test",
+      "baseDomain": null,
+      "suffix": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "taskIdOf/empty-domain",
+    "input": {
+      "fn": "taskIdOf",
+      "hostname": "task-54.",
+      "baseDomain": "",
+      "suffix": ""
+    },
+    "expected": 54
+  },
+  {
+    "name": "publicAccessBaseDomain/configured-uppercase-is-lowered",
+    "input": {
+      "fn": "publicAccessBaseDomain",
+      "configured": "Apps.Example.TEST"
+    },
+    "expected": "apps.example.test"
+  }
+]

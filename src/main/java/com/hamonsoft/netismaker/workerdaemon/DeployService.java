@@ -133,9 +133,8 @@ public class DeployService {
                 log.append("[Dockerfile 없음 → claude 생성]\n");
                 String section = staged == null ? null
                         : DeployPrebuilder.promptSection(staged.fileName(), prebuild.artifact());
-                String prompt = buildDockerfilePrompt(props.deploy().dockerfilePromptTemplate(),
-                        task.githubRepo(), task.headBranch(), section)
-                        + (hasFiles ? CONFIG_OVERRIDE_RULE : "");
+                String prompt = dockerfilePrompt(props.deploy().dockerfilePromptTemplate(),
+                        task.githubRepo(), task.headBranch(), section, hasFiles);
                 // 재생성까지 합쳐 dockerfile-timeout 한 번 — API 배포중 회수 판정(70분)이 이 상한을 한 번만 센다.
                 Duration budget = props.deploy().dockerfileTimeout();
                 long started = System.nanoTime();
@@ -409,6 +408,13 @@ public class DeployService {
             Dockerfile 외 파일 생성 금지. 완료 후 내용을 출력하세요.
             """;
 
+    /** Dockerfile 생성 프롬프트 — 템플릿·미리 빌드 절·빌드 금지 규칙에 설정 파일 덮어쓰기가 있으면 그 규칙까지(재생성은 뒤에 {@link #regenerateSection}을 더 붙인다). */
+    public static String dockerfilePrompt(String tpl, String githubRepo, String branch, String prebuildSection,
+                                          boolean hasOverrideFiles) {
+        return buildDockerfilePrompt(tpl, githubRepo, branch, prebuildSection)
+                + (hasOverrideFiles ? CONFIG_OVERRIDE_RULE : "");
+    }
+
     /** 템플릿(비면 기본값)의 placeholder를 채우고 끝에 빌드 금지 규칙을 붙인다. */
     static String buildDockerfilePrompt(String tpl, String githubRepo, String branch) {
         return buildDockerfilePrompt(tpl, githubRepo, branch, null);
@@ -431,7 +437,7 @@ public class DeployService {
      * 베이스 이미지가 레지스트리에 없을 때 같은 프롬프트 끝에 붙이는 재생성 지시 — 생성 claude가 버전 조합으로 태그를
      * 지어내 docker build가 첫 줄에서 실패했다(2026-11-02 작업 23 `tomcat:7.0.109-jre8-openjdk`, 10-28 작업 18).
      */
-    static String regenerateSection(List<String> missing) {
+    public static String regenerateSection(List<String> missing) {
         return """
 
                 ## 다시 생성 (필수)

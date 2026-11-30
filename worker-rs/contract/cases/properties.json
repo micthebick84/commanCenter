@@ -1,0 +1,658 @@
+[
+  {
+    "name": "escape/key/plain",
+    "input": {
+      "fn": "escape",
+      "text": "simple.key-1_x",
+      "key": true
+    },
+    "expected": "simple.key-1_x"
+  },
+  {
+    "name": "escape/value/plain",
+    "input": {
+      "fn": "escape",
+      "text": "simple.key-1_x",
+      "key": false
+    },
+    "expected": "simple.key-1_x"
+  },
+  {
+    "name": "escape/key/empty",
+    "input": {
+      "fn": "escape",
+      "text": "",
+      "key": true
+    },
+    "expected": ""
+  },
+  {
+    "name": "escape/value/empty",
+    "input": {
+      "fn": "escape",
+      "text": "",
+      "key": false
+    },
+    "expected": ""
+  },
+  {
+    "name": "escape/key/single-space-only",
+    "input": {
+      "fn": "escape",
+      "text": " ",
+      "key": true
+    },
+    "expected": "\\ "
+  },
+  {
+    "name": "escape/value/single-space-only",
+    "input": {
+      "fn": "escape",
+      "text": " ",
+      "key": false
+    },
+    "expected": "\\ "
+  },
+  {
+    "name": "escape/key/leading-space",
+    "input": {
+      "fn": "escape",
+      "text": " lead",
+      "key": true
+    },
+    "expected": "\\ lead"
+  },
+  {
+    "name": "escape/value/leading-space",
+    "input": {
+      "fn": "escape",
+      "text": " lead",
+      "key": false
+    },
+    "expected": "\\ lead"
+  },
+  {
+    "name": "escape/key/inner-space",
+    "input": {
+      "fn": "escape",
+      "text": "a b",
+      "key": true
+    },
+    "expected": "a\\ b"
+  },
+  {
+    "name": "escape/value/inner-space",
+    "input": {
+      "fn": "escape",
+      "text": "a b",
+      "key": false
+    },
+    "expected": "a b"
+  },
+  {
+    "name": "escape/key/trailing-space",
+    "input": {
+      "fn": "escape",
+      "text": "trail ",
+      "key": true
+    },
+    "expected": "trail\\ "
+  },
+  {
+    "name": "escape/value/trailing-space",
+    "input": {
+      "fn": "escape",
+      "text": "trail ",
+      "key": false
+    },
+    "expected": "trail "
+  },
+  {
+    "name": "escape/key/several-spaces",
+    "input": {
+      "fn": "escape",
+      "text": "  a  b  ",
+      "key": true
+    },
+    "expected": "\\ \\ a\\ \\ b\\ \\ "
+  },
+  {
+    "name": "escape/value/several-spaces",
+    "input": {
+      "fn": "escape",
+      "text": "  a  b  ",
+      "key": false
+    },
+    "expected": "\\  a  b  "
+  },
+  {
+    "name": "escape/key/equals-colon-hash-bang",
+    "input": {
+      "fn": "escape",
+      "text": "a=b:c#d!e",
+      "key": true
+    },
+    "expected": "a\\=b\\:c\\#d\\!e"
+  },
+  {
+    "name": "escape/value/equals-colon-hash-bang",
+    "input": {
+      "fn": "escape",
+      "text": "a=b:c#d!e",
+      "key": false
+    },
+    "expected": "a=b:c#d!e"
+  },
+  {
+    "name": "escape/key/hash-and-bang-at-start",
+    "input": {
+      "fn": "escape",
+      "text": "#x !y",
+      "key": true
+    },
+    "expected": "\\#x\\ \\!y"
+  },
+  {
+    "name": "escape/value/hash-and-bang-at-start",
+    "input": {
+      "fn": "escape",
+      "text": "#x !y",
+      "key": false
+    },
+    "expected": "#x !y"
+  },
+  {
+    "name": "escape/key/backslash",
+    "input": {
+      "fn": "escape",
+      "text": "C:\\dir\\file",
+      "key": true
+    },
+    "expected": "C\\:\\\\dir\\\\file"
+  },
+  {
+    "name": "escape/value/backslash",
+    "input": {
+      "fn": "escape",
+      "text": "C:\\dir\\file",
+      "key": false
+    },
+    "expected": "C:\\\\dir\\\\file"
+  },
+  {
+    "name": "escape/key/double-backslash",
+    "input": {
+      "fn": "escape",
+      "text": "a\\\\b",
+      "key": true
+    },
+    "expected": "a\\\\\\\\b"
+  },
+  {
+    "name": "escape/value/double-backslash",
+    "input": {
+      "fn": "escape",
+      "text": "a\\\\b",
+      "key": false
+    },
+    "expected": "a\\\\\\\\b"
+  },
+  {
+    "name": "escape/key/tab-newline-cr-formfeed",
+    "input": {
+      "fn": "escape",
+      "text": "a\tb\nc\rd\fe",
+      "key": true
+    },
+    "expected": "a\\tb\\nc\\rd\\fe"
+  },
+  {
+    "name": "escape/value/tab-newline-cr-formfeed",
+    "input": {
+      "fn": "escape",
+      "text": "a\tb\nc\rd\fe",
+      "key": false
+    },
+    "expected": "a\\tb\\nc\\rd\\fe"
+  },
+  {
+    "name": "escape/key/other-control-chars",
+    "input": {
+      "fn": "escape",
+      "text": "a\u0001b\u001Fcd",
+      "key": true
+    },
+    "expected": "a\\u0001b\\u001Fc\\u007Fd"
+  },
+  {
+    "name": "escape/value/other-control-chars",
+    "input": {
+      "fn": "escape",
+      "text": "a\u0001b\u001Fcd",
+      "key": false
+    },
+    "expected": "a\\u0001b\\u001Fc\\u007Fd"
+  },
+  {
+    "name": "escape/key/nul",
+    "input": {
+      "fn": "escape",
+      "text": "a\u0000b",
+      "key": true
+    },
+    "expected": "a\\u0000b"
+  },
+  {
+    "name": "escape/value/nul",
+    "input": {
+      "fn": "escape",
+      "text": "a\u0000b",
+      "key": false
+    },
+    "expected": "a\\u0000b"
+  },
+  {
+    "name": "escape/key/tilde-and-del-boundary",
+    "input": {
+      "fn": "escape",
+      "text": "~",
+      "key": true
+    },
+    "expected": "~\\u007F"
+  },
+  {
+    "name": "escape/value/tilde-and-del-boundary",
+    "input": {
+      "fn": "escape",
+      "text": "~",
+      "key": false
+    },
+    "expected": "~\\u007F"
+  },
+  {
+    "name": "escape/key/korean",
+    "input": {
+      "fn": "escape",
+      "text": "비밀번호",
+      "key": true
+    },
+    "expected": "\\uBE44\\uBC00\\uBC88\\uD638"
+  },
+  {
+    "name": "escape/value/korean",
+    "input": {
+      "fn": "escape",
+      "text": "비밀번호",
+      "key": false
+    },
+    "expected": "\\uBE44\\uBC00\\uBC88\\uD638"
+  },
+  {
+    "name": "escape/key/latin1",
+    "input": {
+      "fn": "escape",
+      "text": "café ÿ",
+      "key": true
+    },
+    "expected": "caf\\u00E9\\ \\u00FF"
+  },
+  {
+    "name": "escape/value/latin1",
+    "input": {
+      "fn": "escape",
+      "text": "café ÿ",
+      "key": false
+    },
+    "expected": "caf\\u00E9 \\u00FF"
+  },
+  {
+    "name": "escape/key/emoji-surrogate-pair",
+    "input": {
+      "fn": "escape",
+      "text": "ok 😀",
+      "key": true
+    },
+    "expected": "ok\\ \\uD83D\\uDE00"
+  },
+  {
+    "name": "escape/value/emoji-surrogate-pair",
+    "input": {
+      "fn": "escape",
+      "text": "ok 😀",
+      "key": false
+    },
+    "expected": "ok \\uD83D\\uDE00"
+  },
+  {
+    "name": "escape/key/bmp-symbols",
+    "input": {
+      "fn": "escape",
+      "text": "€ あ Ａ",
+      "key": true
+    },
+    "expected": "\\u20AC\\ \\u3042\\ \\uFF21"
+  },
+  {
+    "name": "escape/value/bmp-symbols",
+    "input": {
+      "fn": "escape",
+      "text": "€ あ Ａ",
+      "key": false
+    },
+    "expected": "\\u20AC \\u3042 \\uFF21"
+  },
+  {
+    "name": "escape/key/nbsp-and-ideographic-space",
+    "input": {
+      "fn": "escape",
+      "text": "a\u00a0b\u3000c",
+      "key": true
+    },
+    "expected": "a\\u00A0b\\u3000c"
+  },
+  {
+    "name": "escape/value/nbsp-and-ideographic-space",
+    "input": {
+      "fn": "escape",
+      "text": "a\u00a0b\u3000c",
+      "key": false
+    },
+    "expected": "a\\u00A0b\\u3000c"
+  },
+  {
+    "name": "escape/key/line-and-paragraph-separators",
+    "input": {
+      "fn": "escape",
+      "text": "a\u2028b\u2029c\u0085d",
+      "key": true
+    },
+    "expected": "a\\u2028b\\u2029c\\u0085d"
+  },
+  {
+    "name": "escape/value/line-and-paragraph-separators",
+    "input": {
+      "fn": "escape",
+      "text": "a\u2028b\u2029c\u0085d",
+      "key": false
+    },
+    "expected": "a\\u2028b\\u2029c\\u0085d"
+  },
+  {
+    "name": "escape/key/quote-and-dollar",
+    "input": {
+      "fn": "escape",
+      "text": "\"q\" $x %s {y}",
+      "key": true
+    },
+    "expected": "\"q\"\\ $x\\ %s\\ {y}"
+  },
+  {
+    "name": "escape/value/quote-and-dollar",
+    "input": {
+      "fn": "escape",
+      "text": "\"q\" $x %s {y}",
+      "key": false
+    },
+    "expected": "\"q\" $x %s {y}"
+  },
+  {
+    "name": "escape/key/jdbc-url",
+    "input": {
+      "fn": "escape",
+      "text": "jdbc:postgresql://db.example.test:5432/app?user=app&password=fake-password-123",
+      "key": true
+    },
+    "expected": "jdbc\\:postgresql\\://db.example.test\\:5432/app?user\\=app&password\\=fake-password-123"
+  },
+  {
+    "name": "escape/value/jdbc-url",
+    "input": {
+      "fn": "escape",
+      "text": "jdbc:postgresql://db.example.test:5432/app?user=app&password=fake-password-123",
+      "key": false
+    },
+    "expected": "jdbc:postgresql://db.example.test:5432/app?user=app&password=fake-password-123"
+  },
+  {
+    "name": "escape/key/leading-space-then-special",
+    "input": {
+      "fn": "escape",
+      "text": " =x",
+      "key": true
+    },
+    "expected": "\\ \\=x"
+  },
+  {
+    "name": "escape/value/leading-space-then-special",
+    "input": {
+      "fn": "escape",
+      "text": " =x",
+      "key": false
+    },
+    "expected": "\\ =x"
+  },
+  {
+    "name": "append/original-ends-with-newline",
+    "input": {
+      "fn": "append",
+      "original": "db.url=jdbc:old\ndb.user=old\n",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "db.url=jdbc:old\ndb.user=old\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  },
+  {
+    "name": "append/original-without-trailing-newline",
+    "input": {
+      "fn": "append",
+      "original": "db.url=jdbc:old\ndb.user=old",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "db.url=jdbc:old\ndb.user=old\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  },
+  {
+    "name": "append/original-ends-with-crlf",
+    "input": {
+      "fn": "append",
+      "original": "db.url=jdbc:old\r\n",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "db.url=jdbc:old\r\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  },
+  {
+    "name": "append/original-ends-with-lone-cr",
+    "input": {
+      "fn": "append",
+      "original": "db.url=jdbc:old\r",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "db.url=jdbc:old\r\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  },
+  {
+    "name": "append/empty-original",
+    "input": {
+      "fn": "append",
+      "original": "",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  },
+  {
+    "name": "append/original-only-newline",
+    "input": {
+      "fn": "append",
+      "original": "\n",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  },
+  {
+    "name": "append/original-only-text",
+    "input": {
+      "fn": "append",
+      "original": "x",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "x\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  },
+  {
+    "name": "append/several-entries-keep-order",
+    "input": {
+      "fn": "append",
+      "original": "a=1\n",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ],
+        [
+          "db.user",
+          "app"
+        ],
+        [
+          "db.password",
+          "fake-password-123"
+        ]
+      ]
+    },
+    "expected": "a=1\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\ndb.user=app\ndb.password=fake-password-123\n"
+  },
+  {
+    "name": "append/tricky-keys-and-values",
+    "input": {
+      "fn": "append",
+      "original": "a=1\n",
+      "entries": [
+        [
+          "a b",
+          " leading and trailing "
+        ],
+        [
+          "k=ey:#!",
+          "v=al:#!"
+        ],
+        [
+          "한글 키",
+          "한글 값 😀"
+        ],
+        [
+          "path",
+          "C:\\x\\y"
+        ]
+      ]
+    },
+    "expected": "a=1\n# Symphony 배포 덮어쓰기\na\\ b=\\ leading and trailing \nk\\=ey\\:\\#\\!=v=al:#!\n\\uD55C\\uAE00\\ \\uD0A4=\\uD55C\\uAE00 \\uAC12 \\uD83D\\uDE00\npath=C:\\\\x\\\\y\n"
+  },
+  {
+    "name": "append/empty-key-and-value",
+    "input": {
+      "fn": "append",
+      "original": "a=1\n",
+      "entries": [
+        [
+          "",
+          ""
+        ],
+        [
+          "empty.value",
+          ""
+        ]
+      ]
+    },
+    "expected": "a=1\n# Symphony 배포 덮어쓰기\n=\nempty.value=\n"
+  },
+  {
+    "name": "append/no-entries",
+    "input": {
+      "fn": "append",
+      "original": "a=1\n",
+      "entries": [ ]
+    },
+    "expected": "a=1\n# Symphony 배포 덮어쓰기\n"
+  },
+  {
+    "name": "append/no-entries-empty-original",
+    "input": {
+      "fn": "append",
+      "original": "",
+      "entries": [ ]
+    },
+    "expected": "# Symphony 배포 덮어쓰기\n"
+  },
+  {
+    "name": "append/duplicate-key-of-the-original-is-appended-after",
+    "input": {
+      "fn": "append",
+      "original": "db.url=jdbc:old\ndb.url=jdbc:older\n",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:new"
+        ]
+      ]
+    },
+    "expected": "db.url=jdbc:old\ndb.url=jdbc:older\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:new\n"
+  },
+  {
+    "name": "append/original-has-non-ascii-latin1-text",
+    "input": {
+      "fn": "append",
+      "original": "msg=café\n",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "msg=café\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  },
+  {
+    "name": "append/original-has-existing-override-comment",
+    "input": {
+      "fn": "append",
+      "original": "a=1\n# Symphony 배포 덮어쓰기\nb=2\n",
+      "entries": [
+        [
+          "db.url",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ]
+      ]
+    },
+    "expected": "a=1\n# Symphony 배포 덮어쓰기\nb=2\n# Symphony 배포 덮어쓰기\ndb.url=jdbc:postgresql://db.example.test:5432/app\n"
+  }
+]

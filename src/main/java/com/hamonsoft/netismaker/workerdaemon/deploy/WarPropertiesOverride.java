@@ -80,7 +80,7 @@ public final class WarPropertiesOverride {
     }
 
     /** {@code Properties.store}와 같은 규칙. */
-    private static String escape(String s, boolean key) {
+    public static String escape(String s, boolean key) {
         StringBuilder sb = new StringBuilder(s.length() + 8);
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);

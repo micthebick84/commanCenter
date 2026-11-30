@@ -59,14 +59,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class WorkerRsContractTest {
 
-    private static final Path DIR = Path.of("worker-rs", "contract");
+    static final Path DIR = Path.of("worker-rs", "contract");
     private static final boolean UPDATE = Boolean.parseBoolean(System.getProperty("contract.update", "false"));
     private static final String HINT =
             "계약 파일이 Java와 다르다. 의도한 변경이면 Rust 쪽도 맞춘 뒤 다시 쓴다: "
                     + "./gradlew test --tests '*WorkerRsContractTest' -Dcontract.update=true --no-daemon";
 
     /** API와 같은 매퍼 — 이 API는 사용자 정의 ObjectMapper 설정이 없어 스프링 부트 기본이다(빌더 + JacksonAutoConfiguration이 끄는 날짜·기간 타임스탬프 쓰기). */
-    private final ObjectMapper api = Jackson2ObjectMapperBuilder.json()
+    final ObjectMapper api = Jackson2ObjectMapperBuilder.json()
             .featuresToDisable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
                     com.fasterxml.jackson.databind.SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS)
             .build();
@@ -648,7 +648,8 @@ class WorkerRsContractTest {
         assertThat(actual).as(file + " 에 CR이 있다 — LF만 써야 한다").doesNotContain("\r");
     }
 
-    private void checkJson(String file, JsonNode expected) throws IOException {
+    /** 패키지 공용 — WorkerRsDeployCasesTest도 같은 검사·갱신 방식을 쓴다. */
+    void checkJson(String file, JsonNode expected) throws IOException {
         Path p = DIR.resolve(file);
         if (UPDATE) write(p, render(expected));
         assertThat(p).as(file + " 없음 — " + HINT).exists();
@@ -664,6 +665,14 @@ class WorkerRsContractTest {
         Files.write(p, content.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** 눈에 안 보이거나 비슷해 보이는 글자 - NBSP·유니코드 공백류·줄 구분자(NEL·LS·PS)·폭 없는 글자·전각 숫자. */
+    private static boolean isInvisibleOrConfusable(char ch) {
+        return ch == '\u00a0' || ch == '\u00ad' || ch == '\u0085' || ch == '\u1680' || ch == '\u180e'
+                || (ch >= '\u2000' && ch <= '\u200f') || ch == '\u2028' || ch == '\u2029' || ch == '\u202f'
+                || ch == '\u205f' || ch == '\u2060' || ch == '\u3000' || ch == '\ufeff'
+                || (ch >= '\uff10' && ch <= '\uff19');
+    }
+
     /** 들여쓰기 2칸·LF·끝 줄바꿈. 눈에 안 보이는 공백류(NBSP·전각 공백·전각 숫자)는 \\uXXXX로 적어 파일에서도 보이게 한다. */
     private String render(JsonNode node) throws IOException {
         DefaultIndenter indenter = new DefaultIndenter("  ", "\n");
@@ -674,7 +683,7 @@ class WorkerRsContractTest {
         StringBuilder sb = new StringBuilder(json.length() + 16);
         for (int i = 0; i < json.length(); i++) {
             char ch = json.charAt(i);
-            if (ch == '\u00a0' || ch == '\u3000' || (ch >= '\uff10' && ch <= '\uff19')) {
+            if (isInvisibleOrConfusable(ch)) {
                 sb.append(String.format("\\u%04x", (int) ch));
             } else {
                 sb.append(ch);

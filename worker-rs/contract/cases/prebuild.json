@@ -1,0 +1,2385 @@
+[
+  {
+    "name": "toolchainEnv/windows-style",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "C:\\tools\\jdk8",
+      "path": "C:\\tools\\maven\\bin;D:\\extra",
+      "currentPath": "C:\\Windows\\System32;C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "C:\\tools\\jdk8",
+      "PATH": "C:\\tools\\jdk8\\bin;C:\\tools\\maven\\bin;D:\\extra;C:\\Windows\\System32;C:\\Windows"
+    }
+  },
+  {
+    "name": "toolchainEnv/windows-trailing-backslash-home",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "C:\\tools\\jdk8\\",
+      "path": "C:\\tools\\maven\\bin",
+      "currentPath": "C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "C:\\tools\\jdk8",
+      "PATH": "C:\\tools\\jdk8\\bin;C:\\tools\\maven\\bin;C:\\Windows"
+    }
+  },
+  {
+    "name": "toolchainEnv/windows-several-trailing-separators",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "C:\\tools\\jdk8\\\\//",
+      "path": null,
+      "currentPath": "C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "C:\\tools\\jdk8",
+      "PATH": "C:\\tools\\jdk8/bin;C:\\Windows"
+    }
+  },
+  {
+    "name": "toolchainEnv/windows-drive-letter-not-split",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "C:\\jdk",
+      "path": "C:\\a;;  ;D:\\b ",
+      "currentPath": "C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "C:\\jdk",
+      "PATH": "C:\\jdk\\bin;C:\\a;D:\\b;C:\\Windows"
+    }
+  },
+  {
+    "name": "toolchainEnv/windows-unc-home",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "\\\\server\\share\\jdk",
+      "path": "",
+      "currentPath": "C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "\\\\server\\share\\jdk",
+      "PATH": "\\\\server\\share\\jdk\\bin;C:\\Windows"
+    }
+  },
+  {
+    "name": "toolchainEnv/windows-forward-slash-home",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "C:/tools/jdk8",
+      "path": "C:/tools/maven/bin",
+      "currentPath": "C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "C:/tools/jdk8",
+      "PATH": "C:/tools/jdk8/bin;C:/tools/maven/bin;C:\\Windows"
+    }
+  },
+  {
+    "name": "toolchainEnv/mixed-separators-home-uses-forward-slash",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "C:\\tools/jdk8",
+      "path": null,
+      "currentPath": "C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "C:\\tools/jdk8",
+      "PATH": "C:\\tools/jdk8/bin;C:\\Windows"
+    }
+  },
+  {
+    "name": "toolchainEnv/unix-style",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/jdk8",
+      "path": "/opt/maven/bin:/opt/extra",
+      "currentPath": "/usr/bin:/bin",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin:/opt/maven/bin:/opt/extra:/usr/bin:/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/unix-trailing-slash-home",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/jdk8/",
+      "path": "/opt/maven/bin",
+      "currentPath": "/usr/bin",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin:/opt/maven/bin:/usr/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/unix-root-home-keeps-the-slash",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/",
+      "path": null,
+      "currentPath": "/usr/bin",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/",
+      "PATH": "//bin:/usr/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/windows-style-root-backslash-home",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "\\",
+      "path": null,
+      "currentPath": "C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "\\",
+      "PATH": "\\\\bin;C:\\Windows"
+    }
+  },
+  {
+    "name": "toolchainEnv/home-with-surrounding-spaces",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "  /opt/jdk8  ",
+      "path": " /opt/maven/bin ",
+      "currentPath": "/usr/bin",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin:/opt/maven/bin:/usr/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/path-is-null",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/jdk8",
+      "path": null,
+      "currentPath": "/usr/bin",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin:/usr/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/path-is-blank-pieces-only",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/jdk8",
+      "path": " : : ",
+      "currentPath": "/usr/bin",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin:/usr/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/current-path-null",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/jdk8",
+      "path": "/opt/maven/bin",
+      "currentPath": null,
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin:/opt/maven/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/current-path-blank",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/jdk8",
+      "path": "/opt/maven/bin",
+      "currentPath": "   ",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin:/opt/maven/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/unix-path-with-semicolon-is-not-split",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/jdk8",
+      "path": "/a;b:/c",
+      "currentPath": "/usr/bin",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin:/a;b:/c:/usr/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/regex-special-separator-is-literal",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/jdk8",
+      "path": "/a|/b",
+      "currentPath": "/usr/bin",
+      "pathSeparator": "|"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/jdk8",
+      "PATH": "/opt/jdk8/bin|/a|/b|/usr/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/korean-path",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "/opt/자바",
+      "path": "/opt/메이븐",
+      "currentPath": "/usr/bin",
+      "pathSeparator": ":"
+    },
+    "expected": {
+      "JAVA_HOME": "/opt/자바",
+      "PATH": "/opt/자바/bin:/opt/메이븐:/usr/bin"
+    }
+  },
+  {
+    "name": "toolchainEnv/space-in-path",
+    "input": {
+      "fn": "toolchainEnv",
+      "javaHome": "C:\\Program Files\\Java\\jdk8",
+      "path": "C:\\Program Files\\Maven\\bin",
+      "currentPath": "C:\\Windows",
+      "pathSeparator": ";"
+    },
+    "expected": {
+      "JAVA_HOME": "C:\\Program Files\\Java\\jdk8",
+      "PATH": "C:\\Program Files\\Java\\jdk8\\bin;C:\\Program Files\\Maven\\bin;C:\\Windows"
+    }
+  },
+  {
+    "name": "shellCommand/command-1-windows",
+    "input": {
+      "fn": "shellCommand",
+      "command": "mvn -B package",
+      "windows": true
+    },
+    "expected": [
+      "cmd.exe",
+      "/d",
+      "/s",
+      "/c",
+      "\"mvn -B package\""
+    ]
+  },
+  {
+    "name": "shellCommand/command-2-unix",
+    "input": {
+      "fn": "shellCommand",
+      "command": "mvn -B package",
+      "windows": false
+    },
+    "expected": [
+      "sh",
+      "-c",
+      "mvn -B package"
+    ]
+  },
+  {
+    "name": "shellCommand/command-3-windows",
+    "input": {
+      "fn": "shellCommand",
+      "command": "",
+      "windows": true
+    },
+    "expected": [
+      "cmd.exe",
+      "/d",
+      "/s",
+      "/c",
+      "\"\""
+    ]
+  },
+  {
+    "name": "shellCommand/command-4-unix",
+    "input": {
+      "fn": "shellCommand",
+      "command": "",
+      "windows": false
+    },
+    "expected": [
+      "sh",
+      "-c",
+      ""
+    ]
+  },
+  {
+    "name": "shellCommand/command-5-windows",
+    "input": {
+      "fn": "shellCommand",
+      "command": "echo \"a b\" && exit 1",
+      "windows": true
+    },
+    "expected": [
+      "cmd.exe",
+      "/d",
+      "/s",
+      "/c",
+      "\"echo \"a b\" && exit 1\""
+    ]
+  },
+  {
+    "name": "shellCommand/command-6-unix",
+    "input": {
+      "fn": "shellCommand",
+      "command": "echo \"a b\" && exit 1",
+      "windows": false
+    },
+    "expected": [
+      "sh",
+      "-c",
+      "echo \"a b\" && exit 1"
+    ]
+  },
+  {
+    "name": "shellCommand/command-7-windows",
+    "input": {
+      "fn": "shellCommand",
+      "command": "\"C:\\tools\\where.exe\" \"cmd.exe\"",
+      "windows": true
+    },
+    "expected": [
+      "cmd.exe",
+      "/d",
+      "/s",
+      "/c",
+      "\"\"C:\\tools\\where.exe\" \"cmd.exe\"\""
+    ]
+  },
+  {
+    "name": "shellCommand/command-8-unix",
+    "input": {
+      "fn": "shellCommand",
+      "command": "\"C:\\tools\\where.exe\" \"cmd.exe\"",
+      "windows": false
+    },
+    "expected": [
+      "sh",
+      "-c",
+      "\"C:\\tools\\where.exe\" \"cmd.exe\""
+    ]
+  },
+  {
+    "name": "shellCommand/command-9-windows",
+    "input": {
+      "fn": "shellCommand",
+      "command": "a\nb",
+      "windows": true
+    },
+    "expected": [
+      "cmd.exe",
+      "/d",
+      "/s",
+      "/c",
+      "\"a\nb\""
+    ]
+  },
+  {
+    "name": "shellCommand/command-10-unix",
+    "input": {
+      "fn": "shellCommand",
+      "command": "a\nb",
+      "windows": false
+    },
+    "expected": [
+      "sh",
+      "-c",
+      "a\nb"
+    ]
+  },
+  {
+    "name": "shellCommand/command-11-windows",
+    "input": {
+      "fn": "shellCommand",
+      "command": "echo 한글 😀",
+      "windows": true
+    },
+    "expected": [
+      "cmd.exe",
+      "/d",
+      "/s",
+      "/c",
+      "\"echo 한글 😀\""
+    ]
+  },
+  {
+    "name": "shellCommand/command-12-unix",
+    "input": {
+      "fn": "shellCommand",
+      "command": "echo 한글 😀",
+      "windows": false
+    },
+    "expected": [
+      "sh",
+      "-c",
+      "echo 한글 😀"
+    ]
+  },
+  {
+    "name": "shellCommand/command-13-windows",
+    "input": {
+      "fn": "shellCommand",
+      "command": "  padded  ",
+      "windows": true
+    },
+    "expected": [
+      "cmd.exe",
+      "/d",
+      "/s",
+      "/c",
+      "\"  padded  \""
+    ]
+  },
+  {
+    "name": "shellCommand/command-14-unix",
+    "input": {
+      "fn": "shellCommand",
+      "command": "  padded  ",
+      "windows": false
+    },
+    "expected": [
+      "sh",
+      "-c",
+      "  padded  "
+    ]
+  },
+  {
+    "name": "shellCommand/command-15-windows",
+    "input": {
+      "fn": "shellCommand",
+      "command": "x ^& y",
+      "windows": true
+    },
+    "expected": [
+      "cmd.exe",
+      "/d",
+      "/s",
+      "/c",
+      "\"x ^& y\""
+    ]
+  },
+  {
+    "name": "shellCommand/command-16-unix",
+    "input": {
+      "fn": "shellCommand",
+      "command": "x ^& y",
+      "windows": false
+    },
+    "expected": [
+      "sh",
+      "-c",
+      "x ^& y"
+    ]
+  },
+  {
+    "name": "timeoutReason/twenty-minutes",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 1200,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(20분)"
+  },
+  {
+    "name": "timeoutReason/one-minute",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 60,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(1분)"
+  },
+  {
+    "name": "timeoutReason/ninety-seconds",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 90,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(90초)"
+  },
+  {
+    "name": "timeoutReason/thirty-seconds",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 30,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(30초)"
+  },
+  {
+    "name": "timeoutReason/one-second",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 1,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(1초)"
+  },
+  {
+    "name": "timeoutReason/zero",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 0,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(0분)"
+  },
+  {
+    "name": "timeoutReason/one-hour",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 3600,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(60분)"
+  },
+  {
+    "name": "timeoutReason/sixty-one-seconds",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 61,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(61초)"
+  },
+  {
+    "name": "timeoutReason/two-hours",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 7200,
+      "millis": 0
+    },
+    "expected": "미리 빌드 시간 초과(120분)"
+  },
+  {
+    "name": "timeoutReason/fractional-seconds-are-floored",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 1,
+      "millis": 999
+    },
+    "expected": "미리 빌드 시간 초과(1초)"
+  },
+  {
+    "name": "timeoutReason/sub-second-floors-to-zero-minutes",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 0,
+      "millis": 500
+    },
+    "expected": "미리 빌드 시간 초과(0분)"
+  },
+  {
+    "name": "timeoutReason/minute-plus-millis-is-whole-minute",
+    "input": {
+      "fn": "timeoutReason",
+      "seconds": 60,
+      "millis": 500
+    },
+    "expected": "미리 빌드 시간 초과(1분)"
+  },
+  {
+    "name": "artifactStagedLine/size-0",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 0,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (0.0MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-1",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 1,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (0.0MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-52428",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 52428,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (0.0MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-52429",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 52429,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (0.1MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-262144",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 262144,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (0.3MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-524288",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 524288,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (0.5MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-786432",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 786432,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (0.8MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-1048576",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 1048576,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (1.0MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-1310720",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 1310720,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (1.3MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-1572864",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 1572864,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (1.5MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-5242880",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 5242880,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (5.0MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-10491002",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 10491002,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (10.0MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/size-1099511627776",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "target/app.war",
+      "sizeBytes": 1099511627776,
+      "fileName": "app.war"
+    },
+    "expected": "[미리 빌드 산출물] target/app.war (1048576.0MB) → .netis-prebuild/app.war"
+  },
+  {
+    "name": "artifactStagedLine/korean-names",
+    "input": {
+      "fn": "artifactStagedLine",
+      "sourceRelative": "대상/앱.war",
+      "sizeBytes": 3145728,
+      "fileName": "앱.war"
+    },
+    "expected": "[미리 빌드 산출물] 대상/앱.war (3.0MB) → .netis-prebuild/앱.war"
+  },
+  {
+    "name": "tail8000/short",
+    "input": {
+      "fn": "tail8000",
+      "text": {
+        "repeat": [
+          {
+            "text": "hello\n",
+            "times": 1
+          }
+        ]
+      }
+    },
+    "expected": "hello\n"
+  },
+  {
+    "name": "tail8000/empty",
+    "input": {
+      "fn": "tail8000",
+      "text": {
+        "repeat": [
+          {
+            "text": "",
+            "times": 0
+          }
+        ]
+      }
+    },
+    "expected": ""
+  },
+  {
+    "name": "tail8000/exactly-8000",
+    "input": {
+      "fn": "tail8000",
+      "text": {
+        "repeat": [
+          {
+            "text": "0123456789",
+            "times": 800
+          }
+        ]
+      }
+    },
+    "expected": {
+      "length": 8000,
+      "first": "012345678901234567890123456789",
+      "last": "012345678901234567890123456789"
+    }
+  },
+  {
+    "name": "tail8000/8001-cut-one",
+    "input": {
+      "fn": "tail8000",
+      "text": {
+        "repeat": [
+          {
+            "text": "0123456789",
+            "times": 800
+          },
+          {
+            "text": "Z",
+            "times": 1
+          }
+        ]
+      }
+    },
+    "expected": {
+      "length": 8001,
+      "first": "…12345678901234567890123456789",
+      "last": "12345678901234567890123456789Z"
+    }
+  },
+  {
+    "name": "tail8000/20000-keeps-last-8000",
+    "input": {
+      "fn": "tail8000",
+      "text": {
+        "repeat": [
+          {
+            "text": "line-0123\n",
+            "times": 2000
+          }
+        ]
+      }
+    },
+    "expected": {
+      "length": 8001,
+      "first": "…line-0123\nline-0123\nline-0123",
+      "last": "line-0123\nline-0123\nline-0123\n"
+    }
+  },
+  {
+    "name": "tail8000/korean-8001",
+    "input": {
+      "fn": "tail8000",
+      "text": {
+        "repeat": [
+          {
+            "text": "가",
+            "times": 8001
+          }
+        ]
+      }
+    },
+    "expected": {
+      "length": 8001,
+      "first": "…가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+      "last": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+    }
+  },
+  {
+    "name": "appendBounded/empty-buffer",
+    "input": {
+      "fn": "appendBounded",
+      "buffer": {
+        "repeat": [
+          {
+            "text": "",
+            "times": 0
+          }
+        ]
+      },
+      "line": "first line"
+    },
+    "expected": "first line\n"
+  },
+  {
+    "name": "appendBounded/just-below-the-limit",
+    "input": {
+      "fn": "appendBounded",
+      "buffer": {
+        "repeat": [
+          {
+            "text": "0123456789",
+            "times": 6399
+          }
+        ]
+      },
+      "line": "abcdefgh"
+    },
+    "expected": {
+      "length": 63999,
+      "first": "012345678901234567890123456789",
+      "last": "901234567890123456789abcdefgh\n"
+    }
+  },
+  {
+    "name": "appendBounded/exactly-at-the-limit",
+    "input": {
+      "fn": "appendBounded",
+      "buffer": {
+        "repeat": [
+          {
+            "text": "0123456789",
+            "times": 6399
+          }
+        ]
+      },
+      "line": "abcdefghi"
+    },
+    "expected": {
+      "length": 64000,
+      "first": "012345678901234567890123456789",
+      "last": "01234567890123456789abcdefghi\n"
+    }
+  },
+  {
+    "name": "appendBounded/one-over-the-limit-trims-to-16000",
+    "input": {
+      "fn": "appendBounded",
+      "buffer": {
+        "repeat": [
+          {
+            "text": "0123456789",
+            "times": 6399
+          }
+        ]
+      },
+      "line": "abcdefghij"
+    },
+    "expected": {
+      "length": 16000,
+      "first": "123456789012345678901234567890",
+      "last": "1234567890123456789abcdefghij\n"
+    }
+  },
+  {
+    "name": "appendBounded/far-over-the-limit",
+    "input": {
+      "fn": "appendBounded",
+      "buffer": {
+        "repeat": [
+          {
+            "text": "0123456789",
+            "times": 6399
+          }
+        ]
+      },
+      "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "expected": {
+      "length": 16000,
+      "first": "123456789012345678901234567890",
+      "last": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+    }
+  },
+  {
+    "name": "appendBounded/line-with-newline-inside",
+    "input": {
+      "fn": "appendBounded",
+      "buffer": {
+        "repeat": [
+          {
+            "text": "a\n",
+            "times": 3
+          }
+        ]
+      },
+      "line": "b\nc"
+    },
+    "expected": "a\na\na\nb\nc\n"
+  },
+  {
+    "name": "tailChars/shorter-than-max",
+    "input": {
+      "fn": "tailChars",
+      "text": "abc",
+      "max": 10
+    },
+    "expected": "abc"
+  },
+  {
+    "name": "tailChars/exactly-max",
+    "input": {
+      "fn": "tailChars",
+      "text": "abcdef",
+      "max": 6
+    },
+    "expected": "abcdef"
+  },
+  {
+    "name": "tailChars/one-over",
+    "input": {
+      "fn": "tailChars",
+      "text": "abcdefg",
+      "max": 6
+    },
+    "expected": "…bcdefg"
+  },
+  {
+    "name": "tailChars/max-zero",
+    "input": {
+      "fn": "tailChars",
+      "text": "abc",
+      "max": 0
+    },
+    "expected": "…"
+  },
+  {
+    "name": "tailChars/max-zero-empty-text",
+    "input": {
+      "fn": "tailChars",
+      "text": "",
+      "max": 0
+    },
+    "expected": ""
+  },
+  {
+    "name": "tailChars/korean",
+    "input": {
+      "fn": "tailChars",
+      "text": "가나다라마바사",
+      "max": 3
+    },
+    "expected": "…마바사"
+  },
+  {
+    "name": "tailChars/newlines-kept",
+    "input": {
+      "fn": "tailChars",
+      "text": "a\nb\nc\nd\n",
+      "max": 5
+    },
+    "expected": "…\nc\nd\n"
+  },
+  {
+    "name": "tailChars/null-text",
+    "input": {
+      "fn": "tailChars",
+      "text": null,
+      "max": 5
+    },
+    "expected": ""
+  },
+  {
+    "name": "tailChars/max-one",
+    "input": {
+      "fn": "tailChars",
+      "text": "xyz",
+      "max": 1
+    },
+    "expected": "…z"
+  },
+  {
+    "name": "promptSection/section-1",
+    "input": {
+      "fn": "promptSection",
+      "stagedName": "app.war",
+      "artifactPattern": "target/*.war"
+    },
+    "expected": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n"
+  },
+  {
+    "name": "promptSection/section-2",
+    "input": {
+      "fn": "promptSection",
+      "stagedName": "hm-dash-1.0.war",
+      "artifactPattern": "target\\hm-dash*.war"
+    },
+    "expected": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/hm-dash-1.0.war` (원래 위치 `target\\hm-dash*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n"
+  },
+  {
+    "name": "promptSection/section-3",
+    "input": {
+      "fn": "promptSection",
+      "stagedName": "앱.war",
+      "artifactPattern": "대상/*.war"
+    },
+    "expected": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/앱.war` (원래 위치 `대상/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n"
+  },
+  {
+    "name": "promptSection/section-4",
+    "input": {
+      "fn": "promptSection",
+      "stagedName": "",
+      "artifactPattern": ""
+    },
+    "expected": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/` (원래 위치 ``).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n"
+  },
+  {
+    "name": "promptSection/section-5",
+    "input": {
+      "fn": "promptSection",
+      "stagedName": "a b.jar",
+      "artifactPattern": "build/libs/*.jar"
+    },
+    "expected": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/a b.jar` (원래 위치 `build/libs/*.jar`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n"
+  },
+  {
+    "name": "dockerfileUsesStage/uses-stage-dir",
+    "input": {
+      "fn": "dockerfileUsesStage",
+      "dockerfile": "COPY .netis-prebuild/app.war /x\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "dockerfileUsesDeliveryStage/uses-stage-dir",
+    "input": {
+      "fn": "dockerfileUsesDeliveryStage",
+      "dockerfile": "COPY .netis-prebuild/app.war /x\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesStage/uses-delivery-stage-dir",
+    "input": {
+      "fn": "dockerfileUsesStage",
+      "dockerfile": "COPY .netis-prebuild/artifact/ /opt/netis-artifact/\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "dockerfileUsesDeliveryStage/uses-delivery-stage-dir",
+    "input": {
+      "fn": "dockerfileUsesDeliveryStage",
+      "dockerfile": "COPY .netis-prebuild/artifact/ /opt/netis-artifact/\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "dockerfileUsesStage/mentions-neither",
+    "input": {
+      "fn": "dockerfileUsesStage",
+      "dockerfile": "FROM base:1\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesDeliveryStage/mentions-neither",
+    "input": {
+      "fn": "dockerfileUsesDeliveryStage",
+      "dockerfile": "FROM base:1\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesStage/mention-in-comment-still-counts",
+    "input": {
+      "fn": "dockerfileUsesStage",
+      "dockerfile": "# .netis-prebuild\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "dockerfileUsesDeliveryStage/mention-in-comment-still-counts",
+    "input": {
+      "fn": "dockerfileUsesDeliveryStage",
+      "dockerfile": "# .netis-prebuild\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesStage/different-case-does-not-count",
+    "input": {
+      "fn": "dockerfileUsesStage",
+      "dockerfile": ".NETIS-PREBUILD/x"
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesDeliveryStage/different-case-does-not-count",
+    "input": {
+      "fn": "dockerfileUsesDeliveryStage",
+      "dockerfile": ".NETIS-PREBUILD/x"
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesStage/backslash-form-does-not-count",
+    "input": {
+      "fn": "dockerfileUsesStage",
+      "dockerfile": "COPY .netis-prebuild\\app.war /x\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "dockerfileUsesDeliveryStage/backslash-form-does-not-count",
+    "input": {
+      "fn": "dockerfileUsesDeliveryStage",
+      "dockerfile": "COPY .netis-prebuild\\app.war /x\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesStage/empty",
+    "input": {
+      "fn": "dockerfileUsesStage",
+      "dockerfile": ""
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesDeliveryStage/empty",
+    "input": {
+      "fn": "dockerfileUsesDeliveryStage",
+      "dockerfile": ""
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesStage/null-input",
+    "input": {
+      "fn": "dockerfileUsesStage",
+      "dockerfile": null
+    },
+    "expected": false
+  },
+  {
+    "name": "dockerfileUsesDeliveryStage/null-input",
+    "input": {
+      "fn": "dockerfileUsesDeliveryStage",
+      "dockerfile": null
+    },
+    "expected": false
+  },
+  {
+    "name": "resolveArtifact/exact-path",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/app.war",
+          "size": 1
+        },
+        {
+          "path": "target/other.txt",
+          "size": 1
+        }
+      ],
+      "pattern": "target/app.war"
+    },
+    "expected": {
+      "path": "target/app.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/star-single-match",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/app-1.0.war",
+          "size": 1
+        },
+        {
+          "path": "target/app-1.0.war.original",
+          "size": 1
+        },
+        {
+          "path": "target/x.jar",
+          "size": 1
+        }
+      ],
+      "pattern": "target/*.war"
+    },
+    "expected": {
+      "path": "target/app-1.0.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/star-two-matches-sorted",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/b.war",
+          "size": 1
+        },
+        {
+          "path": "target/a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "target/*.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 여러 개: a.war, b.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/uppercase-sorts-before-lowercase",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/B.war",
+          "size": 1
+        },
+        {
+          "path": "target/a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "target/*.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 여러 개: B.war, a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/five-matches-listed-fully",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/1.war",
+          "size": 1
+        },
+        {
+          "path": "t/2.war",
+          "size": 1
+        },
+        {
+          "path": "t/3.war",
+          "size": 1
+        },
+        {
+          "path": "t/4.war",
+          "size": 1
+        },
+        {
+          "path": "t/5.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/*.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 여러 개: 1.war, 2.war, 3.war, 4.war, 5.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/six-matches-listed-with-ellipsis",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/1.war",
+          "size": 1
+        },
+        {
+          "path": "t/2.war",
+          "size": 1
+        },
+        {
+          "path": "t/3.war",
+          "size": 1
+        },
+        {
+          "path": "t/4.war",
+          "size": 1
+        },
+        {
+          "path": "t/5.war",
+          "size": 1
+        },
+        {
+          "path": "t/6.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/*.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 여러 개: 1.war, 2.war, 3.war, 4.war, 5.war, …"
+    }
+  },
+  {
+    "name": "resolveArtifact/no-match",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/app.jar",
+          "size": 1
+        }
+      ],
+      "pattern": "target/*.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: target/*.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/directory-and-file-both-match-picks-the-file",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/app/"
+        },
+        {
+          "path": "target/app.war",
+          "size": 1
+        }
+      ],
+      "pattern": "target/app*"
+    },
+    "expected": {
+      "path": "target/app.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/only-a-directory-matches",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/hm-dash/"
+        }
+      ],
+      "pattern": "target/hm-dash"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 일반 파일이 아님: target/hm-dash"
+    }
+  },
+  {
+    "name": "resolveArtifact/only-directories-match-star",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/a/"
+        },
+        {
+          "path": "target/b/"
+        }
+      ],
+      "pattern": "target/*"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 일반 파일이 아님: target/*"
+    }
+  },
+  {
+    "name": "resolveArtifact/backslash-pattern",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/app.war",
+          "size": 1
+        }
+      ],
+      "pattern": "target\\*.war"
+    },
+    "expected": {
+      "path": "target/app.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/pattern-is-trimmed",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/app.war",
+          "size": 1
+        }
+      ],
+      "pattern": "  target/*.war \t"
+    },
+    "expected": {
+      "path": "target/app.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/parent-missing",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "other/app.war",
+          "size": 1
+        }
+      ],
+      "pattern": "target/*.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: target/*.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/parent-is-a-file",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target",
+          "size": 1
+        }
+      ],
+      "pattern": "target/*.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: target/*.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/empty-pattern",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "a.war",
+          "size": 1
+        }
+      ],
+      "pattern": ""
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: "
+    }
+  },
+  {
+    "name": "resolveArtifact/blank-pattern",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "   "
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: "
+    }
+  },
+  {
+    "name": "resolveArtifact/trailing-slash",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "target/"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: target/"
+    }
+  },
+  {
+    "name": "resolveArtifact/root-level-glob",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "a.war",
+          "size": 1
+        },
+        {
+          "path": "sub/b.war",
+          "size": 1
+        }
+      ],
+      "pattern": "*.war"
+    },
+    "expected": {
+      "path": "a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/dot-slash-prefix",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "./target/a.war"
+    },
+    "expected": {
+      "path": "target/a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/dotdot-inside-stays-inside",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "target/../target/a.war"
+    },
+    "expected": {
+      "path": "target/a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/dotdot-escapes-the-root",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "../a.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: ../a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/absolute-parent-is-outside",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "/abs/dir/a.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: /abs/dir/a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/question-mark-glob",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a1.war",
+          "size": 1
+        },
+        {
+          "path": "t/a22.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/a?.war"
+    },
+    "expected": {
+      "path": "t/a1.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/character-class-glob",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a.war",
+          "size": 1
+        },
+        {
+          "path": "t/b.war",
+          "size": 1
+        },
+        {
+          "path": "t/c.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/[ab].war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 여러 개: a.war, b.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/negated-class-glob",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a.war",
+          "size": 1
+        },
+        {
+          "path": "t/b.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/[!a].war"
+    },
+    "expected": {
+      "path": "t/b.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/range-class-glob",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a.war",
+          "size": 1
+        },
+        {
+          "path": "t/m.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/[a-c].war"
+    },
+    "expected": {
+      "path": "t/a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/brace-alternation-glob",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a.war",
+          "size": 1
+        },
+        {
+          "path": "t/a.jar",
+          "size": 1
+        },
+        {
+          "path": "t/a.zip",
+          "size": 1
+        }
+      ],
+      "pattern": "t/a.{war,jar}"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 여러 개: a.jar, a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/brace-alternation-one-match",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a.war",
+          "size": 1
+        },
+        {
+          "path": "t/b.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/{a,x}.war"
+    },
+    "expected": {
+      "path": "t/a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/invalid-glob-unclosed-class",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/[x.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/[x.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: t/[x.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/invalid-glob-unclosed-brace",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/{a.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: t/{a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/star-does-not-cross-dirs-in-parent",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "target/sub/a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "target/*/a.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: target/*/a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/glob-chars-in-parent-are-literal",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "tar/a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "tar*/a.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: tar*/a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/double-star-name-matches-any-file",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a.war",
+          "size": 1
+        },
+        {
+          "path": "t/b.txt",
+          "size": 1
+        }
+      ],
+      "pattern": "t/**"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 여러 개: a.war, b.txt"
+    }
+  },
+  {
+    "name": "resolveArtifact/hidden-file-matches-star",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/.hidden.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/*.war"
+    },
+    "expected": {
+      "path": "t/.hidden.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/space-in-name",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/my app.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/my app.war"
+    },
+    "expected": {
+      "path": "t/my app.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/korean-name",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "대상/앱.war",
+          "size": 1
+        }
+      ],
+      "pattern": "대상/*.war"
+    },
+    "expected": {
+      "path": "대상/앱.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/zero-byte-file-is-fine",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/a.war",
+          "size": 0
+        }
+      ],
+      "pattern": "t/a.war"
+    },
+    "expected": {
+      "path": "t/a.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/nested-parent",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "a/b/c/app.war",
+          "size": 1
+        }
+      ],
+      "pattern": "a/b/c/*.war"
+    },
+    "expected": {
+      "path": "a/b/c/app.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/name-only-dot",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "a.war",
+          "size": 1
+        }
+      ],
+      "pattern": "."
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: ."
+    }
+  },
+  {
+    "name": "resolveArtifact/sorted-by-utf16-not-code-point",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "t/～.war",
+          "size": 1
+        },
+        {
+          "path": "t/😀.war",
+          "size": 1
+        }
+      ],
+      "pattern": "t/*.war"
+    },
+    "expected": {
+      "error": "미리 빌드 산출물이 여러 개: 😀.war, ～.war"
+    }
+  },
+  {
+    "name": "resolveArtifact/null-pattern",
+    "input": {
+      "fn": "resolveArtifact",
+      "files": [
+        {
+          "path": "a.war",
+          "size": 1
+        }
+      ],
+      "pattern": null
+    },
+    "expected": {
+      "error": "미리 빌드 산출물 없음: "
+    }
+  },
+  {
+    "name": "stageDelivery/no-delivery-folder",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": "target/app.war",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "name": null,
+      "sink": [ ]
+    }
+  },
+  {
+    "name": "stageDelivery/empty-delivery-folder",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/"
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(파일 없음)"
+    }
+  },
+  {
+    "name": "stageDelivery/single-war",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/delivery-1.0.war",
+          "size": 1572864
+        }
+      ]
+    },
+    "expected": {
+      "name": "delivery-1.0.war",
+      "sink": [
+        "[미리 빌드 납품] delivery-1.0.war (1.5MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/single-zip-quarter-megabyte-rounds-half-up",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/pack.zip",
+          "size": 262144
+        }
+      ]
+    },
+    "expected": {
+      "name": "pack.zip",
+      "sink": [
+        "[미리 빌드 납품] pack.zip (0.3MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/single-tar-gz",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/pack.tar.gz",
+          "size": 1310720
+        }
+      ]
+    },
+    "expected": {
+      "name": "pack.tar.gz",
+      "sink": [
+        "[미리 빌드 납품] pack.tar.gz (1.3MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/single-tgz",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/pack.tgz",
+          "size": 0
+        }
+      ]
+    },
+    "expected": {
+      "name": "pack.tgz",
+      "sink": [
+        "[미리 빌드 납품] pack.tgz (0.0MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/single-jar",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/tool.jar",
+          "size": 5242880
+        }
+      ]
+    },
+    "expected": {
+      "name": "tool.jar",
+      "sink": [
+        "[미리 빌드 납품] tool.jar (5.0MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/uppercase-extension-is-allowed",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/APP.WAR",
+          "size": 10
+        }
+      ]
+    },
+    "expected": {
+      "name": "APP.WAR",
+      "sink": [
+        "[미리 빌드 납품] APP.WAR (0.0MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/dot-war-only-name",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/.war",
+          "size": 10
+        }
+      ]
+    },
+    "expected": {
+      "name": ".war",
+      "sink": [
+        "[미리 빌드 납품] .war (0.0MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/extension-not-allowed",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/notes.txt",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(확장자 밖: notes.txt — .war·.jar·.zip·.tar.gz·.tgz)"
+    }
+  },
+  {
+    "name": "stageDelivery/no-extension",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/README",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(확장자 밖: README — .war·.jar·.zip·.tar.gz·.tgz)"
+    }
+  },
+  {
+    "name": "stageDelivery/tar-without-gz-not-allowed",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/pack.tar",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(확장자 밖: pack.tar — .war·.jar·.zip·.tar.gz·.tgz)"
+    }
+  },
+  {
+    "name": "stageDelivery/two-files",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/b.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/a.war",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(여러 개: a.war, b.war)"
+    }
+  },
+  {
+    "name": "stageDelivery/two-files-uppercase-sorts-first",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/b.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/A.war",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(여러 개: A.war, b.war)"
+    }
+  },
+  {
+    "name": "stageDelivery/five-files-listed-fully",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/1.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/2.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/3.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/4.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/5.war",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(여러 개: 1.war, 2.war, 3.war, 4.war, 5.war)"
+    }
+  },
+  {
+    "name": "stageDelivery/six-files-listed-with-ellipsis",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/1.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/2.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/3.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/4.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/5.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/6.war",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(여러 개: 1.war, 2.war, 3.war, 4.war, 5.war, …)"
+    }
+  },
+  {
+    "name": "stageDelivery/only-a-subfolder",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/sub/inner.war",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(파일 없음)"
+    }
+  },
+  {
+    "name": "stageDelivery/file-plus-subfolder-ignores-the-subfolder",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/a.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/sub/inner.war",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "name": "a.war",
+      "sink": [
+        "[미리 빌드 납품] a.war (0.0MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/files-sorted-by-utf16",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/～.war",
+          "size": 1
+        },
+        {
+          "path": ".netis-artifact/😀.war",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "error": "미리 빌드 납품 파일은 .netis-artifact/ 바로 아래 하나여야 함(여러 개: 😀.war, ～.war)"
+    }
+  },
+  {
+    "name": "stageDelivery/korean-name",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact/납품.war",
+          "size": 3145728
+        }
+      ]
+    },
+    "expected": {
+      "name": "납품.war",
+      "sink": [
+        "[미리 빌드 납품] 납품.war (3.0MB) → .netis-prebuild/artifact/"
+      ]
+    }
+  },
+  {
+    "name": "stageDelivery/delivery-path-is-a-file",
+    "input": {
+      "fn": "stageDelivery",
+      "files": [
+        {
+          "path": ".netis-artifact",
+          "size": 1
+        }
+      ]
+    },
+    "expected": {
+      "name": null,
+      "sink": [ ]
+    }
+  }
+]

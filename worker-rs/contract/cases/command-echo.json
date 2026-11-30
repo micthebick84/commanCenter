@@ -1,0 +1,1264 @@
+[
+  {
+    "name": "describe/plain-command",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "ps",
+        "-a"
+      ]
+    },
+    "expected": "docker ps -a"
+  },
+  {
+    "name": "describe/empty-list",
+    "input": {
+      "fn": "describe",
+      "command": [ ]
+    },
+    "expected": ""
+  },
+  {
+    "name": "describe/dash-e-separate-value",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img"
+      ]
+    },
+    "expected": "docker run -e DB_PASSWORD=••• img"
+  },
+  {
+    "name": "describe/dash-dash-env-separate-value",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "--env",
+        "DB_PASSWORD=fake-password-123",
+        "img"
+      ]
+    },
+    "expected": "docker run --env DB_PASSWORD=••• img"
+  },
+  {
+    "name": "describe/dash-dash-env-equals-joined",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "--env=DB_PASSWORD=fake-password-123",
+        "img"
+      ]
+    },
+    "expected": "docker run --env=DB_PASSWORD=••• img"
+  },
+  {
+    "name": "describe/dash-e-glued",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-eDB_PASSWORD=fake-password-123",
+        "img"
+      ]
+    },
+    "expected": "docker run -eDB_PASSWORD=••• img"
+  },
+  {
+    "name": "describe/several-env-flags",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "A=1",
+        "-e",
+        "B=2",
+        "--env",
+        "C=3",
+        "--env=D=4",
+        "-eE=5",
+        "img"
+      ]
+    },
+    "expected": "docker run -e A=••• -e B=••• --env C=••• --env=D=••• -eE=••• img"
+  },
+  {
+    "name": "describe/value-contains-equals",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "K=a=b=c",
+        "img"
+      ]
+    },
+    "expected": "docker run -e K=••• img"
+  },
+  {
+    "name": "describe/empty-value",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "K=",
+        "img"
+      ]
+    },
+    "expected": "docker run -e K=••• img"
+  },
+  {
+    "name": "describe/no-equals-keeps-argument",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "NOEQ",
+        "img"
+      ]
+    },
+    "expected": "docker run -e NOEQ img"
+  },
+  {
+    "name": "describe/dash-dash-env-no-equals",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "--env",
+        "NOEQ",
+        "img"
+      ]
+    },
+    "expected": "docker run --env NOEQ img"
+  },
+  {
+    "name": "describe/dash-dash-env-equals-without-assignment",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "--env=NOEQ",
+        "img"
+      ]
+    },
+    "expected": "docker run --env=NOEQ img"
+  },
+  {
+    "name": "describe/dash-e-last-argument",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e"
+      ]
+    },
+    "expected": "docker run -e"
+  },
+  {
+    "name": "describe/glued-with-equals-at-index-2-is-left-alone",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e=1",
+        "img"
+      ]
+    },
+    "expected": "docker run -e=1 img"
+  },
+  {
+    "name": "describe/glued-without-equals-is-left-alone",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-ex",
+        "img"
+      ]
+    },
+    "expected": "docker run -ex img"
+  },
+  {
+    "name": "describe/long-option-starting-with-dash-e",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-environment=secret",
+        "img"
+      ]
+    },
+    "expected": "docker run -environment=••• img"
+  },
+  {
+    "name": "describe/dash-e-followed-by-dash-e-leaks-the-assignment",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "-e",
+        "SECRET=leaks",
+        "img"
+      ]
+    },
+    "expected": "docker run -e -e SECRET=leaks img"
+  },
+  {
+    "name": "describe/assignment-starting-with-equals",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "=x",
+        "img"
+      ]
+    },
+    "expected": "docker run -e =••• img"
+  },
+  {
+    "name": "describe/unicode-key-and-value",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "비밀=값 😀",
+        "img"
+      ]
+    },
+    "expected": "docker run -e 비밀=••• img"
+  },
+  {
+    "name": "describe/value-is-a-git-url-with-credentials",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-e",
+        "REPO=https://oauth2:tok@host.example.test/x.git",
+        "img"
+      ]
+    },
+    "expected": "docker run -e REPO=••• img"
+  },
+  {
+    "name": "describe/git-url-argument",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "git",
+        "clone",
+        "https://oauth2:tok@host.example.test/x.git",
+        "dir"
+      ]
+    },
+    "expected": "git clone https://***@host.example.test/x.git dir"
+  },
+  {
+    "name": "describe/git-url-and-env",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "git",
+        "-e",
+        "A=https://u:p@h/x",
+        "http://user:pw@h2:8080/y"
+      ]
+    },
+    "expected": "git -e A=••• http://***@h2:8080/y"
+  },
+  {
+    "name": "describe/other-flags-untouched",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "-p",
+        "19000:8080",
+        "-v",
+        "/a:/b",
+        "--name",
+        "n"
+      ]
+    },
+    "expected": "docker run -d -p 19000:8080 -v /a:/b --name n"
+  },
+  {
+    "name": "describe/argument-with-space-is-joined-plainly",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "sh",
+        "-c",
+        "echo hi there"
+      ]
+    },
+    "expected": "sh -c echo hi there"
+  },
+  {
+    "name": "describe/uppercase-dash-E-is-not-an-env-flag",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "-E",
+        "A=1"
+      ]
+    },
+    "expected": "docker run -E A=1"
+  },
+  {
+    "name": "describe/dash-dash-env-then-env-equals",
+    "input": {
+      "fn": "describe",
+      "command": [
+        "docker",
+        "run",
+        "--env",
+        "--env=A=1",
+        "img"
+      ]
+    },
+    "expected": "docker run --env --env=••• img"
+  },
+  {
+    "name": "buildRunEcho/minimal/run-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 7,
+      "imageName": "netis-task-7:abc1234",
+      "containerName": "netis-task-7",
+      "containerPort": 8080,
+      "env": [ ],
+      "labels": [ ],
+      "buildArgs": [ ],
+      "hostPort": 19007,
+      "publicMode": false,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-7 -p 19007:8080 netis-task-7:abc1234"
+  },
+  {
+    "name": "buildRunEcho/minimal/create-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 7,
+      "imageName": "netis-task-7:abc1234",
+      "containerName": "netis-task-7",
+      "containerPort": 8080,
+      "env": [ ],
+      "labels": [ ],
+      "buildArgs": [ ],
+      "hostPort": 19007,
+      "publicMode": false,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker create --name netis-task-7 -p 19007:8080 netis-task-7:abc1234"
+  },
+  {
+    "name": "buildRunEcho/minimal/run-public",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 7,
+      "imageName": "netis-task-7:abc1234",
+      "containerName": "netis-task-7",
+      "containerPort": 8080,
+      "env": [ ],
+      "labels": [ ],
+      "buildArgs": [ ],
+      "hostPort": 19007,
+      "publicMode": true,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-7 -p 19007:8080 --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-7.rule=Host(`task-7.apps.example.test`) --label traefik.http.services.task-7.loadbalancer.server.port=8080 netis-task-7:abc1234"
+  },
+  {
+    "name": "buildRunEcho/minimal/create-public-with-suffix",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 7,
+      "imageName": "netis-task-7:abc1234",
+      "containerName": "netis-task-7",
+      "containerPort": 8080,
+      "env": [ ],
+      "labels": [ ],
+      "buildArgs": [ ],
+      "hostPort": 19007,
+      "publicMode": true,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": "-win"
+    },
+    "expected": "docker create --name netis-task-7 -p 19007:8080 --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-7-win.rule=Host(`task-7-win.apps.example.test`) --label traefik.http.services.task-7-win.loadbalancer.server.port=8080 netis-task-7:abc1234"
+  },
+  {
+    "name": "buildRunEcho/labels-only/run-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 7,
+      "imageName": "netis-task-7:abc1234",
+      "containerName": "netis-task-7",
+      "containerPort": 8080,
+      "env": [ ],
+      "labels": [
+        [
+          "netis-maker.task",
+          "7"
+        ],
+        [
+          "netis-maker.repo",
+          "acme/widgets"
+        ]
+      ],
+      "buildArgs": [ ],
+      "hostPort": 19007,
+      "publicMode": false,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-7 -p 19007:8080 --label netis-maker.task=7 --label netis-maker.repo=acme/widgets netis-task-7:abc1234"
+  },
+  {
+    "name": "buildRunEcho/labels-only/create-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 7,
+      "imageName": "netis-task-7:abc1234",
+      "containerName": "netis-task-7",
+      "containerPort": 8080,
+      "env": [ ],
+      "labels": [
+        [
+          "netis-maker.task",
+          "7"
+        ],
+        [
+          "netis-maker.repo",
+          "acme/widgets"
+        ]
+      ],
+      "buildArgs": [ ],
+      "hostPort": 19007,
+      "publicMode": false,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker create --name netis-task-7 -p 19007:8080 --label netis-maker.task=7 --label netis-maker.repo=acme/widgets netis-task-7:abc1234"
+  },
+  {
+    "name": "buildRunEcho/labels-only/run-public",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 7,
+      "imageName": "netis-task-7:abc1234",
+      "containerName": "netis-task-7",
+      "containerPort": 8080,
+      "env": [ ],
+      "labels": [
+        [
+          "netis-maker.task",
+          "7"
+        ],
+        [
+          "netis-maker.repo",
+          "acme/widgets"
+        ]
+      ],
+      "buildArgs": [ ],
+      "hostPort": 19007,
+      "publicMode": true,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-7 -p 19007:8080 --label netis-maker.task=7 --label netis-maker.repo=acme/widgets --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-7.rule=Host(`task-7.apps.example.test`) --label traefik.http.services.task-7.loadbalancer.server.port=8080 netis-task-7:abc1234"
+  },
+  {
+    "name": "buildRunEcho/labels-only/create-public-with-suffix",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 7,
+      "imageName": "netis-task-7:abc1234",
+      "containerName": "netis-task-7",
+      "containerPort": 8080,
+      "env": [ ],
+      "labels": [
+        [
+          "netis-maker.task",
+          "7"
+        ],
+        [
+          "netis-maker.repo",
+          "acme/widgets"
+        ]
+      ],
+      "buildArgs": [ ],
+      "hostPort": 19007,
+      "publicMode": true,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": "-win"
+    },
+    "expected": "docker create --name netis-task-7 -p 19007:8080 --label netis-maker.task=7 --label netis-maker.repo=acme/widgets --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-7-win.rule=Host(`task-7-win.apps.example.test`) --label traefik.http.services.task-7-win.loadbalancer.server.port=8080 netis-task-7:abc1234"
+  },
+  {
+    "name": "buildRunEcho/env-and-labels-and-build-args/run-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 54,
+      "imageName": "netis-task-54:0123456",
+      "containerName": "netis-task-54",
+      "containerPort": 3000,
+      "env": [
+        [
+          "DB_URL",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ],
+        [
+          "DB_PASSWORD",
+          "fake-password-123"
+        ],
+        [
+          "MODE",
+          "prod"
+        ]
+      ],
+      "labels": [
+        [
+          "netis-maker.task",
+          "54"
+        ],
+        [
+          "netis-maker.sha",
+          "0123456789abcdef"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "NETIS_GIT_SHA",
+          "0123456789abcdef0123456789abcdef01234567"
+        ],
+        [
+          "EXTRA",
+          "x"
+        ]
+      ],
+      "hostPort": 19054,
+      "publicMode": false,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-54 -p 19054:3000 --label netis-maker.task=54 --label netis-maker.sha=0123456789abcdef -e DB_URL=••• -e DB_PASSWORD=••• -e MODE=••• netis-task-54:0123456"
+  },
+  {
+    "name": "buildRunEcho/env-and-labels-and-build-args/create-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 54,
+      "imageName": "netis-task-54:0123456",
+      "containerName": "netis-task-54",
+      "containerPort": 3000,
+      "env": [
+        [
+          "DB_URL",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ],
+        [
+          "DB_PASSWORD",
+          "fake-password-123"
+        ],
+        [
+          "MODE",
+          "prod"
+        ]
+      ],
+      "labels": [
+        [
+          "netis-maker.task",
+          "54"
+        ],
+        [
+          "netis-maker.sha",
+          "0123456789abcdef"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "NETIS_GIT_SHA",
+          "0123456789abcdef0123456789abcdef01234567"
+        ],
+        [
+          "EXTRA",
+          "x"
+        ]
+      ],
+      "hostPort": 19054,
+      "publicMode": false,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker create --name netis-task-54 -p 19054:3000 --label netis-maker.task=54 --label netis-maker.sha=0123456789abcdef -e DB_URL=••• -e DB_PASSWORD=••• -e MODE=••• netis-task-54:0123456"
+  },
+  {
+    "name": "buildRunEcho/env-and-labels-and-build-args/run-public",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 54,
+      "imageName": "netis-task-54:0123456",
+      "containerName": "netis-task-54",
+      "containerPort": 3000,
+      "env": [
+        [
+          "DB_URL",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ],
+        [
+          "DB_PASSWORD",
+          "fake-password-123"
+        ],
+        [
+          "MODE",
+          "prod"
+        ]
+      ],
+      "labels": [
+        [
+          "netis-maker.task",
+          "54"
+        ],
+        [
+          "netis-maker.sha",
+          "0123456789abcdef"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "NETIS_GIT_SHA",
+          "0123456789abcdef0123456789abcdef01234567"
+        ],
+        [
+          "EXTRA",
+          "x"
+        ]
+      ],
+      "hostPort": 19054,
+      "publicMode": true,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-54 -p 19054:3000 --label netis-maker.task=54 --label netis-maker.sha=0123456789abcdef -e DB_URL=••• -e DB_PASSWORD=••• -e MODE=••• --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-54.rule=Host(`task-54.apps.example.test`) --label traefik.http.services.task-54.loadbalancer.server.port=3000 netis-task-54:0123456"
+  },
+  {
+    "name": "buildRunEcho/env-and-labels-and-build-args/create-public-with-suffix",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 54,
+      "imageName": "netis-task-54:0123456",
+      "containerName": "netis-task-54",
+      "containerPort": 3000,
+      "env": [
+        [
+          "DB_URL",
+          "jdbc:postgresql://db.example.test:5432/app"
+        ],
+        [
+          "DB_PASSWORD",
+          "fake-password-123"
+        ],
+        [
+          "MODE",
+          "prod"
+        ]
+      ],
+      "labels": [
+        [
+          "netis-maker.task",
+          "54"
+        ],
+        [
+          "netis-maker.sha",
+          "0123456789abcdef"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "NETIS_GIT_SHA",
+          "0123456789abcdef0123456789abcdef01234567"
+        ],
+        [
+          "EXTRA",
+          "x"
+        ]
+      ],
+      "hostPort": 19054,
+      "publicMode": true,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": "-win"
+    },
+    "expected": "docker create --name netis-task-54 -p 19054:3000 --label netis-maker.task=54 --label netis-maker.sha=0123456789abcdef -e DB_URL=••• -e DB_PASSWORD=••• -e MODE=••• --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-54-win.rule=Host(`task-54-win.apps.example.test`) --label traefik.http.services.task-54-win.loadbalancer.server.port=3000 netis-task-54:0123456"
+  },
+  {
+    "name": "buildRunEcho/map-order-is-insertion-order/run-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 9,
+      "imageName": "netis-task-9:latest",
+      "containerName": "netis-task-9",
+      "containerPort": 80,
+      "env": [
+        [
+          "ZED",
+          "1"
+        ],
+        [
+          "ALPHA",
+          "2"
+        ],
+        [
+          "MID",
+          "3"
+        ]
+      ],
+      "labels": [
+        [
+          "z",
+          "1"
+        ],
+        [
+          "a",
+          "2"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "Z",
+          "1"
+        ],
+        [
+          "A",
+          "2"
+        ]
+      ],
+      "hostPort": 19009,
+      "publicMode": false,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-9 -p 19009:80 --label z=1 --label a=2 -e ZED=••• -e ALPHA=••• -e MID=••• netis-task-9:latest"
+  },
+  {
+    "name": "buildRunEcho/map-order-is-insertion-order/create-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 9,
+      "imageName": "netis-task-9:latest",
+      "containerName": "netis-task-9",
+      "containerPort": 80,
+      "env": [
+        [
+          "ZED",
+          "1"
+        ],
+        [
+          "ALPHA",
+          "2"
+        ],
+        [
+          "MID",
+          "3"
+        ]
+      ],
+      "labels": [
+        [
+          "z",
+          "1"
+        ],
+        [
+          "a",
+          "2"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "Z",
+          "1"
+        ],
+        [
+          "A",
+          "2"
+        ]
+      ],
+      "hostPort": 19009,
+      "publicMode": false,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker create --name netis-task-9 -p 19009:80 --label z=1 --label a=2 -e ZED=••• -e ALPHA=••• -e MID=••• netis-task-9:latest"
+  },
+  {
+    "name": "buildRunEcho/map-order-is-insertion-order/run-public",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 9,
+      "imageName": "netis-task-9:latest",
+      "containerName": "netis-task-9",
+      "containerPort": 80,
+      "env": [
+        [
+          "ZED",
+          "1"
+        ],
+        [
+          "ALPHA",
+          "2"
+        ],
+        [
+          "MID",
+          "3"
+        ]
+      ],
+      "labels": [
+        [
+          "z",
+          "1"
+        ],
+        [
+          "a",
+          "2"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "Z",
+          "1"
+        ],
+        [
+          "A",
+          "2"
+        ]
+      ],
+      "hostPort": 19009,
+      "publicMode": true,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-9 -p 19009:80 --label z=1 --label a=2 -e ZED=••• -e ALPHA=••• -e MID=••• --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-9.rule=Host(`task-9.apps.example.test`) --label traefik.http.services.task-9.loadbalancer.server.port=80 netis-task-9:latest"
+  },
+  {
+    "name": "buildRunEcho/map-order-is-insertion-order/create-public-with-suffix",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 9,
+      "imageName": "netis-task-9:latest",
+      "containerName": "netis-task-9",
+      "containerPort": 80,
+      "env": [
+        [
+          "ZED",
+          "1"
+        ],
+        [
+          "ALPHA",
+          "2"
+        ],
+        [
+          "MID",
+          "3"
+        ]
+      ],
+      "labels": [
+        [
+          "z",
+          "1"
+        ],
+        [
+          "a",
+          "2"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "Z",
+          "1"
+        ],
+        [
+          "A",
+          "2"
+        ]
+      ],
+      "hostPort": 19009,
+      "publicMode": true,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": "-win"
+    },
+    "expected": "docker create --name netis-task-9 -p 19009:80 --label z=1 --label a=2 -e ZED=••• -e ALPHA=••• -e MID=••• --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-9-win.rule=Host(`task-9-win.apps.example.test`) --label traefik.http.services.task-9-win.loadbalancer.server.port=80 netis-task-9:latest"
+  },
+  {
+    "name": "buildRunEcho/values-with-spaces-equals-and-unicode/run-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 12,
+      "imageName": "netis-task-12:latest",
+      "containerName": "netis-task-12",
+      "containerPort": 9000,
+      "env": [
+        [
+          "JAVA_OPTS",
+          "-Xmx512m -Dfoo=bar"
+        ],
+        [
+          "EMPTY",
+          ""
+        ],
+        [
+          "KOREAN",
+          "값 😀"
+        ],
+        [
+          "EQ",
+          "a=b=c"
+        ]
+      ],
+      "labels": [
+        [
+          "note",
+          "has space"
+        ],
+        [
+          "k",
+          "v=w"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "ARG",
+          "a b"
+        ]
+      ],
+      "hostPort": 19012,
+      "publicMode": false,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-12 -p 19012:9000 --label note=has space --label k=v=w -e JAVA_OPTS=••• -e EMPTY=••• -e KOREAN=••• -e EQ=••• netis-task-12:latest"
+  },
+  {
+    "name": "buildRunEcho/values-with-spaces-equals-and-unicode/create-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 12,
+      "imageName": "netis-task-12:latest",
+      "containerName": "netis-task-12",
+      "containerPort": 9000,
+      "env": [
+        [
+          "JAVA_OPTS",
+          "-Xmx512m -Dfoo=bar"
+        ],
+        [
+          "EMPTY",
+          ""
+        ],
+        [
+          "KOREAN",
+          "값 😀"
+        ],
+        [
+          "EQ",
+          "a=b=c"
+        ]
+      ],
+      "labels": [
+        [
+          "note",
+          "has space"
+        ],
+        [
+          "k",
+          "v=w"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "ARG",
+          "a b"
+        ]
+      ],
+      "hostPort": 19012,
+      "publicMode": false,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker create --name netis-task-12 -p 19012:9000 --label note=has space --label k=v=w -e JAVA_OPTS=••• -e EMPTY=••• -e KOREAN=••• -e EQ=••• netis-task-12:latest"
+  },
+  {
+    "name": "buildRunEcho/values-with-spaces-equals-and-unicode/run-public",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 12,
+      "imageName": "netis-task-12:latest",
+      "containerName": "netis-task-12",
+      "containerPort": 9000,
+      "env": [
+        [
+          "JAVA_OPTS",
+          "-Xmx512m -Dfoo=bar"
+        ],
+        [
+          "EMPTY",
+          ""
+        ],
+        [
+          "KOREAN",
+          "값 😀"
+        ],
+        [
+          "EQ",
+          "a=b=c"
+        ]
+      ],
+      "labels": [
+        [
+          "note",
+          "has space"
+        ],
+        [
+          "k",
+          "v=w"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "ARG",
+          "a b"
+        ]
+      ],
+      "hostPort": 19012,
+      "publicMode": true,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-12 -p 19012:9000 --label note=has space --label k=v=w -e JAVA_OPTS=••• -e EMPTY=••• -e KOREAN=••• -e EQ=••• --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-12.rule=Host(`task-12.apps.example.test`) --label traefik.http.services.task-12.loadbalancer.server.port=9000 netis-task-12:latest"
+  },
+  {
+    "name": "buildRunEcho/values-with-spaces-equals-and-unicode/create-public-with-suffix",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 12,
+      "imageName": "netis-task-12:latest",
+      "containerName": "netis-task-12",
+      "containerPort": 9000,
+      "env": [
+        [
+          "JAVA_OPTS",
+          "-Xmx512m -Dfoo=bar"
+        ],
+        [
+          "EMPTY",
+          ""
+        ],
+        [
+          "KOREAN",
+          "값 😀"
+        ],
+        [
+          "EQ",
+          "a=b=c"
+        ]
+      ],
+      "labels": [
+        [
+          "note",
+          "has space"
+        ],
+        [
+          "k",
+          "v=w"
+        ]
+      ],
+      "buildArgs": [
+        [
+          "ARG",
+          "a b"
+        ]
+      ],
+      "hostPort": 19012,
+      "publicMode": true,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": "-win"
+    },
+    "expected": "docker create --name netis-task-12 -p 19012:9000 --label note=has space --label k=v=w -e JAVA_OPTS=••• -e EMPTY=••• -e KOREAN=••• -e EQ=••• --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-12-win.rule=Host(`task-12-win.apps.example.test`) --label traefik.http.services.task-12-win.loadbalancer.server.port=9000 netis-task-12:latest"
+  },
+  {
+    "name": "buildRunEcho/latest-tag-and-high-port/run-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 123456789012,
+      "imageName": "netis-task-123456789012:latest",
+      "containerName": "netis-task-123456789012",
+      "containerPort": 65535,
+      "env": [
+        [
+          "ONLY",
+          "one"
+        ]
+      ],
+      "labels": [ ],
+      "buildArgs": [ ],
+      "hostPort": 19012,
+      "publicMode": false,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-123456789012 -p 19012:65535 -e ONLY=••• netis-task-123456789012:latest"
+  },
+  {
+    "name": "buildRunEcho/latest-tag-and-high-port/create-local",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 123456789012,
+      "imageName": "netis-task-123456789012:latest",
+      "containerName": "netis-task-123456789012",
+      "containerPort": 65535,
+      "env": [
+        [
+          "ONLY",
+          "one"
+        ]
+      ],
+      "labels": [ ],
+      "buildArgs": [ ],
+      "hostPort": 19012,
+      "publicMode": false,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker create --name netis-task-123456789012 -p 19012:65535 -e ONLY=••• netis-task-123456789012:latest"
+  },
+  {
+    "name": "buildRunEcho/latest-tag-and-high-port/run-public",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 123456789012,
+      "imageName": "netis-task-123456789012:latest",
+      "containerName": "netis-task-123456789012",
+      "containerPort": 65535,
+      "env": [
+        [
+          "ONLY",
+          "one"
+        ]
+      ],
+      "labels": [ ],
+      "buildArgs": [ ],
+      "hostPort": 19012,
+      "publicMode": true,
+      "withOverride": false,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": ""
+    },
+    "expected": "docker run -d --name netis-task-123456789012 -p 19012:65535 -e ONLY=••• --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-123456789012.rule=Host(`task-123456789012.apps.example.test`) --label traefik.http.services.task-123456789012.loadbalancer.server.port=65535 netis-task-123456789012:latest"
+  },
+  {
+    "name": "buildRunEcho/latest-tag-and-high-port/create-public-with-suffix",
+    "input": {
+      "fn": "buildRunEcho",
+      "taskId": 123456789012,
+      "imageName": "netis-task-123456789012:latest",
+      "containerName": "netis-task-123456789012",
+      "containerPort": 65535,
+      "env": [
+        [
+          "ONLY",
+          "one"
+        ]
+      ],
+      "labels": [ ],
+      "buildArgs": [ ],
+      "hostPort": 19012,
+      "publicMode": true,
+      "withOverride": true,
+      "network": "netis-deploy",
+      "baseDomain": "apps.example.test",
+      "slugSuffix": "-win"
+    },
+    "expected": "docker create --name netis-task-123456789012 -p 19012:65535 -e ONLY=••• --network netis-deploy --label traefik.enable=true --label traefik.http.routers.task-123456789012-win.rule=Host(`task-123456789012-win.apps.example.test`) --label traefik.http.services.task-123456789012-win.loadbalancer.server.port=65535 netis-task-123456789012:latest"
+  }
+]

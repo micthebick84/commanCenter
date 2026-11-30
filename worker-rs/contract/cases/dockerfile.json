@@ -1,0 +1,1736 @@
+[
+  {
+    "name": "parseExposedPort/plain",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\nEXPOSE 8080\n"
+    },
+    "expected": 8080
+  },
+  {
+    "name": "parseExposedPort/tcp-suffix",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE 3000/tcp\n"
+    },
+    "expected": 3000
+  },
+  {
+    "name": "parseExposedPort/udp-suffix",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE 5353/udp\n"
+    },
+    "expected": 5353
+  },
+  {
+    "name": "parseExposedPort/lowercase",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "expose 9090\n"
+    },
+    "expected": 9090
+  },
+  {
+    "name": "parseExposedPort/mixed-case",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "ExPoSe 7070\n"
+    },
+    "expected": 7070
+  },
+  {
+    "name": "parseExposedPort/comment-first-then-real",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "# EXPOSE 1111\nEXPOSE 2222\n"
+    },
+    "expected": 2222
+  },
+  {
+    "name": "parseExposedPort/indented-comment-and-indented-expose",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "  # EXPOSE 1111\n\tEXPOSE 2222\n"
+    },
+    "expected": 2222
+  },
+  {
+    "name": "parseExposedPort/none",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\nCMD [\"run\"]\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/empty-input",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/bare-expose-then-real",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE\nEXPOSE 4444\n"
+    },
+    "expected": 4444
+  },
+  {
+    "name": "parseExposedPort/bare-expose-spaces-then-real",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE   \nEXPOSE 4444\n"
+    },
+    "expected": 4444
+  },
+  {
+    "name": "parseExposedPort/multiple-ports-first-wins",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE 80 443\nEXPOSE 8080\n"
+    },
+    "expected": 80
+  },
+  {
+    "name": "parseExposedPort/non-numeric-stops-the-search",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE ${PORT}\nEXPOSE 8080\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/no-space-after-keyword",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE8080\n"
+    },
+    "expected": 8080
+  },
+  {
+    "name": "parseExposedPort/keyword-prefix-of-longer-word",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSED 8080\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/port-too-big-for-int",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE 99999999999\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/plus-sign",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE +80\n"
+    },
+    "expected": 80
+  },
+  {
+    "name": "parseExposedPort/negative",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE -1\n"
+    },
+    "expected": -1
+  },
+  {
+    "name": "parseExposedPort/leading-zeros",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE 0080\n"
+    },
+    "expected": 80
+  },
+  {
+    "name": "parseExposedPort/hex-is-not-a-number",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE 0x50\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/slash-first",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE /tcp\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/trailing-slash",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE 8080/\n"
+    },
+    "expected": 8080
+  },
+  {
+    "name": "parseExposedPort/tab-separated",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE\t8090\n"
+    },
+    "expected": 8090
+  },
+  {
+    "name": "parseExposedPort/crlf",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\r\nEXPOSE 8081\r\n"
+    },
+    "expected": 8081
+  },
+  {
+    "name": "parseExposedPort/lone-cr",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\rEXPOSE 8082\r"
+    },
+    "expected": 8082
+  },
+  {
+    "name": "parseExposedPort/nel-is-a-line-end",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\u0085EXPOSE 8083"
+    },
+    "expected": 8083
+  },
+  {
+    "name": "parseExposedPort/line-separator-2028-is-a-line-end",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\u2028EXPOSE 8084"
+    },
+    "expected": 8084
+  },
+  {
+    "name": "parseExposedPort/paragraph-separator-2029-is-a-line-end",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\u2029EXPOSE 8085"
+    },
+    "expected": 8085
+  },
+  {
+    "name": "parseExposedPort/vertical-tab-is-a-line-end",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\u000BEXPOSE 8086"
+    },
+    "expected": 8086
+  },
+  {
+    "name": "parseExposedPort/form-feed-is-a-line-end",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "FROM base:1\fEXPOSE 8087"
+    },
+    "expected": 8087
+  },
+  {
+    "name": "parseExposedPort/control-char-prefix-is-trimmed",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "\u0001EXPOSE 8088\n"
+    },
+    "expected": 8088
+  },
+  {
+    "name": "parseExposedPort/nbsp-prefix-is-not-trimmed",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "\u00a0EXPOSE 8089\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/nbsp-after-keyword",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE\u00a08090\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/ideographic-space-after-keyword",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE\u30008091\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "parseExposedPort/fullwidth-digits-are-accepted",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE \uff18\uff10\n"
+    },
+    "expected": 80
+  },
+  {
+    "name": "parseExposedPort/arabic-indic-digits-are-accepted",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": "EXPOSE ٨٠\n"
+    },
+    "expected": 80
+  },
+  {
+    "name": "parseExposedPort/null-input",
+    "input": {
+      "fn": "parseExposedPort",
+      "dockerfile": null
+    },
+    "expected": null
+  },
+  {
+    "name": "appendJavaLocale/empty",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": ""
+    },
+    "expected": "# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n"
+  },
+  {
+    "name": "appendJavaLocale/no-trailing-newline",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\nCMD [\"run\"]"
+    },
+    "expected": "FROM base:1\nCMD [\"run\"]\n# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n"
+  },
+  {
+    "name": "appendJavaLocale/trailing-newline",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\nCMD [\"run\"]\n"
+    },
+    "expected": "FROM base:1\nCMD [\"run\"]\n# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n"
+  },
+  {
+    "name": "appendJavaLocale/crlf-content",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\r\nCMD [\"run\"]\r\n"
+    },
+    "expected": "FROM base:1\r\nCMD [\"run\"]\r\n# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n"
+  },
+  {
+    "name": "appendJavaLocale/ends-with-lone-cr",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\r"
+    },
+    "expected": "FROM base:1\r\n# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n"
+  },
+  {
+    "name": "appendJavaLocale/already-has-java-tool-options",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\nENV JAVA_TOOL_OPTIONS=\"-Xmx1g\"\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "appendJavaLocale/already-has-user-language",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\nRUN java -Duser.language=en -jar app.jar\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "appendJavaLocale/mention-only-in-comment",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\n# JAVA_TOOL_OPTIONS stays unset\n"
+    },
+    "expected": "FROM base:1\n# JAVA_TOOL_OPTIONS stays unset\n# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n"
+  },
+  {
+    "name": "appendJavaLocale/mention-in-trailing-comment-of-a-command",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\nRUN echo hi # JAVA_TOOL_OPTIONS\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "appendJavaLocale/indented-comment-then-real",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "  # user.language\nENV JAVA_TOOL_OPTIONS=x\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "appendJavaLocale/lowercase-name-is-not-a-match",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "FROM base:1\nENV java_tool_options=x\n"
+    },
+    "expected": "FROM base:1\nENV java_tool_options=x\n# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n"
+  },
+  {
+    "name": "appendJavaLocale/only-newline",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": "\n"
+    },
+    "expected": "\n# netis-maker: 사내 앱은 JVM 기본 로케일 ko_KR을 가정한다 (배포 env JAVA_TOOL_OPTIONS로 바꿀 수 있음)\nENV JAVA_TOOL_OPTIONS=\"-Duser.language=ko -Duser.country=KR\"\n"
+  },
+  {
+    "name": "appendJavaLocale/null-input",
+    "input": {
+      "fn": "appendJavaLocale",
+      "dockerfile": null
+    },
+    "expected": null
+  },
+  {
+    "name": "appendArtifactCopy/empty",
+    "input": {
+      "fn": "appendArtifactCopy",
+      "dockerfile": ""
+    },
+    "expected": "# 종료 산출물 납품 파일 (Symphony 워커가 붙임)\nCOPY .netis-prebuild/artifact/ /opt/netis-artifact/\n"
+  },
+  {
+    "name": "appendArtifactCopy/no-trailing-newline",
+    "input": {
+      "fn": "appendArtifactCopy",
+      "dockerfile": "FROM base:1"
+    },
+    "expected": "FROM base:1\n# 종료 산출물 납품 파일 (Symphony 워커가 붙임)\nCOPY .netis-prebuild/artifact/ /opt/netis-artifact/\n"
+  },
+  {
+    "name": "appendArtifactCopy/trailing-newline",
+    "input": {
+      "fn": "appendArtifactCopy",
+      "dockerfile": "FROM base:1\n"
+    },
+    "expected": "FROM base:1\n# 종료 산출물 납품 파일 (Symphony 워커가 붙임)\nCOPY .netis-prebuild/artifact/ /opt/netis-artifact/\n"
+  },
+  {
+    "name": "appendArtifactCopy/crlf-content",
+    "input": {
+      "fn": "appendArtifactCopy",
+      "dockerfile": "FROM base:1\r\n"
+    },
+    "expected": "FROM base:1\r\n# 종료 산출물 납품 파일 (Symphony 워커가 붙임)\nCOPY .netis-prebuild/artifact/ /opt/netis-artifact/\n"
+  },
+  {
+    "name": "appendArtifactCopy/null-input",
+    "input": {
+      "fn": "appendArtifactCopy",
+      "dockerfile": null
+    },
+    "expected": "# 종료 산출물 납품 파일 (Symphony 워커가 붙임)\nCOPY .netis-prebuild/artifact/ /opt/netis-artifact/\n"
+  },
+  {
+    "name": "touchesTomcatContext/clean",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "FROM tomcat:9\nCOPY app.war /usr/local/tomcat/webapps/ROOT.war\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "touchesTomcatContext/virtual-webapp-loader",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "RUN sed -i 's#a#VirtualWebappLoader#' x\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "touchesTomcatContext/pre-resources",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "RUN echo PreResources\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "touchesTomcatContext/context-xml",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "COPY context.xml /usr/local/tomcat/conf/context.xml\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "touchesTomcatContext/only-in-comment",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "# edit context.xml later\nFROM tomcat:9\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "touchesTomcatContext/indented-comment",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "   # PreResources\nFROM tomcat:9\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "touchesTomcatContext/comment-then-real-line",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "# context.xml\nRUN cat context.xml\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "touchesTomcatContext/different-case-is-not-a-match",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "RUN cat CONTEXT.XML\n"
+    },
+    "expected": false
+  },
+  {
+    "name": "touchesTomcatContext/crlf",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": "FROM tomcat:9\r\nRUN cat context.xml\r\n"
+    },
+    "expected": true
+  },
+  {
+    "name": "touchesTomcatContext/empty",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": ""
+    },
+    "expected": false
+  },
+  {
+    "name": "touchesTomcatContext/null-input",
+    "input": {
+      "fn": "touchesTomcatContext",
+      "dockerfile": null
+    },
+    "expected": false
+  },
+  {
+    "name": "parseBaseImages/single-stage",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM eclipse-temurin:17-jre\nCMD [\"run\"]\n"
+    },
+    "expected": [
+      "eclipse-temurin:17-jre"
+    ]
+  },
+  {
+    "name": "parseBaseImages/multi-stage-with-alias-reference",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM maven:3-jdk-8 AS build\nRUN mvn package\nFROM tomcat:9-jre8\nCOPY --from=build /a /b\nFROM build\n"
+    },
+    "expected": [
+      "maven:3-jdk-8",
+      "tomcat:9-jre8"
+    ]
+  },
+  {
+    "name": "parseBaseImages/alias-case-insensitive",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM maven:3 AS Build\nFROM BUILD\n"
+    },
+    "expected": [
+      "maven:3"
+    ]
+  },
+  {
+    "name": "parseBaseImages/scratch-is-skipped",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM scratch\nCOPY a /a\n"
+    },
+    "expected": [ ]
+  },
+  {
+    "name": "parseBaseImages/scratch-uppercase-is-skipped",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM SCRATCH\n"
+    },
+    "expected": [ ]
+  },
+  {
+    "name": "parseBaseImages/variable-is-skipped",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "ARG BASE=x\nFROM ${BASE}\nFROM node:20\n"
+    },
+    "expected": [
+      "node:20"
+    ]
+  },
+  {
+    "name": "parseBaseImages/variable-without-braces-is-skipped",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM $BASE:latest\n"
+    },
+    "expected": [ ]
+  },
+  {
+    "name": "parseBaseImages/platform-flag-is-skipped",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM --platform=linux/amd64 node:20 AS build\nFROM --platform=$BUILDPLATFORM alpine:3\n"
+    },
+    "expected": [
+      "node:20",
+      "alpine:3"
+    ]
+  },
+  {
+    "name": "parseBaseImages/two-flags-then-image",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM --platform=linux/amd64 --other=x node:20\n"
+    },
+    "expected": [
+      "node:20"
+    ]
+  },
+  {
+    "name": "parseBaseImages/only-flags",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM --platform=linux/amd64\n"
+    },
+    "expected": [ ]
+  },
+  {
+    "name": "parseBaseImages/duplicates-collapse-keeping-order",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM a:1\nFROM b:2\nFROM a:1\n"
+    },
+    "expected": [
+      "a:1",
+      "b:2"
+    ]
+  },
+  {
+    "name": "parseBaseImages/duplicates-differ-by-case-are-kept",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM Alpine:3\nFROM alpine:3\n"
+    },
+    "expected": [
+      "Alpine:3",
+      "alpine:3"
+    ]
+  },
+  {
+    "name": "parseBaseImages/lowercase-from-and-as",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "from node:20 as build\nfrom build\n"
+    },
+    "expected": [
+      "node:20"
+    ]
+  },
+  {
+    "name": "parseBaseImages/tab-separated",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM\tnode:20\tAS\tbuild\n"
+    },
+    "expected": [
+      "node:20"
+    ]
+  },
+  {
+    "name": "parseBaseImages/alias-same-as-image",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM alpine AS alpine\nFROM alpine\n"
+    },
+    "expected": [
+      "alpine"
+    ]
+  },
+  {
+    "name": "parseBaseImages/as-without-name",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM node:20 AS\nFROM node:20 AS\n"
+    },
+    "expected": [
+      "node:20"
+    ]
+  },
+  {
+    "name": "parseBaseImages/from-alone",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM\nFROM node:20\n"
+    },
+    "expected": [
+      "node:20"
+    ]
+  },
+  {
+    "name": "parseBaseImages/comment-line",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "# FROM ghost:1\nFROM node:20\n"
+    },
+    "expected": [
+      "node:20"
+    ]
+  },
+  {
+    "name": "parseBaseImages/indented-comment",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "  # FROM ghost:1\n"
+    },
+    "expected": [ ]
+  },
+  {
+    "name": "parseBaseImages/crlf",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM a:1 AS x\r\nFROM x\r\nFROM b:2\r\n"
+    },
+    "expected": [
+      "a:1",
+      "b:2"
+    ]
+  },
+  {
+    "name": "parseBaseImages/nbsp-is-not-a-separator",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM\u00a0node:20\nFROM node:20\u00a0AS build\n"
+    },
+    "expected": [
+      "node:20\u00a0AS"
+    ]
+  },
+  {
+    "name": "parseBaseImages/not-from",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROMAGE node:20\nRUN echo FROM x\n"
+    },
+    "expected": [ ]
+  },
+  {
+    "name": "parseBaseImages/registry-port-and-digest",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": "FROM registry.example.test:5000/team/app:1.0\nFROM base@sha256:0123456789abcdef\n"
+    },
+    "expected": [
+      "registry.example.test:5000/team/app:1.0",
+      "base@sha256:0123456789abcdef"
+    ]
+  },
+  {
+    "name": "parseBaseImages/empty",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": ""
+    },
+    "expected": [ ]
+  },
+  {
+    "name": "parseBaseImages/null-input",
+    "input": {
+      "fn": "parseBaseImages",
+      "dockerfile": null
+    },
+    "expected": [ ]
+  },
+  {
+    "name": "finalStageImage/single-stage",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM tomcat:9.0-jdk11\nCMD [\"run\"]\n"
+    },
+    "expected": "tomcat:9.0-jdk11"
+  },
+  {
+    "name": "finalStageImage/last-from-wins",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM maven:3 AS build\nFROM tomcat:8.5-jre8\n"
+    },
+    "expected": "tomcat:8.5-jre8"
+  },
+  {
+    "name": "finalStageImage/last-from-is-an-alias-of-an-earlier-stage",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM tomcat:9 AS runtime\nFROM maven:3 AS build\nFROM runtime\n"
+    },
+    "expected": "tomcat:9"
+  },
+  {
+    "name": "finalStageImage/alias-chain",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM tomcat:10 AS a\nFROM a AS b\nFROM b\n"
+    },
+    "expected": "tomcat:10"
+  },
+  {
+    "name": "finalStageImage/alias-case-insensitive",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM tomcat:7 AS Base\nFROM BASE\n"
+    },
+    "expected": "tomcat:7"
+  },
+  {
+    "name": "finalStageImage/scratch-is-returned-as-is",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM scratch\n"
+    },
+    "expected": "scratch"
+  },
+  {
+    "name": "finalStageImage/variable-is-returned-as-is",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM ${BASE}\n"
+    },
+    "expected": "${BASE}"
+  },
+  {
+    "name": "finalStageImage/platform-flag",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM --platform=linux/amd64 tomcat:9\n"
+    },
+    "expected": "tomcat:9"
+  },
+  {
+    "name": "finalStageImage/no-from",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "RUN echo hi\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "finalStageImage/comment-only",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "# FROM tomcat:9\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "finalStageImage/empty",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "finalStageImage/crlf",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM a:1 AS x\r\nFROM x\r\n"
+    },
+    "expected": "a:1"
+  },
+  {
+    "name": "finalStageImage/later-redefinition-of-alias",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": "FROM a:1 AS x\nFROM b:2 AS x\nFROM x\n"
+    },
+    "expected": "b:2"
+  },
+  {
+    "name": "finalStageImage/null-input",
+    "input": {
+      "fn": "finalStageImage",
+      "dockerfile": null
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/tomcat-7",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:7.0.109-jdk8-openjdk-slim"
+    },
+    "expected": 7
+  },
+  {
+    "name": "tomcatMajor/tomcat-8",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:8.5-jre8"
+    },
+    "expected": 8
+  },
+  {
+    "name": "tomcatMajor/tomcat-9",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:9.0-jdk11"
+    },
+    "expected": 9
+  },
+  {
+    "name": "tomcatMajor/tomcat-10",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:10.1-jdk17"
+    },
+    "expected": 10
+  },
+  {
+    "name": "tomcatMajor/major-only-tag",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:9"
+    },
+    "expected": 9
+  },
+  {
+    "name": "tomcatMajor/registry-prefix",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "docker.io/library/tomcat:9.0"
+    },
+    "expected": 9
+  },
+  {
+    "name": "tomcatMajor/registry-with-port",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "registry.example.test:5000/library/tomcat:8.5"
+    },
+    "expected": 8
+  },
+  {
+    "name": "tomcatMajor/registry-with-port-and-no-tag",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "registry.example.test:5000/tomcat"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/digest-after-tag",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:9.0@sha256:0123456789abcdef"
+    },
+    "expected": 9
+  },
+  {
+    "name": "tomcatMajor/digest-without-tag",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat@sha256:0123456789abcdef"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/uppercase-name",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "TOMCAT:10"
+    },
+    "expected": 10
+  },
+  {
+    "name": "tomcatMajor/no-tag",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/latest",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:latest"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/tag-starts-with-letter",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:jdk17"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/other-image",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "openjdk:17"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/name-ends-with-tomcat",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "mytomcat:9"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/name-has-tomcat-prefix",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat-base:9"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/three-digit-major",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:100"
+    },
+    "expected": 100
+  },
+  {
+    "name": "tomcatMajor/four-digit-major-is-rejected",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:1000"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/leading-zeros",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:007"
+    },
+    "expected": 7
+  },
+  {
+    "name": "tomcatMajor/surrounding-whitespace",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "  tomcat:9  "
+    },
+    "expected": 9
+  },
+  {
+    "name": "tomcatMajor/tab-around",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "\ttomcat:9\t"
+    },
+    "expected": 9
+  },
+  {
+    "name": "tomcatMajor/nbsp-around-is-not-trimmed",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "\u00a0tomcat:9"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/fullwidth-digit-is-accepted",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "tomcat:\uff19.0"
+    },
+    "expected": 9
+  },
+  {
+    "name": "tomcatMajor/empty",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/scratch",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": "scratch"
+    },
+    "expected": null
+  },
+  {
+    "name": "tomcatMajor/null-input",
+    "input": {
+      "fn": "tomcatMajor",
+      "image": null
+    },
+    "expected": null
+  },
+  {
+    "name": "appendConfigOverride/empty-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "",
+      "tomcatMajor": 7
+    },
+    "expected": "# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/empty-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "",
+      "tomcatMajor": 9
+    },
+    "expected": "# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/plain-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nCOPY app.war /usr/local/tomcat/webapps/ROOT.war\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nCOPY app.war /usr/local/tomcat/webapps/ROOT.war\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/plain-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nCOPY app.war /usr/local/tomcat/webapps/ROOT.war\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nCOPY app.war /usr/local/tomcat/webapps/ROOT.war\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/no-trailing-newline-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nCOPY app.war x",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nCOPY app.war x\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/no-trailing-newline-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nCOPY app.war x",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nCOPY app.war x\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/crlf-content-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\r\nUSER app\r\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\r\nUSER app\r\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/crlf-content-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\r\nUSER app\r\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\r\nUSER app\r\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/restores-last-user-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER app\nRUN a\nUSER 1000:1000\nCMD [\"run\"]\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nUSER app\nRUN a\nUSER 1000:1000\nCMD [\"run\"]\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER 1000:1000\n"
+  },
+  {
+    "name": "appendConfigOverride/restores-last-user-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER app\nRUN a\nUSER 1000:1000\nCMD [\"run\"]\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nUSER app\nRUN a\nUSER 1000:1000\nCMD [\"run\"]\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER 1000:1000\n"
+  },
+  {
+    "name": "appendConfigOverride/user-in-earlier-stage-is-forgotten-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM a:1 AS build\nUSER builder\nFROM tomcat:9\nCOPY x y\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM a:1 AS build\nUSER builder\nFROM tomcat:9\nCOPY x y\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/user-in-earlier-stage-is-forgotten-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM a:1 AS build\nUSER builder\nFROM tomcat:9\nCOPY x y\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM a:1 AS build\nUSER builder\nFROM tomcat:9\nCOPY x y\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/user-before-the-last-from-is-reset-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "USER early\nFROM tomcat:9\n",
+      "tomcatMajor": 7
+    },
+    "expected": "USER early\nFROM tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/user-before-the-last-from-is-reset-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "USER early\nFROM tomcat:9\n",
+      "tomcatMajor": 9
+    },
+    "expected": "USER early\nFROM tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/lowercase-user-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nuser app\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nuser app\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/lowercase-user-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nuser app\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nuser app\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/tab-after-user-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER\tapp\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nUSER\tapp\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/tab-after-user-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER\tapp\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nUSER\tapp\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/bare-user-line-is-ignored-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER app\nUSER\nUSER   \n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nUSER app\nUSER\nUSER   \n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/bare-user-line-is-ignored-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER app\nUSER\nUSER   \n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nUSER app\nUSER\nUSER   \n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/user-in-comment-is-ignored-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER app\n# USER other\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nUSER app\n# USER other\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/user-in-comment-is-ignored-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER app\n# USER other\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nUSER app\n# USER other\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/indented-user-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\n   USER app\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\n   USER app\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/indented-user-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\n   USER app\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\n   USER app\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/username-glued-to-keyword-is-not-a-user-line-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSERAPP\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nUSERAPP\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/username-glued-to-keyword-is-not-a-user-line-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSERAPP\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nUSERAPP\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/nbsp-after-user-is-not-whitespace-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER\u00a0app\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nUSER\u00a0app\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/nbsp-after-user-is-not-whitespace-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER\u00a0app\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nUSER\u00a0app\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/ideographic-space-after-user-is-whitespace-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER\u3000app\n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nUSER\u3000app\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER \u3000app\n"
+  },
+  {
+    "name": "appendConfigOverride/ideographic-space-after-user-is-whitespace-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER\u3000app\n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nUSER\u3000app\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER \u3000app\n"
+  },
+  {
+    "name": "appendConfigOverride/user-with-trailing-spaces-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER app   \n",
+      "tomcatMajor": 7
+    },
+    "expected": "FROM tomcat:9\nUSER app   \n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/user-with-trailing-spaces-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\nUSER app   \n",
+      "tomcatMajor": 9
+    },
+    "expected": "FROM tomcat:9\nUSER app   \n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\nUSER app\n"
+  },
+  {
+    "name": "appendConfigOverride/user-uppercase-from-resets-lowercase-from-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "USER a\nfrom tomcat:9\n",
+      "tomcatMajor": 7
+    },
+    "expected": "USER a\nfrom tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/user-uppercase-from-resets-lowercase-from-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "USER a\nfrom tomcat:9\n",
+      "tomcatMajor": 9
+    },
+    "expected": "USER a\nfrom tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/platform-flag-from-resets-user-tomcat7",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "USER a\nFROM --platform=linux/amd64 tomcat:9\n",
+      "tomcatMajor": 7
+    },
+    "expected": "USER a\nFROM --platform=linux/amd64 tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/platform-flag-from-resets-user-tomcat9",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "USER a\nFROM --platform=linux/amd64 tomcat:9\n",
+      "tomcatMajor": 9
+    },
+    "expected": "USER a\nFROM --platform=linux/amd64 tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/boundary-major-0",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\n",
+      "tomcatMajor": 0
+    },
+    "expected": "FROM tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/boundary-major-6",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\n",
+      "tomcatMajor": 6
+    },
+    "expected": "FROM tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Loader className=\"org.apache.catalina.loader.VirtualWebappLoader\" virtualClasspath=\"/opt/netis-override/WEB-INF/classes\" searchVirtualFirst=\"true\"/></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/boundary-major-8",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\n",
+      "tomcatMajor": 8
+    },
+    "expected": "FROM tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/boundary-major-10",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\n",
+      "tomcatMajor": 10
+    },
+    "expected": "FROM tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/boundary-major-100",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": "FROM tomcat:9\n",
+      "tomcatMajor": 100
+    },
+    "expected": "FROM tomcat:9\n# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "appendConfigOverride/null-dockerfile-tomcat8",
+    "input": {
+      "fn": "appendConfigOverride",
+      "dockerfile": null,
+      "tomcatMajor": 8
+    },
+    "expected": "# Symphony 배포 덮어쓰기 (설정 파일)\nUSER root\nRUN mkdir -p /opt/netis-override/WEB-INF/classes && chmod -R a+rX /opt/netis-override && sed -i 's#</Context>#<Resources><PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"/opt/netis-override/WEB-INF/classes\" webAppMount=\"/WEB-INF/classes\"/></Resources></Context>#' \"$CATALINA_HOME/conf/context.xml\"\n"
+  },
+  {
+    "name": "dockerfilePrompt/template-only",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": null,
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/template-with-trailing-newline-and-section",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.\n",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n",
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n\n## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/template-without-trailing-newline-and-section",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n",
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n\n## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/section-and-config-override-rule",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n",
+      "hasOverrideFiles": true,
+      "missingBaseImages": null
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n\n## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n\n## 설정 파일 덮어쓰기 (필수)\n- 최종 런타임 단계는 공식 `tomcat` 이미지를 쓰고 `tomcat:<버전>` 태그를 명시하세요(예: `tomcat:7.0.109-jdk8-openjdk-slim`).\n  태그 없이 `tomcat`이나 `latest`를 쓰면 안 됩니다. 워커가 태그에서 Tomcat 주 버전을 읽습니다.\n- 설정 파일 덮어쓰기 장치를 직접 만들지 마세요: 엔트리포인트 스크립트, `context.xml`의 Loader·Resources 수정\n  (VirtualWebappLoader·PreResources), `/opt/netis-override` 디렉터리 생성이 모두 해당합니다.\n  워커가 Dockerfile 끝에 `/opt/netis-override/WEB-INF/classes`를 WAR의 classes보다 먼저 읽게 하는 블록을 붙입니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/config-override-rule-without-section",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.\n",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": null,
+      "hasOverrideFiles": true,
+      "missingBaseImages": null
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n\n## 설정 파일 덮어쓰기 (필수)\n- 최종 런타임 단계는 공식 `tomcat` 이미지를 쓰고 `tomcat:<버전>` 태그를 명시하세요(예: `tomcat:7.0.109-jdk8-openjdk-slim`).\n  태그 없이 `tomcat`이나 `latest`를 쓰면 안 됩니다. 워커가 태그에서 Tomcat 주 버전을 읽습니다.\n- 설정 파일 덮어쓰기 장치를 직접 만들지 마세요: 엔트리포인트 스크립트, `context.xml`의 Loader·Resources 수정\n  (VirtualWebappLoader·PreResources), `/opt/netis-override` 디렉터리 생성이 모두 해당합니다.\n  워커가 Dockerfile 끝에 `/opt/netis-override/WEB-INF/classes`를 WAR의 classes보다 먼저 읽게 하는 블록을 붙입니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/regenerate-two-images",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n",
+      "hasOverrideFiles": true,
+      "missingBaseImages": [
+        "tomcat:7.0.109-jre8",
+        "openjdk:99"
+      ]
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n\n## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n\n## 설정 파일 덮어쓰기 (필수)\n- 최종 런타임 단계는 공식 `tomcat` 이미지를 쓰고 `tomcat:<버전>` 태그를 명시하세요(예: `tomcat:7.0.109-jdk8-openjdk-slim`).\n  태그 없이 `tomcat`이나 `latest`를 쓰면 안 됩니다. 워커가 태그에서 Tomcat 주 버전을 읽습니다.\n- 설정 파일 덮어쓰기 장치를 직접 만들지 마세요: 엔트리포인트 스크립트, `context.xml`의 Loader·Resources 수정\n  (VirtualWebappLoader·PreResources), `/opt/netis-override` 디렉터리 생성이 모두 해당합니다.\n  워커가 Dockerfile 끝에 `/opt/netis-override/WEB-INF/classes`를 WAR의 classes보다 먼저 읽게 하는 블록을 붙입니다.\n\n## 다시 생성 (필수)\n- 방금 쓴 Dockerfile의 FROM 이미지가 레지스트리에 없습니다: tomcat:7.0.109-jre8, openjdk:99\n  (워커의 `docker manifest inspect` 결과 no such manifest — 그 태그가 없다는 뜻입니다.)\n- 실제로 있는 이미지:태그로 FROM을 고쳐 Dockerfile을 다시 쓰세요. 다른 내용은 필요할 때만 바꾸세요.\n- 고른 태그는 `docker manifest inspect <이미지:태그>`로 있는지 확인하고 쓰세요.\n"
+  },
+  {
+    "name": "dockerfilePrompt/regenerate-single-image-no-section",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.\n",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": null,
+      "hasOverrideFiles": false,
+      "missingBaseImages": [
+        "base:404"
+      ]
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n\n## 다시 생성 (필수)\n- 방금 쓴 Dockerfile의 FROM 이미지가 레지스트리에 없습니다: base:404\n  (워커의 `docker manifest inspect` 결과 no such manifest — 그 태그가 없다는 뜻입니다.)\n- 실제로 있는 이미지:태그로 FROM을 고쳐 Dockerfile을 다시 쓰세요. 다른 내용은 필요할 때만 바꾸세요.\n- 고른 태그는 `docker manifest inspect <이미지:태그>`로 있는지 확인하고 쓰세요.\n"
+  },
+  {
+    "name": "dockerfilePrompt/blank-template-uses-default",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "  \n",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": null,
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "현재 디렉토리 프로젝트를 컨테이너로 실행할 production용 Dockerfile을\n현재 디렉토리 루트에 생성하세요. 멀티스테이지 빌드, EXPOSE 포트 명시,\nDockerfile 외 파일 생성 금지. 완료 후 내용을 출력하세요.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/null-template-uses-default",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": null,
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n",
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "현재 디렉토리 프로젝트를 컨테이너로 실행할 production용 Dockerfile을\n현재 디렉토리 루트에 생성하세요. 멀티스테이지 빌드, EXPOSE 포트 명시,\nDockerfile 외 파일 생성 금지. 완료 후 내용을 출력하세요.\n\n## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/empty-template-uses-default",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": null,
+      "hasOverrideFiles": true,
+      "missingBaseImages": null
+    },
+    "expected": "현재 디렉토리 프로젝트를 컨테이너로 실행할 production용 Dockerfile을\n현재 디렉토리 루트에 생성하세요. 멀티스테이지 빌드, EXPOSE 포트 명시,\nDockerfile 외 파일 생성 금지. 완료 후 내용을 출력하세요.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n\n## 설정 파일 덮어쓰기 (필수)\n- 최종 런타임 단계는 공식 `tomcat` 이미지를 쓰고 `tomcat:<버전>` 태그를 명시하세요(예: `tomcat:7.0.109-jdk8-openjdk-slim`).\n  태그 없이 `tomcat`이나 `latest`를 쓰면 안 됩니다. 워커가 태그에서 Tomcat 주 버전을 읽습니다.\n- 설정 파일 덮어쓰기 장치를 직접 만들지 마세요: 엔트리포인트 스크립트, `context.xml`의 Loader·Resources 수정\n  (VirtualWebappLoader·PreResources), `/opt/netis-override` 디렉터리 생성이 모두 해당합니다.\n  워커가 Dockerfile 끝에 `/opt/netis-override/WEB-INF/classes`를 WAR의 classes보다 먼저 읽게 하는 블록을 붙입니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/blank-section-is-ignored",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.\n",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "  \n",
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/empty-section-is-ignored",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "",
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/section-without-trailing-newline",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "Repo {github_repo} branch {branch}\nWrite a Dockerfile.",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "## extra\nline",
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "Repo acme/widgets branch main\nWrite a Dockerfile.\n\n## extra\nline\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/repo-containing-branch-placeholder",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "{github_repo} @ {branch}",
+      "repo": "acme/{branch}",
+      "branch": "release/1.0",
+      "prebuildSection": null,
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "acme/release/1.0 @ release/1.0\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/placeholders-repeated",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "{branch}-{branch} {github_repo}/{github_repo}",
+      "repo": "acme/widgets",
+      "branch": "dev",
+      "prebuildSection": null,
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "dev-dev acme/widgets/acme/widgets\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/unknown-placeholder-stays",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "{github_repo} {unknown} {Branch}",
+      "repo": "acme/widgets",
+      "branch": "dev",
+      "prebuildSection": null,
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "acme/widgets {unknown} {Branch}\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/crlf-template",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "line one\r\n{branch}\r\n",
+      "repo": "acme/widgets",
+      "branch": "main",
+      "prebuildSection": "## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n",
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "line one\r\nmain\r\n\n## 미리 빌드된 산출물 (필수)\n- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n- 워커가 이미 빌드했습니다: `.netis-prebuild/app.war` (원래 위치 `target/*.war`).\n- Dockerfile에 빌드 단계(mvn·gradle·npm 등)와 빌드 도구 이미지를 넣지 마세요. 런타임 이미지 하나에 이 파일을 COPY만 하세요.\n- 빌드 컨텍스트에는 `.netis-prebuild/`만 들어갑니다. 레포의 다른 파일을 COPY하지 마세요.\n- war라면 Tomcat `webapps/ROOT.war`로 복사하고 이미지 안에서 풀지 마세요(JRE 이미지에는 jar 명령이 없습니다).\n- 런타임 버전(JRE·Tomcat 등)은 레포의 빌드 설정(pom 등)을 읽고 맞추세요.\n- `.netis-prebuild/artifact/`가 있으면 워커가 COPY를 따로 붙입니다. Dockerfile에서 다루지 마세요.\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "dockerfilePrompt/unicode-branch-and-repo",
+    "input": {
+      "fn": "dockerfilePrompt",
+      "template": "{github_repo}:{branch}\n",
+      "repo": "회사/위젯",
+      "branch": "기능/검색",
+      "prebuildSection": null,
+      "hasOverrideFiles": false,
+      "missingBaseImages": null
+    },
+    "expected": "회사/위젯:기능/검색\n\n## 금지 (필수)\n- docker build, docker run, docker compose 등 docker 명령과 gradle·mvn·npm 빌드를 실행하지 마세요.\n  빌드와 실행은 워커가 빌드 로그를 남기며 직접 합니다. 파일을 읽고 Dockerfile을 쓰는 것으로 끝내세요.\n  예외는 하나 — FROM에 쓸 이미지:태그가 레지스트리에 있는지 `docker manifest inspect <이미지:태그>`로 확인하는 것만 됩니다.\n- 워커는 BuildKit이 없는 구형 빌더(docker build, buildx 없음)로 빌드합니다. BuildKit 전용 문법은 쓰지 마세요:\n  RUN --mount(캐시·시크릿 마운트), COPY --link, COPY/ADD --chmod, heredoc(RUN <<EOF), ADD --checksum,\n  TARGETARCH·BUILDPLATFORM 같은 자동 빌드 인자. 파일 권한은 RUN chmod로, 소유자는 COPY --chown으로 지정하세요.\n\n## 베이스 이미지 (필수)\n- FROM의 이미지:태그는 레지스트리에 실제로 있는 것만 쓰세요. 버전 번호를 조합해 태그를 지어내지 말고\n  (예: 없는 태그 `tomcat:7.0.109-jre8`), 확실하지 않으면 위 명령으로 확인하세요.\n- 워커가 빌드 전에 FROM 이미지를 확인합니다. 없으면 한 번 다시 만들게 하고, 그래도 없으면 배포가 실패합니다.\n"
+  },
+  {
+    "name": "regenerateSection/two-images",
+    "input": {
+      "fn": "regenerateSection",
+      "missing": [
+        "a:1",
+        "b:2"
+      ]
+    },
+    "expected": "\n## 다시 생성 (필수)\n- 방금 쓴 Dockerfile의 FROM 이미지가 레지스트리에 없습니다: a:1, b:2\n  (워커의 `docker manifest inspect` 결과 no such manifest — 그 태그가 없다는 뜻입니다.)\n- 실제로 있는 이미지:태그로 FROM을 고쳐 Dockerfile을 다시 쓰세요. 다른 내용은 필요할 때만 바꾸세요.\n- 고른 태그는 `docker manifest inspect <이미지:태그>`로 있는지 확인하고 쓰세요.\n"
+  },
+  {
+    "name": "regenerateSection/percent-sign-in-image-name-is-literal",
+    "input": {
+      "fn": "regenerateSection",
+      "missing": [
+        "x:100%s"
+      ]
+    },
+    "expected": "\n## 다시 생성 (필수)\n- 방금 쓴 Dockerfile의 FROM 이미지가 레지스트리에 없습니다: x:100%s\n  (워커의 `docker manifest inspect` 결과 no such manifest — 그 태그가 없다는 뜻입니다.)\n- 실제로 있는 이미지:태그로 FROM을 고쳐 Dockerfile을 다시 쓰세요. 다른 내용은 필요할 때만 바꾸세요.\n- 고른 태그는 `docker manifest inspect <이미지:태그>`로 있는지 확인하고 쓰세요.\n"
+  }
+]

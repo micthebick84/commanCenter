@@ -51,14 +51,14 @@ public class LocalDockerTarget implements DeployTarget {
     }
 
     /** 비었거나 로컬 전송(npipe/unix)이면 로컬 데몬, 그 외(ssh://, tcp:// …)는 원격. */
-    static boolean isRemoteDaemon(String dockerHost) {
+    public static boolean isRemoteDaemon(String dockerHost) {
         if (dockerHost == null || dockerHost.isBlank()) return false;
         String h = dockerHost.trim().toLowerCase(java.util.Locale.ROOT);
         return !(h.startsWith("npipe://") || h.startsWith("unix://"));
     }
 
     /** 원격 데몬인데 publicHost가 루프백이면 readiness·deploy_url이 워커 PC를 가리킨다 — 경고 문구, 문제없으면 null. */
-    static String remoteConfigWarning(boolean remoteDaemon, String publicHost) {
+    public static String remoteConfigWarning(boolean remoteDaemon, String publicHost) {
         if (!remoteDaemon) return null;
         String h = publicHost == null ? "" : publicHost.trim().toLowerCase(java.util.Locale.ROOT);
         if (h.isEmpty() || h.equals("localhost") || h.startsWith("127.") || h.equals("::1")) {
@@ -75,16 +75,16 @@ public class LocalDockerTarget implements DeployTarget {
      * restarting(State.Running=true) 루프로 위장되어 헬스체크의 !running 감지가 무력화된다.
      * 재시작 정책은 헬스체크 통과 후 deploy()가 docker update로 부여한다.
      */
-    static List<String> buildRunArgs(DeployTarget.DeploySpec spec, int hostPort,
-                                     boolean publicMode, String network, String baseDomain,
-                                     String slugSuffix) {
+    public static List<String> buildRunArgs(DeployTarget.DeploySpec spec, int hostPort,
+                                            boolean publicMode, String network, String baseDomain,
+                                            String slugSuffix) {
         return buildContainerArgs(List.of(DOCKER, "run", "-d"), spec, hostPort, publicMode, network, baseDomain, slugSuffix);
     }
 
     /** docker create 인자 — buildRunArgs와 같고 `run -d` 대신 `create`(설정 사본을 cp한 뒤 start하는 경로). */
-    static List<String> buildCreateArgs(DeployTarget.DeploySpec spec, int hostPort,
-                                        boolean publicMode, String network, String baseDomain,
-                                        String slugSuffix) {
+    public static List<String> buildCreateArgs(DeployTarget.DeploySpec spec, int hostPort,
+                                               boolean publicMode, String network, String baseDomain,
+                                               String slugSuffix) {
         return buildContainerArgs(List.of(DOCKER, "create"), spec, hostPort, publicMode, network, baseDomain, slugSuffix);
     }
 
@@ -93,8 +93,13 @@ public class LocalDockerTarget implements DeployTarget {
 
     /** docker cp 인자 — 끝 `<구분자>.`는 폴더 자체가 아니라 그 내용을 복사한다는 뜻. */
     static List<String> buildCopyArgs(java.nio.file.Path overrideDir, String containerName) {
+        return buildCopyArgs(overrideDir.toAbsolutePath().toString(), File.separator, containerName);
+    }
+
+    /** buildCopyArgs의 OS 비의존 본체 — 절대 경로 문자열과 구분자를 받는다(worker-rs 계약 사례가 두 OS 모양을 모두 만든다). */
+    public static List<String> buildCopyArgs(String overrideDirAbsolute, String separator, String containerName) {
         return List.of(DOCKER, "cp",
-                overrideDir.toAbsolutePath() + File.separator + ".",
+                overrideDirAbsolute + separator + ".",
                 containerName + ":" + OVERRIDE_CONTAINER_DIR);
     }
 
@@ -117,8 +122,27 @@ public class LocalDockerTarget implements DeployTarget {
         return run;
     }
 
+    /**
+     * 배포 로그에 남기는 run/create 명령 되비침 — {@code -e} 값은 항상 {@code •••}로 가린다(키만 노출).
+     * 실제 실행 인자는 {@link #buildRunArgs}/{@link #buildCreateArgs}가 만든다.
+     */
+    public static String buildRunEcho(DeploySpec spec, int hostPort, boolean publicMode, String network,
+                                      String baseDomain, String slugSuffix, boolean withOverride) {
+        StringBuilder runEcho = new StringBuilder(DOCKER + (withOverride ? " create" : " run -d") + " --name " + spec.containerName()
+                + " -p " + hostPort + ":" + spec.containerPort());
+        spec.labels().forEach((k, v) -> runEcho.append(" --label ").append(k).append('=').append(v));
+        spec.env().forEach((k, v) -> runEcho.append(" -e ").append(k).append("=•••"));
+        if (publicMode) {
+            runEcho.append(" --network ").append(network);
+            for (String label : PublicRoute.dockerLabels(spec.taskId(), spec.containerPort(), baseDomain, slugSuffix))
+                runEcho.append(" --label ").append(label);
+        }
+        runEcho.append(' ').append(spec.imageName());
+        return runEcho.toString();
+    }
+
     /** docker build -t 이미지 + 라벨 + 빌드 인자(맵 순서) + 컨텍스트 ".". */
-    static List<String> buildCommand(DeploySpec spec) {
+    public static List<String> buildCommand(DeploySpec spec) {
         List<String> build = new ArrayList<>(List.of(DOCKER, "build", "-t", spec.imageName()));
         spec.labels().forEach((k, v) -> { build.add("--label"); build.add(k + "=" + v); });
         spec.buildArgs().forEach((k, v) -> { build.add("--build-arg"); build.add(k + "=" + v); });
@@ -163,16 +187,7 @@ public class LocalDockerTarget implements DeployTarget {
 
         // run 명령 echo는 env 시크릿 값이 로그/SSE 스트림에 노출되지 않도록 -e 값을 마스킹한다.
         // (정책: 주입 env 값은 출력하지 않고 키만 노출 — UI 마스킹과 일관). 실행 커맨드 run은 실제 값 유지.
-        StringBuilder runEcho = new StringBuilder(DOCKER + (withOverride ? " create" : " run -d") + " --name " + spec.containerName()
-                + " -p " + hostPort + ":" + spec.containerPort());
-        spec.labels().forEach((k, v) -> runEcho.append(" --label ").append(k).append('=').append(v));
-        spec.env().forEach((k, v) -> runEcho.append(" -e ").append(k).append("=•••"));
-        if (publicMode) {
-            runEcho.append(" --network ").append(pubNetwork);
-            for (String label : PublicRoute.dockerLabels(spec.taskId(), spec.containerPort(), pubBaseDomain, pubSuffix))
-                runEcho.append(" --label ").append(label);
-        }
-        runEcho.append(' ').append(spec.imageName());
+        String runEcho = buildRunEcho(spec, hostPort, publicMode, pubNetwork, pubBaseDomain, pubSuffix, withOverride);
         logBuf.append("\n$ ").append(runEcho).append('\n');
         sink.accept("\n$ " + runEcho);
         String runOut = ProcessRunner.requireSuccess(spec.contextDir().toFile(), run, 120);
@@ -412,21 +427,26 @@ public class LocalDockerTarget implements DeployTarget {
             ProcessRunner.Result r = ProcessRunner.run(new File("."),
                     List.of(DOCKER, "inspect", "-f",
                             "{{.State.Running}}|{{.State.Restarting}}", containerName), 30);
-            if (r.exitCode() != 0) {
-                // 컨테이너 부재('No such object')만 STOPPED. 데몬 접근 불가('Cannot connect' 등)
-                // 는 UNKNOWN — 데몬 재시작 중 reconcile 틱이 전 배포를 배포중단됨으로 오탐하지 않게.
-                // (stderr는 redirectErrorStream으로 stdout에 합본됨)
-                String out = r.stdout() == null ? "" : r.stdout().toLowerCase();
-                return out.contains("no such") ? DeployStatus.STOPPED : DeployStatus.UNKNOWN;
-            }
-            // restarting(재시작 백오프 중)은 docker가 살리는 중 — RUNNING 취급해 상태 플래핑 방지
-            String[] p = r.stdout().trim().split("\\|", -1);
-            boolean running = p.length > 0 && p[0].equals("true");
-            boolean restarting = p.length > 1 && p[1].equals("true");
-            return (running || restarting) ? DeployStatus.RUNNING : DeployStatus.STOPPED;
+            return classifyStatus(r.exitCode(), r.stdout());
         } catch (Exception e) {
             return DeployStatus.UNKNOWN;
         }
+    }
+
+    /** `docker inspect -f {{.State.Running}}|{{.State.Restarting}}` 결과 → 상태(순수 판정). */
+    public static DeployStatus classifyStatus(int exitCode, String stdout) {
+        if (exitCode != 0) {
+            // 컨테이너 부재('No such object')만 STOPPED. 데몬 접근 불가('Cannot connect' 등)
+            // 는 UNKNOWN — 데몬 재시작 중 reconcile 틱이 전 배포를 배포중단됨으로 오탐하지 않게.
+            // (stderr는 redirectErrorStream으로 stdout에 합본됨)
+            String out = stdout == null ? "" : stdout.toLowerCase();
+            return out.contains("no such") ? DeployStatus.STOPPED : DeployStatus.UNKNOWN;
+        }
+        // restarting(재시작 백오프 중)은 docker가 살리는 중 — RUNNING 취급해 상태 플래핑 방지
+        String[] p = stdout.trim().split("\\|", -1);
+        boolean running = p.length > 0 && p[0].equals("true");
+        boolean restarting = p.length > 1 && p[1].equals("true");
+        return (running || restarting) ? DeployStatus.RUNNING : DeployStatus.STOPPED;
     }
 
     /**
@@ -452,12 +472,28 @@ public class LocalDockerTarget implements DeployTarget {
      * `docker manifest inspect` 결과 판정. 없는 태그는 레지스트리가 `no such manifest`로 답한다 — 없는 저장소·비공개
      * 저장소는 둘 다 인증 거부로 보여 구별할 수 없으니 UNKNOWN(stderr는 redirectErrorStream으로 stdout에 합본됨).
      */
-    static ImageAvailability classifyManifestInspect(int exitCode, String output) {
+    public static ImageAvailability classifyManifestInspect(int exitCode, String output) {
         if (exitCode == 0) return ImageAvailability.PRESENT;
         if (output != null && output.toLowerCase(java.util.Locale.ROOT).contains("no such manifest")) {
             return ImageAvailability.MISSING;
         }
         return ImageAvailability.UNKNOWN;
+    }
+
+    /** `docker ps --format {{.Ports}}` 출력에서 게시된 호스트 포트 집합 — 예: "0.0.0.0:19000->8080/tcp, :::19000->8080/tcp". */
+    public static Set<Integer> parsePublishedPorts(String psOutput) {
+        Set<Integer> ports = new HashSet<>();
+        addPublishedPorts(psOutput, ports);
+        return ports;
+    }
+
+    /** 찾은 포트를 바로바로 담는다 — 중간에 예외(자리 수가 int 밖)가 나도 그 앞까지는 남는다(옛 인라인 동작 그대로). */
+    private static void addPublishedPorts(String psOutput, Set<Integer> into) {
+        for (String line : psOutput.split("\\R")) {
+            java.util.regex.Matcher m =
+                    java.util.regex.Pattern.compile(":(\\d+)->").matcher(line);
+            while (m.find()) into.add(Integer.parseInt(m.group(1)));
+        }
     }
 
     /** 현재 docker가 호스트에 게시 중인 포트 집합 (할당 충돌 회피). */
@@ -467,12 +503,7 @@ public class LocalDockerTarget implements DeployTarget {
             ProcessRunner.Result r = ProcessRunner.run(new File("."),
                     List.of(DOCKER, "ps", "--format", "{{.Ports}}"), 30);
             if (r.exitCode() != 0) return ports;
-            // 예: "0.0.0.0:19000->8080/tcp, :::19000->8080/tcp"
-            for (String line : r.stdout().split("\\R")) {
-                java.util.regex.Matcher m =
-                        java.util.regex.Pattern.compile(":(\\d+)->").matcher(line);
-                while (m.find()) ports.add(Integer.parseInt(m.group(1)));
-            }
+            addPublishedPorts(r.stdout(), ports);
         } catch (Exception e) {
             log.warn("docker ps 포트 조회 실패 (계속): {}", e.getMessage());
         }
@@ -480,7 +511,7 @@ public class LocalDockerTarget implements DeployTarget {
     }
 
     /** 헬스체크 HTTP readiness 판정 결과. */
-    enum Readiness { NOT_YET, READY, APP_FAILED }
+    public enum Readiness { NOT_YET, READY, APP_FAILED }
 
     /**
      * 컨테이너 로그에서 "서버는 떴지만 앱 기동이 실패했다"를 뜻하는 문구. 서블릿 컨테이너(Tomcat)는 웹앱
@@ -495,7 +526,7 @@ public class LocalDockerTarget implements DeployTarget {
             "APPLICATION FAILED TO START");                 // Spring Boot
 
     /** 로그에서 처음 찾은 앱 기동 실패 문구, 없으면 null. */
-    static String startupFailureMarker(String logs) {
+    public static String startupFailureMarker(String logs) {
         if (logs == null || logs.isEmpty()) return null;
         for (String marker : STARTUP_FAILURE_MARKERS) {
             if (logs.contains(marker)) return marker;
@@ -508,7 +539,7 @@ public class LocalDockerTarget implements DeployTarget {
      * 서빙 중. 404는 루트 경로를 매핑하지 않은 앱일 수도, 웹앱 기동이 실패한 서블릿 컨테이너일 수도 있어서
      * 그때만 컨테이너 로그(logs — 404일 때만 호출)를 보고 기동 실패 문구가 있으면 APP_FAILED.
      */
-    static Readiness judgeReadiness(int httpStatus, java.util.function.Supplier<String> logs) {
+    public static Readiness judgeReadiness(int httpStatus, java.util.function.Supplier<String> logs) {
         if (httpStatus <= 0) return Readiness.NOT_YET;
         if (httpStatus != 404) return Readiness.READY;
         return startupFailureMarker(logs.get()) != null ? Readiness.APP_FAILED : Readiness.READY;
@@ -560,14 +591,19 @@ public class LocalDockerTarget implements DeployTarget {
         try {
             ProcessRunner.Result r = ProcessRunner.run(new File("."),
                     List.of(DOCKER, "inspect", "-f", "{{.State.Running}} {{.State.ExitCode}}", name), 30);
-            if (r.exitCode() != 0) return new ContainerState(false, -1);
-            String[] parts = r.stdout().trim().split("\\s+");
-            boolean running = parts.length > 0 && parts[0].equals("true");
-            int exit = parts.length > 1 ? parseIntSafe(parts[1]) : -1;
-            return new ContainerState(running, exit);
+            return parseContainerState(r.exitCode(), r.stdout());
         } catch (Exception e) {
             return new ContainerState(false, -1);
         }
+    }
+
+    /** `docker inspect -f {{.State.Running}} {{.State.ExitCode}}` 결과 → 상태(순수 판정). */
+    public static ContainerState parseContainerState(int exitCode, String stdout) {
+        if (exitCode != 0) return new ContainerState(false, -1);
+        String[] parts = stdout.trim().split("\\s+");
+        boolean running = parts.length > 0 && parts[0].equals("true");
+        int exit = parts.length > 1 ? parseIntSafe(parts[1]) : -1;
+        return new ContainerState(running, exit);
     }
 
     private String dockerLogsTail(String name, int max) {
@@ -598,7 +634,7 @@ public class LocalDockerTarget implements DeployTarget {
         try { return Integer.parseInt(s.trim()); } catch (Exception e) { return -1; }
     }
 
-    private record ContainerState(boolean running, int exitCode) {}
+    public record ContainerState(boolean running, int exitCode) {}
 
     private static String tail(String s, int max) {
         if (s == null) return "";

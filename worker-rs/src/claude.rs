@@ -258,11 +258,36 @@ impl ClaudeExec {
         timeout: Duration,
         parent_env: &[(OsString, OsString)],
     ) -> Result<ExecResult, String> {
+        self.skip_permissions_run(prompt, dir, timeout, parent_env, None)
+    }
+
+    /// [`ClaudeExec::exec_skip_permissions`] with `mask` applied to the answer text and to stderr
+    /// before the stderr tail is cut (2000 units, as in Java): a secret at the cut cannot leave a
+    /// piece of itself behind. The deploy passes its claim's `SecretMasker`.
+    pub fn exec_skip_permissions_masked(
+        &self,
+        prompt: &str,
+        dir: &Path,
+        timeout: Duration,
+        parent_env: &[(OsString, OsString)],
+        mask: &dyn Fn(&str) -> String,
+    ) -> Result<ExecResult, String> {
+        self.skip_permissions_run(prompt, dir, timeout, parent_env, Some(mask))
+    }
+
+    fn skip_permissions_run(
+        &self,
+        prompt: &str,
+        dir: &Path,
+        timeout: Duration,
+        parent_env: &[(OsString, OsString)],
+        mask: Option<&dyn Fn(&str) -> String>,
+    ) -> Result<ExecResult, String> {
         let mut cmd = Command::new(&self.cli);
         proc::apply_env(&mut cmd, parent_env, secret_env_names(), &[]);
         cmd.args(skip_permissions_args(&self.mcp.base_args()))
             .current_dir(dir);
-        self.run_command(cmd, prompt, timeout)
+        self.run_command(cmd, prompt, timeout, mask)
     }
 
     /// Runs claude with the worker's own environment (secrets stripped).
@@ -347,16 +372,19 @@ impl ClaudeExec {
             .current_dir(dir)
             .env_clear()
             .envs(child_env(parent_env));
-        self.run_command(cmd, prompt, timeout)
+        self.run_command(cmd, prompt, timeout, None)
     }
 
     /// Runs a prepared claude command: prompt on stdin, envelope unwrapped, stderr tail added
     /// to a failed run's text.
+    /// `mask` (deploy only) is applied to the answer text and to stderr before its tail is cut;
+    /// without it the output is exactly Java's.
     fn run_command(
         &self,
         mut cmd: Command,
         prompt: &str,
         timeout: Duration,
+        mask: Option<&dyn Fn(&str) -> String>,
     ) -> Result<ExecResult, String> {
         let out = proc::run(&mut cmd, Some(prompt.as_bytes()), timeout)
             .map_err(|e| format!("claude could not be started: {}", e.kind()))?;
@@ -372,7 +400,14 @@ impl ClaudeExec {
                 stdout.len()
             ));
         }
+        if let Some(mask) = mask {
+            text = mask(&text);
+        }
         if out.exit_code != 0 && !stderr.is_empty() {
+            let stderr = match mask {
+                Some(mask) => mask(&stderr),
+                None => stderr,
+            };
             let (tail, cut) = tail_utf16(&stderr, STDERR_TAIL_UNITS);
             text.push_str("\n[stderr]\n");
             if cut {

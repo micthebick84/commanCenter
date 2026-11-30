@@ -36,8 +36,10 @@ use std::time::{Duration, Instant};
 
 /// Claude output kept in the result log, in UTF-16 units (Java `tail(stdout, 2000)`).
 const CLAUDE_TAIL_UNITS: usize = 2000;
-/// Below this much of the Dockerfile budget left, a missing base image is not regenerated.
-const MIN_REGENERATE_TIME: Duration = Duration::from_secs(60);
+/// Java `DeployService.MIN_REGENERATE_TIME`: below this much of the Dockerfile budget left, a
+/// missing base image is not regenerated. The runner passes it as
+/// [`DeployDeps::min_regenerate_time`].
+pub const MIN_REGENERATE_TIME: Duration = Duration::from_secs(60);
 
 /// What a deploy or undeploy needs; built once by the runner.
 pub struct DeployDeps<'a> {
@@ -54,6 +56,28 @@ pub struct DeployDeps<'a> {
     pub repos_dir: &'a Path,
     /// Environment the claude and prebuild children start from (secrets are removed later).
     pub parent_env: &'a [(OsString, OsString)],
+    /// [`MIN_REGENERATE_TIME`] in production; tests shorten it so a budget of seconds can show
+    /// that the regeneration only gets what is left.
+    pub min_regenerate_time: Duration,
+}
+
+/// The worker-log line Java writes after a finished deploy or undeploy has been reported
+/// (`WorkerMainLoop.processDeploy` / `processUndeploy`, after `reportTerminal` whatever it
+/// returned): `배포 완료: …` / `배포 중지 완료: …`. `None` for a failure or another kind.
+pub fn completion_line(task: &TaskClaim, result: &ResultRequest) -> Option<String> {
+    match (task.kind.as_str(), result.status.as_str()) {
+        ("DEPLOY", "DEPLOYED") => {
+            let built = result.head_sha.as_deref().map(short_sha);
+            Some(format!(
+                "배포 완료: task={} url={} 빌드 커밋={}",
+                task.id,
+                result.deploy_url.as_deref().unwrap_or("null"),
+                built.as_deref().unwrap_or("(모름)")
+            ))
+        }
+        ("UNDEPLOY", "PR_CREATED") => Some(format!("배포 중지 완료: task={}", task.id)),
+        _ => None,
+    }
 }
 
 /// A finished deploy, before it becomes the report.
@@ -172,13 +196,6 @@ pub fn process_deploy(
     match outcome {
         Ok(Ok(done)) => {
             let duration_ms = i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
-            let built = done.built_sha.as_deref().map(short_sha);
-            log::info(&format!(
-                "배포 완료: task={} url={} 빌드 커밋={}",
-                task.id,
-                done.url,
-                built.as_deref().unwrap_or("(모름)")
-            ));
             ResultRequest::deployed(
                 id,
                 &done.url,
@@ -201,7 +218,6 @@ pub fn process_undeploy(task: &TaskClaim, deps: &DeployDeps) -> ResultRequest {
     let id = deps.worker_id;
     match catch_unwind(AssertUnwindSafe(|| undeploy(task, deps))) {
         Ok(Ok(())) => {
-            log::info(&format!("배포 중지 완료: task={}", task.id));
             ResultRequest::undeployed(id, &format!("container netis-task-{} 중지/제거", task.id))
         }
         Ok(Err(reason)) => failed(id, &masker, &format!("중지 실패: {reason}"), None),
@@ -355,7 +371,7 @@ fn deploy(
         if !missing.is_empty() {
             let names = missing.join(", ");
             let left = budget.saturating_sub(started.elapsed());
-            if left < MIN_REGENERATE_TIME {
+            if left < deps.min_regenerate_time {
                 return Err(Failure::new(
                     format!(
                         "베이스 이미지가 레지스트리에 없음: {names} (다시 생성할 시간이 남지 않음)"
@@ -609,8 +625,9 @@ fn built_commit(
     }
 }
 
-/// One claude run that must leave a `Dockerfile` in the worktree. The output tail (masked
-/// first, then cut) goes to the result log either way.
+/// One claude run that must leave a `Dockerfile` in the worktree. The output tail goes to the
+/// result log either way; every cut (claude's stderr tail, this 2000-unit tail) comes after the
+/// masking.
 fn generate(
     deps: &DeployDeps,
     masker: &SecretMasker,
@@ -621,7 +638,9 @@ fn generate(
 ) -> Result<(), Failure> {
     let exec = deps
         .claude
-        .exec_skip_permissions(prompt, wt, timeout, deps.parent_env)
+        .exec_skip_permissions_masked(prompt, wt, timeout, deps.parent_env, &|text| {
+            masker.apply(text)
+        })
         .map_err(|e| Failure::io(e, result_log))?;
     let (tail, cut) = tail_utf16(&masker.apply(&exec.stdout), CLAUDE_TAIL_UNITS);
     if cut {
@@ -756,5 +775,51 @@ mod tests {
     fn short_sha_is_seven_characters_or_less() {
         assert_eq!(short_sha("0123456789abcdef"), "0123456");
         assert_eq!(short_sha("abc"), "abc");
+    }
+
+    fn claim(kind: &str) -> TaskClaim {
+        serde_json::from_value(serde_json::json!({"id": 42, "kind": kind})).unwrap()
+    }
+
+    #[test]
+    fn completion_lines_are_java_texts_for_successes_only() {
+        let sha = "abcdef0123456789abcdef0123456789abcdef01";
+        let deployed = |built: Option<&str>| {
+            ResultRequest::deployed(
+                "w",
+                "http://h.example.test:19000",
+                "c1",
+                19000,
+                "netis-task-42:abcdef0",
+                5,
+                "log",
+                built,
+            )
+        };
+        assert_eq!(
+            completion_line(&claim("DEPLOY"), &deployed(Some(sha))).as_deref(),
+            Some("배포 완료: task=42 url=http://h.example.test:19000 빌드 커밋=abcdef0")
+        );
+        assert_eq!(
+            completion_line(&claim("DEPLOY"), &deployed(None)).as_deref(),
+            Some("배포 완료: task=42 url=http://h.example.test:19000 빌드 커밋=(모름)")
+        );
+        assert_eq!(
+            completion_line(
+                &claim("UNDEPLOY"),
+                &ResultRequest::undeployed("w", "container netis-task-42 중지/제거")
+            )
+            .as_deref(),
+            Some("배포 중지 완료: task=42")
+        );
+        let failed = ResultRequest::deploy_failed("w", "r", "");
+        assert_eq!(completion_line(&claim("DEPLOY"), &failed), None);
+        assert_eq!(completion_line(&claim("UNDEPLOY"), &failed), None);
+        let analysis = ResultRequest {
+            worker_id: "w".to_string(),
+            status: "COMPLETED".to_string(),
+            ..ResultRequest::default()
+        };
+        assert_eq!(completion_line(&claim("ANALYSIS"), &analysis), None);
     }
 }

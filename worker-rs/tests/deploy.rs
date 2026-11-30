@@ -10,7 +10,7 @@ use common::git::{Remote, git};
 use common::http::FakeServer;
 use netis_worker_rs::claude::ClaudeExec;
 use netis_worker_rs::config::{DeployConfig, DnsConfig};
-use netis_worker_rs::deploy::{DeployDeps, process_deploy, process_undeploy};
+use netis_worker_rs::deploy::{self, DeployDeps, process_deploy, process_undeploy};
 use netis_worker_rs::dns::Cloudflare;
 use netis_worker_rs::docker::{self, Docker, Timeouts};
 use netis_worker_rs::dockerfile;
@@ -136,6 +136,8 @@ struct Fx {
     claude_env: Vec<(String, String)>,
     claude_json: Option<String>,
     timeouts: Option<Timeouts>,
+    /// `DeployDeps.min_regenerate_time`: Java's minute unless a test shortens it.
+    min_regenerate: Duration,
 }
 
 impl Fx {
@@ -172,6 +174,7 @@ impl Fx {
             claude_env: Vec::new(),
             claude_json: None,
             timeouts: None,
+            min_regenerate: deploy::MIN_REGENERATE_TIME,
         }
     }
 
@@ -343,6 +346,7 @@ impl Fx {
             cfg: &self.cfg,
             repos_dir: &repos,
             parent_env: &parent,
+            min_regenerate_time: self.min_regenerate,
         };
         f(&deps)
     }
@@ -618,6 +622,102 @@ fn base_image_still_missing_after_regenerating_fails() {
     assert_eq!(run.reason(), "베이스 이미지가 레지스트리에 없음: acme/b:2");
     assert_eq!(fx.claude_calls(), 2);
     assert_eq!(fx.count("build"), 0);
+}
+
+// The two budget tests shorten Java's one-minute regeneration minimum (a `DeployDeps` field) so the
+// budget is seconds, not minutes.
+
+#[test]
+fn first_generation_can_use_up_the_regeneration_time() {
+    let mut fx = Fx::new();
+    fx.cfg.dockerfile_timeout = Duration::from_secs(2);
+    fx.min_regenerate = Duration::from_secs(1);
+    fx.script["image"] = json!([fail(1, "Error: No such image\n")]);
+    fx.script["manifest"] = json!([fail(1, "no such manifest: x\n"), ok("{}\n")]);
+    // the first run takes 1.2 s of the 2 s: less than the 1 s minimum is left
+    fx.claude_env = vec![
+        dockerfiles(&["FROM tomcat:7.0.109-jre8\n", "FROM tomcat:9.0\n"]),
+        ("FAKE_CLAUDE_SLEEP_MS".to_string(), "1200".to_string()),
+    ];
+    let sha = fx.push(BRANCH, &[("app.txt", b"app")]);
+    let run = fx.deploy(&fx.claim(&sha, json!({})));
+    assert_eq!(
+        run.reason(),
+        "베이스 이미지가 레지스트리에 없음: tomcat:7.0.109-jre8 (다시 생성할 시간이 남지 않음)"
+    );
+    assert_eq!(fx.claude_calls(), 1);
+}
+
+#[test]
+fn regeneration_gets_only_what_is_left_of_the_budget() {
+    let mut fx = Fx::new();
+    fx.cfg.dockerfile_timeout = Duration::from_secs(4);
+    fx.min_regenerate = Duration::from_millis(500);
+    fx.script["image"] = json!([fail(1, "Error: No such image\n")]);
+    fx.script["manifest"] = json!([fail(1, "no such manifest: x\n"), ok("{}\n")]);
+    // the first run takes 0.5 s; the second needs 3.8 s: more than what is left (at most 3.5 s)
+    // but less than the whole 4 s budget
+    fx.claude_env = vec![
+        dockerfiles(&["FROM tomcat:7.0.109-jre8\n", "FROM tomcat:9.0\n"]),
+        (
+            "FAKE_CLAUDE_SLEEPS_MS".to_string(),
+            "[500, 3800]".to_string(),
+        ),
+    ];
+    let sha = fx.push(BRANCH, &[("app.txt", b"app")]);
+    let run = fx.deploy(&fx.claim(&sha, json!({})));
+    assert_eq!(fx.claude_calls(), 2);
+    assert!(
+        run.log()
+            .contains("[베이스 이미지 없음] tomcat:7.0.109-jre8 → claude 다시 생성\n"),
+        "{}",
+        run.log()
+    );
+    let limit: f64 = run
+        .reason()
+        .strip_prefix("IOException: claude timeout after PT")
+        .and_then(|r| r.strip_suffix('S'))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or_else(|| panic!("not a claude time-limit failure: {}", run.reason()));
+    assert!(
+        limit <= 3.5,
+        "the regeneration got {limit}s, more than what was left"
+    );
+}
+
+#[test]
+fn claude_stderr_is_masked_before_its_tail_is_cut() {
+    // 4+ character suffixes of this value cannot turn up by chance (no digits)
+    const CUT_SECRET: &str = "fake-password-zqxv";
+    let mut fx = Fx::new();
+    // claude keeps the last 2000 units of stderr (a line break is added at the end): unmasked,
+    // that tail would start 8 units into the secret
+    let filler = "B".repeat(2000 - 1 - (CUT_SECRET.len() - 8));
+    fx.claude_env = vec![
+        (
+            "FAKE_CLAUDE_STDERR".to_string(),
+            format!("{CUT_SECRET}{filler}"),
+        ),
+        ("FAKE_CLAUDE_EXIT".to_string(), "1".to_string()),
+    ];
+    let sha = fx.push(BRANCH, &[("app.txt", b"app")]);
+    let task = fx.claim(
+        &sha,
+        json!({"envVars": [{"key": "DB_PASSWORD", "value": CUT_SECRET, "secret": true}]}),
+    );
+    let run = fx.deploy(&task);
+    assert_eq!(run.reason(), "Dockerfile 생성 claude exit=1");
+    for text in [run.log(), run.reason()] {
+        for i in 0..=CUT_SECRET.len() - 4 {
+            assert!(
+                !text.contains(&CUT_SECRET[i..]),
+                "piece {:?} of the secret survived the cut",
+                &CUT_SECRET[i..]
+            );
+        }
+    }
+    // claude kept all of the masked stderr; the 2000-unit tail here cuts into `[stderr]`
+    assert!(run.log().contains("derr]\n•••B"), "{}", run.log());
 }
 
 #[test]
@@ -910,6 +1010,63 @@ fn relay_lines_and_result_log_follow_java_split() {
         !log.contains("compiling module a"),
         "prebuild output belongs to the relay only"
     );
+}
+
+#[test]
+fn generated_path_summary_lines_stay_out_of_the_relay() {
+    let mut fx = Fx::new();
+    fx.claude_env = vec![dockerfiles(&[
+        "FROM tomcat:9.0\nCOPY .netis-prebuild/app.war /usr/local/tomcat/webapps/ROOT.war\nEXPOSE 8080\n",
+    ])];
+    let sha = fx.push(
+        BRANCH,
+        &[
+            ("target/app.war", b"war"),
+            (".netis-artifact/bundle.zip", b"zip"),
+        ],
+    );
+    let task = fx.claim(
+        &sha,
+        json!({
+            "prebuild": prebuild("target/*.war"),
+            "deployOverrides": {
+                "env": [], "files": [],
+                "summary": "netis@db.example.test:3306/netis", "error": null,
+            },
+        }),
+    );
+    let run = fx.deploy(&task);
+    assert_eq!(
+        run.r.status, "DEPLOYED",
+        "reason: {:?}",
+        run.r.failure_reason
+    );
+    let log = run.log();
+    for summary in [
+        "[빌드 커밋] ",
+        "[Dockerfile 없음",
+        "[베이스 이미지] ",
+        "[로케일] ",
+        "[납품 파일] ",
+        "[빌드 컨텍스트] ",
+        "[containerPort=",
+        "[env 주입: ",
+        "[DB 연결] ",
+    ] {
+        assert!(
+            log.contains(summary),
+            "result log misses {summary:?}: {log}"
+        );
+        assert!(
+            !run.relay.iter().any(|l| l.contains(summary)),
+            "summary line {summary:?} relayed: {:?}",
+            run.relay
+        );
+    }
+    // the screen still gets the prebuild and the docker lines
+    for want in ["[미리 빌드] $ ", "[미리 빌드 납품] ", "$ docker build -t "] {
+        assert!(has_line(&run.relay, want), "relay misses {want:?}");
+    }
 }
 
 // ---- deploy: failures ----------------------------------------------------------------------
@@ -1251,6 +1408,35 @@ fn override_dir_removed_on_failure_too() {
         run.reason()
     );
     assert!(!fx.override_dir().exists(), "override copy left behind");
+}
+
+#[test]
+fn worktree_add_failure_is_a_process_exception() {
+    let mut fx = Fx::new();
+    fx.script["build"] = json!([fail(1, "boom\n")]); // keeps the worktree
+    let sha = fx.push(BRANCH, &[("Dockerfile", b"FROM base\n")]);
+    let run = fx.deploy(&fx.claim(&sha, json!({})));
+    assert_eq!(run.reason(), "docker build 실패 (exit=1)");
+
+    // registered, locked and missing: `git worktree add --force` refuses that path
+    let cache = fx.repos().join("_gitlab").join("acme+widgets");
+    git(
+        &cache,
+        &["worktree", "lock", fx.worktree().to_str().unwrap()],
+    );
+    std::fs::remove_dir_all(fx.worktree()).unwrap();
+    let run = fx.deploy(&fx.claim(&sha, json!({})));
+    assert_eq!(run.r.status, "DEPLOY_FAILED");
+    assert!(
+        run.reason().starts_with(
+            "ProcessException: process failed (128): git worktree add --force --detach "
+        ),
+        "{}",
+        run.reason()
+    );
+    // Java's generic catch keeps the log written so far: nothing yet
+    assert_eq!(run.r.deploy_log.as_deref(), Some(""));
+    assert!(fx.calls().is_empty());
 }
 
 #[test]

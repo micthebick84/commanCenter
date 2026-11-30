@@ -26,6 +26,8 @@
 //! |                               | nothing. Other calls (e.g. as a build command) never write     |
 //! | `FAKE_CLAUDE_CALLS`           | file holding the number of claude-style calls so far (needed  |
 //! |                               | for N > 0; without it every call is the first)                 |
+//! | `FAKE_CLAUDE_SLEEPS_MS`       | JSON list of numbers: the Nth claude-style call sleeps entry N |
+//! |                               | (the last one repeats) instead of `FAKE_CLAUDE_SLEEP_MS`       |
 //!
 //! Stdin is only read when `ECHO_STDIN` or `RECORD` is set, so a caller that never
 //! closes stdin does not hang a run that does not need it.
@@ -71,9 +73,8 @@ fn run_script(script: &str) {
     }
 }
 
-/// Counts this claude-style call in `FAKE_CLAUDE_CALLS` and writes the matching
-/// `FAKE_CLAUDE_DOCKERFILES` entry to `./Dockerfile`.
-fn write_dockerfile() {
+/// Counts this claude-style call in `FAKE_CLAUDE_CALLS`; returns its index (0 = first).
+fn next_claude_call() -> usize {
     let calls = var("FAKE_CLAUDE_CALLS");
     let index = calls
         .as_ref()
@@ -83,13 +84,20 @@ fn write_dockerfile() {
     if let Some(path) = &calls {
         std::fs::write(path, (index + 1).to_string()).expect("write calls file");
     }
-    let Some(list) = var("FAKE_CLAUDE_DOCKERFILES") else {
-        return;
-    };
+    index
+}
+
+/// Entry `index` of the JSON list in `name` (the last one repeats); `None` without the list.
+fn per_call_entry(name: &str, index: usize) -> Option<serde_json::Value> {
     let list: Vec<serde_json::Value> =
-        serde_json::from_str(&list).expect("FAKE_CLAUDE_DOCKERFILES json");
-    if let Some(text) = list
-        .get(index.min(list.len().saturating_sub(1)))
+        serde_json::from_str(&var(name)?).unwrap_or_else(|_| panic!("{name} json"));
+    list.get(index.min(list.len().saturating_sub(1))).cloned()
+}
+
+/// Writes the `FAKE_CLAUDE_DOCKERFILES` entry of call `index` to `./Dockerfile`.
+fn write_dockerfile(index: usize) {
+    if let Some(text) = per_call_entry("FAKE_CLAUDE_DOCKERFILES", index)
+        .as_ref()
         .and_then(|v| v.as_str())
     {
         std::fs::write("Dockerfile", text).expect("write Dockerfile");
@@ -120,8 +128,9 @@ fn main() {
     }
 
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    if argv.iter().any(|a| a == "-p") {
-        write_dockerfile();
+    let claude_call = argv.iter().any(|a| a == "-p").then(next_claude_call);
+    if let Some(index) = claude_call {
+        write_dockerfile(index);
     }
 
     let mut stdout = std::io::stdout();
@@ -196,7 +205,11 @@ fn main() {
     }
     let _ = stdout.flush();
 
-    if let Some(ms) = var("FAKE_CLAUDE_SLEEP_MS").and_then(|v| v.parse::<u64>().ok()) {
+    let sleep = claude_call
+        .and_then(|i| per_call_entry("FAKE_CLAUDE_SLEEPS_MS", i))
+        .and_then(|v| v.as_u64())
+        .or_else(|| var("FAKE_CLAUDE_SLEEP_MS").and_then(|v| v.parse::<u64>().ok()));
+    if let Some(ms) = sleep {
         std::thread::sleep(Duration::from_millis(ms));
     }
     let code = var("FAKE_CLAUDE_EXIT")

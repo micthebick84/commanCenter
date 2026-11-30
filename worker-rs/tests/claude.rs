@@ -327,6 +327,42 @@ mod integration {
     }
 
     #[test]
+    fn skip_permissions_masked_masks_stderr_before_its_tail_is_cut() {
+        const SECRET: &str = "fake-password-zqxv";
+        let dir = TempDir::new("claude-skip-mask");
+        let work = dir.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let exec = exec_for(&dir);
+        // the 2000-unit stderr tail (a line break is added) starts 8 units into the secret
+        let filler = "B".repeat(2000 - 1 - (SECRET.len() - 8));
+        let stderr = format!("{SECRET}{filler}");
+        let parent: Vec<(std::ffi::OsString, std::ffi::OsString)> = base_env(&[
+            ("FAKE_CLAUDE_STDERR", stderr.as_str()),
+            ("FAKE_CLAUDE_EXIT", "1"),
+        ])
+        .into_iter()
+        .map(|(k, v)| (k.into(), v.into()))
+        .collect();
+        let limit = Duration::from_secs(30);
+
+        // unmasked (Java's order): the cut leaves a piece of the secret behind
+        let plain = exec
+            .exec_skip_permissions("p", &work, limit, &parent)
+            .unwrap();
+        assert!(
+            plain.stdout.starts_with("\n[stderr]\n…sword-zqxvB"),
+            "setup: {}",
+            plain.stdout.chars().take(40).collect::<String>()
+        );
+
+        let masked = exec
+            .exec_skip_permissions_masked("p", &work, limit, &parent, &|t| t.replace(SECRET, "•••"))
+            .unwrap();
+        assert_eq!(masked.exit_code, 1);
+        assert_eq!(masked.stdout, format!("\n[stderr]\n•••{filler}\n"));
+    }
+
+    #[test]
     fn prompt_goes_to_stdin_utf8() {
         let dir = TempDir::new("claude-stdin");
         let work = dir.path().join("work");

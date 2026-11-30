@@ -437,6 +437,7 @@ impl Shared<'_> {
             cfg,
             repos_dir: &self.config.repos_dir,
             parent_env: self.parent_env_os,
+            min_regenerate_time: deploy::MIN_REGENERATE_TIME,
         });
         let override_root = overrides::override_root(&self.config.repos_dir);
         let mut overrides_swept = false;
@@ -488,6 +489,9 @@ impl Shared<'_> {
             ("UNDEPLOY", Some(deps)) => deploy::process_undeploy(task, deps),
             _ => return Err(fatal_wrong_kind(&task.kind, task.id)),
         };
+        // `배포 완료 …` / `배포 중지 완료 …` come after the report like in Java, which writes them
+        // once `reportTerminal` has returned, whether the result went out or into the dead letter.
+        let completion = deploy::completion_line(task, &result);
         let delivered = report::report_terminal(
             self.api,
             self.dead_letter,
@@ -495,6 +499,9 @@ impl Shared<'_> {
             result,
             &self.timings.backoff,
         );
+        if let Some(line) = completion {
+            log::info(&line);
+        }
         log::info(&format!(
             "task {} reported (delivered={delivered})",
             task.id

@@ -8,8 +8,26 @@ export const USAGE_PROXY_PATHS = [
   '/api/usage/subscription-fees',
 ] as const
 
+// 값이 있는데 http(s)://호스트 모양이 아니면 빌드를 실패시킨다(깨진 프록시 규칙을 내보내지 않게).
+// 비었거나 공백뿐이면 절대 던지지 않는다 — 라이브 프론트 빌드는 이 값 없이 돈다.
 export function usageProxyRules(target?: string): Record<string, { proxy: string }> {
-  const base = (target ?? '').trim().replace(/\/+$/, '')
-  if (!base) return {}
+  const trimmed = (target ?? '').trim()
+  if (!trimmed) return {}
+  if (!isHttpUrl(trimmed)) {
+    throw new Error(
+      `NUXT_USAGE_PROXY_TARGET must be an http:// or https:// URL with a host (e.g. http://localhost:8095), got: ${JSON.stringify(trimmed)}`,
+    )
+  }
+  const base = trimmed.replace(/\/+$/, '')
   return Object.fromEntries(USAGE_PROXY_PATHS.map((path) => [path, { proxy: base + path }]))
+}
+
+function isHttpUrl(value: string): boolean {
+  if (!/^https?:\/\//i.test(value)) return false
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== ''
+  } catch {
+    return false
+  }
 }

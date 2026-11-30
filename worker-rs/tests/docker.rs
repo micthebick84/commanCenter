@@ -1247,9 +1247,14 @@ fn echoed_run_command_masks_env_values() {
 }
 
 fn secret_masker() -> SecretMasker {
+    masker_for("fake-password-123")
+}
+
+/// A masker for one secret env value, as a deploy claim builds it.
+fn masker_for(secret: &str) -> SecretMasker {
     let claim: TaskClaim = serde_json::from_value(json!({
         "id": 7, "kind": "DEPLOY",
-        "envVars": [{"key": "DB_PASSWORD", "value": "fake-password-123", "secret": true}]
+        "envVars": [{"key": "DB_PASSWORD", "value": secret, "secret": true}]
     }))
     .unwrap();
     SecretMasker::from_claim(&claim)
@@ -1540,7 +1545,14 @@ fn deploy_spec_debug_hides_env_values() {
     assert!(!format!("{failed:?}").contains("fake-password-123"));
 }
 
-const SECRET: &str = "fake-password-123";
+/// The secret of the suffix-scanning tests below. Every 4+ character suffix ends in `zqxv`,
+/// letters that never occur in a temp path, a process id or a docker id, so a hit is always a
+/// real leak (`fake-password-123` once matched a temp path of pid 12348 through `-123`).
+const SECRET: &str = "fake-password-zqxv";
+
+fn suffix_test_masker() -> SecretMasker {
+    masker_for(SECRET)
+}
 
 /// No suffix (4+ chars) of the secret is left in `text`: a half-masked secret at a cut.
 fn assert_no_secret_part(text: &str, what: &str) {
@@ -1584,7 +1596,7 @@ fn secret_at_the_cut_boundary_is_masked_before_cutting() {
     let mut script = healthy_script();
     script["run"] = json!([fail(1, &leak_straddling(2000, 5))]);
     fx.script(script);
-    let run = deploy(&fx.docker(&cfg, 200), &spec, &secret_masker());
+    let run = deploy(&fx.docker(&cfg, 200), &spec, &suffix_test_masker());
     let err = run.result.unwrap_err();
     assert!(err.message.contains("--- output ---\n"), "{}", err.message);
     assert_failure_clean(&run.sink, &err);
@@ -1594,7 +1606,7 @@ fn secret_at_the_cut_boundary_is_masked_before_cutting() {
     script["inspect"] = json!([ok("false 1\n")]);
     script["logs"] = json!([ok(&leak_straddling(4000, 5))]);
     fx.script(script);
-    let run = deploy(&fx.docker(&cfg, -1), &spec, &secret_masker());
+    let run = deploy(&fx.docker(&cfg, -1), &spec, &suffix_test_masker());
     let err = run.result.unwrap_err();
     assert!(
         run.sink
@@ -1608,7 +1620,7 @@ fn secret_at_the_cut_boundary_is_masked_before_cutting() {
     let mut script = healthy_script();
     script["logs"] = json!([ok(&leak_straddling(4000, 5))]);
     fx.script(script);
-    let run = deploy(&fx.docker(&cfg, 200), &spec, &secret_masker());
+    let run = deploy(&fx.docker(&cfg, 200), &spec, &suffix_test_masker());
     let deployed = run.result.clone().unwrap();
     for line in run.sink.iter().chain([&deployed.log]) {
         assert_no_secret_part(line, "relay");
@@ -1626,7 +1638,7 @@ fn secret_at_the_cut_boundary_is_masked_before_cutting() {
         leak_straddling(4000, 5)
     ))]);
     fx.script(script);
-    let run = deploy(&fx.docker(&cfg, 404), &spec, &secret_masker());
+    let run = deploy(&fx.docker(&cfg, 404), &spec, &suffix_test_masker());
     let err = run.result.unwrap_err();
     assert!(err.message.starts_with("앱 기동 실패"), "{}", err.message);
     assert!(
@@ -1653,7 +1665,7 @@ fn secret_never_appears_in_cp_conflict_and_timeout_failures() {
     fx.script(script);
     let mut with_override = spec.clone();
     with_override.override_dir = Some(fx.dir.path().join("override"));
-    let run = deploy(&fx.docker(&cfg, 200), &with_override, &secret_masker());
+    let run = deploy(&fx.docker(&cfg, 200), &with_override, &suffix_test_masker());
     let err = run.result.unwrap_err();
     assert_eq!(err.message, "설정 파일 사본을 컨테이너에 넣지 못했습니다");
     assert!(err.log.contains("leak ••• here"), "{}", err.log);
@@ -1663,7 +1675,7 @@ fn secret_never_appears_in_cp_conflict_and_timeout_failures() {
     let mut script = healthy_script();
     script["run"] = json!([fail(125, &format!("{leak}{}", conflict_text(19000)))]);
     fx.script(script);
-    let run = deploy(&fx.docker(&cfg, 200), &spec, &secret_masker());
+    let run = deploy(&fx.docker(&cfg, 200), &spec, &suffix_test_masker());
     let err = run.result.unwrap_err();
     assert!(err.conflict_note.is_some());
     assert!(err.message.contains("leak ••• here"), "{}", err.message);
@@ -1675,7 +1687,7 @@ fn secret_never_appears_in_cp_conflict_and_timeout_failures() {
         "SEVERE: One or more listeners failed to start\n{leak}"
     ))]);
     fx.script(script);
-    let run = deploy(&fx.docker(&cfg, 404), &spec, &secret_masker());
+    let run = deploy(&fx.docker(&cfg, 404), &spec, &suffix_test_masker());
     let err = run.result.unwrap_err();
     assert!(run.sink.iter().any(|s| s.contains("leak ••• here")));
     assert_failure_clean(&run.sink, &err);
@@ -1686,7 +1698,7 @@ fn secret_never_appears_in_cp_conflict_and_timeout_failures() {
     fx.script(script);
     let mut short = fx.config();
     short.build_timeout = Duration::from_secs(1);
-    let run = deploy(&fx.docker(&short, 200), &spec, &secret_masker());
+    let run = deploy(&fx.docker(&short, 200), &spec, &suffix_test_masker());
     let err = run.result.unwrap_err();
     assert!(
         err.message.starts_with("process timeout (1s)"),
@@ -1703,7 +1715,7 @@ fn secret_never_appears_in_cp_conflict_and_timeout_failures() {
         run: Duration::from_secs(1),
         ..docker::Timeouts::default()
     });
-    let run = deploy(&slow, &spec, &secret_masker());
+    let run = deploy(&slow, &spec, &suffix_test_masker());
     let err = run.result.unwrap_err();
     assert!(
         err.message.starts_with("process timeout (1s)"),

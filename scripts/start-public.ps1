@@ -647,6 +647,7 @@ if ($env:USAGE_RS_ENABLED -eq 'true') {
                 $failed += 'usage-rs'
             } else {
                 $usagePort = if ($env:USAGE_RS_PORT) { $env:USAGE_RS_PORT.Trim() } else { '8095' }
+                if (-not $env:WORKER_API_KEY) { Write-Host "[warn] WORKER_API_KEY not set - usage-rs listens on the LAN (:$usagePort) with the dev default key. Change it before opening the firewall." }
                 Write-Host "[..]   usage-rs starting (:$usagePort) - $(Split-Path -Leaf $usageExe)"
                 $usagePid = Start-Service-Proc 'usage-rs' $Root "`"$usageExe`"" @{
                     WORKER_API_KEY    = $workerKey

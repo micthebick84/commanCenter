@@ -17,7 +17,8 @@ use std::collections::{BTreeMap, HashMap};
 /// Display and CSV order of the known categories; unknown ones follow in first-seen order.
 const CATEGORIES: [&str; 2] = ["SYMPHONY", "DIRECT"];
 const SYNTHETIC: &str = "<synthetic>";
-const CSV_HEADER: &str =
+/// The first line of every csv (BOM included); `usage-compare` checks it too.
+pub const CSV_HEADER: &str =
     "\u{FEFF}날짜,구분,모델,입력,출력,캐시쓰기5분,캐시쓰기1시간,캐시읽기,비용USD\n";
 
 /// `cost` and `cost_by_bucket` are unrounded (the ratio divides unrounded values);

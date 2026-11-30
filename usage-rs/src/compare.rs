@@ -15,6 +15,7 @@
 //! variable and is never printed: not in messages, not in excerpts (any occurrence in a body is
 //! replaced before it is shown).
 
+use crate::assemble::CSV_HEADER;
 use crate::config::Secret;
 use crate::contract;
 use crate::http::{CSV_PATH, SUMMARY_PATH};
@@ -73,7 +74,10 @@ WHAT IS COMPARED
   Finished periods: status, Content-Type, Content-Disposition (csv) and the body must be
   identical bytes. The period in progress: the same, but the summary JSON leaves out the fields
   that depend on the clock (feeShare, ratio, previous.until, previous.cost, previous.feeShare,
-  previous.ratio); every other field and the whole csv are compared.
+  previous.ratio; for those only whether it is null is compared); every other field and the whole csv
+  are compared. The mask applies only when both answers say inProgress=true.
+  Every 200 answer must be what was asked for (non-empty; the summary names the requested
+  period and date; the csv starts with its header line), else the run stops with exit 2.
   A difference prints the period, the path, the byte offset of the first difference and about
   40 bytes of each side.
 
@@ -86,10 +90,12 @@ LIMITATION
   midnight (+09:00). A period is treated as finished or in progress by this machine's clock.
 
 EXIT CODES
-  0  everything compared is equal
+  0  everything compared is equal and at least one finished period was compared
   1  at least one difference
   2  usage, configuration or transport problem: bad arguments, empty token variable, server
-     unreachable, timeout, a 5xx answer, or a 401/403 (reported once, not as differences)
+     unreachable, timeout, a 5xx answer, a 401/403 (reported once, not as differences), an
+     answer that is not the requested summary/csv, --java equal to --rust, or no finished period
+     in the range (the closing line counts finished and in-progress periods per kind)
 ";
 
 /// The settings of one run.
@@ -166,6 +172,11 @@ pub fn parse_args(
     }
     let java = base_url("--java", &java.ok_or("--java is required")?)?;
     let rust = base_url("--rust", &rust.ok_or("--rust is required")?)?;
+    if java.eq_ignore_ascii_case(&rust) {
+        return Err(
+            "--java and --rust are the same address: nothing would be compared".to_string(),
+        );
+    }
     let token_env = token_env.ok_or("--token-env is required")?;
     let token = env(&token_env)
         .map(|t| t.trim().to_string())
@@ -392,13 +403,17 @@ fn comparable_fields(body: &[u8]) -> Option<BTreeMap<String, String>> {
     let mut out = BTreeMap::new();
     for (name, value) in top {
         if NOW_DEPENDENT_TOP.contains(&name.as_str()) {
+            out.insert(name, masked(value.get()));
             continue;
         }
         match (name.as_str(), serde_json::from_str::<Fields>(value.get())) {
             ("previous", Ok(inner)) => {
                 for (k, v) in inner {
-                    if !NOW_DEPENDENT_PREVIOUS.contains(&k.as_str()) {
-                        out.insert(format!("previous.{k}"), v.get().to_string());
+                    let key = format!("previous.{k}");
+                    if NOW_DEPENDENT_PREVIOUS.contains(&k.as_str()) {
+                        out.insert(key, masked(v.get()));
+                    } else {
+                        out.insert(key, v.get().to_string());
                     }
                 }
             }
@@ -408,6 +423,50 @@ fn comparable_fields(body: &[u8]) -> Option<BTreeMap<String, String>> {
         }
     }
     Some(out)
+}
+
+/// What stands in for a now-dependent value: only whether it is `null` is compared (that does
+/// not depend on "now": fee history decides it).
+fn masked(raw: &str) -> String {
+    if raw.trim() == "null" {
+        "null".to_string()
+    } else {
+        "(a value, not compared)".to_string()
+    }
+}
+
+/// Checks that a 200 answer is the thing that was asked for. Returns the `inProgress` flag of a
+/// summary (`None` for a csv).
+fn validate(item: &Item, body: &[u8]) -> Result<Option<bool>, String> {
+    if body.is_empty() {
+        return Err("empty body".to_string());
+    }
+    if item.path == CSV_PATH {
+        return if body.starts_with(CSV_HEADER.as_bytes()) {
+            Ok(None)
+        } else {
+            Err("the csv does not start with the expected header line".to_string())
+        };
+    }
+    let fields: Fields =
+        serde_json::from_slice(body).map_err(|_| "the body is not a JSON object".to_string())?;
+    let text = |name: &str| {
+        fields
+            .get(name)
+            .and_then(|v| serde_json::from_str::<String>(v.get()).ok())
+    };
+    let expect = |name: &str, want: String| match text(name) {
+        Some(got) if got == want => Ok(()),
+        Some(got) => Err(format!("{name} is {got:?}, expected {want:?}")),
+        None => Err(format!("{name} is missing")),
+    };
+    expect("period", item.unit.wire().to_string())?;
+    expect("date", format_date(item.query_date))?;
+    fields
+        .get("inProgress")
+        .and_then(|v| serde_json::from_str::<bool>(v.get()).ok())
+        .map(Some)
+        .ok_or_else(|| "inProgress is missing or not a boolean".to_string())
 }
 
 fn diff_fields(java: &[u8], rust: &[u8], token: &str) -> Option<String> {
@@ -478,6 +537,33 @@ async fn check(http: &Http, cfg: &Config, item: &Item) -> Verdict {
     } else if java.status != 200 {
         problems.push(format!("unexpected status {} on both sides", java.status));
     } else {
+        let mut flags = [None, None];
+        for (i, (side, r)) in [("java", java), ("rust", rust)].into_iter().enumerate() {
+            match validate(item, &r.body) {
+                Ok(flag) => flags[i] = flag,
+                Err(why) => {
+                    return Verdict::Abort(format!(
+                        "invalid answer from {side} for {label} {}: {why}",
+                        item.path
+                    ));
+                }
+            }
+        }
+        // The mask follows the answers: it applies only when both say the period is in progress
+        // (and this machine's clock agrees, otherwise the run stops).
+        let mut mask = false;
+        if let [Some(a), Some(b)] = flags {
+            if a != b {
+                return Verdict::Different(format!("inProgress differs: java {a}, rust {b}"));
+            }
+            if a != item.in_progress {
+                return Verdict::Abort(format!(
+                    "both answers for {label} {} say inProgress={a} but this machine's clock says {}; fix the clock or rerun",
+                    item.path, item.in_progress
+                ));
+            }
+            mask = a;
+        }
         if java.content_type != rust.content_type {
             problems.push(format!(
                 "header Content-Type differs: java {:?}, rust {:?}",
@@ -491,7 +577,7 @@ async fn check(http: &Http, cfg: &Config, item: &Item) -> Verdict {
             ));
         }
         let token = cfg.token.expose();
-        let body = if item.in_progress && item.path == SUMMARY_PATH {
+        let body = if mask {
             diff_fields(&java.body, &rust.body, token)
         } else {
             diff_text(&java.body, &rust.body, token)
@@ -552,6 +638,8 @@ pub async fn run(cfg: &Config, out: &mut dyn Write, err: &mut dyn Write) -> i32 
     let items = items(cfg);
     let total = items.len();
     let (mut equal, mut different) = (0usize, 0usize);
+    // Periods compared per kind [day, week, month], counted once per period (summary path).
+    let (mut closed, mut running) = ([0usize; 3], [0usize; 3]);
     for (i, item) in items.iter().enumerate() {
         if total >= 50 && i % 25 == 0 {
             pr.err(&format!("progress: {i}/{total}"));
@@ -575,9 +663,31 @@ pub async fn run(cfg: &Config, out: &mut dyn Write, err: &mut dyn Write) -> i32 
                 return 2;
             }
         }
+        if item.path == SUMMARY_PATH {
+            let slot = match item.unit {
+                Unit::Day => 0,
+                Unit::Week => 1,
+                Unit::Month => 2,
+            };
+            if item.in_progress {
+                running[slot] += 1;
+            } else {
+                closed[slot] += 1;
+            }
+        }
     }
+    let kinds = |n: [usize; 3]| format!("day {}, week {}, month {}", n[0], n[1], n[2]);
     pr.out(&format!(
-        "{total} compared, {equal} equal, {different} different"
+        "{total} compared, {equal} equal, {different} different; closed periods: {}; in progress: {}",
+        kinds(closed),
+        kinds(running)
     ));
-    i32::from(different > 0)
+    if different > 0 {
+        return 1;
+    }
+    if closed.iter().sum::<usize>() == 0 {
+        pr.err("usage-compare: no finished period was compared (the range is empty or only covers periods still in progress), so nothing was proved; widen --from/--to");
+        return 2;
+    }
+    0
 }

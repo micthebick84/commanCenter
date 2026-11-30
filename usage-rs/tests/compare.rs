@@ -7,10 +7,11 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use chrono::{DateTime, FixedOffset, NaiveDate};
+use netis_usage_rs::assemble::CSV_HEADER;
 use netis_usage_rs::compare::{self, Config, Parsed};
 use netis_usage_rs::config::Secret;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpListener;
 
@@ -39,17 +40,25 @@ type Handler = Arc<dyn Fn(&Req) -> Reply + Send + Sync>;
 struct Fake {
     base: String,
     hits: Arc<AtomicUsize>,
+    /// `path?query` of every request, in order.
+    log: Arc<Mutex<Vec<String>>>,
 }
 
 async fn spawn(handler: Handler) -> Fake {
     let hits = Arc::new(AtomicUsize::new(0));
     let counter = hits.clone();
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let seen = log.clone();
     let app = Router::new().fallback(move |request: Request| {
         let handler = handler.clone();
         let counter = counter.clone();
+        let seen = seen.clone();
         async move {
             counter.fetch_add(1, Ordering::SeqCst);
             let query = request.uri().query().unwrap_or("").to_string();
+            seen.lock()
+                .unwrap()
+                .push(format!("{}?{query}", request.uri().path()));
             let param = |name: &str| {
                 query
                     .split('&')
@@ -89,6 +98,7 @@ async fn spawn(handler: Handler) -> Fake {
     Fake {
         base: format!("http://127.0.0.1:{port}"),
         hits,
+        log,
     }
 }
 
@@ -121,7 +131,7 @@ fn standard(r: &Req, side: u8) -> Reply {
     let current = is_current(&r.period, &r.date);
     if r.path == "/api/usage/summary.csv" {
         let body = format!(
-            "\u{feff}time,category,model,input,output,cacheWrite5m,cacheWrite1h,cacheRead,cost\n{} 00:00,SYMPHONY,claude-x,10,20,0,0,5,0.1234\n",
+            "{CSV_HEADER}{} 00:00,SYMPHONY,claude-x,10,20,0,0,5,0.1234\n",
             r.date
         );
         return Reply {
@@ -210,6 +220,12 @@ async fn identical_is_zero_exit() {
         out.contains(&format!("{ITEMS} compared, {ITEMS} equal, 0 different")),
         "{out}"
     );
+    assert!(
+        out.contains(
+            "closed periods: day 14, week 2, month 0; in progress: day 1, week 1, month 1"
+        ),
+        "{out}"
+    );
     assert_eq!(java.hits.load(Ordering::SeqCst), ITEMS);
     assert_eq!(rust.hits.load(Ordering::SeqCst), ITEMS);
 }
@@ -228,7 +244,10 @@ async fn one_byte_difference_is_reported_with_period_and_path() {
     assert_eq!(code, 1, "{out}");
     assert!(out.contains("day 2026-11-03"), "{out}");
     assert!(out.contains("/api/usage/summary.csv"), "{out}");
-    assert!(out.contains("offset 128"), "{out}");
+    assert!(
+        out.contains(&format!("offset {}", CSV_HEADER.len() + 51)),
+        "{out}"
+    );
     assert!(out.contains("0.1294") && out.contains("0.1234"), "{out}");
     assert!(
         out.contains(&format!(
@@ -315,8 +334,11 @@ async fn token_never_printed() {
     let echo = |suffix: &'static str| {
         edited(JAVA, move |r, reply| {
             if r.path.ends_with(".csv") && r.date == "2026-11-03" {
-                reply.body =
-                    format!("echo {}{suffix}\n", r.auth.clone().unwrap_or_default()).into_bytes();
+                reply.body = format!(
+                    "{CSV_HEADER}echo {}{suffix}\n",
+                    r.auth.clone().unwrap_or_default()
+                )
+                .into_bytes();
             }
         })
     };
@@ -514,7 +536,8 @@ async fn binary_exit_codes_and_no_token_in_output() {
     // One closed day differs in Rust, and the bodies echo the token: exit 1, no token.
     let echoing = spawn(edited(JAVA, |r, reply| {
         if r.path.ends_with(".csv") && r.date == "2026-10-02" && r.period == "day" {
-            reply.body = format!("echo {}\n", r.auth.clone().unwrap_or_default()).into_bytes();
+            reply.body =
+                format!("{CSV_HEADER}echo {}\n", r.auth.clone().unwrap_or_default()).into_bytes();
         }
     }))
     .await;
@@ -550,4 +573,225 @@ fn binary_help_exits_zero() {
         .unwrap();
     assert_eq!(output.status.code(), Some(0));
     assert!(String::from_utf8_lossy(&output.stdout).contains("--token-env"));
+}
+
+// ---- fix round 1: a run must not say "all equal" without proving something ----
+
+fn replace_in_body(reply: &mut Reply, from: &str, to: &str) {
+    let text = String::from_utf8(reply.body.clone()).unwrap();
+    assert!(text.contains(from), "{from} not in {text}");
+    reply.body = text.replacen(from, to, 1).into_bytes();
+}
+
+fn is_summary(r: &Req) -> bool {
+    !r.path.ends_with(".csv")
+}
+
+#[tokio::test]
+async fn closed_period_differing_only_in_a_now_dependent_field_is_reported() {
+    let java = spawn(plain(JAVA)).await;
+    let rust = spawn(edited(JAVA, |r, reply| {
+        if is_summary(r) && r.period == "day" && r.date == "2026-11-03" {
+            replace_in_body(reply, r#""feeShare":0.5000"#, r#""feeShare":0.6000"#);
+        }
+    }))
+    .await;
+    let (code, out, _) = run(&config(&java, &rust)).await;
+    assert_eq!(code, 1, "{out}");
+    assert!(
+        out.contains("day 2026-11-03") && out.contains("offset"),
+        "{out}"
+    );
+    assert!(out.contains("0.6000"), "{out}");
+}
+
+#[tokio::test]
+async fn in_progress_scale_difference_in_a_compared_field_is_reported() {
+    let java = spawn(plain(JAVA)).await;
+    let rust = spawn(edited(RUST, |r, reply| {
+        if is_summary(r) && r.period == "day" && r.date == "2026-11-15" {
+            replace_in_body(reply, r#""cost":12.3400,"#, r#""cost":12.34,"#);
+        }
+    }))
+    .await;
+    let (code, out, _) = run(&config(&java, &rust)).await;
+    assert_eq!(code, 1, "{out}");
+    assert!(
+        out.contains("day 2026-11-15 (in progress)") && out.contains("field cost"),
+        "{out}"
+    );
+}
+
+#[tokio::test]
+async fn masked_field_null_on_one_side_is_a_difference() {
+    // Whether `ratio` is null does not depend on "now" (fee history and gaps decide it).
+    let java = spawn(plain(JAVA)).await;
+    let rust = spawn(edited(RUST, |r, reply| {
+        if is_summary(r) && r.period == "day" && r.date == "2026-11-15" {
+            replace_in_body(reply, r#""ratio":2.25,"#, r#""ratio":null,"#);
+        }
+    }))
+    .await;
+    let (code, out, _) = run(&config(&java, &rust)).await;
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("field ratio"), "{out}");
+}
+
+#[tokio::test]
+async fn sides_disagreeing_about_in_progress_is_a_difference() {
+    let java = spawn(plain(RUST)).await;
+    let rust = spawn(edited(RUST, |r, reply| {
+        if is_summary(r) && r.period == "day" && r.date == "2026-11-15" {
+            replace_in_body(reply, r#""inProgress":true"#, r#""inProgress":false"#);
+        }
+    }))
+    .await;
+    let (code, out, _) = run(&config(&java, &rust)).await;
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("inProgress differs"), "{out}");
+}
+
+#[tokio::test]
+async fn nothing_is_masked_for_a_closed_period_both_sides_call_in_progress() {
+    // The mask follows the answers and the clock together: here both sides claim a finished day
+    // is in progress and also differ in feeShare. That must not pass quietly.
+    let claim = |fee: &'static str| {
+        edited(JAVA, move |r, reply| {
+            if is_summary(r) && r.period == "day" && r.date == "2026-11-03" {
+                replace_in_body(reply, r#""inProgress":false"#, r#""inProgress":true"#);
+                replace_in_body(reply, r#""feeShare":0.5000"#, fee);
+            }
+        })
+    };
+    let java = spawn(claim(r#""feeShare":0.5000"#)).await;
+    let rust = spawn(claim(r#""feeShare":0.6000"#)).await;
+    let (code, out, err) = run(&config(&java, &rust)).await;
+    assert_eq!(code, 2, "{out}{err}");
+    assert!(err.contains("inProgress"), "{err}");
+}
+
+#[tokio::test]
+async fn empty_and_only_in_progress_ranges_are_not_a_match() {
+    let (java, rust) = (spawn(plain(JAVA)).await, spawn(plain(JAVA)).await);
+    // Nothing has started yet.
+    let mut cfg = config(&java, &rust);
+    cfg.from = d("2026-12-01");
+    cfg.to = d("2026-12-31");
+    let (code, out, err) = run(&cfg).await;
+    assert_eq!(code, 2, "{out}{err}");
+    assert!(err.contains("no finished period"), "{err}");
+    // Only today: every period is still in progress.
+    let mut cfg = config(&java, &rust);
+    cfg.from = d("2026-11-15");
+    cfg.to = d("2026-11-15");
+    let (code, out, err) = run(&cfg).await;
+    assert_eq!(code, 2, "{out}{err}");
+    assert!(err.contains("no finished period"), "{err}");
+    assert!(
+        out.contains("closed periods: day 0, week 0, month 0; in progress: day 1, week 1, month 1"),
+        "{out}"
+    );
+}
+
+#[tokio::test]
+async fn an_answer_that_is_not_the_summary_never_counts_as_equal() {
+    let page = |body: &'static [u8]| -> Handler {
+        Arc::new(move |_| Reply {
+            status: 200,
+            headers: vec![("content-type", "application/json".into())],
+            body: body.to_vec(),
+        })
+    };
+    for body in [
+        &b"{}"[..],
+        b"",
+        b"<html><body>Please sign in</body></html>",
+        b"[]",
+    ] {
+        let (java, rust) = (spawn(page(body)).await, spawn(page(body)).await);
+        let (code, out, err) = run(&config(&java, &rust)).await;
+        assert_eq!(code, 2, "{body:?}: {out}{err}");
+        assert!(err.contains("invalid answer"), "{err}");
+    }
+    // A summary of another period (right shape, wrong date), the same on both sides.
+    let wrong_date = || {
+        edited(JAVA, |r, reply| {
+            if is_summary(r) && r.period == "day" {
+                let from = format!(r#""date":"{}""#, r.date);
+                replace_in_body(reply, &from, r#""date":"2020-01-01""#);
+            }
+        })
+    };
+    let (java, rust) = (spawn(wrong_date()).await, spawn(wrong_date()).await);
+    let (code, out, err) = run(&config(&java, &rust)).await;
+    assert_eq!(code, 2, "{out}{err}");
+    assert!(err.contains("date"), "{err}");
+    // A csv without the header line.
+    let headless = || {
+        edited(JAVA, |r, reply| {
+            if !is_summary(r) {
+                reply.body = b"<html>sign in</html>".to_vec();
+            }
+        })
+    };
+    let (java, rust) = (spawn(headless()).await, spawn(headless()).await);
+    let (code, out, err) = run(&config(&java, &rust)).await;
+    assert_eq!(code, 2, "{out}{err}");
+    assert!(err.contains("header"), "{err}");
+}
+
+#[tokio::test]
+async fn requests_carry_the_period_start_for_finished_periods_and_today_for_the_current_one() {
+    let pair = |q: &str| {
+        vec![
+            format!("/api/usage/summary?{q}"),
+            format!("/api/usage/summary.csv?{q}"),
+        ]
+    };
+    let (java, rust) = (spawn(plain(JAVA)).await, spawn(plain(JAVA)).await);
+    // Finished days, week (Monday 10-26) and month (October), then the running month.
+    let mut cfg = config(&java, &rust);
+    cfg.from = d("2026-10-31");
+    cfg.to = d("2026-11-01");
+    let (code, out, err) = run(&cfg).await;
+    assert_eq!(code, 0, "{out}{err}");
+    let expected: Vec<String> = [
+        "period=day&date=2026-10-31",
+        "period=day&date=2026-11-01",
+        "period=week&date=2026-10-26",
+        "period=month&date=2026-10-01",
+        "period=month&date=2026-11-15",
+    ]
+    .iter()
+    .flat_map(|q| pair(q))
+    .collect();
+    assert_eq!(*java.log.lock().unwrap(), expected);
+    assert_eq!(*rust.log.lock().unwrap(), expected);
+
+    // The running day and week are asked for with today's date.
+    let (java, rust) = (spawn(plain(JAVA)).await, spawn(plain(JAVA)).await);
+    let mut cfg = config(&java, &rust);
+    cfg.from = d("2026-11-14");
+    cfg.to = d("2026-11-15");
+    let (code, out, err) = run(&cfg).await;
+    assert_eq!(code, 0, "{out}{err}");
+    let expected: Vec<String> = [
+        "period=day&date=2026-11-14",
+        "period=day&date=2026-11-15",
+        "period=week&date=2026-11-15",
+        "period=month&date=2026-11-15",
+    ]
+    .iter()
+    .flat_map(|q| pair(q))
+    .collect();
+    assert_eq!(*java.log.lock().unwrap(), expected);
+}
+
+#[test]
+fn the_same_address_for_both_sides_is_refused() {
+    for (a, b) in [("http://h:1", "http://h:1"), ("http://H:1/", "http://h:1")] {
+        let list = ["--java", a, "--rust", b, "--token-env", "CMP_TOKEN"];
+        let e = parsed(&list, Some("t")).err().expect("refused");
+        assert!(e.contains("same"), "{e}");
+    }
 }

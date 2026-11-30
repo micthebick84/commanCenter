@@ -2815,5 +2815,45 @@
       "skipped": 2,
       "lastEventAt": "2026-11-15T10:00:00+09:00"
     }
+  },
+  {
+    "name": "machine/plain",
+    "input": {
+      "fn": "machine",
+      "raw": "test-pc"
+    },
+    "expected": "test-pc"
+  },
+  {
+    "name": "machine/nul-in-middle",
+    "input": {
+      "fn": "machine",
+      "raw": "test\u0000-pc"
+    },
+    "expected": "test-pc"
+  },
+  {
+    "name": "machine/only-nul-becomes-empty",
+    "input": {
+      "fn": "machine",
+      "raw": "\u0000\u0000"
+    },
+    "expected": ""
+  },
+  {
+    "name": "machine/null-stays-null",
+    "input": {
+      "fn": "machine",
+      "raw": null
+    },
+    "expected": null
+  },
+  {
+    "name": "machine/spaces-and-case-kept",
+    "input": {
+      "fn": "machine",
+      "raw": " Test-PC "
+    },
+    "expected": " Test-PC "
   }
 ]

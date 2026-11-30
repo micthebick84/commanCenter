@@ -88,12 +88,12 @@ import static org.mockito.Mockito.when;
  */
 class UsageRsCasesTest {
 
-    static final int SANITIZE_COUNT = 49;
+    static final int SANITIZE_COUNT = 54;
     static final int PERIOD_COUNT = 87;
     static final int COST_COUNT = 40;
     static final int FEE_SHARE_COUNT = 40;
-    static final int ASSEMBLE_COUNT = 40;
-    static final int CSV_COUNT = 29;
+    static final int ASSEMBLE_COUNT = 42;
+    static final int CSV_COUNT = 30;
     static final int SUMMARY_COUNT = 27;
 
     private static final Path DIR = Path.of("usage-rs", "contract", "cases");
@@ -159,27 +159,37 @@ class UsageRsCasesTest {
             JsonNode out;
             try {
                 out = actual.get();
-            } catch (TaskException e) {
-                ObjectNode err = api.createObjectNode().putObject("error");
-                err.put("status", e.getStatus().value());
-                err.put("message", e.getMessage());
-                out = err.deepCopy();
-                ObjectNode wrap = api.createObjectNode();
-                wrap.set("error", out);
-                out = wrap;
             } catch (RuntimeException e) {
-                ObjectNode err = api.createObjectNode();
-                err.put("exception", e.getClass().getSimpleName());
-                err.put("message", e.getMessage());
-                ObjectNode wrap = api.createObjectNode();
-                wrap.set("error", err);
-                out = wrap;
+                out = api.createObjectNode().set("error", errorJson(e));
             }
             node.set("expected", out);
         }
     }
 
+    /** TaskException은 HTTP 상태와 메시지, 그 밖의 예외는 단순 이름과 메시지. */
+    private ObjectNode errorJson(RuntimeException e) {
+        ObjectNode err = api.createObjectNode();
+        if (e instanceof TaskException te) {
+            err.put("status", te.getStatus().value());
+        } else {
+            err.put("exception", e.getClass().getSimpleName());
+        }
+        err.put("message", e.getMessage());
+        return err;
+    }
+
+    /**
+     * UsageSummaryAssembler의 CSV 날짜 서식은 기본 로케일을 따른다(ofPattern). 생성하는 쪽 JVM이 다른 달력·숫자(예 ja-JP-u-ca-japanese, th)면
+     * 날짜가 달라지므로, 그런 기본값에서는 파일을 다시 쓰지 않고 여기서 실패한다. 로케일은 바꾸지 않는다(서식은 클래스 로드 때 정해져 시험에서 바꿔도 소용없다).
+     */
+    private static void assertPlainDefaultLocale() {
+        assertThat(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:00").format(LocalDateTime.of(2026, 11, 5, 9, 0)))
+                .as("기본 로케일 " + java.util.Locale.getDefault(java.util.Locale.Category.FORMAT) + " 에서 날짜가 ASCII ISO로 안 나온다 - -Duser.language=en 등으로 돌릴 것")
+                .isEqualTo("2026-11-05 09:00");
+    }
+
     private void check(String file, Cases cases, int count) throws IOException {
+        assertPlainDefaultLocale();
         assertThat(cases.size()).as(file + " 사례 수").isEqualTo(count);
         Path p = DIR.resolve(file);
         String expected = render(cases.arr);
@@ -212,9 +222,9 @@ class UsageRsCasesTest {
     }
 
     private static boolean invisible(char ch) {
-        return ch == ' ' || ch == '­' || ch == '\u0085' || ch == ' ' || ch == '᠎'
-                || (ch >= ' ' && ch <= '‏') || ch == ' ' || ch == ' ' || ch == ' '
-                || ch == ' ' || ch == '⁠' || ch == '　' || ch == '﻿';
+        return ch == '\u00a0' || ch == '\u00ad' || ch == '\u0085' || ch == '\u1680' || ch == '\u180e'
+                || (ch >= '\u2000' && ch <= '\u200f') || ch == '\u2028' || ch == '\u2029' || ch == '\u202f'
+                || ch == '\u205f' || ch == '\u2060' || ch == '\u3000' || ch == '\ufeff';
     }
 
     // ================= shared inputs =================
@@ -408,15 +418,15 @@ class UsageRsCasesTest {
     void sanitizeCases() throws Exception {
         Cases c = new Cases();
         String k200 = "k".repeat(200);
-        String emoji = "😀";
+        String emoji = "\uD83D\uDE00";
         sanitizeCase(c, "empty-list", List.of());
         sanitizeCase(c, "null-list", null);
         sanitizeCase(c, "null-element", Arrays.asList(null, ev("a"), null));
         sanitizeCase(c, "key-null", List.of(ev(null, "SYMPHONY", "m")));
         sanitizeCase(c, "key-empty", List.of(ev("")));
         sanitizeCase(c, "key-spaces", List.of(ev("   ")));
-        sanitizeCase(c, "key-unicode-whitespace-is-blank", List.of(ev("  ")));
-        sanitizeCase(c, "key-nbsp-is-not-blank", List.of(ev(" ")));
+        sanitizeCase(c, "key-unicode-whitespace-is-blank", List.of(ev("\u2003\u2003")));
+        sanitizeCase(c, "key-nbsp-is-not-blank", List.of(ev("\u00a0")));
         sanitizeCase(c, "key-not-trimmed", List.of(ev(" a ")));
         sanitizeCase(c, "key-200-chars-kept", List.of(ev(k200)));
         sanitizeCase(c, "key-201-chars-skipped", List.of(ev(k200 + "k")));
@@ -466,7 +476,7 @@ class UsageRsCasesTest {
         sanitizeCase(c, "sorted-by-key-utf16-order", List.of(
                 ev("b"), ev("a"), ev("B"), ev("A"), ev("a-1"), ev("a_"), ev("10"), ev("9")));
         sanitizeCase(c, "sort-order-supplementary-before-fullwidth-tilde-in-utf16", List.of(
-                ev("k-～"), ev("k-" + emoji), ev("k-z"), ev("k-é")));
+                ev("k-\uFF5E"), ev("k-" + emoji), ev("k-z"), ev("k-\u00e9")));
         sanitizeCase(c, "last-event-latest-instant", List.of(
                 ev("a", OffsetDateTime.of(2026, 11, 15, 1, 0, 0, 0, ZoneOffset.UTC)),
                 ev("b", OffsetDateTime.of(2026, 11, 15, 9, 0, 0, 0, ZoneOffset.ofHours(9)).plusHours(2)),
@@ -486,6 +496,15 @@ class UsageRsCasesTest {
         sanitizeCase(c, "all-skipped", List.of(ev(""), ev("a", "x", "m"), ev("   ")));
         sanitizeCase(c, "mixed-valid-and-invalid-counts", List.of(
                 ev("ok-1"), ev(""), ev("ok-2"), ev("bad-cat", "x", "m"), ev("ok-1")));
+        // ---- machine(): 요청 단위 PC 이름은 NUL만 지운다(비어 있음·길이는 요청 검증이 맡는다)
+        String[][] machines = {{"plain", "test-pc"}, {"nul-in-middle", "test\0-pc"}, {"only-nul-becomes-empty", "\0\0"},
+                {"null-stays-null", null}, {"spaces-and-case-kept", " Test-PC "}};
+        for (String[] m : machines) {
+            c.add("machine", m[0]).str("raw", m[1]).expect(() -> {
+                String out = ClaudeCodeUsageSanitizer.machine(m[1]);
+                return out == null ? api.nullNode() : TextNode.valueOf(out);
+            });
+        }
         check("sanitize.json", c, SANITIZE_COUNT);
     }
 
@@ -951,6 +970,17 @@ class UsageRsCasesTest {
                 new R(d2, "DIRECT", "claude-haiku-lc", null, List.of(false), tk(10, 10, 0, 0, 0))));
         assembleCase(c, "synthetic/no-error-when-model-has-no-long-context-and-over-missing", syn, List.of(
                 new R(d2, "DIRECT", "claude-flat", null, List.of(), tk(10, 10, 0, 0, 0))));
+        // ---- 같은 줄 정렬·범주: 모르는 범주 둘은 처음 본 순서(BETA 다음 ALPHA), UTF-16 순서와 UTF-8 순서가 다른 모델 이름
+        assembleCase(c, "two-unknown-categories-keep-first-seen-order", real, List.of(
+                r(rb, d2, "BETA", "claude-opus-5-5", null, tk(1_000_000, 0, 0, 0, 0)),
+                r(rb, d2, "ALPHA", "claude-opus-5-5", null, tk(1_000_000, 0, 0, 0, 0)),
+                r(rb, d3, "DIRECT", "claude-opus-5-5", null, tk(1_000_000, 0, 0, 0, 0)),
+                r(rb, d3, "BETA", "claude-opus-5-5", null, tk(1, 0, 0, 0, 0))));
+        assembleCase(c, "model-name-order-utf16-differs-from-utf8", real, List.of(
+                r(rb, d2, "DIRECT", "m-\uFF5E", null, tk(1_000, 0, 0, 0, 0)),
+                r(rb, d2, "DIRECT", "m-\uD83D\uDE00", null, tk(1_000, 0, 0, 0, 0)),
+                r(rb, d2, "DIRECT", "m-z", null, tk(1_000, 0, 0, 0, 0)),
+                r(rb, d2, "DIRECT", "m-\u00e9", null, tk(1_000, 0, 0, 0, 0))));
         check("assemble.json", c, ASSEMBLE_COUNT);
     }
 
@@ -1056,36 +1086,116 @@ class UsageRsCasesTest {
         };
         for (String[] s : svc) {
             List<R> rs = List.of(r(rb, d2, "DIRECT", "claude-opus-5-5", null, tk(1_000_000, 0, 0, 0, 0)));
+            Stub stub = stub(real, s[3], s[2], s[0], s[1], List.of(), List.of(), null, x -> x.csv(s[0], s[1]), (call, start) -> rs);
             c.add("serviceCsv", "period-" + s[0] + "/date-" + s[1] + "/now-" + s[2] + "/countFrom-" + s[3])
                     .node("prices", pricesJson(real)).str("countFrom", s[3]).str("now", s[2]).str("period", s[0]).str("date", s[1])
-                    .node("rows", rowsJson(rs)).expect(() -> {
-                        UsageSummaryService.CsvFile f = service(real, s[3], s[2], rs, List.of(), List.of(), List.of(), null, s[0], s[1]).csv(s[0], s[1]);
+                    .node("aggregateRows", stub.aggregateRows()).expect(() -> {
+                        List<ObjectNode> calls = new ArrayList<>();
                         ObjectNode o = api.createObjectNode();
-                        o.put("fileName", f.fileName());
-                        o.put("body", new String(f.body(), StandardCharsets.UTF_8));
+                        try {
+                            UsageSummaryService.CsvFile f = service(real, s[3], s[2], stub.keyed(), calls, List.of(), List.of(), null).csv(s[0], s[1]);
+                            o.put("fileName", f.fileName());
+                            o.put("body", new String(f.body(), StandardCharsets.UTF_8));
+                        } catch (RuntimeException e) {
+                            o.set("error", errorJson(e));
+                        }
+                        ArrayNode a = o.putArray("repositoryCalls");
+                        calls.forEach(a::add);
                         return o;
                     });
         }
+        csvCase(c, "line-order-utf16-differs-from-utf8", real, List.of(
+                r(rb, d2, "DIRECT", "m-\uFF5E", null, tk(1_000, 0, 0, 0, 0)),
+                r(rb, d2, "DIRECT", "m-\uD83D\uDE00", null, tk(1_000, 0, 0, 0, 0)),
+                r(rb, d2, "DIRECT", "m-z", null, tk(1_000, 0, 0, 0, 0)),
+                r(rb, d2, "DIRECT", "m-\u00e9", null, tk(1_000, 0, 0, 0, 0))), "month");
         check("csv.json", c, CSV_COUNT);
     }
 
     // ================= summary =================
 
-    /** 실제 UsageSummaryService. 집계 저장소는 가짜: 창이 현재 기간 시작 뒤로 끝나면 currentRows, 아니면 previousRows를 돌려준다. */
-    private UsageSummaryService service(Map<String, ModelPrice> prices, String countFrom, String now, List<R> currentRows,
-                                        List<R> previousRows, List<FeeEntry> fees, List<CollectorStatus> collectors,
-                                        OffsetDateTime earliest, String periodRaw, String dateRaw) {
+    /** 집계 저장소 호출 하나를 가리키는 열쇠 - 창 시작·끝, 칸 단위, 기준값 목록이 모두 같아야 같은 호출이다. */
+    private static String callKey(JsonNode call) {
+        return call.get("from").asText() + "|" + call.get("to").asText() + "|" + call.get("bucketUnit").asText()
+                + "|" + call.get("thresholds");
+    }
+
+    /** 집계 호출에 돌려줄 행 - input에 그대로 적고(aggregateRows), 소비자의 가짜 저장소가 같은 열쇠로 찾는다. */
+    private record Stub(ArrayNode aggregateRows, Map<String, List<R>> keyed) {}
+
+    /**
+     * 서비스를 한 번 헛돌려(행 없이) 실제 서비스가 부르는 집계 호출(창·칸 단위·기준값)을 알아내고, 호출마다 돌려줄 행을 고른다.
+     * 고르는 규칙(호출의 to가 기간 시작 뒤면 현재 행, 아니면 이전 행)은 사례를 만들 때만 쓰이고 JSON에는 호출별 행으로 풀려 있다.
+     * 서비스가 부르지 않는 창(빈 창)은 aggregateRows에 없다.
+     */
+    private Stub stub(Map<String, ModelPrice> prices, String countFrom, String now, String period, String date,
+                      List<FeeEntry> fees, List<CollectorStatus> collectors, OffsetDateTime earliest,
+                      java.util.function.Consumer<UsageSummaryService> run,
+                      java.util.function.BiFunction<JsonNode, ZonedDateTime, List<R>> pick) {
+        List<ObjectNode> calls = new ArrayList<>();
+        try {
+            run.accept(service(prices, countFrom, now, null, calls, fees, collectors, earliest));
+        } catch (RuntimeException e) {
+            // 입력 오류 사례 - 집계 호출이 없다
+        }
+        ArrayNode aggregateRows = api.createArrayNode();
+        Map<String, List<R>> keyed = new LinkedHashMap<>();
+        for (ObjectNode call : calls) {
+            if (!"aggregate".equals(call.get("fn").asText())) {
+                continue;
+            }
+            UsagePeriod p = UsagePeriod.containing(UsagePeriodUnit.parse(period), UsagePeriod.parseDate(date, clockAt(now)));
+            List<R> rows = pick.apply(call, p.startAt());
+            keyed.put(callKey(call), rows);
+            ObjectNode o = aggregateRows.addObject();
+            o.put("from", call.get("from").asText());
+            o.put("to", call.get("to").asText());
+            o.put("bucketUnit", call.get("bucketUnit").asText());
+            o.set("thresholds", call.get("thresholds"));
+            o.set("rows", rowsJson(rows));
+        }
+        return new Stub(aggregateRows, keyed);
+    }
+
+    /**
+     * 실제 UsageSummaryService. 집계 저장소는 가짜다: 모든 호출(aggregate·collectors·earliestEventAt)을 순서대로 calls에 적고,
+     * aggregate는 keyed에서 호출 열쇠로 행을 찾아 주며 없으면 실패한다(keyed가 null이면 행 없이 돌려주기만 한다 - 호출 알아내기용).
+     */
+    private UsageSummaryService service(Map<String, ModelPrice> prices, String countFrom, String now, Map<String, List<R>> keyed,
+                                        List<ObjectNode> calls, List<FeeEntry> fees, List<CollectorStatus> collectors,
+                                        OffsetDateTime earliest) {
         UsageProperties props = new UsageProperties(countFrom, prices);
         UsagePriceBook book = new UsagePriceBook(props);
         Clock clock = clockAt(now);
         var repo = mock(ClaudeUsageReportRepository.class);
         when(repo.aggregate(any(), anyString(), anyList())).thenAnswer(inv -> {
             UsageWindow w = inv.getArgument(0);
-            UsagePeriod p = UsagePeriod.containing(UsagePeriodUnit.parse(periodRaw), UsagePeriod.parseDate(dateRaw, clock));
-            return rows(w.to().isAfter(p.startAt()) ? currentRows : previousRows);
+            List<Long> thresholds = inv.getArgument(2);
+            ObjectNode call = api.createObjectNode();
+            call.put("fn", "aggregate");
+            call.put("from", iso(w.from()));
+            call.put("to", iso(w.to()));
+            call.put("bucketUnit", (String) inv.getArgument(1));
+            call.set("thresholds", longs(thresholds));
+            calls.add(call);
+            if (keyed == null) {
+                return List.<UsageAggRow>of();
+            }
+            List<R> rows = keyed.get(callKey(call));
+            if (rows == null) {
+                throw new AssertionError("이 호출에 돌려줄 행이 정해져 있지 않다: " + call);
+            }
+            return rows(rows);
         });
-        when(repo.collectors()).thenReturn(collectors);
-        when(repo.earliestEventAt(any())).thenReturn(Optional.ofNullable(earliest));
+        when(repo.collectors()).thenAnswer(inv -> {
+            calls.add(api.createObjectNode().put("fn", "collectors"));
+            return collectors;
+        });
+        when(repo.earliestEventAt(any())).thenAnswer(inv -> {
+            OffsetDateTime since = inv.getArgument(0);
+            calls.add(api.createObjectNode().put("fn", "earliestEventAt").put("since", iso(since)));
+            return Optional.ofNullable(earliest);
+        });
         var feeService = mock(UsageSubscriptionFeeService.class);
         when(feeService.entries()).thenReturn(fees);
         try {
@@ -1144,19 +1254,27 @@ class UsageRsCasesTest {
     private void summaryCase(Cases c, String name, Map<String, ModelPrice> prices, String countFrom, String now, String period, String date,
                              List<FeeEntry> fees, List<R> currentRows, List<R> previousRows, List<CollectorStatus> collectors,
                              OffsetDateTime earliest) {
+        Stub stub = stub(prices, countFrom, now, period, date, fees, collectors, earliest, s -> s.summary(period, date),
+                (call, periodStart) -> seoul(call.get("to").asText()).isAfter(periodStart) ? currentRows : previousRows);
         c.add("summary", name).node("prices", pricesJson(prices)).str("countFrom", countFrom).str("now", now)
                 .str("period", period).str("date", date).node("fees", feesJson(fees))
-                .node("currentRows", rowsJson(currentRows)).node("previousRows", rowsJson(previousRows))
+                .node("aggregateRows", stub.aggregateRows())
                 .node("collectors", collectorsJson(collectors)).str("earliestEventAt", iso(earliest))
                 .expect(() -> {
+                    List<ObjectNode> calls = new ArrayList<>();
+                    ObjectNode out = api.createObjectNode();
                     try {
-                        return summaryTree(service(prices, countFrom, now, currentRows, previousRows, fees, collectors, earliest, period, date)
-                                .summary(period, date));
+                        UsageSummaryResponse res = service(prices, countFrom, now, stub.keyed(), calls, fees, collectors, earliest)
+                                .summary(period, date);
+                        out.set("response", summaryTree(res));
                     } catch (RuntimeException e) {
-                        throw e;
-                    } catch (Exception e) {
+                        out.set("error", errorJson(e));
+                    } catch (IOException e) {
                         throw new AssertionError(e);
                     }
+                    ArrayNode a = out.putArray("repositoryCalls");
+                    calls.forEach(a::add);
+                    return out;
                 });
     }
 

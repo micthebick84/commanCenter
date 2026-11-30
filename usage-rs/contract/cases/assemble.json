@@ -6761,5 +6761,416 @@
       ],
       "unpriced": [ ]
     }
+  },
+  {
+    "name": "assemble/two-unknown-categories-keep-first-seen-order",
+    "input": {
+      "fn": "assemble",
+      "prices": {
+        "claude-haiku-4-5": {
+          "input": "1",
+          "output": "5",
+          "cacheWrite5m": "1.25",
+          "cacheWrite1h": "2",
+          "cacheRead": "0.1"
+        },
+        "claude-opus-5": {
+          "input": "5",
+          "output": "25",
+          "cacheWrite5m": "6.25",
+          "cacheWrite1h": "10",
+          "cacheRead": "0.5",
+          "fastMultiplier": "2"
+        },
+        "claude-opus-5-5": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
+        "claude-sonnet-5": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-5": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.2"
+        }
+      },
+      "rows": [
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "category": "BETA",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 1000000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "category": "ALPHA",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 1000000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "bucket": "2026-11-03T00:00:00",
+          "category": "DIRECT",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 1000000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "bucket": "2026-11-03T00:00:00",
+          "category": "BETA",
+          "model": "claude-opus-5-5",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 1,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        }
+      ]
+    },
+    "expected": {
+      "thresholds": [ ],
+      "tokens": {
+        "input": 3000001,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      },
+      "cost": "12.000004",
+      "byCategory": [
+        {
+          "category": "SYMPHONY",
+          "tokens": {
+            "input": 0,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "0.0000"
+        },
+        {
+          "category": "DIRECT",
+          "tokens": {
+            "input": 1000000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "4.0000"
+        },
+        {
+          "category": "BETA",
+          "tokens": {
+            "input": 1000001,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "4.0000"
+        },
+        {
+          "category": "ALPHA",
+          "tokens": {
+            "input": 1000000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "4.0000"
+        }
+      ],
+      "byModel": [
+        {
+          "model": "claude-opus-5-5",
+          "tokens": {
+            "input": 3000001,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "12.0000"
+        }
+      ],
+      "costByBucket": [
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "cost": "8.0"
+        },
+        {
+          "bucket": "2026-11-03T00:00:00",
+          "cost": "4.000004"
+        }
+      ],
+      "unpriced": [ ]
+    }
+  },
+  {
+    "name": "assemble/model-name-order-utf16-differs-from-utf8",
+    "input": {
+      "fn": "assemble",
+      "prices": {
+        "claude-haiku-4-5": {
+          "input": "1",
+          "output": "5",
+          "cacheWrite5m": "1.25",
+          "cacheWrite1h": "2",
+          "cacheRead": "0.1"
+        },
+        "claude-opus-5": {
+          "input": "5",
+          "output": "25",
+          "cacheWrite5m": "6.25",
+          "cacheWrite1h": "10",
+          "cacheRead": "0.5",
+          "fastMultiplier": "2"
+        },
+        "claude-opus-5-5": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
+        "claude-sonnet-5": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-5": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.2"
+        }
+      },
+      "rows": [
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "category": "DIRECT",
+          "model": "m-～",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "category": "DIRECT",
+          "model": "m-😀",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "category": "DIRECT",
+          "model": "m-z",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "category": "DIRECT",
+          "model": "m-é",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        }
+      ]
+    },
+    "expected": {
+      "thresholds": [ ],
+      "tokens": {
+        "input": 4000,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      },
+      "cost": "0",
+      "byCategory": [
+        {
+          "category": "SYMPHONY",
+          "tokens": {
+            "input": 0,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "0.0000"
+        },
+        {
+          "category": "DIRECT",
+          "tokens": {
+            "input": 4000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "0.0000"
+        }
+      ],
+      "byModel": [
+        {
+          "model": "m-z",
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": null
+        },
+        {
+          "model": "m-é",
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": null
+        },
+        {
+          "model": "m-😀",
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": null
+        },
+        {
+          "model": "m-～",
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": null
+        }
+      ],
+      "costByBucket": [ ],
+      "unpriced": [
+        {
+          "model": "m-z",
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "model": "m-é",
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "model": "m-😀",
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "model": "m-～",
+          "tokens": {
+            "input": 1000,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        }
+      ]
+    }
   }
 ]

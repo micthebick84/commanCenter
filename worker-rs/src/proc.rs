@@ -5,10 +5,13 @@
 //! [`READER_GRACE`] to finish, so a grandchild that keeps the pipes open cannot block
 //! the call. On timeout the whole process tree is killed.
 
-use crate::log;
+use crate::{log, mask};
+use std::collections::HashSet;
+use std::ffi::OsString;
 use std::io::{Read, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -217,6 +220,330 @@ fn kill_tree(child: &mut Child) -> std::io::Result<ExitStatus> {
     }
 }
 
+// ---- merged, line-streaming run (Java `ProcessRunner.execute` with a line callback) ------
+
+/// Result of [`run_merged`]: stdout and stderr in one stream, one `\n` after every line
+/// (like Java's `OutputDrain`, the last partial line included).
+#[derive(Debug, Clone)]
+pub struct StreamOutput {
+    pub exit_code: i32,
+    pub output: String,
+    pub timed_out: bool,
+    pub duration_ms: u64,
+}
+
+/// Splits a byte stream into lines like Java `BufferedReader.readLine`: `\n`, `\r\n` and a
+/// lone `\r` all end a line (docker prints `\r`-only progress updates). Bytes of an unfinished
+/// line are kept between reads, so a multi-byte UTF-8 character split across reads decodes
+/// correctly; invalid UTF-8 becomes U+FFFD. Cost is linear: every byte is scanned once.
+#[derive(Default)]
+struct LineSplitter {
+    pending: Vec<u8>,
+    /// The previous chunk ended with `\r`: a `\n` right after it belongs to the same break.
+    after_cr: bool,
+}
+
+impl LineSplitter {
+    fn feed(&mut self, mut data: &[u8], emit: &mut impl FnMut(String)) {
+        if self.after_cr {
+            self.after_cr = false;
+            if data.first() == Some(&b'\n') {
+                data = &data[1..];
+            }
+        }
+        while let Some(i) = data.iter().position(|&b| b == b'\n' || b == b'\r') {
+            self.pending.extend_from_slice(&data[..i]);
+            emit(String::from_utf8_lossy(&self.pending).into_owned());
+            self.pending.clear();
+            let cr = data[i] == b'\r';
+            data = &data[i + 1..];
+            if cr {
+                match data.first() {
+                    Some(&b'\n') => data = &data[1..],
+                    None => self.after_cr = true,
+                    _ => {}
+                }
+            }
+        }
+        self.pending.extend_from_slice(data);
+    }
+
+    /// End of stream: an unfinished line is still a line.
+    fn finish(&mut self, emit: &mut impl FnMut(String)) {
+        if !self.pending.is_empty() {
+            emit(String::from_utf8_lossy(&self.pending).into_owned());
+            self.pending.clear();
+        }
+    }
+}
+
+/// Reads `src` to EOF on a detached thread and sends complete lines. When the receiver is gone
+/// (the call returned) the thread keeps reading and discards, like Java `OutputDrain.close()`:
+/// closing the pipe instead could make a grandchild that still writes fail.
+fn pump_lines<R: Read + Send + 'static>(mut src: R, tx: mpsc::Sender<String>) -> JoinHandle<()> {
+    std::thread::spawn(move || {
+        let mut splitter = LineSplitter::default();
+        let mut send = |line: String| {
+            let _ = tx.send(line);
+        };
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            match src.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => splitter.feed(&buf[..n], &mut send),
+            }
+        }
+        splitter.finish(&mut send);
+    })
+}
+
+/// Runs `cmd` with stdout and stderr merged into one line stream (stdin is null).
+///
+/// Java merges the two at OS level (`redirectErrorStream`); `std::process` cannot do that
+/// without extra crates, so two reader threads feed one channel and the order between the two
+/// streams is by ARRIVAL, not byte-exact. `on_line` is called on the CALLING thread, in
+/// arrival order, with the line break removed; a panicking callback is ignored (Java ignores
+/// callback exceptions). Like [`run`] the wait is for process EXIT, not EOF, up to `timeout`;
+/// on timeout the whole tree is killed and `timed_out` is set. After the exit the readers get
+/// at most [`READER_GRACE`] of silence (a grandchild may hold the pipe), and the callback is
+/// never called after this function returned.
+pub fn run_merged(
+    cmd: &mut Command,
+    timeout: Duration,
+    mut on_line: Option<&mut dyn FnMut(&str)>,
+) -> std::io::Result<StreamOutput> {
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    let started = Instant::now();
+    let mut child = cmd.spawn()?;
+    let (tx, rx) = mpsc::channel::<String>();
+    let _out_reader = pump_lines(child.stdout.take().expect("piped stdout"), tx.clone());
+    let _err_reader = pump_lines(child.stderr.take().expect("piped stderr"), tx);
+
+    let mut output = String::new();
+    let mut deliver = |line: String| {
+        output.push_str(&line);
+        output.push('\n');
+        if let Some(f) = on_line.as_mut() {
+            let _ = catch_unwind(AssertUnwindSafe(|| f(&line)));
+        }
+    };
+
+    let deadline = started + timeout;
+    let mut timed_out = false;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {}
+            Err(e) => {
+                let _ = kill_tree(&mut child);
+                return Err(e);
+            }
+        }
+        if Instant::now() >= deadline {
+            timed_out = true;
+            break kill_tree(&mut child)?;
+        }
+        // Wakes at once for a line; otherwise re-checks the child every EXIT_POLL. (When both
+        // readers have ended the channel is disconnected and this returns at once: the loop
+        // then spins on try_wait only until the child is reaped, which is immediate.)
+        match rx.recv_timeout(EXIT_POLL) {
+            Ok(line) => deliver(line),
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(EXIT_POLL),
+        }
+    };
+    let duration_ms = started.elapsed().as_millis() as u64;
+
+    // Lines still queued or in flight. Ends at EOF of both pipes, after READER_GRACE without a
+    // new line (a grandchild holding the pipe), or - after a normal exit - at the time limit.
+    let mut last_progress = Instant::now();
+    loop {
+        match rx.try_recv() {
+            Ok(line) => {
+                deliver(line);
+                last_progress = Instant::now();
+                if !timed_out && Instant::now() >= deadline {
+                    break;
+                }
+                continue;
+            }
+            Err(mpsc::TryRecvError::Disconnected) => break,
+            Err(mpsc::TryRecvError::Empty) => {}
+        }
+        let idle = last_progress.elapsed();
+        if idle >= READER_GRACE {
+            break;
+        }
+        match rx.recv_timeout(READER_GRACE - idle) {
+            Ok(line) => {
+                deliver(line);
+                last_progress = Instant::now();
+            }
+            Err(_) => break,
+        }
+    }
+    drop(rx); // readers keep draining and discard; nothing reaches the callback any more
+
+    Ok(StreamOutput {
+        exit_code: status.code().unwrap_or(-1),
+        output,
+        timed_out,
+        duration_ms,
+    })
+}
+
+/// Java `ProcessRunner.applyEnv` on a fresh environment: start from `parent`, drop every name
+/// in `remove` AND every name that equals an `extra` name, both case-insensitively (Windows
+/// env names ignore case; Java upper-cases with `Locale.ROOT`), then add `extra`. Applied with
+/// `env_clear` + `envs`, so the child sees exactly that set. `parent` is `OsString` pairs
+/// (`std::env::vars_os()`, see [`parent_env`]) because a parent value need not be Unicode;
+/// names are compared via their lossy text, values are passed through untouched.
+pub fn apply_env(
+    cmd: &mut Command,
+    parent: &[(OsString, OsString)],
+    remove: &[String],
+    extra: &[(String, String)],
+) {
+    let doomed: HashSet<String> = remove
+        .iter()
+        .map(|n| n.as_str())
+        .chain(extra.iter().map(|(k, _)| k.as_str()))
+        .map(|n| n.to_uppercase())
+        .collect();
+    cmd.env_clear();
+    cmd.envs(
+        parent
+            .iter()
+            .filter(|(k, _)| !doomed.contains(&k.to_string_lossy().to_uppercase()))
+            .map(|(k, v)| (k, v)),
+    );
+    cmd.envs(extra.iter().map(|(k, v)| (k, v)));
+}
+
+/// The current process environment, for [`apply_env`]'s `parent`.
+pub fn parent_env() -> Vec<(OsString, OsString)> {
+    std::env::vars_os().collect()
+}
+
+// ---- command text and error messages (Java `describe`, `ProcessException`) ------------------
+
+const MASKED_VALUE: &str = "•••";
+const ERROR_TAIL_UTF16: usize = 2000;
+
+fn mask_env_assignment(assignment: &str) -> String {
+    match assignment.find('=') {
+        Some(eq) => format!("{}{MASKED_VALUE}", &assignment[..=eq]),
+        None => assignment.to_string(),
+    }
+}
+
+/// Command line for logs and error texts: `-e`/`--env` assignment values (also `--env=` and
+/// glued `-eNAME=value`) become `•••`, URL credentials are hidden. Same quirks as Java: an
+/// `-e` right after `-e` is taken as the value, `-eX` without `=` after the name is left alone.
+pub fn describe(args: &[String]) -> String {
+    let mut shown: Vec<String> = Vec::with_capacity(args.len());
+    let mut next_is_env = false;
+    for arg in args {
+        if next_is_env {
+            shown.push(mask_env_assignment(arg));
+            next_is_env = false;
+        } else if arg == "-e" || arg == "--env" {
+            shown.push(arg.clone());
+            next_is_env = true;
+        } else if let Some(rest) = arg.strip_prefix("--env=") {
+            shown.push(format!("--env={}", mask_env_assignment(rest)));
+        } else if arg.starts_with("-e") && arg.len() > 2 && arg.find('=').is_some_and(|i| i > 2) {
+            shown.push(format!("-e{}", mask_env_assignment(&arg[2..])));
+        } else {
+            shown.push(arg.clone());
+        }
+    }
+    mask::mask(&shown.join(" "))
+}
+
+/// Java `ProcessRunner.timeoutMessage`.
+pub fn timeout_message(secs: u64, args: &[String]) -> String {
+    format!("process timeout ({secs}s): {}", describe(args))
+}
+
+/// Last `max` UTF-16 units of `s`, with a leading `…` when something was cut (Java `tail`).
+/// A cut inside a surrogate pair cannot be represented in a Rust string: that half becomes U+FFFD.
+fn tail_utf16(s: &str, max: usize) -> String {
+    let units: Vec<u16> = s.encode_utf16().collect();
+    if units.len() <= max {
+        return s.to_string();
+    }
+    format!("…{}", String::from_utf16_lossy(&units[units.len() - max..]))
+}
+
+/// Java `ProcessException` message: command (masked) and the masked tail of the output.
+fn failure_message(args: &[String], code: i32, output: &str) -> String {
+    let mut msg = format!("process failed ({code}): {}", describe(args));
+    if !output.chars().all(crate::parser::java_is_whitespace) {
+        msg.push_str("\n--- output ---\n");
+        msg.push_str(&mask::mask(&tail_utf16(output, ERROR_TAIL_UTF16)));
+    }
+    msg
+}
+
+/// Why a process call failed; `Display` is the Java exception message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProcError {
+    Failed { code: i32, message: String },
+    Timeout { message: String },
+    Io(String),
+}
+
+impl ProcError {
+    pub fn timeout(secs: u64, args: &[String]) -> ProcError {
+        ProcError::Timeout {
+            message: timeout_message(secs, args),
+        }
+    }
+
+    pub fn message(&self) -> &str {
+        match self {
+            ProcError::Failed { message, .. }
+            | ProcError::Timeout { message }
+            | ProcError::Io(message) => message,
+        }
+    }
+}
+
+impl std::fmt::Display for ProcError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.message())
+    }
+}
+
+impl std::error::Error for ProcError {}
+
+impl From<std::io::Error> for ProcError {
+    fn from(e: std::io::Error) -> ProcError {
+        ProcError::Io(e.to_string())
+    }
+}
+
+/// Java `ProcessRunner.requireSuccess`: Ok for exit code 0, otherwise `Failed` with the Java
+/// message. A timed-out run is not special here (Java throws the timeout before it gets this
+/// far): callers check `timed_out` first and build [`ProcError::timeout`] with their limit.
+pub fn require_success(cmd_args: &[String], out: &StreamOutput) -> Result<(), ProcError> {
+    if out.exit_code == 0 {
+        return Ok(());
+    }
+    Err(ProcError::Failed {
+        code: out.exit_code,
+        message: failure_message(cmd_args, out.exit_code, &out.output),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,5 +621,153 @@ mod tests {
             "collected after close: {:?}",
             state.buf
         );
+    }
+
+    fn strings(v: &serde_json::Value) -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s.as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn describe_cases_from_contract() {
+        let raw = include_str!("../contract/cases/command-echo.json");
+        let cases: Vec<serde_json::Value> = serde_json::from_str(raw).unwrap();
+        let mut n = 0;
+        for case in cases {
+            if case["input"]["fn"] != "describe" {
+                continue; // buildRunEcho belongs to the deploy target
+            }
+            n += 1;
+            let name = case["name"].as_str().unwrap();
+            let got = describe(&strings(&case["input"]["command"]));
+            assert_eq!(got, case["expected"].as_str().unwrap(), "{name}");
+        }
+        assert!(n >= 20, "only {n} describe cases");
+    }
+
+    /// `stdout` is null, a string, or `{"repeat":[{"text","times"}]}`.
+    fn contract_stdout(v: &serde_json::Value) -> Option<String> {
+        match v {
+            serde_json::Value::Null => None,
+            serde_json::Value::String(s) => Some(s.clone()),
+            other => Some(
+                other["repeat"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| {
+                        r["text"]
+                            .as_str()
+                            .unwrap()
+                            .repeat(r["times"].as_u64().unwrap() as usize)
+                    })
+                    .collect(),
+            ),
+        }
+    }
+
+    #[test]
+    fn process_error_texts_from_contract() {
+        let raw = include_str!("../contract/cases/process-errors.json");
+        let cases: Vec<serde_json::Value> = serde_json::from_str(raw).unwrap();
+        let (mut failed, mut timeouts) = (0, 0);
+        for case in cases {
+            let name = case["name"].as_str().unwrap();
+            let input = &case["input"];
+            let args = strings(&input["command"]);
+            let expected = case["expected"].as_str().unwrap();
+            match input["fn"].as_str().unwrap() {
+                "timeoutMessage" => {
+                    timeouts += 1;
+                    let secs = input["seconds"].as_u64().unwrap();
+                    assert_eq!(timeout_message(secs, &args), expected, "{name}");
+                    assert_eq!(
+                        ProcError::timeout(secs, &args).to_string(),
+                        expected,
+                        "{name}"
+                    );
+                }
+                "processException" => {
+                    failed += 1;
+                    let code = input["exitCode"].as_i64().unwrap() as i32;
+                    // Java treats a null stdout like an empty one.
+                    let output = contract_stdout(&input["stdout"]).unwrap_or_default();
+                    let out = StreamOutput {
+                        exit_code: code,
+                        output,
+                        timed_out: false,
+                        duration_ms: 0,
+                    };
+                    match require_success(&args, &out) {
+                        Err(ProcError::Failed { code: c, message }) => {
+                            assert_eq!(c, code, "{name}");
+                            assert_eq!(message, expected, "{name}");
+                        }
+                        other => panic!("{name}: {other:?}"),
+                    }
+                }
+                other => panic!("{name}: unknown fn {other}"),
+            }
+        }
+        assert!(failed >= 10 && timeouts >= 5, "{failed} / {timeouts}");
+    }
+
+    #[test]
+    fn require_success_ok_on_zero() {
+        let out = StreamOutput {
+            exit_code: 0,
+            output: "fine\n".into(),
+            timed_out: false,
+            duration_ms: 1,
+        };
+        assert_eq!(
+            require_success(&["docker".into(), "ps".into()], &out),
+            Ok(())
+        );
+    }
+
+    fn split_all(chunks: &[&[u8]]) -> Vec<String> {
+        let mut lines = Vec::new();
+        let mut s = LineSplitter::default();
+        for c in chunks {
+            s.feed(c, &mut |l| lines.push(l));
+        }
+        s.finish(&mut |l| lines.push(l));
+        lines
+    }
+
+    #[test]
+    fn splitter_handles_all_line_endings_across_chunk_edges() {
+        assert_eq!(split_all(&[b"a\r\nb\rc\nd"]), ["a", "b", "c", "d"]);
+        assert_eq!(
+            split_all(&[b"a\r", b"\nb\r", b"\r", b"c"]),
+            ["a", "b", "", "c"]
+        );
+        assert_eq!(split_all(&[b"\n\n"]), ["", ""]);
+        assert_eq!(split_all(&[b"x\r\n", b"\r\ny"]), ["x", "", "y"]);
+        assert!(split_all(&[b""]).is_empty());
+    }
+
+    #[test]
+    fn splitter_keeps_split_utf8_and_replaces_invalid_bytes() {
+        let ga = "가".as_bytes(); // 3 bytes
+        assert_eq!(split_all(&[&ga[..1], &ga[1..2], &ga[2..], b"\n"]), ["가"]);
+        assert_eq!(split_all(&[b"a\xffb\xc3"]), ["a\u{FFFD}b\u{FFFD}"]);
+    }
+
+    #[test]
+    fn splitter_long_line_in_small_chunks() {
+        let big = vec![b'x'; 1_000_000];
+        let mut lines = Vec::new();
+        let mut s = LineSplitter::default();
+        for c in big.chunks(7) {
+            s.feed(c, &mut |l| lines.push(l));
+        }
+        s.feed(b"\n", &mut |l| lines.push(l));
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].len(), 1_000_000);
     }
 }

@@ -15,6 +15,11 @@
 //! | `FAKE_CLAUDE_CHILD_PID_FILE`  | with SPAWN_CHILD: also write the spawned child's pid to that file |
 //! | `FAKE_CLAUDE_AUTH_JSON`       | when args are `auth status --json`: print this text, then exit |
 //! | `FAKE_CLAUDE_EXIT`            | exit code (default 0)                                         |
+//! | `FAKE_CLAUDE_PRINT_ENV=1`     | print every environment variable as `env:NAME=value` to stdout |
+//! | `FAKE_CLAUDE_SCRIPT`          | JSON list of timed writes, run after the plain outputs above:  |
+//! |                               | `{"stream":"out" or "err","text":"..","hex":"ff fe 41","sleepMs":N}` |
+//! |                               | (sleep first, then write `text` or the raw bytes of `hex`, flush) |
+//! | `FAKE_CLAUDE_CHILD_SCRIPT`    | with SPAWN_CHILD: becomes the spawned child's SCRIPT           |
 //!
 //! Stdin is only read when `ECHO_STDIN` or `RECORD` is set, so a caller that never
 //! closes stdin does not hang a run that does not need it.
@@ -25,6 +30,39 @@ use std::time::Duration;
 
 fn var(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+fn decode_hex(text: &str) -> Vec<u8> {
+    let digits: Vec<u8> = text
+        .bytes()
+        .filter(u8::is_ascii_hexdigit)
+        .map(|b| (b as char).to_digit(16).expect("hex digit") as u8)
+        .collect();
+    digits.chunks(2).map(|p| p[0] * 16 + p[1]).collect()
+}
+
+/// Runs the `FAKE_CLAUDE_SCRIPT` steps: sleep, write to stdout or stderr, flush.
+fn run_script(script: &str) {
+    let steps: Vec<serde_json::Value> =
+        serde_json::from_str(script).expect("FAKE_CLAUDE_SCRIPT json");
+    for step in steps {
+        if let Some(ms) = step["sleepMs"].as_u64() {
+            std::thread::sleep(Duration::from_millis(ms));
+        }
+        let bytes = match step["hex"].as_str() {
+            Some(hex) => decode_hex(hex),
+            None => step["text"].as_str().unwrap_or("").as_bytes().to_vec(),
+        };
+        if step["stream"].as_str() == Some("err") {
+            let mut err = std::io::stderr();
+            let _ = err.write_all(&bytes);
+            let _ = err.flush();
+        } else {
+            let mut out = std::io::stdout();
+            let _ = out.write_all(&bytes);
+            let _ = out.flush();
+        }
+    }
 }
 
 // The spawned child is deliberately never waited for: tests need it to outlive us.
@@ -72,6 +110,16 @@ fn main() {
         let _ = std::io::stderr().write_all(text.as_bytes());
     }
 
+    if var("FAKE_CLAUDE_PRINT_ENV").as_deref() == Some("1") {
+        for (k, v) in std::env::vars() {
+            let _ = writeln!(stdout, "env:{k}={v}");
+        }
+        let _ = stdout.flush();
+    }
+    if let Some(script) = var("FAKE_CLAUDE_SCRIPT") {
+        run_script(&script);
+    }
+
     if var("FAKE_CLAUDE_SPAWN_CHILD").as_deref() == Some("1") {
         let exe = std::env::current_exe().expect("current exe");
         let child_sleep = var("FAKE_CLAUDE_CHILD_SLEEP_MS").unwrap_or_else(|| "60000".into());
@@ -84,7 +132,11 @@ fn main() {
             .env_remove("FAKE_CLAUDE_EXIT")
             .env_remove("FAKE_CLAUDE_CHILD_PID_FILE")
             .env_remove("FAKE_CLAUDE_AUTH_JSON")
+            .env_remove("FAKE_CLAUDE_PRINT_ENV")
+            .env_remove("FAKE_CLAUDE_SCRIPT")
+            .env_remove("FAKE_CLAUDE_CHILD_SCRIPT")
             .env("FAKE_CLAUDE_SLEEP_MS", child_sleep)
+            .envs(var("FAKE_CLAUDE_CHILD_SCRIPT").map(|v| ("FAKE_CLAUDE_SCRIPT", v)))
             .stdin(Stdio::null())
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())

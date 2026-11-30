@@ -76,8 +76,8 @@ fn run_csv(input: &Value) -> Value {
 #[test]
 fn assemble_family_has_the_exact_case_count() {
     let cases = cases(ASSEMBLE_CASES);
-    assert_eq!(cases.len(), 42);
-    assert_eq!(counts(&cases).get("assemble"), Some(&42));
+    assert_eq!(cases.len(), 43);
+    assert_eq!(counts(&cases).get("assemble"), Some(&43));
 }
 
 #[test]

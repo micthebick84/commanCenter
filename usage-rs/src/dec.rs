@@ -122,6 +122,11 @@ impl Dec {
         self.scale
     }
 
+    /// `unscaledValue()`: value = unscaled × 10^-scale.
+    pub fn unscaled(&self) -> &BigInt {
+        &self.unscaled
+    }
+
     /// -1, 0 or 1.
     pub fn signum(&self) -> i32 {
         if self.unscaled.is_zero() {

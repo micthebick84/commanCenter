@@ -119,7 +119,10 @@ pub struct RawEvent {
 }
 
 /// A sanitized event: key, time and category present and valid, strings cut, tokens ≥ 0.
-/// `occurred_at` keeps the offset it arrived with.
+/// `occurred_at` is the instant as read: epoch numbers (what the worker sends) at `Z`, strings
+/// with their own offset. Java normalizes every value to UTC on read
+/// (`ADJUST_DATES_TO_CONTEXT_TIME_ZONE`); the instant is the same, and it only reaches a
+/// `timestamptz` column, so the offset is not observable. Do not print it as "what Java shows".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
     pub event_key: String,
@@ -332,11 +335,11 @@ pub fn format_offset_date_time(t: &DateTime<FixedOffset>) -> String {
     )
 }
 
-/// Java `OffsetDateTime.parse` (`ISO_OFFSET_DATE_TIME`, the base of Jackson's deserializer):
-/// `yyyy-MM-ddTHH:mm[:ss[.f{0,9}]]` then `Z` or `±HH[:MM[:SS]]` up to ±18:00; `T` and `Z` in
-/// either case. Checked against JDK 21 `OffsetDateTime.parse` for every input of the test
-/// `offset_date_times_parse_and_print_like_java`. Not covered: years outside 0000–9999 (Java
-/// takes `+`/`-` extended years) and Jackson's own pre-processing (epoch numbers).
+/// Java `DateTimeFormatter.ISO_OFFSET_DATE_TIME.parse`: a strict ISO date (`+`/`-` extended
+/// years as in `LocalDate.parse`), `T`, `HH:mm[:ss[.f{0,9}]]`, then `Z` or `±HH[:MM[:SS]]` up to
+/// ±18:00; `T` and `Z` in either case. Jackson's string pre-processing (trim, epoch-number
+/// strings, colon insertion into `±HHMM`) is in `read_occurred_at`; together they were checked
+/// against Jackson 2.18.2 in `jshell` for every input of the string tests.
 pub fn parse_offset_date_time(text: &str) -> Option<DateTime<FixedOffset>> {
     let b = text.as_bytes();
     let digits = |from: usize, n: usize| -> Option<u32> {
@@ -347,12 +350,14 @@ pub fn parse_offset_date_time(text: &str) -> Option<DateTime<FixedOffset>> {
         std::str::from_utf8(s).ok()?.parse().ok()
     };
     let expect = |at: usize, c: u8| b.get(at).map(|x| x.eq_ignore_ascii_case(&c)) == Some(true);
-    let year = digits(0, 4)?;
-    if !(expect(4, b'-') && expect(7, b'-') && expect(10, b'T') && expect(13, b':')) {
+    // the date part is Java's strict ISO_LOCAL_DATE (four-digit years, `+`/`-` extended years)
+    let t = b.iter().position(|c| c.eq_ignore_ascii_case(&b'T'))?;
+    let date = crate::period::parse_iso_date(&text[..t])?;
+    if !expect(t + 3, b':') {
         return None;
     }
-    let (month, day, hour, minute) = (digits(5, 2)?, digits(8, 2)?, digits(11, 2)?, digits(14, 2)?);
-    let mut i = 16;
+    let (hour, minute) = (digits(t + 1, 2)?, digits(t + 4, 2)?);
+    let mut i = t + 6;
     let (mut second, mut nanos) = (0, 0);
     if expect(i, b':') {
         second = digits(i + 1, 2)?;
@@ -402,7 +407,6 @@ pub fn parse_offset_date_time(text: &str) -> Option<DateTime<FixedOffset>> {
         }
         _ => return None,
     };
-    let date = NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, day)?;
     let time = NaiveTime::from_hms_nano_opt(hour, minute, second, nanos)?;
     let offset = FixedOffset::east_opt(offset_secs)?;
     date.and_time(time).and_local_timezone(offset).single()
@@ -451,15 +455,158 @@ fn de_long<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     Ok(Option::<i64>::deserialize(d)?.unwrap_or(0))
 }
 
+/// An `OffsetDateTime` field read the way Jackson's JavaTimeModule reads it (see
+/// [`read_occurred_at`]); needs a text deserializer (`from_str`/`from_slice`).
 fn de_opt_offset_date_time<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<Option<DateTime<FixedOffset>>, D::Error> {
-    match Option::<String>::deserialize(d)? {
+    let raw: Option<Box<RawValue>> = Option::deserialize(d)?;
+    match raw {
         None => Ok(None),
-        Some(text) => parse_offset_date_time(&text)
-            .map(Some)
-            .ok_or_else(|| de::Error::custom("not an ISO-8601 date-time with offset")),
+        Some(raw) => read_occurred_at(raw.get()).map_err(de::Error::custom),
     }
+}
+
+/// `InstantDeserializer.OFFSET_DATE_TIME` (jackson-datatype-jsr310 2.18) for one raw JSON value.
+/// The worker's `RestClient` writes `occurredAt` as epoch seconds (`1796000523.456000000`), so
+/// numbers are the normal input:
+/// - `null` → `None`;
+/// - a JSON integer → whole epoch seconds (`READ_DATE_TIMESTAMPS_AS_NANOSECONDS` is on), out of
+///   `long` range is an error;
+/// - a JSON decimal or exponent number → [`epoch_from_decimal`] (Jackson `DecimalUtils`);
+/// - a string is trimmed (`String.trim`); empty → `None`; only digits → `Long.parseLong` epoch
+///   seconds; digits with one `.` → `BigDecimal` epoch seconds; otherwise (and when those
+///   number parses fail) a colon is inserted into a trailing `±HHMM` offset and the text goes
+///   to [`parse_offset_date_time`];
+/// - anything else (booleans, arrays, objects) is an error.
+///
+/// Epoch results are at offset `Z`. Java then adjusts every value to UTC
+/// (`ADJUST_DATES_TO_CONTEXT_TIME_ZONE`); here a string keeps its own offset — the instant is
+/// the same and only `timestamptz` columns receive it.
+fn read_occurred_at(raw: &str) -> Result<Option<DateTime<FixedOffset>>, String> {
+    const BAD: &str = "not a date-time Jackson accepts for OffsetDateTime";
+    match raw.as_bytes().first() {
+        _ if raw == "null" => Ok(None),
+        Some(b'"') => {
+            let text: String = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+            from_string(&text).ok_or_else(|| BAD.to_string())
+        }
+        Some(b'-' | b'0'..=b'9') => {
+            let t = if raw.contains(['.', 'e', 'E']) {
+                let d = Dec::parse(raw).map_err(|_| BAD.to_string())?;
+                epoch_from_decimal(&d)
+            } else {
+                let secs: i64 = raw.parse().map_err(|_| BAD.to_string())?;
+                epoch(secs, 0)
+            };
+            t.map(Some).ok_or_else(|| BAD.to_string())
+        }
+        _ => Err(BAD.to_string()),
+    }
+}
+
+/// Jackson `_fromString` for `OffsetDateTime`. `Some(None)` = empty (null), `None` = error.
+fn from_string(text: &str) -> Option<Option<DateTime<FixedOffset>>> {
+    let s = crate::jstr::trim(text);
+    if s.is_empty() {
+        return Some(None);
+    }
+    if s.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        let as_number = match s.matches('.').count() {
+            0 => s.parse::<i64>().ok().map(|secs| epoch(secs, 0)),
+            1 => Dec::parse(s).ok().map(|d| epoch_from_decimal(&d)),
+            _ => None,
+        };
+        // a number that parsed but is out of range is an error, not an ISO string
+        if let Some(t) = as_number {
+            return t.map(Some);
+        }
+    }
+    parse_offset_date_time(&add_colon_to_offset(s)).map(Some)
+}
+
+/// Jackson `addInColonToOffsetIfMissing`: `[+-][0-9]{4}` at the end becomes `±HH:MM`.
+fn add_colon_to_offset(s: &str) -> String {
+    let b = s.as_bytes();
+    let n = b.len();
+    if n >= 5 && matches!(b[n - 5], b'+' | b'-') && b[n - 4..].iter().all(u8::is_ascii_digit) {
+        format!("{}:{}", &s[..n - 2], &s[n - 2..])
+    } else {
+        s.to_string()
+    }
+}
+
+/// `Instant.MIN.getEpochSecond()` / `Instant.MAX.getEpochSecond()`.
+const INSTANT_MIN_SECS: i64 = -31_557_014_167_219_200;
+const INSTANT_MAX_SECS: i64 = 31_556_889_864_403_199;
+
+/// `Instant.ofEpochSecond(secs, nanos)` at offset `Z`; `None` where Java throws (outside the
+/// `Instant` range) and also where Java would still answer but the date library here cannot
+/// (beyond about ±262,000 years).
+fn epoch(secs: i64, nanos: i64) -> Option<DateTime<FixedOffset>> {
+    let total = i128::from(secs) + i128::from(nanos.div_euclid(1_000_000_000));
+    let n = u32::try_from(nanos.rem_euclid(1_000_000_000)).ok()?;
+    if total < i128::from(INSTANT_MIN_SECS) || total > i128::from(INSTANT_MAX_SECS) {
+        return None;
+    }
+    let utc = DateTime::from_timestamp(i64::try_from(total).ok()?, n)?;
+    Some(utc.fixed_offset())
+}
+
+/// Jackson `DecimalUtils.extractSecondsAndNanos` then `Instant.ofEpochSecond`, exactly:
+/// - no integer digits at nanosecond scale (`1e-10`), or a scale below -63 (`1E64`) → epoch 0;
+/// - seconds = `BigDecimal.longValue()` (truncated toward zero, low 64 bits);
+/// - nanos = `(value × 10^9 − seconds × 10^9).intValue()` (truncated toward zero — a tenth
+///   fraction digit never rounds — low 32 bits);
+/// - for negative seconds (above `Instant.MIN`) the nanos are made positive with `Math.abs`,
+///   Jackson's own quirk: `-1.5` is read as `-0.5` seconds (1969-12-31T23:59:59.5Z).
+fn epoch_from_decimal(d: &Dec) -> Option<DateTime<FixedOffset>> {
+    use num_bigint::BigInt;
+    use num_traits::{Signed, Zero};
+    let unscaled = d.unscaled();
+    let scale = i64::from(d.scale());
+    let precision = if unscaled.is_zero() {
+        1
+    } else {
+        i64::try_from(unscaled.abs().to_string().len()).ok()?
+    };
+    let pow10 = |n: i64| num_traits::pow(BigInt::from(10u8), usize::try_from(n).expect("n >= 0"));
+    if precision - (scale - 9) <= 0 || scale < -63 {
+        return epoch(0, 0);
+    }
+    let integer = if scale >= 0 {
+        unscaled / pow10(scale)
+    } else {
+        unscaled * pow10(-scale)
+    };
+    let secs = low_bits_i64(&integer);
+    let billion = BigInt::from(1_000_000_000u32);
+    let nanos_part = if scale <= 9 {
+        unscaled * pow10(9 - scale) - BigInt::from(secs) * &billion
+    } else {
+        (unscaled - BigInt::from(secs) * &billion * pow10(scale - 9)) / pow10(scale - 9)
+    };
+    let mut nanos = low_bits_i32(&nanos_part);
+    if secs < 0 && secs > INSTANT_MIN_SECS {
+        nanos = nanos.wrapping_abs();
+    }
+    epoch(secs, i64::from(nanos))
+}
+
+/// Java `BigInteger.longValue()`: the low 64 bits, two's complement.
+fn low_bits_i64(v: &num_bigint::BigInt) -> i64 {
+    let m = num_bigint::BigInt::from(1u8) << 64;
+    let r = ((v % &m) + &m) % &m;
+    let u = u64::try_from(r).expect("reduced below 2^64");
+    u as i64
+}
+
+/// Java `BigInteger.intValue()`: the low 32 bits, two's complement.
+fn low_bits_i32(v: &num_bigint::BigInt) -> i32 {
+    let m = num_bigint::BigInt::from(1u8) << 32;
+    let r = ((v % &m) + &m) % &m;
+    let u = u32::try_from(r).expect("reduced below 2^32");
+    u as i32
 }
 
 fn de_opt_date<'de, D: Deserializer<'de>>(d: D) -> Result<Option<NaiveDate>, D::Error> {

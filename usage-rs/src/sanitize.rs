@@ -19,7 +19,8 @@ const ENTRYPOINT_MAX: usize = 30;
 const SESSION_MAX: usize = 100;
 
 /// `skipped` counts null elements and invalid events; `last_event_at` is the latest instant
-/// among the kept events (first in key order on a tie), with the offset it arrived with.
+/// among the kept events (first in key order on a tie). Its offset is the event's as read (see
+/// `Event::occurred_at`; Java would hold the same instant in UTC); it only reaches a `timestamptz` column.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sanitized {
     pub events: Vec<Event>,

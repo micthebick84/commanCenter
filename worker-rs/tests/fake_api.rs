@@ -296,10 +296,14 @@ fn heartbeat_carries_counts_mcps_and_auth() {
         }
         (200, "{}".into())
     });
-    h.wait("a heartbeat with the auth state", |reqs| {
-        reqs.iter()
-            .any(|r| r.url == "/worker/heartbeat" && body(r)["claudeAuthMethod"] == "ENV_TOKEN")
-    });
+    h.wait(
+        "a heartbeat with the auth state and the startup notice",
+        |reqs| {
+            reqs.iter()
+                .any(|r| r.url == "/worker/heartbeat" && body(r)["claudeAuthMethod"] == "ENV_TOKEN")
+                && reqs.iter().any(|r| r.url.starts_with("/worker/startup"))
+        },
+    );
     let reqs = h.requests();
     let hb = body(
         reqs.iter()

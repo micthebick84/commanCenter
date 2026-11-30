@@ -440,14 +440,11 @@ fn command_runs_in_worktree_with_toolchain_env_and_without_secrets() {
         .collect();
     assert!(keys.contains(&"JAVA_HOME".to_string()));
     assert!(!keys.contains(&secret.to_uppercase()), "secret leaked");
-    let cwd = rec["cwd"].as_str().unwrap().replace('\\', "/");
+    // Canonicalize both sides: the temp dir may be spelled with a Windows 8.3 short name
+    // (`RUNNER~1`) on one side and the long name on the other.
+    let cwd = std::fs::canonicalize(rec["cwd"].as_str().unwrap()).unwrap();
     let wt = std::fs::canonicalize(dir.path()).unwrap();
-    let wt = wt.to_string_lossy().replace('\\', "/");
-    let wt = wt.trim_start_matches("//?/");
-    assert!(
-        cwd.trim_start_matches("//?/").eq_ignore_ascii_case(wt),
-        "cwd {cwd} != {wt}"
-    );
+    assert_eq!(cwd, wt, "the command must run in the worktree");
     assert!(lines.iter().any(|l| l == "env:JAVA_HOME=/fake/jdk8"));
     let path_line = lines
         .iter()

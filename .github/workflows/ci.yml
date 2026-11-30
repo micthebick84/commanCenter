@@ -117,4 +117,6 @@ jobs:
       - name: Clippy
         run: cargo clippy --all-targets --features test-bins -- -D warnings
       - name: Test
-        run: cargo test --locked --features test-bins
+        # --no-fail-fast: run every test file even after one fails, so a single CI run shows all
+        # platform-specific failures instead of only the first.
+        run: cargo test --locked --features test-bins --no-fail-fast

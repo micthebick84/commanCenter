@@ -1,0 +1,250 @@
+//! `fetch_only` and deploy worktrees against local bare repositories.
+
+mod common;
+
+use common::TempDir;
+use common::git::{Remote, git};
+use netis_worker_rs::repo::{GitCache, RepoRef};
+use netis_worker_rs::worktree::{Worktrees, remove_dir_no_follow};
+use std::fs::File;
+use std::path::Path;
+use std::time::Duration;
+
+fn cache(repos: &Path) -> GitCache {
+    GitCache {
+        repos_dir: repos.to_path_buf(),
+        github_pat: None,
+        gitlab_token: None,
+        lock_wait: Duration::from_secs(10),
+        lock_poll: Duration::from_millis(20),
+        git_timeout: Duration::from_secs(60),
+    }
+}
+
+/// Pushes a new branch `name` with one commit and returns its sha.
+fn push_branch(remote: &Remote, name: &str) -> String {
+    git(&remote.work, &["checkout", "-b", name]);
+    std::fs::write(remote.work.join(format!("{name}.txt")), name).unwrap();
+    git(&remote.work, &["add", "."]);
+    git(&remote.work, &["commit", "-m", name]);
+    git(&remote.work, &["push", "origin", name]);
+    let sha = git(&remote.work, &["rev-parse", "HEAD"]);
+    git(&remote.work, &["checkout", "main"]);
+    sha
+}
+
+struct Fixture {
+    remote: Remote,
+    repos: TempDir,
+    wt_root: TempDir,
+    r: RepoRef,
+    c: GitCache,
+    wt: Worktrees,
+}
+
+fn fixture() -> Fixture {
+    let remote = Remote::new();
+    let repos = TempDir::new("repos");
+    let wt_root = TempDir::new("worktrees");
+    let r = RepoRef::from_snapshot("acme/widgets", Some(&remote.url()));
+    let c = cache(repos.path());
+    let wt = Worktrees {
+        root: wt_root.path().to_path_buf(),
+    };
+    Fixture {
+        remote,
+        repos,
+        wt_root,
+        r,
+        c,
+        wt,
+    }
+}
+
+#[test]
+fn fetch_only_gets_branch_without_moving_checkout() {
+    let f = fixture();
+    let before = f.c.ensure_fresh(&f.r, "main").unwrap();
+    let feature = push_branch(&f.remote, "feature");
+    let got = f.c.fetch_only(&f.r, "feature").unwrap();
+    assert_eq!(got.commit_sha, before.commit_sha, "checkout must not move");
+    assert_eq!(git(&got.dir, &["rev-parse", "origin/feature"]), feature);
+    assert!(!got.dir.join("feature.txt").exists());
+}
+
+#[test]
+fn fetch_only_clones_when_cache_missing() {
+    let f = fixture();
+    let got = f.c.fetch_only(&f.r, "main").unwrap();
+    assert_eq!(got.commit_sha, f.remote.head_sha());
+    assert!(got.dir.join(".git").exists());
+}
+
+#[test]
+fn origin_has_no_credentials_after_fetch_only() {
+    let mut f = fixture();
+    f.c.gitlab_token = Some("tok-123".into());
+    let got = f.c.fetch_only(&f.r, "main").unwrap();
+    git(
+        &got.dir,
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            "https://oauth2:tok-123@git.example.test/acme/widgets.git",
+        ],
+    );
+    push_branch(&f.remote, "feature");
+    f.c.fetch_only(&f.r, "feature").unwrap();
+    let config = std::fs::read_to_string(got.dir.join(".git").join("config")).unwrap();
+    assert!(!config.contains("oauth2:"), "{config}");
+    assert!(!config.contains("tok-123"), "{config}");
+}
+
+#[test]
+fn create_for_deploy_checks_out_head_branch_tip() {
+    let f = fixture();
+    let feature = push_branch(&f.remote, "feature");
+    let checked = f.c.fetch_only(&f.r, "feature").unwrap();
+    let dir =
+        f.wt.create_for_deploy(&f.c, &checked.dir, &f.r.local_key(), "feature", 7)
+            .unwrap();
+    assert_eq!(
+        dir,
+        f.wt_root
+            .path()
+            .join("_gitlab")
+            .join("acme+widgets")
+            .join("deploy-7")
+    );
+    assert_eq!(git(&dir, &["rev-parse", "HEAD"]), feature);
+    assert!(dir.join("feature.txt").exists());
+}
+
+#[test]
+fn create_replaces_existing_dir() {
+    let f = fixture();
+    push_branch(&f.remote, "feature");
+    let checked = f.c.fetch_only(&f.r, "feature").unwrap();
+    let key = f.r.local_key();
+    let dir =
+        f.wt.create_for_deploy(&f.c, &checked.dir, &key, "feature", 8)
+            .unwrap();
+    std::fs::write(dir.join("stray.txt"), "x").unwrap();
+    let again =
+        f.wt.create_for_deploy(&f.c, &checked.dir, &key, "feature", 8)
+            .unwrap();
+    assert_eq!(dir, again);
+    assert!(!again.join("stray.txt").exists());
+    assert!(again.join("feature.txt").exists());
+}
+
+#[test]
+fn discard_removes_worktree_and_prunes() {
+    let f = fixture();
+    push_branch(&f.remote, "feature");
+    let checked = f.c.fetch_only(&f.r, "feature").unwrap();
+    let key = f.r.local_key();
+    let dir =
+        f.wt.create_for_deploy(&f.c, &checked.dir, &key, "feature", 9)
+            .unwrap();
+    assert!(git(&checked.dir, &["worktree", "list"]).contains("deploy-9"));
+    f.wt.discard_deploy(&f.c, &checked.dir, &key, 9);
+    assert!(!dir.exists());
+    assert!(!git(&checked.dir, &["worktree", "list"]).contains("deploy-9"));
+}
+
+#[test]
+fn discard_is_quiet_when_already_gone() {
+    let f = fixture();
+    let checked = f.c.fetch_only(&f.r, "main").unwrap();
+    let key = f.r.local_key();
+    f.wt.discard_deploy(&f.c, &checked.dir, &key, 1);
+    // No cache at all is fine too.
+    f.wt.discard_deploy(&f.c, &f.repos.path().join("missing"), "acme/none", 2);
+}
+
+#[test]
+fn operations_take_the_repo_lock() {
+    let mut f = fixture();
+    push_branch(&f.remote, "feature");
+    let checked = f.c.fetch_only(&f.r, "feature").unwrap();
+    let key = f.r.local_key();
+    let lock_path = f.repos.path().join("_gitlab").join("acme+widgets.lock");
+    let holder = File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)
+        .unwrap();
+    holder.try_lock().expect("test takes the lock first");
+    f.c.lock_wait = Duration::from_millis(300);
+    let err = f.c.fetch_only(&f.r, "feature").unwrap_err();
+    assert!(err.contains("repo lock timeout"), "{err}");
+    let err =
+        f.wt.create_for_deploy(&f.c, &checked.dir, &key, "feature", 5)
+            .unwrap_err();
+    assert!(err.contains("repo lock timeout"), "{err}");
+    assert!(!f.wt.deploy_dir(&key, 5).exists());
+    drop(holder);
+
+    // discard only logs when it cannot get the lock, and must leave the worktree alone.
+    let dir =
+        f.wt.create_for_deploy(&f.c, &checked.dir, &key, "feature", 6)
+            .unwrap();
+    let holder = File::options().write(true).open(&lock_path).unwrap();
+    holder.try_lock().unwrap();
+    f.wt.discard_deploy(&f.c, &checked.dir, &key, 6);
+    assert!(dir.exists(), "discard must give up while the lock is held");
+    drop(holder);
+}
+
+#[test]
+fn remove_dir_no_follow_keeps_junction_target() {
+    let root = TempDir::new("junction");
+    let target = root.path().join("target");
+    std::fs::create_dir_all(target.join("sub")).unwrap();
+    std::fs::write(target.join("keep.txt"), "keep").unwrap();
+    std::fs::write(target.join("sub").join("deep.txt"), "deep").unwrap();
+    let tree = root.path().join("tree");
+    std::fs::create_dir_all(tree.join("inner")).unwrap();
+    std::fs::write(tree.join("inner").join("f.txt"), "f").unwrap();
+    make_dir_link(&tree.join("inner").join("link"), &target);
+    // A read-only file must not stop the delete.
+    let ro = tree.join("ro.txt");
+    std::fs::write(&ro, "ro").unwrap();
+    let mut perms = std::fs::metadata(&ro).unwrap().permissions();
+    perms.set_readonly(true);
+    std::fs::set_permissions(&ro, perms).unwrap();
+
+    remove_dir_no_follow(&tree).unwrap();
+    assert!(!tree.exists());
+    assert_eq!(
+        std::fs::read_to_string(target.join("keep.txt")).unwrap(),
+        "keep"
+    );
+    assert!(target.join("sub").join("deep.txt").exists());
+    // A path that is already gone is not an error.
+    remove_dir_no_follow(&tree).unwrap();
+}
+
+#[cfg(windows)]
+fn make_dir_link(link: &Path, target: &Path) {
+    let out = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .output()
+        .expect("run mklink");
+    assert!(
+        out.status.success(),
+        "mklink /J failed: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[cfg(unix)]
+fn make_dir_link(link: &Path, target: &Path) {
+    std::os::unix::fs::symlink(target, link).unwrap();
+}

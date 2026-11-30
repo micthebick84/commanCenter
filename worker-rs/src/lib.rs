@@ -15,3 +15,4 @@ pub mod proc;
 pub mod repo;
 pub mod report;
 pub mod runner;
+pub mod worktree;

@@ -75,28 +75,34 @@ pub type DockerSetup = Arc<dyn Fn(Docker) -> Docker + Send + Sync>;
 /// No `Default`: an empty environment would start claude without `PATH`/`SystemRoot`.
 #[derive(Clone)]
 pub struct RunOptions {
-    /// The environment the claude and prebuild children start from and the login probe
-    /// decides on.
+    /// The environment the analysis claude children start from and the login probe decides on.
     pub env: HashMap<String, String>,
+    /// The same environment exactly as the process has it (no lossy conversion), for the deploy's
+    /// children; `None` derives it from `env` (tests).
+    pub os_env: Option<Vec<(OsString, OsString)>>,
     /// `None` (production): `Docker::new` as it is.
     pub docker: Option<DockerSetup>,
 }
 
-/// Hand-written: the environment holds every secret of the process. Only the count is printed.
+/// Hand-written: the environment holds every secret of the process. Only the counts are printed.
 impl std::fmt::Debug for RunOptions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RunOptions")
             .field("env_vars", &self.env.len())
+            .field("os_env_vars", &self.os_env.as_ref().map(Vec::len))
             .field("docker_setup", &self.docker.is_some())
             .finish()
     }
 }
 
 impl RunOptions {
-    /// This process's environment (non-Unicode values are converted lossily).
+    /// This process's environment: `env` converts non-Unicode values lossily, `os_env` keeps
+    /// them (one snapshot for both).
     pub fn from_process() -> RunOptions {
+        let exact = proc::parent_env();
         RunOptions {
-            env: std::env::vars_os()
+            env: exact
+                .iter()
                 .map(|(k, v)| {
                     (
                         k.to_string_lossy().into_owned(),
@@ -104,8 +110,22 @@ impl RunOptions {
                     )
                 })
                 .collect(),
+            os_env: Some(exact),
             docker: None,
         }
+    }
+}
+
+/// The environment the deploy's claude and prebuild children start from (Ruling 12: exact when
+/// the process's own environment is known).
+fn deploy_child_env(opts: &RunOptions) -> Vec<(OsString, OsString)> {
+    match &opts.os_env {
+        Some(exact) => exact.clone(),
+        None => opts
+            .env
+            .iter()
+            .map(|(k, v)| (OsString::from(k), OsString::from(v)))
+            .collect(),
     }
 }
 
@@ -244,10 +264,7 @@ pub fn run_with(
         .iter()
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
-    let parent_env_os: Vec<(OsString, OsString)> = parent_env
-        .iter()
-        .map(|(k, v)| (OsString::from(k), OsString::from(v)))
-        .collect();
+    let parent_env_os = deploy_child_env(&opts);
 
     let shared = Shared {
         config: &config,
@@ -514,10 +531,41 @@ mod tests {
                 "WORKER_API_KEY".to_string(),
                 "run-options-secret".to_string(),
             )]),
+            os_env: Some(vec![("WORKER_API_KEY".into(), "run-options-secret".into())]),
         };
         for text in [format!("{opts:?}"), format!("{opts:#?}")] {
             assert!(!text.contains("run-options-secret"), "{text}");
             assert!(!text.contains("WORKER_API_KEY"), "{text}");
+        }
+    }
+
+    #[test]
+    fn deploy_children_get_the_exact_process_environment() {
+        let exact: Vec<(OsString, OsString)> = vec![("A".into(), "1".into())];
+        let opts = RunOptions {
+            env: HashMap::from([("B".to_string(), "2".to_string())]),
+            os_env: Some(exact.clone()),
+            docker: None,
+        };
+        assert_eq!(deploy_child_env(&opts), exact);
+        // no exact form (tests): derived from the map
+        let opts = RunOptions {
+            os_env: None,
+            ..opts
+        };
+        assert_eq!(
+            deploy_child_env(&opts),
+            vec![(OsString::from("B"), OsString::from("2"))]
+        );
+        // production keeps both forms of one snapshot of the process environment
+        let process = RunOptions::from_process();
+        let exact = process
+            .os_env
+            .as_ref()
+            .expect("the exact environment is kept");
+        assert_eq!(exact.len(), process.env.len());
+        for (k, _) in exact {
+            assert!(process.env.contains_key(&*k.to_string_lossy()), "{k:?}");
         }
     }
 

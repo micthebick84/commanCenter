@@ -139,6 +139,7 @@ fn panic_while_processing_a_claim_is_logged_with_its_secrets_masked() {
     let stop2 = stop.clone();
     let opts = RunOptions {
         env,
+        os_env: None,
         docker: Some(docker),
     };
     let handle = std::thread::spawn(move || runner::run_with(config, timings, stop2, opts));

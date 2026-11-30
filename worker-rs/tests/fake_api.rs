@@ -229,6 +229,7 @@ fn start(
     });
     let opts = RunOptions {
         env,
+        os_env: None,
         docker: Some(docker),
     };
     let stop = Arc::new(AtomicBool::new(false));

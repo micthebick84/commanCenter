@@ -3,10 +3,11 @@
 //! HTTP status codes are classified here (4xx / 5xx) rather than turned into transport errors.
 //! No error value or log line ever contains the API key.
 
-use crate::dto::{Heartbeat, ResultRequest, StartupRequest, TaskClaim};
+use crate::dto::{ActiveTask, DeployLogChunk, Heartbeat, ResultRequest, StartupRequest, TaskClaim};
 use crate::log;
 use crate::mask::mask;
 use std::fmt;
+use std::sync::Mutex;
 use std::time::Duration;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -50,6 +51,10 @@ pub struct ApiClient {
     api_key: String,
     worker_id: String,
     kinds: Vec<String>,
+    /// Capability tokens sent as `supports=` with every claim (empty = parameter left out).
+    supports: Vec<String>,
+    /// Task whose deploy-log failure was already warned about (one warning per task).
+    deploy_log_warned: Mutex<Option<i64>>,
 }
 
 fn truncate_chars(s: &str, max: usize) -> String {
@@ -89,7 +94,15 @@ impl ApiClient {
             api_key: api_key.to_string(),
             worker_id: worker_id.to_string(),
             kinds: kinds.to_vec(),
+            supports: Vec::new(),
+            deploy_log_warned: Mutex::new(None),
         }
+    }
+
+    /// Announces capabilities to the claim endpoint (`supports=a,b`); an empty list sends none.
+    pub fn with_supports(mut self, tokens: &[&str]) -> ApiClient {
+        self.supports = tokens.iter().map(|t| t.to_string()).collect();
+        self
     }
 
     fn url(&self, path_and_query: &str) -> String {
@@ -189,11 +202,20 @@ impl ApiClient {
             .map(|k| encode_component(k))
             .collect::<Vec<_>>()
             .join(",");
-        let path = format!(
+        let mut path = format!(
             "/worker/next-task?workerId={}&kinds={}",
             encode_component(&self.worker_id),
             kinds
         );
+        if !self.supports.is_empty() {
+            let supports = self
+                .supports
+                .iter()
+                .map(|t| encode_component(t))
+                .collect::<Vec<_>>()
+                .join(",");
+            path.push_str(&format!("&supports={supports}"));
+        }
         let reply = self.get(&path)?;
         if reply.status == 204 {
             return Ok(None);
@@ -204,13 +226,70 @@ impl ApiClient {
         }
         serde_json::from_str::<TaskClaim>(&reply.body)
             .map(Some)
-            .map_err(|e| ApiError::Transport(format!("invalid claim body: {e}")))
+            .map_err(|e| ApiError::Transport(format!("invalid claim body: {}", parse_failure(&e))))
     }
 
     pub fn post_result(&self, task_id: i64, r: &ResultRequest) -> Result<(), ApiError> {
         let path = format!("/worker/tasks/{task_id}/result");
         Self::require_success(self.post_json(&path, r)?).map(|_| ())
     }
+}
+
+impl ApiClient {
+    /// Streams one chunk of the build log (`seq` counts from 0 per task). Credentials in URLs are
+    /// masked here, the last stop before the text leaves the worker. A failure never stops the
+    /// deploy: it is swallowed, and only the first failure of a task is logged (as a warning
+    /// without the chunk text) so a dead API does not print one line per log line.
+    pub fn post_deploy_log(&self, task_id: i64, seq: i32, content: &str) {
+        let chunk = DeployLogChunk {
+            seq,
+            content: mask(content),
+        };
+        let path = format!("/worker/tasks/{task_id}/deploy-log");
+        let outcome = self
+            .post_json(&path, &chunk)
+            .and_then(|reply| Self::require_success(reply).map(|_| ()));
+        if let Err(e) = outcome {
+            let mut warned = self
+                .deploy_log_warned
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            if *warned != Some(task_id) {
+                *warned = Some(task_id);
+                log::warn(&format!(
+                    "deploy log upload failed for task {task_id} (further failures of this task are not logged): {e}"
+                ));
+            }
+        }
+    }
+
+    /// Tasks whose worktrees must be kept. A missing body is a failure, not an empty list:
+    /// reading "nothing active" from a broken 2xx would let cleanup delete live worktrees.
+    pub fn active_worktree_tasks(&self) -> Result<Vec<ActiveTask>, ApiError> {
+        let reply = Self::require_success(self.get("/worker/active-worktree-tasks")?)?;
+        if reply.body.trim().is_empty() {
+            return Err(ApiError::Transport(
+                "active worktree task list has no body".to_string(),
+            ));
+        }
+        serde_json::from_str::<Vec<ActiveTask>>(&reply.body).map_err(|e| {
+            ApiError::Transport(format!(
+                "invalid active worktree task list: {}",
+                parse_failure(&e)
+            ))
+        })
+    }
+}
+
+/// Where and what kind of JSON problem, never the offending value: serde_json's own message for
+/// a wrong type quotes the value (`invalid type: string "..."`), and claim bodies carry secrets.
+fn parse_failure(e: &serde_json::Error) -> String {
+    format!(
+        "{:?} error at line {} column {}",
+        e.classify(),
+        e.line(),
+        e.column()
+    )
 }
 
 impl crate::report::ResultSink for ApiClient {

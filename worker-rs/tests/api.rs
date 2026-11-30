@@ -38,6 +38,7 @@ fn failed_result() -> ResultRequest {
         duration_ms: None,
         failure_reason: Some("x".into()),
         usage: None,
+        ..ResultRequest::default()
     }
 }
 
@@ -224,6 +225,7 @@ fn post_result_body_matches_contract_shape() {
             cache_creation_tokens: 0,
             cache_read_tokens: 0,
         }),
+        ..ResultRequest::default()
     };
     client(&srv.base_url).post_result(42, &r).unwrap();
     let reqs = srv.requests();
@@ -342,4 +344,141 @@ fn error_bodies_are_masked() {
     let text = err.to_string();
     assert!(!text.contains("body-secret"), "{text}");
     assert!(text.contains("https://***@h/x"), "{text}");
+}
+
+// ---- deploy additions ----
+
+#[test]
+fn supports_param_only_when_set() {
+    let srv = FakeServer::start(|_| (204, String::new()));
+    let kinds = ["ANALYSIS", "DEPLOY", "UNDEPLOY"].map(String::from);
+    ApiClient::new(&srv.base_url, KEY, "w1", &kinds)
+        .with_supports(&["deployOverrides"])
+        .next_task()
+        .unwrap();
+    ApiClient::new(&srv.base_url, KEY, "w1", &kinds)
+        .with_supports(&[])
+        .next_task()
+        .unwrap();
+    ApiClient::new(&srv.base_url, KEY, "w1", &kinds)
+        .with_supports(&["a", "b c"])
+        .next_task()
+        .unwrap();
+    let urls: Vec<String> = srv.requests().into_iter().map(|r| r.url).collect();
+    assert_eq!(
+        urls[0],
+        "/worker/next-task?workerId=w1&kinds=ANALYSIS,DEPLOY,UNDEPLOY&supports=deployOverrides"
+    );
+    assert_eq!(
+        urls[1],
+        "/worker/next-task?workerId=w1&kinds=ANALYSIS,DEPLOY,UNDEPLOY"
+    );
+    assert_eq!(
+        urls[2],
+        "/worker/next-task?workerId=w1&kinds=ANALYSIS,DEPLOY,UNDEPLOY&supports=a,b%20c"
+    );
+}
+
+#[test]
+fn deploy_claims_parse_through_next_task() {
+    let srv = FakeServer::start(|_| {
+        (
+            200,
+            include_str!("../contract/claim-deploy-overrides.json").to_string(),
+        )
+    });
+    let claim = client(&srv.base_url).next_task().unwrap().unwrap();
+    assert_eq!(claim.kind, "DEPLOY");
+    assert_eq!(claim.env_vars.len(), 2);
+    assert!(claim.deploy_overrides.is_some());
+}
+
+#[test]
+fn post_deploy_log_body_matches_contract() {
+    let srv = FakeServer::start(|_| (200, String::new()));
+    client(&srv.base_url).post_deploy_log(42, 3, "Step 1/5 : FROM tomcat:9\n");
+    let reqs = srv.requests();
+    assert_eq!(reqs.len(), 1);
+    assert_eq!(reqs[0].method, "POST");
+    assert_eq!(reqs[0].url, "/worker/tasks/42/deploy-log");
+    assert_eq!(reqs[0].header("X-Worker-API-Key"), Some(KEY));
+    assert_eq!(
+        json(&reqs[0].body),
+        json(include_str!("../contract/deploy-log-chunk.json"))
+    );
+}
+
+#[test]
+fn post_deploy_log_masks_url_credentials() {
+    let srv = FakeServer::start(|_| (200, String::new()));
+    client(&srv.base_url).post_deploy_log(1, 0, "clone https://oauth2:chunk-secret@h/x.git");
+    let body = &srv.requests()[0].body;
+    assert!(!body.contains("chunk-secret"), "{body}");
+    assert!(body.contains("https://***@h/x.git"), "{body}");
+}
+
+#[test]
+fn post_deploy_log_failure_is_swallowed() {
+    // refused connection, a 500 and a 404: no panic, no error to the caller, every call tried
+    client(&refused_base_url()).post_deploy_log(1, 0, "x");
+    let srv = FakeServer::start(|_| (500, "no".into()));
+    let c = client(&srv.base_url);
+    for seq in 0..5 {
+        c.post_deploy_log(7, seq, "line");
+    }
+    c.post_deploy_log(8, 0, "line");
+    assert_eq!(srv.requests().len(), 6);
+}
+
+#[test]
+fn active_worktree_tasks_parses_contract() {
+    let srv = FakeServer::start(|_| {
+        (
+            200,
+            include_str!("../contract/active-worktree-tasks.json").to_string(),
+        )
+    });
+    let tasks = client(&srv.base_url).active_worktree_tasks().unwrap();
+    assert_eq!(srv.requests()[0].url, "/worker/active-worktree-tasks");
+    assert_eq!(srv.requests()[0].method, "GET");
+    assert_eq!(tasks.len(), 2);
+    assert_eq!((tasks[0].id, tasks[0].status.as_str()), (5, "DEPLOYING"));
+    assert_eq!(tasks[1].status, "IMPLEMENTING");
+}
+
+#[test]
+fn active_worktree_tasks_fails_closed() {
+    for (status, body) in [
+        (200, ""),
+        (200, "  "),
+        (200, "not json"),
+        (200, "{}"),
+        (500, "x"),
+    ] {
+        let srv = FakeServer::start(move |_| (status, body.to_string()));
+        assert!(
+            client(&srv.base_url).active_worktree_tasks().is_err(),
+            "{status} {body:?}"
+        );
+    }
+    let srv = FakeServer::start(|_| (200, "[]".into()));
+    assert_eq!(client(&srv.base_url).active_worktree_tasks().unwrap(), []);
+}
+
+#[test]
+fn bad_claim_json_error_does_not_echo_values() {
+    // wrong types make serde_json quote the offending value in its own message
+    for body in [
+        r#"{"id":1,"kind":"DEPLOY","envVars":[{"key":"K","value":"fake-password-123","secret":"fake-password-123"}]}"#,
+        r#"{"id":"fake-password-123","kind":"DEPLOY"}"#,
+        r#"{"id":1,"kind":"DEPLOY","deployOverrides":{"files":[{"path":"p","entries":{"k":["fake-password-123"]}}]}}"#,
+        r#"{"id":1,"kind":"DEPLOY","envVars":[{"key":"K","value":"fake-password-123""#,
+    ] {
+        let srv = FakeServer::start(move |_| (200, body.to_string()));
+        let err = client(&srv.base_url).next_task().unwrap_err();
+        let text = format!("{err} {err:?}");
+        assert!(matches!(err, ApiError::Transport(_)), "{text}");
+        assert!(!text.contains("fake-password-123"), "{text}");
+        assert!(text.contains("invalid claim body"), "{text}");
+    }
 }

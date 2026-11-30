@@ -32,6 +32,7 @@ fn failed(worker_id: &str, reason: String, exec: Option<&ExecResult>) -> ResultR
         duration_ms: None,
         failure_reason: Some(reason),
         usage: exec.and_then(|e| e.usage.clone()),
+        ..ResultRequest::default()
     }
 }
 
@@ -146,6 +147,7 @@ fn run(task: &TaskClaim, deps: &Deps) -> ResultRequest {
         duration_ms: Some(i64::try_from(exec.duration_ms).unwrap_or(i64::MAX)),
         failure_reason: None,
         usage: exec.usage,
+        ..ResultRequest::default()
     }
 }
 

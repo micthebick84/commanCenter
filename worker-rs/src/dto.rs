@@ -3,6 +3,7 @@
 //! Requests omit null fields; responses may carry nulls and unknown fields, which are ignored.
 
 use crate::mask::mask;
+use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -42,6 +43,102 @@ impl fmt::Debug for McpSpec {
     }
 }
 
+/// One environment entry of a deploy task. The value (secret or not) is never printed.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct EnvVar {
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub key: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub value: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub secret: bool,
+}
+
+impl fmt::Debug for EnvVar {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EnvVar")
+            .field("key", &self.key)
+            .field("value", &"***")
+            .field("secret", &self.secret)
+            .finish()
+    }
+}
+
+/// Pre-build step the worker runs before the image build (catalog setting of the repo).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrebuildSpec {
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub command: String,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub artifact: String,
+    #[serde(default)]
+    pub toolchain: Option<String>,
+}
+
+/// A JSON object read as ordered pairs. The order of the entries is the order of the file, so
+/// a map type is avoided (serde_json's default map sorts keys); no extra crate is needed.
+fn ordered_entries<'de, D>(d: D) -> Result<Vec<(String, String)>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    struct Entries;
+    impl<'de> Visitor<'de> for Entries {
+        type Value = Vec<(String, String)>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("an object of text entries")
+        }
+
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(Vec::new())
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+            let mut out = Vec::with_capacity(map.size_hint().unwrap_or(0));
+            while let Some((k, v)) = map.next_entry::<String, Option<String>>()? {
+                out.push((k, v.unwrap_or_default()));
+            }
+            Ok(out)
+        }
+    }
+    d.deserialize_any(Entries)
+}
+
+/// A properties-style file the API wants overwritten in the container (entries in file order).
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct FileOverride {
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub path: String,
+    #[serde(default, deserialize_with = "ordered_entries")]
+    pub entries: Vec<(String, String)>,
+}
+
+// Hand-written: entry values are connection settings; only the keys are printed.
+impl fmt::Debug for FileOverride {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let keys: Vec<&str> = self.entries.iter().map(|(k, _)| k.as_str()).collect();
+        f.debug_struct("FileOverride")
+            .field("path", &self.path)
+            .field("entry_keys", &keys)
+            .finish()
+    }
+}
+
+/// Settings the API resolved for this deploy (the chosen DB connection). `error` set = the API
+/// could not prepare them; the worker then fails the deploy instead of starting without them.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct DeployOverrides {
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub env: Vec<EnvVar>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub files: Vec<FileOverride>,
+    #[serde(default)]
+    pub summary: Option<String>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
 /// A claimed task. `kind` stays a plain string so an unknown kind still deserializes.
 #[derive(Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +163,16 @@ pub struct TaskClaim {
     pub effort: Option<String>,
     #[serde(default)]
     pub git_url: Option<String>,
+    #[serde(default)]
+    pub head_branch: Option<String>,
+    #[serde(default)]
+    pub head_sha: Option<String>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub env_vars: Vec<EnvVar>,
+    #[serde(default)]
+    pub prebuild: Option<PrebuildSpec>,
+    #[serde(default)]
+    pub deploy_overrides: Option<DeployOverrides>,
 }
 
 // Hand-written: the per-task MCP headers (via `McpSpec`) and `git_url` must not be printed raw.
@@ -82,6 +189,11 @@ impl fmt::Debug for TaskClaim {
             .field("model", &self.model)
             .field("effort", &self.effort)
             .field("git_url", &self.git_url.as_deref().map(mask))
+            .field("head_branch", &self.head_branch)
+            .field("head_sha", &self.head_sha)
+            .field("env_vars", &self.env_vars)
+            .field("prebuild", &self.prebuild)
+            .field("deploy_overrides", &self.deploy_overrides)
             .finish()
     }
 }
@@ -96,7 +208,7 @@ pub struct Usage {
     pub cache_read_tokens: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResultRequest {
     pub worker_id: String,
@@ -113,9 +225,67 @@ pub struct ResultRequest {
     pub failure_reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<Usage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_sha: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_container_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_host_port: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_image: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_log: Option<String>,
 }
 
 impl ResultRequest {
+    /// A finished deploy. `built_sha` is the commit the image was really built from.
+    #[allow(clippy::too_many_arguments)]
+    pub fn deployed(
+        worker_id: &str,
+        url: &str,
+        container_id: &str,
+        host_port: i32,
+        image: &str,
+        duration_ms: i64,
+        log: &str,
+        built_sha: Option<&str>,
+    ) -> ResultRequest {
+        ResultRequest {
+            worker_id: worker_id.to_string(),
+            status: "DEPLOYED".to_string(),
+            duration_ms: Some(duration_ms),
+            head_sha: built_sha.map(str::to_string),
+            deploy_url: Some(url.to_string()),
+            deploy_container_id: Some(container_id.to_string()),
+            deploy_host_port: Some(host_port),
+            deploy_image: Some(image.to_string()),
+            deploy_log: Some(log.to_string()),
+            ..ResultRequest::default()
+        }
+    }
+
+    pub fn deploy_failed(worker_id: &str, reason: &str, log: &str) -> ResultRequest {
+        ResultRequest {
+            worker_id: worker_id.to_string(),
+            status: "DEPLOY_FAILED".to_string(),
+            failure_reason: Some(reason.to_string()),
+            deploy_log: Some(log.to_string()),
+            ..ResultRequest::default()
+        }
+    }
+
+    /// A finished undeploy: the task goes back to `PR_CREATED`.
+    pub fn undeployed(worker_id: &str, log: &str) -> ResultRequest {
+        ResultRequest {
+            worker_id: worker_id.to_string(),
+            status: "PR_CREATED".to_string(),
+            deploy_log: Some(log.to_string()),
+            ..ResultRequest::default()
+        }
+    }
+
     /// Masks credentials in every free-text field.
     pub fn masked(mut self) -> ResultRequest {
         for text in [
@@ -123,6 +293,7 @@ impl ResultRequest {
             &mut self.subtasks_json,
             &mut self.claude_log,
             &mut self.failure_reason,
+            &mut self.deploy_log,
         ]
         .into_iter()
         .flatten()
@@ -152,6 +323,21 @@ pub struct Heartbeat {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub claude_auth_expires_at: Option<String>,
     pub dead_report_count: i64,
+}
+
+/// One streamed piece of the build log (`POST /worker/tasks/{id}/deploy-log`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DeployLogChunk {
+    pub seq: i32,
+    pub content: String,
+}
+
+/// A task whose worktree must not be cleaned up. `status` stays free text so a status this
+/// worker does not know still deserializes.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct ActiveTask {
+    pub id: i64,
+    pub status: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -227,6 +413,7 @@ mod tests {
                 cache_creation_tokens: 0,
                 cache_read_tokens: 0,
             }),
+            ..ResultRequest::default()
         }
     }
 
@@ -250,6 +437,7 @@ mod tests {
             duration_ms: Some(500),
             failure_reason: Some("분석 시간 초과".into()),
             usage: None,
+            ..ResultRequest::default()
         };
         let got = serde_json::to_value(req).unwrap();
         assert_eq!(
@@ -361,6 +549,7 @@ mod tests {
             duration_ms: Some(1),
             failure_reason: Some(format!("d {secret}")),
             usage: None,
+            ..ResultRequest::default()
         }
         .masked();
         let text = serde_json::to_string(&req).unwrap();
@@ -380,5 +569,223 @@ mod tests {
         let masked = ok_request().masked();
         assert_eq!(masked.claude_log, None);
         assert_eq!(masked, ok_request());
+    }
+
+    // ---- deploy ----
+
+    #[test]
+    fn claim_deploy_deserializes() {
+        let claim: TaskClaim =
+            serde_json::from_str(include_str!("../contract/claim-deploy.json")).unwrap();
+        assert_eq!(claim.kind, "DEPLOY");
+        assert_eq!(claim.head_branch.as_deref(), Some("feature/x"));
+        assert_eq!(
+            claim.head_sha.as_deref(),
+            Some("0123456789abcdef0123456789abcdef01234567")
+        );
+        assert_eq!(claim.env_vars.len(), 2);
+        assert_eq!(claim.env_vars[0].key, "APP_MODE");
+        assert_eq!(claim.env_vars[0].value, "dev");
+        assert!(!claim.env_vars[0].secret);
+        assert_eq!(claim.env_vars[1].key, "DB_PASSWORD");
+        assert!(claim.env_vars[1].secret);
+        let prebuild = claim.prebuild.unwrap();
+        assert_eq!(prebuild.command, "mvn -o -q package");
+        assert_eq!(prebuild.artifact, "target/*.war");
+        assert_eq!(prebuild.toolchain.as_deref(), Some("jdk8-maven"));
+        assert_eq!(claim.deploy_overrides, None);
+    }
+
+    #[test]
+    fn claim_overrides_keep_entry_order() {
+        let claim: TaskClaim =
+            serde_json::from_str(include_str!("../contract/claim-deploy-overrides.json")).unwrap();
+        let o = claim.deploy_overrides.unwrap();
+        assert_eq!(o.error, None);
+        assert_eq!(
+            o.summary.as_deref(),
+            Some("netis@db.example.test:3306/netis")
+        );
+        assert_eq!(o.env.len(), 2);
+        assert_eq!(o.env[0].key, "SPRING_DATASOURCE_URL");
+        assert!(o.env[1].secret);
+        assert_eq!(o.files.len(), 1);
+        assert_eq!(o.files[0].path, "WEB-INF/classes/app.properties");
+        // "jdbc.username" comes before "jdbc.url" in the file; a sorted map would swap them
+        assert_eq!(
+            o.files[0].entries,
+            [
+                ("jdbc.username".to_string(), "netis".to_string()),
+                (
+                    "jdbc.url".to_string(),
+                    "jdbc:mysql://db.example.test:3306/netis".to_string()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn claim_override_error_deserializes() {
+        let claim: TaskClaim =
+            serde_json::from_str(include_str!("../contract/claim-deploy-override-error.json"))
+                .unwrap();
+        let o = claim.deploy_overrides.unwrap();
+        assert_eq!(
+            o.error.as_deref(),
+            Some("배포 덮어쓰기 준비 실패: IllegalStateException")
+        );
+        assert!(o.env.is_empty());
+        assert!(o.files.is_empty());
+        assert_eq!(o.summary, None);
+    }
+
+    #[test]
+    fn claim_undeploy_deserializes() {
+        let claim: TaskClaim =
+            serde_json::from_str(include_str!("../contract/claim-undeploy.json")).unwrap();
+        assert_eq!(claim.kind, "UNDEPLOY");
+        assert_eq!(claim.id, 9000001);
+        assert!(claim.env_vars.is_empty());
+        assert_eq!(claim.prebuild, None);
+        assert_eq!(claim.head_branch.as_deref(), Some("feature/x"));
+    }
+
+    #[test]
+    fn claim_without_deploy_fields_still_deserializes() {
+        let claim: TaskClaim =
+            serde_json::from_str(include_str!("../contract/claim-analysis.json")).unwrap();
+        assert!(claim.env_vars.is_empty());
+        assert_eq!(claim.head_sha, None);
+        let claim: TaskClaim = serde_json::from_value(json!({
+            "id": 2, "kind": "DEPLOY", "envVars": null,
+            "deployOverrides": {"env": null, "files": [{"path": null, "entries": null}]}
+        }))
+        .unwrap();
+        assert!(claim.env_vars.is_empty());
+        let o = claim.deploy_overrides.unwrap();
+        assert!(o.env.is_empty());
+        assert_eq!(o.files[0].path, "");
+        assert!(o.files[0].entries.is_empty());
+    }
+
+    #[test]
+    fn result_deployed_matches_contract() {
+        let got = serde_json::to_value(ResultRequest::deployed(
+            "w-1",
+            "https://task-9000001.example.test",
+            "0123456789ab",
+            19001,
+            "netis-task-9000001:0123456",
+            123456,
+            "[기존 Dockerfile 사용]\n[containerPort=8080]\n",
+            Some("0123456789abcdef0123456789abcdef01234567"),
+        ))
+        .unwrap();
+        assert_eq!(
+            got,
+            contract(include_str!("../contract/result-deployed.json"))
+        );
+        // no built sha known: the key is left out
+        let got = serde_json::to_value(ResultRequest::deployed(
+            "w-1", "u", "c", 1, "i", 1, "l", None,
+        ))
+        .unwrap();
+        assert!(got.get("headSha").is_none(), "{got}");
+    }
+
+    #[test]
+    fn result_deploy_failed_matches_contract() {
+        let got = serde_json::to_value(ResultRequest::deploy_failed(
+            "w-1",
+            "docker build 실패 (exit=1)",
+            "$ docker build -t netis-task-9000001:0123456 .\n",
+        ))
+        .unwrap();
+        assert_eq!(
+            got,
+            contract(include_str!("../contract/result-deploy-failed.json"))
+        );
+    }
+
+    #[test]
+    fn result_undeployed_matches_contract() {
+        let got = serde_json::to_value(ResultRequest::undeployed(
+            "w-1",
+            "container netis-task-9000001 중지/제거",
+        ))
+        .unwrap();
+        assert_eq!(
+            got,
+            contract(include_str!("../contract/result-undeployed.json"))
+        );
+    }
+
+    #[test]
+    fn masked_also_masks_deploy_log() {
+        let req = ResultRequest::deploy_failed("w", "r", "pull https://oauth2:log-secret@h/x.git")
+            .masked();
+        assert_eq!(req.deploy_log.as_deref(), Some("pull https://***@h/x.git"));
+    }
+
+    #[test]
+    fn deploy_log_chunk_matches_contract() {
+        let got = serde_json::to_value(DeployLogChunk {
+            seq: 3,
+            content: "Step 1/5 : FROM tomcat:9\n".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            got,
+            contract(include_str!("../contract/deploy-log-chunk.json"))
+        );
+    }
+
+    #[test]
+    fn active_tasks_deserialize_unknown_status() {
+        let tasks: Vec<ActiveTask> =
+            serde_json::from_str(include_str!("../contract/active-worktree-tasks.json")).unwrap();
+        assert_eq!(tasks.len(), 2);
+        assert_eq!(tasks[0].id, 5);
+        assert_eq!(tasks[0].status, "DEPLOYING");
+        let tasks: Vec<ActiveTask> =
+            serde_json::from_value(json!([{"id": 7, "status": "SOMETHING_NEW", "extra": 1}]))
+                .unwrap();
+        assert_eq!(tasks[0].status, "SOMETHING_NEW");
+    }
+
+    #[test]
+    fn debug_never_shows_env_values_or_override_entries() {
+        let mut claim: TaskClaim =
+            serde_json::from_str(include_str!("../contract/claim-deploy-overrides.json")).unwrap();
+        claim.env_vars.push(EnvVar {
+            key: "PLAIN".into(),
+            value: "plain-env-value-77".into(),
+            secret: false,
+        });
+        let overrides = claim.deploy_overrides.clone().unwrap();
+        let var = claim.env_vars[1].clone();
+        let file = overrides.files[0].clone();
+        let printed = [
+            format!("{claim:?}"),
+            format!("{claim:#?}"),
+            format!("{var:?}"),
+            format!("{var:#?}"),
+            format!("{overrides:?}"),
+            format!("{overrides:#?}"),
+            format!("{file:?}"),
+            format!("{file:#?}"),
+        ];
+        for text in printed {
+            for hidden in ["fake-password-123", "plain-env-value-77", "jdbc:mysql"] {
+                assert!(!text.contains(hidden), "{hidden} leaked: {text}");
+            }
+            // names stay visible for troubleshooting
+            assert!(
+                text.contains("PASSWORD") || text.contains("jdbc.url"),
+                "{text}"
+            );
+        }
+        assert!(format!("{file:?}").contains("jdbc.username"));
+        assert!(format!("{var:?}").contains("DB_PASSWORD"));
     }
 }

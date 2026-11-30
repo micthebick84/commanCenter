@@ -113,6 +113,7 @@ fn start(
         gitlab_token: None,
         auth_check_interval: Duration::from_secs(3600),
         home,
+        deploy: None,
     };
     let mut env: HashMap<String, String> = HashMap::new();
     for key in ["SystemRoot", "PATH"] {
@@ -283,6 +284,7 @@ fn heartbeat_carries_counts_mcps_and_auth() {
             duration_ms: None,
             failure_reason: Some("x".into()),
             usage: None,
+            ..ResultRequest::default()
         };
         dl.record(11, &req, false, "test");
         dl.record(12, &req, false, "test");

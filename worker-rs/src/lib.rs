@@ -12,6 +12,7 @@ pub mod log;
 pub mod mask;
 pub mod mcp;
 pub mod parser;
+pub mod prebuild;
 pub mod proc;
 pub mod repo;
 pub mod report;

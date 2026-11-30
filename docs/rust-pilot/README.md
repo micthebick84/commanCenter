@@ -66,14 +66,16 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE
 
 usage-rs가 받는 설정: 시작 스크립트가 `WORKER_API_KEY`(API가 보는 값 그대로 — 없으면 같은 개발용 값), `USAGE_RS_JWKS_URL=http://localhost:9000/oauth2/jwks`, `USAGE_RS_ISSUER=<공개 auth 주소>`를 넘기고, `SPRING_DATASOURCE_URL`·`USERNAME`·`PASSWORD`, `USAGE_RS_PORT`(기본 8095), `USAGE_COUNT_FROM`은 API처럼 `public.env`에서 물려받는다. **usage-rs에는 DB 비밀번호 기본값이 없다**(API는 `application.yml` 값으로 물러나지만 usage-rs는 실행 파일에 비밀번호를 넣지 않는다) — `SPRING_DATASOURCE_PASSWORD`가 비어 있으면 시작 스크립트가 띄우지 않고 `[FAIL] usage-rs: SPRING_DATASOURCE_PASSWORD is not set …`를 찍는다(값은 어디에도 찍지 않는다). 서비스는 사내망의 모든 주소에서 받는다(원격 워커가 직접 보내므로).
 
+**켜기 전에**: 서비스에 헤더 읽기·유휴 연결 시간 제한이 들어가 있어야 한다. 지금은 없어서 키도 토큰도 없는 사내망 클라이언트가 연결을 열어 둔 채 붙잡을 수 있다 — 이 후속 작업이 병합되기 전에는 방화벽을 열지도, 어느 스위치도 켜지도 않는다.
+
 **켜는 순서** (병합 뒤, 단계마다 사용자 승인)
 
-1. **서비스**: `public.env`에 `USAGE_RS_ENABLED=true` → `stop-public.ps1 -Only usage-rs` → 작업 스케줄러(`Start-ScheduledTask -TaskName netisMaker-public`). `[ok] usage-rs ready`를 확인하고, 아직 아무도 쓰지 않는 동안 비교 도구로 끝난 기간의 요약·CSV가 Java와 글자 그대로 같은지 본다(스펙 §8).
-2. **방화벽**: API PC에 서비스 포트(기본 8095)의 사내망 인바운드 규칙.
+1. **방화벽(서비스 첫 기동 전에)**: API PC에 서비스 포트(기본 8095)의 사내망 인바운드 규칙을 **먼저** 넣는다. 기동 때 "Windows 보안 경고" 창이 떠도 **취소하지 않는다** — 실행 파일 경로(`run\bin\netis-usage-rs-<sha7>.exe`)가 커밋마다 바뀌는데, 취소하면 그 경로의 차단 규칙이 생기고 차단 규칙은 포트 허용 규칙보다 우선한다. 그러면 원격 워커의 전송만 조용히 실패한다(이 PC 워커·프론트는 localhost라 그대로 돌아 알아채기 어렵다).
+2. **서비스**: `public.env`에 `USAGE_RS_ENABLED=true` → `stop-public.ps1 -Only usage-rs` → 작업 스케줄러(`Start-ScheduledTask -TaskName netisMaker-public`). `[ok] usage-rs ready`를 확인하고, 아직 아무도 쓰지 않는 동안 비교 도구로 끝난 기간의 요약·CSV가 Java와 글자 그대로 같은지 본다(스펙 §8).
 3. **수집**: 워커마다 `USAGE_API_BASE_URL=http://<API PC>:8095`. 이 PC 워커 먼저(`stop-public.ps1 -Only worker` → 작업 스케줄러, 진행 중 구현·배포가 없을 때) 한 회차 확인(수집기 표 `com.claude_usage_collector`의 마지막 보고 시각) → 원격 워커 두 대(jar 갱신 + `worker.env`).
 4. **조회**: `public.env`에 `NUXT_USAGE_PROXY_TARGET=http://localhost:8095` → 프론트 `.output`을 평소 프론트 반영 절차대로 다시 빌드하고 프론트를 재기동한다(시작 스크립트로는 `-RebuildFront` — 작업 스케줄러 `netisMaker-public`은 이 인자를 넘기지 않는다; 빌드는 이 값이 든 환경에서 해야 한다). 보고서 화면에서 직접 확인.
 
-**되돌리기는 켠 순서의 반대로**: 4는 `NUXT_USAGE_PROXY_TARGET` 줄을 지우고 프론트를 다시 빌드·재기동, 3은 각 워커의 `USAGE_API_BASE_URL` 줄을 지우고 워커 재기동(그동안 못 보낸 것은 다음 회차에 API로 간다), 2는 방화벽 규칙 삭제, 1은 `USAGE_RS_ENABLED` 줄을 지우고 `stop-public.ps1 -Only usage-rs`. **3이나 4가 켜진 채로 서비스만 끄지 않는다.** Java 경로는 그대로 있으므로 스위치만 지우면 예전 상태다.
+**되돌리기는 켠 순서의 반대로**: 4는 `NUXT_USAGE_PROXY_TARGET` 줄을 지우고 프론트를 다시 빌드·재기동, 3은 각 워커의 `USAGE_API_BASE_URL` 줄을 지우고 워커 재기동(그동안 못 보낸 것은 다음 회차에 API로 간다), 2는 `USAGE_RS_ENABLED` 줄을 지우고 `stop-public.ps1 -Only usage-rs`, 1은 방화벽 규칙 삭제(서비스를 멈춘 뒤). **3이나 4가 켜진 채로 서비스만 끄지 않는다.** Java 경로는 그대로 있으므로 스위치만 지우면 예전 상태다.
 
 **usage-rs가 내려가 있을 때** (스위치는 켜져 있는데 죽었거나, 재기동 때 빌드가 실패한 경우 — 이전 실행 파일로 넘어가지 않는다):
 

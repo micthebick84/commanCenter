@@ -391,3 +391,27 @@ fn only_plain_http_jwks_urls_are_accepted() {
     let debug = format!("{v:?}");
     assert!(debug.contains("127.0.0.1"), "{debug}");
 }
+
+#[tokio::test]
+async fn a_failed_refetch_stays_503_for_the_interval_even_with_cached_keys() {
+    let a = key("key-a");
+    let b = key("key-b");
+    let (server, url) = jwks_server(jwks(&[&a])).await;
+    let interval = Duration::from_millis(400);
+    let v = JwtVerifier::new(&url, ISSUER)
+        .unwrap()
+        .with_refetch_interval(interval);
+    assert!(v.verify(&admin(&a)).await.is_ok());
+    assert_eq!(server.hits(), 1);
+    // after the interval the auth server is restarting (new key, broken answer)
+    tokio::time::sleep(interval + Duration::from_millis(200)).await;
+    server.set_body("not json".to_string());
+    assert_eq!(v.verify(&admin(&b)).await, Err(AuthError::Unavailable));
+    assert_eq!(server.hits(), 2);
+    // inside the interval after that failure: still 503 (a 401 would log the admin out), no request
+    assert_eq!(v.verify(&admin(&b)).await, Err(AuthError::Unavailable));
+    assert_eq!(server.hits(), 2);
+    // the cached key keeps working meanwhile
+    assert!(v.verify(&admin(&a)).await.is_ok());
+    assert_eq!(server.hits(), 2);
+}

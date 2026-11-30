@@ -163,6 +163,13 @@ fn parse_jwks(body: &[u8]) -> Option<Vec<Key>> {
     Some(out)
 }
 
+/// When the JWKS was last requested and whether that failed.
+#[derive(Clone, Copy)]
+struct Attempt {
+    at: Instant,
+    failed: bool,
+}
+
 enum Fetch {
     Ok(Vec<Key>),
     Failed,
@@ -176,8 +183,8 @@ pub struct JwtVerifier {
     refetch_interval: Duration,
     client: Client<HttpConnector, Empty<Bytes>>,
     keys: RwLock<Arc<Vec<Key>>>,
-    /// Serializes fetches; holds the time of the last attempt.
-    last_attempt: tokio::sync::Mutex<Option<Instant>>,
+    /// Serializes fetches; holds the last attempt.
+    last_attempt: tokio::sync::Mutex<Option<Attempt>>,
 }
 
 impl fmt::Debug for JwtVerifier {
@@ -262,24 +269,30 @@ impl JwtVerifier {
         if !keys.is_empty() && has_kid(&keys, kid) {
             return Ok(keys);
         }
-        if last.is_some_and(|t| t.elapsed() < self.refetch_interval) {
-            // Throttled: an empty cache means the server was unreachable; otherwise the key id
-            // is simply unknown.
-            return if keys.is_empty() {
+        if let Some(a) = *last
+            && a.at.elapsed() < self.refetch_interval
+        {
+            // Throttled. After a failed request the auth server is the problem (503, the admin
+            // is not logged out by a 401); after a good one the key id is simply unknown.
+            return if a.failed || keys.is_empty() {
                 Err(AuthError::Unavailable)
             } else {
                 Err(AuthError::Invalid)
             };
         }
-        *last = Some(Instant::now());
+        let at = Instant::now();
         match self.fetch().await {
             Fetch::Ok(fresh) => {
+                *last = Some(Attempt { at, failed: false });
                 let fresh = Arc::new(fresh);
                 *self.keys.write().unwrap_or_else(|e| e.into_inner()) = fresh.clone();
                 Ok(fresh)
             }
             // The request's log line says why it got 503; nothing is logged here.
-            Fetch::Failed => Err(AuthError::Unavailable),
+            Fetch::Failed => {
+                *last = Some(Attempt { at, failed: true });
+                Err(AuthError::Unavailable)
+            }
         }
     }
 

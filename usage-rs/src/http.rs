@@ -674,6 +674,27 @@ mod tests {
     }
 
     #[test]
+    fn huge_exponents_in_bodies_are_cheap() {
+        let started = std::time::Instant::now();
+        for v in [
+            "1e2000000000",
+            "1e-2000000000",
+            "-1E+2147483647",
+            "1E-2147483647",
+        ] {
+            let ingest = format!(
+                r#"{{"machine":"pc","events":[{{"eventKey":"k","occurredAt":{v},"category":"DIRECT"}}]}}"#
+            );
+            let _ = serde_json::from_str::<IngestRequest>(&ingest);
+            let fee = format!(r#"{{"effectiveFrom":"2026-11-01","monthlyFee":{v}}}"#);
+            if let Ok(req) = serde_json::from_str::<FeeRequest>(&fee) {
+                assert!(!validate_fee(&req).is_empty(), "{v}");
+            }
+        }
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+    }
+
+    #[test]
     fn content_disposition_matches_spring() {
         assert_eq!(
             content_disposition("claude-usage-month-2026-11-01.csv"),

@@ -175,16 +175,25 @@ fn path_escape_outside_root_is_rejected() {
     make_war(&war, &[("x", b"a=1\n", true)]);
     let root = dir.path().join("root");
     std::fs::create_dir_all(&root).unwrap();
-    for path in [
-        "../x",
-        "a/../../x",
-        "",
-        ".",
-        "a/..",
-        "/abs/x",
-        "\\abs\\x",
-        "C:/abs/x",
-    ] {
+    let mut escapes = vec!["../x", "a/../../x", "", ".", "a/..", "/abs/x"];
+    // A backslash root and a drive prefix are path syntax on Windows only. Elsewhere they are
+    // plain file-name characters, so the path stays inside the root (same as Java's
+    // platform `Path`) and fails later as a missing WAR entry - checked below.
+    let windows_only = ["\\abs\\x", "C:/abs/x"];
+    if cfg!(windows) {
+        escapes.extend(windows_only);
+    } else {
+        for path in windows_only {
+            let err = write_overrides(&war, &[file_override(path, &[("k", SECRET)])], &root)
+                .expect_err(path);
+            assert_eq!(
+                err,
+                OverrideError::MissingEntry(path.to_string()),
+                "{path:?}"
+            );
+        }
+    }
+    for path in escapes {
         let err =
             write_overrides(&war, &[file_override(path, &[("k", SECRET)])], &root).expect_err(path);
         assert_eq!(

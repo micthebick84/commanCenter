@@ -14,8 +14,9 @@ export function usageProxyRules(target?: string): Record<string, { proxy: string
   const trimmed = (target ?? '').trim()
   if (!trimmed) return {}
   if (!isHttpUrl(trimmed)) {
+    // 값 자체는 싣지 않는다 — 사용자 정보가 든 주소가 빌드 로그에 남지 않게.
     throw new Error(
-      `NUXT_USAGE_PROXY_TARGET must be an http:// or https:// URL with a host (e.g. http://localhost:8095), got: ${JSON.stringify(trimmed)}`,
+      'NUXT_USAGE_PROXY_TARGET must be an http:// or https:// URL with a host (e.g. http://localhost:8095)',
     )
   }
   const base = trimmed.replace(/\/+$/, '')

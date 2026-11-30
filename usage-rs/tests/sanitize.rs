@@ -201,10 +201,24 @@ fn offset_date_times_parse_and_print_like_java() {
         round("2026-11-15T01:02:03+00:00").as_deref(),
         Some("2026-11-15T01:02:03Z")
     );
+    assert_eq!(
+        round("2026-11-15T01:02:03-00:00").as_deref(),
+        Some("2026-11-15T01:02:03Z")
+    );
+    // accepted by JDK 21 OffsetDateTime.parse: a bare point, an hour-only offset, ±18:00
+    assert_eq!(
+        round("2026-11-15T01:02:03.Z").as_deref(),
+        Some("2026-11-15T01:02:03Z")
+    );
+    assert_eq!(
+        round("2026-11-15T01:02:03+09").as_deref(),
+        Some("2026-11-15T01:02:03+09:00")
+    );
+    same("2026-11-15T01:02:03+18:00");
+    // refused by JDK 21 OffsetDateTime.parse
     for bad in [
         "2026-11-15T01:02:03",
         "2026-11-15 01:02:03Z",
-        "2026-11-15T01:02:03.Z",
         "2026-11-15T01:02:03.1234567890Z",
         "2026-11-15T01:02:03+0900",
         "2026-11-15T01:02:03+19:00",

@@ -332,8 +332,11 @@ pub fn format_offset_date_time(t: &DateTime<FixedOffset>) -> String {
     )
 }
 
-/// Java `ISO_OFFSET_DATE_TIME` parsing (what Jackson accepts for an `OffsetDateTime`):
-/// `yyyy-MM-ddTHH:mm[:ss[.f{1,9}]]` then `Z` or `±HH:MM[:SS]`; `T` and `Z` in either case.
+/// Java `OffsetDateTime.parse` (`ISO_OFFSET_DATE_TIME`, the base of Jackson's deserializer):
+/// `yyyy-MM-ddTHH:mm[:ss[.f{0,9}]]` then `Z` or `±HH[:MM[:SS]]` up to ±18:00; `T` and `Z` in
+/// either case. Checked against JDK 21 `OffsetDateTime.parse` for every input of the test
+/// `offset_date_times_parse_and_print_like_java`. Not covered: years outside 0000–9999 (Java
+/// takes `+`/`-` extended years) and Jackson's own pre-processing (epoch numbers).
 pub fn parse_offset_date_time(text: &str) -> Option<DateTime<FixedOffset>> {
     let b = text.as_bytes();
     let digits = |from: usize, n: usize| -> Option<u32> {
@@ -360,28 +363,33 @@ pub fn parse_offset_date_time(text: &str) -> Option<DateTime<FixedOffset>> {
             while end < b.len() && b[end].is_ascii_digit() {
                 end += 1;
             }
+            // Java accepts a bare point (`03.Z`): the fraction has 0 to 9 digits
             let n = end - start;
-            if n == 0 || n > 9 {
+            if n > 9 {
                 return None;
             }
-            nanos = digits(start, n)? * 10u32.pow(u32::try_from(9 - n).ok()?);
+            if n > 0 {
+                nanos = digits(start, n)? * 10u32.pow(u32::try_from(9 - n).ok()?);
+            }
             i = end;
         }
     }
     let offset_secs: i32 = match b.get(i)? {
         b'Z' | b'z' if i + 1 == b.len() => 0,
         sign @ (b'+' | b'-') => {
+            // `+HH`, `+HH:MM` or `+HH:MM:SS` (Java `+HH:MM:ss` parses hour-only too, not `+HHMM`)
             let h = digits(i + 1, 2)?;
-            if !expect(i + 3, b':') {
-                return None;
-            }
-            let m = digits(i + 4, 2)?;
-            let mut s = 0;
-            let end = if expect(i + 6, b':') {
-                s = digits(i + 7, 2)?;
-                i + 9
+            let (mut m, mut s) = (0, 0);
+            let end = if expect(i + 3, b':') {
+                m = digits(i + 4, 2)?;
+                if expect(i + 6, b':') {
+                    s = digits(i + 7, 2)?;
+                    i + 9
+                } else {
+                    i + 6
+                }
             } else {
-                i + 6
+                i + 3
             };
             if end != b.len() || h > 18 || m > 59 || s > 59 {
                 return None;

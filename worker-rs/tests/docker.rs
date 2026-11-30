@@ -218,7 +218,8 @@ fn ports_cases_from_contract() {
             name(case)
         );
     }
-    // `portRange` (17 cases) parses DEPLOY_PORT_RANGE inside config.rs (private, Task 3).
+    // `portRange` (17 cases): run through `Config::from_env_with` by
+    // `port_range_and_base_domain_goldens_via_config` below.
     assert_eq!(cases_of(&all, "portRange").len(), 17);
     assert_eq!(
         all.len(),
@@ -390,7 +391,8 @@ fn public_route_cases_from_contract() {
         };
         assert_eq!(got, case["expected"].as_i64(), "case {}", name(case));
     }
-    // `publicAccessBaseDomain` lower-cases DEPLOY_PUBLIC_BASE_DOMAIN in config.rs (Task 3).
+    // `publicAccessBaseDomain` (1 case) is run through `Config::from_env_with` by
+    // `port_range_and_base_domain_goldens_via_config`.
     assert_eq!(cases_of(&all, "publicAccessBaseDomain").len(), 1);
     assert_eq!(
         all.len(),
@@ -452,6 +454,9 @@ fn pick_port_skips_tried_ports() {
     );
 }
 
+// Note: Rust std sets SO_REUSEADDR on Unix listeners, while Java binds with
+// `setReuseAddress(false)` (PortAllocator). On Linux a port in TIME_WAIT counts as free here but
+// not in Java; Windows (the live PC) is unaffected, and the port-conflict retry absorbs a miss.
 #[test]
 fn remote_daemon_skips_bind_test() {
     // a port that something on THIS machine is listening on
@@ -460,6 +465,108 @@ fn remote_daemon_skips_bind_test() {
     let none = HashSet::new();
     assert_eq!(docker::pick_port(port, port, &none, &none, true), Ok(port));
     assert!(docker::pick_port(port, port, &none, &none, false).is_err());
+}
+
+/// Cases where Rust's `parse_port_range` deliberately differs from Java (accepted deviations).
+const PORT_RANGE_DEVIATIONS: [(&str, &str); 3] = [
+    (
+        "portRange/three-parts-uses-first-two",
+        "Java takes the first two parts; Rust rejects a range with more than one dash",
+    ),
+    (
+        "portRange/fullwidth-digits-are-accepted",
+        "Java parseInt takes fullwidth digits; Rust accepts ASCII digits only",
+    ),
+    (
+        "portRange/reversed",
+        "Java accepts from > to and fails at allocation; Rust fails early in config",
+    ),
+];
+
+fn deploy_env_for(dir: &Path) -> std::collections::HashMap<String, String> {
+    let claude = dir.join("fake-claude-file");
+    let docker = dir.join("fake-docker-file");
+    std::fs::write(&claude, "").unwrap();
+    std::fs::write(&docker, "").unwrap();
+    [
+        ("WORKER_ID", "w-test"),
+        ("API_BASE_URL", "http://127.0.0.1:1"),
+        ("WORKER_API_KEY", "fake-key-123456"),
+        ("WORKER_KINDS", "DEPLOY,UNDEPLOY"),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .chain([
+        (
+            "CLAUDE_CLI".to_string(),
+            claude.to_string_lossy().into_owned(),
+        ),
+        (
+            "DOCKER_BIN".to_string(),
+            docker.to_string_lossy().into_owned(),
+        ),
+    ])
+    .collect()
+}
+
+#[test]
+fn port_range_and_base_domain_goldens_via_config() {
+    let dir = TempDir::new("cfg-goldens");
+    let config_with = |extra: (&str, Option<&str>)| {
+        let mut env = deploy_env_for(dir.path());
+        if let Some(v) = extra.1 {
+            env.insert(extra.0.to_string(), v.to_string());
+        }
+        netis_worker_rs::config::Config::from_env_with(&env, dir.path(), &["DEPLOY", "UNDEPLOY"])
+    };
+    let all = load(include_str!("../contract/cases/ports.json"));
+    let mut checked = 0;
+    for case in expect_count(&all, "portRange", 17) {
+        let raw = case["input"]["portRange"].as_str();
+        let got = config_with(("DEPLOY_PORT_RANGE", raw)).map(|c| {
+            let d = c.deploy.unwrap();
+            (d.port_from, d.port_to)
+        });
+        let n = name(case);
+        if let Some((_, why)) = PORT_RANGE_DEVIATIONS.iter().find(|(d, _)| *d == n) {
+            // accepted deviation: Rust's config is fatal here
+            let err = got.expect_err(why);
+            assert!(err.contains("DEPLOY_PORT_RANGE"), "{n}: {err}");
+            continue;
+        }
+        let expected = &case["expected"];
+        match expected.get("error") {
+            Some(_) => {
+                let err = got.expect_err(n);
+                assert!(err.contains("DEPLOY_PORT_RANGE"), "{n}: {err}");
+            }
+            None => assert_eq!(
+                got,
+                Ok((
+                    expected["from"].as_u64().unwrap() as u16,
+                    expected["to"].as_u64().unwrap() as u16
+                )),
+                "{n}"
+            ),
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 17 - PORT_RANGE_DEVIATIONS.len());
+
+    let routes = load(include_str!("../contract/cases/public-route.json"));
+    for case in expect_count(&routes, "publicAccessBaseDomain", 1) {
+        let cfg = config_with((
+            "DEPLOY_PUBLIC_BASE_DOMAIN",
+            case["input"]["configured"].as_str(),
+        ))
+        .unwrap();
+        assert_eq!(
+            cfg.deploy.unwrap().base_domain,
+            case["expected"].as_str().unwrap(),
+            "case {}",
+            name(case)
+        );
+    }
 }
 
 // ---- fake docker fixture -----------------------------------------------------------------
@@ -1042,11 +1149,11 @@ fn port_conflict_three_times_fails_and_logs_tried_ports() {
         err.message
     );
     assert_eq!(err.exception, Some("ProcessException"));
-    assert!(
-        err.log
-            .contains("[포트 충돌: 19000, 19001, 19002 — 3번 모두 사용 중]\n"),
-        "{}",
-        err.log
+    // a generic exception: the log is dropped, only the conflict line is kept
+    assert_eq!(err.log, "");
+    assert_eq!(
+        err.conflict_note.as_deref(),
+        Some("[포트 충돌: 19000, 19001, 19002 — 3번 모두 사용 중]")
     );
     assert_eq!(fx.count("run"), 3);
     assert_eq!(fx.count("inspect"), 0);
@@ -1412,4 +1519,196 @@ fn check_image_asks_the_daemon_then_the_registry() {
         fx.docker(&missing, 200).check_image("tomcat:9.0.1"),
         ImageAvailability::Unknown
     );
+}
+
+#[test]
+fn deploy_spec_debug_hides_env_values() {
+    let fx = Fixture::new();
+    let mut spec = fx.spec();
+    spec.env = vec![("DB_PASSWORD".to_string(), "fake-password-123".to_string())];
+    let shown = format!("{spec:?}");
+    assert!(!shown.contains("fake-password-123"), "{shown}");
+    assert!(shown.contains("DB_PASSWORD"), "{shown}");
+    assert!(shown.contains("netis-task-7"), "{shown}");
+    // the other result types carry only masked text and no env at all
+    let failed = docker::DeployFailed {
+        message: "m".into(),
+        log: String::new(),
+        conflict_note: None,
+        exception: None,
+    };
+    assert!(!format!("{failed:?}").contains("fake-password-123"));
+}
+
+const SECRET: &str = "fake-password-123";
+
+/// No suffix (4+ chars) of the secret is left in `text`: a half-masked secret at a cut.
+fn assert_no_secret_part(text: &str, what: &str) {
+    for i in 0..=SECRET.len() - 4 {
+        assert!(
+            !text.contains(&SECRET[i..]),
+            "{what}: leaked {:?} in {}",
+            &SECRET[i..],
+            text.chars().take(300).collect::<String>()
+        );
+    }
+}
+
+fn assert_failure_clean(sink: &[String], err: &docker::DeployFailed) {
+    for line in sink {
+        assert_no_secret_part(line, "sink");
+    }
+    assert_no_secret_part(&err.message, "message");
+    assert_no_secret_part(&err.log, "log");
+    if let Some(n) = &err.conflict_note {
+        assert_no_secret_part(n, "conflict_note");
+    }
+    assert_no_secret_part(&err.reason(), "reason");
+}
+
+/// Text that ends `cut - inside` units after the start of the secret, so a cut keeping the last
+/// `cut` units starts `inside` units before the secret's end... i.e. inside the secret.
+fn leak_straddling(cut: usize, inside: usize) -> String {
+    let after = cut - inside;
+    format!("{SECRET}{}\n", "y".repeat(after - 1))
+}
+
+#[test]
+fn secret_at_the_cut_boundary_is_masked_before_cutting() {
+    let fx = Fixture::new();
+    let mut spec = fx.spec();
+    spec.env = vec![("DB_PASSWORD".to_string(), SECRET.to_string())];
+    let cfg = fx.config();
+
+    // run failure: the output tail of the ProcessException message is cut at 2000 units
+    let mut script = healthy_script();
+    script["run"] = json!([fail(1, &leak_straddling(2000, 5))]);
+    fx.script(script);
+    let run = deploy(&fx.docker(&cfg, 200), &spec, &secret_masker());
+    let err = run.result.unwrap_err();
+    assert!(err.message.contains("--- output ---\n"), "{}", err.message);
+    assert_failure_clean(&run.sink, &err);
+
+    // early exit: the container log is cut at 4000 units
+    let mut script = healthy_script();
+    script["inspect"] = json!([ok("false 1\n")]);
+    script["logs"] = json!([ok(&leak_straddling(4000, 5))]);
+    fx.script(script);
+    let run = deploy(&fx.docker(&cfg, -1), &spec, &secret_masker());
+    let err = run.result.unwrap_err();
+    assert!(
+        run.sink
+            .iter()
+            .any(|s| s.contains("--- container logs ---")),
+        "early-exit log reached the sink"
+    );
+    assert_failure_clean(&run.sink, &err);
+
+    // startup relay after a healthy deploy: the log is cut at 4000 units
+    let mut script = healthy_script();
+    script["logs"] = json!([ok(&leak_straddling(4000, 5))]);
+    fx.script(script);
+    let run = deploy(&fx.docker(&cfg, 200), &spec, &secret_masker());
+    let deployed = run.result.clone().unwrap();
+    for line in run.sink.iter().chain([&deployed.log]) {
+        assert_no_secret_part(line, "relay");
+    }
+    assert!(
+        run.sink
+            .iter()
+            .any(|s| s.contains("--- container logs ---"))
+    );
+
+    // app startup failure (404 + marker): the log is cut at 4000 units
+    let mut script = healthy_script();
+    script["logs"] = json!([ok(&format!(
+        "SEVERE: One or more listeners failed to start\n{}",
+        leak_straddling(4000, 5)
+    ))]);
+    fx.script(script);
+    let run = deploy(&fx.docker(&cfg, 404), &spec, &secret_masker());
+    let err = run.result.unwrap_err();
+    assert!(err.message.starts_with("앱 기동 실패"), "{}", err.message);
+    assert!(
+        run.sink
+            .iter()
+            .any(|s| s.contains("--- container logs ---")),
+        "startup-failure log reached the sink"
+    );
+    assert_failure_clean(&run.sink, &err);
+}
+
+#[test]
+fn secret_never_appears_in_cp_conflict_and_timeout_failures() {
+    let fx = Fixture::new();
+    let mut spec = fx.spec();
+    spec.env = vec![("DB_PASSWORD".to_string(), SECRET.to_string())];
+    spec.build_args = vec![("TOKEN".to_string(), SECRET.to_string())];
+    let cfg = fx.config();
+    let leak = format!("leak {SECRET} here\n");
+
+    // cp failure output (the override path)
+    let mut script = healthy_script();
+    script["cp"] = json!([fail(1, &leak)]);
+    fx.script(script);
+    let mut with_override = spec.clone();
+    with_override.override_dir = Some(fx.dir.path().join("override"));
+    let run = deploy(&fx.docker(&cfg, 200), &with_override, &secret_masker());
+    let err = run.result.unwrap_err();
+    assert_eq!(err.message, "설정 파일 사본을 컨테이너에 넣지 못했습니다");
+    assert!(err.log.contains("leak ••• here"), "{}", err.log);
+    assert_failure_clean(&run.sink, &err);
+
+    // 3x port conflict: message, note and sink
+    let mut script = healthy_script();
+    script["run"] = json!([fail(125, &format!("{leak}{}", conflict_text(19000)))]);
+    fx.script(script);
+    let run = deploy(&fx.docker(&cfg, 200), &spec, &secret_masker());
+    let err = run.result.unwrap_err();
+    assert!(err.conflict_note.is_some());
+    assert!(err.message.contains("leak ••• here"), "{}", err.message);
+    assert_failure_clean(&run.sink, &err);
+
+    // 404 + marker: the log relay and the message
+    let mut script = healthy_script();
+    script["logs"] = json!([ok(&format!(
+        "SEVERE: One or more listeners failed to start\n{leak}"
+    ))]);
+    fx.script(script);
+    let run = deploy(&fx.docker(&cfg, 404), &spec, &secret_masker());
+    let err = run.result.unwrap_err();
+    assert!(run.sink.iter().any(|s| s.contains("leak ••• here")));
+    assert_failure_clean(&run.sink, &err);
+
+    // build timeout (the build args carry the secret)
+    let mut script = healthy_script();
+    script["build"] = json!([{"exit": 0, "stdout": "", "sleepMs": 5000}]);
+    fx.script(script);
+    let mut short = fx.config();
+    short.build_timeout = Duration::from_secs(1);
+    let run = deploy(&fx.docker(&short, 200), &spec, &secret_masker());
+    let err = run.result.unwrap_err();
+    assert!(
+        err.message.starts_with("process timeout (1s)"),
+        "{}",
+        err.message
+    );
+    assert_failure_clean(&run.sink, &err);
+
+    // run timeout (the env carries the secret)
+    let mut script = healthy_script();
+    script["run"] = json!([{"exit": 0, "stdout": "", "sleepMs": 5000}]);
+    fx.script(script);
+    let slow = fx.docker(&cfg, 200).with_timeouts(docker::Timeouts {
+        run: Duration::from_secs(1),
+        ..docker::Timeouts::default()
+    });
+    let run = deploy(&slow, &spec, &secret_masker());
+    let err = run.result.unwrap_err();
+    assert!(
+        err.message.starts_with("process timeout (1s)"),
+        "{}",
+        err.message
+    );
+    assert_failure_clean(&run.sink, &err);
 }

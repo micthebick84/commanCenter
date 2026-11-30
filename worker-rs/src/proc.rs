@@ -502,12 +502,22 @@ fn tail_utf16(s: &str, max: usize) -> String {
     format!("…{}", String::from_utf16_lossy(&units[units.len() - max..]))
 }
 
-/// Java `ProcessException` message: command (masked) and the masked tail of the output.
-fn failure_message(args: &[String], code: i32, output: &str) -> String {
+/// Java `ProcessException` message: command (masked) and the masked tail of the output. Java cuts
+/// the tail first and masks the URL credentials afterwards (the contract pins this). With
+/// `mask_first` the whole output is masked before the cut, so no half of a secret survives it.
+fn failure_message(
+    args: &[String],
+    code: i32,
+    output: &str,
+    mask_first: Option<&dyn Fn(&str) -> String>,
+) -> String {
     let mut msg = format!("process failed ({code}): {}", describe(args));
     if !output.chars().all(crate::parser::java_is_whitespace) {
         msg.push_str("\n--- output ---\n");
-        msg.push_str(&mask::mask(&tail_utf16(output, ERROR_TAIL_UTF16)));
+        match mask_first {
+            Some(mask_text) => msg.push_str(&tail_utf16(&mask_text(output), ERROR_TAIL_UTF16)),
+            None => msg.push_str(&mask::mask(&tail_utf16(output, ERROR_TAIL_UTF16))),
+        }
     }
     msg
 }
@@ -554,12 +564,30 @@ impl From<std::io::Error> for ProcError {
 /// message. A timed-out run is not special here (Java throws the timeout before it gets this
 /// far): callers check `timed_out` first and build [`ProcError::timeout`] with their limit.
 pub fn require_success(cmd_args: &[String], out: &StreamOutput) -> Result<(), ProcError> {
+    check_exit(cmd_args, out, None)
+}
+
+/// [`require_success`] with a caller-supplied mask for the output (e.g. a `SecretMasker`), applied
+/// to the whole output before the tail is cut. `mask_text` must include the URL mask.
+pub fn require_success_masked(
+    cmd_args: &[String],
+    out: &StreamOutput,
+    mask_text: &dyn Fn(&str) -> String,
+) -> Result<(), ProcError> {
+    check_exit(cmd_args, out, Some(mask_text))
+}
+
+fn check_exit(
+    cmd_args: &[String],
+    out: &StreamOutput,
+    mask_first: Option<&dyn Fn(&str) -> String>,
+) -> Result<(), ProcError> {
     if out.exit_code == 0 {
         return Ok(());
     }
     Err(ProcError::Failed {
         code: out.exit_code,
-        message: failure_message(cmd_args, out.exit_code, &out.output),
+        message: failure_message(cmd_args, out.exit_code, &out.output, mask_first),
     })
 }
 
@@ -788,5 +816,31 @@ mod tests {
         s.feed(b"\n", &mut |l| lines.push(l));
         assert_eq!(lines.len(), 1);
         assert_eq!(lines[0].len(), 1_000_000);
+    }
+
+    #[test]
+    fn failure_output_is_masked_before_it_is_cut() {
+        let secret = "fake-password-123";
+        let output = format!(
+            "{secret}{}
+",
+            "y".repeat(1994)
+        );
+        let out = StreamOutput {
+            exit_code: 1,
+            output,
+            timed_out: false,
+            duration_ms: 0,
+        };
+        let args = vec!["docker".to_string(), "run".to_string()];
+        let mask = |t: &str| t.replace(secret, "•••");
+        let Err(ProcError::Failed { message, .. }) = require_success_masked(&args, &out, &mask)
+        else {
+            panic!("expected a failure");
+        };
+        for i in 0..=secret.len() - 4 {
+            assert!(!message.contains(&secret[i..]), "{message}");
+        }
+        assert!(message.contains("•••yyy"), "{message}");
     }
 }

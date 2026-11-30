@@ -43,7 +43,7 @@ const PORT_CONFLICT_PHRASES: [&str; 3] = [
 // ---- types -------------------------------------------------------------------------------
 
 /// Java `DeployTarget.DeploySpec`; `env`, `labels` and `build_args` keep their order.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct DeploySpec {
     pub task_id: i64,
     pub context_dir: PathBuf,
@@ -55,6 +55,24 @@ pub struct DeploySpec {
     pub build_args: Vec<(String, String)>,
     /// Folder with the config-file copies: `create` -> `cp` -> `start` instead of `run`.
     pub override_dir: Option<PathBuf>,
+}
+
+// Hand-written: `env` holds the claim's values, secrets included; only the keys are printed.
+impl std::fmt::Debug for DeploySpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let keys: Vec<&str> = self.env.iter().map(|(k, _)| k.as_str()).collect();
+        f.debug_struct("DeploySpec")
+            .field("task_id", &self.task_id)
+            .field("context_dir", &self.context_dir)
+            .field("image", &self.image)
+            .field("container", &self.container)
+            .field("container_port", &self.container_port)
+            .field("env_keys", &keys)
+            .field("labels", &self.labels)
+            .field("build_args", &self.build_args)
+            .field("override_dir", &self.override_dir)
+            .finish()
+    }
 }
 
 /// Public (Traefik) mode: shared network and routing labels.
@@ -73,11 +91,19 @@ pub struct Deployed {
     pub log: String,
 }
 
-/// A deploy failure: `message` is the reason, `log` the (masked) tail of the deploy log.
+/// A deploy failure: `message` is the reason (masked).
+///
+/// Result-log rules (Java drops the target log when a generic exception ends the deploy):
+/// - `exception` is `None`: `log` is the masked tail of the deploy log.
+/// - `exception` is `Some`: `log` is empty (the relay sink already carried the live lines and
+///   `message` carries the output tail).
+/// - `conflict_note` is set only for the failure after the 3rd port conflict: the tried-ports
+///   line (`[포트 충돌: a, b, c — 3번 모두 사용 중]`), which belongs in the result log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeployFailed {
     pub message: String,
     pub log: String,
+    pub conflict_note: Option<String>,
     /// Java exception class a generic catch would prefix (`ProcessException`, `IOException`,
     /// `IllegalStateException`); `None` when the message is final as it stands.
     pub exception: Option<&'static str>,
@@ -537,7 +563,12 @@ impl Logger<'_> {
     fn failure(&self, message: &str, exception: Option<&'static str>) -> DeployFailed {
         DeployFailed {
             message: self.masker.apply(message),
-            log: self.tail(),
+            log: if exception.is_some() {
+                String::new()
+            } else {
+                self.tail()
+            },
+            conflict_note: None,
             exception,
         }
     }
@@ -703,10 +734,11 @@ impl Docker {
         }
     }
 
-    fn logs_tail(&self, container: &str, max: usize) -> String {
+    /// Masked first, cut afterwards (a secret at the cut must not leave a half behind).
+    fn logs_tail(&self, container: &str, max: usize, masker: &SecretMasker) -> String {
         let args = Docker::args(&["logs", "--tail", "100", container]);
         match self.exec(&args, None, self.timeouts.logs, None) {
-            Ok(out) => tail_java(&out.output, max),
+            Ok(out) => tail_java(&masker.apply(&out.output), max),
             Err(e) => format!("(docker logs 조회 실패: {})", e.message()),
         }
     }
@@ -780,11 +812,14 @@ impl Docker {
                 Err(LaunchError::Conflict(err)) => {
                     if tried_order.len() >= MAX_PORT_ATTEMPTS {
                         let ports: Vec<String> = tried_order.iter().map(u16::to_string).collect();
-                        lg.raw(&format!(
-                            "[포트 충돌: {} — {MAX_PORT_ATTEMPTS}번 모두 사용 중]\n",
+                        let note = format!(
+                            "[포트 충돌: {} — {MAX_PORT_ATTEMPTS}번 모두 사용 중]",
                             ports.join(", ")
-                        ));
-                        return Err(lg.process_failure(&err));
+                        );
+                        lg.raw(&format!("{note}\n"));
+                        let mut failed = lg.process_failure(&err);
+                        failed.conflict_note = Some(note);
+                        return Err(failed);
                     }
                     lg.raw(&format!(
                         "[포트 충돌: {port} 사용 중 — 다른 포트로 다시 시도합니다 ({}/{MAX_PORT_ATTEMPTS})]\n",
@@ -817,7 +852,7 @@ impl Docker {
         }
 
         // the app's startup log, once
-        let startup = self.logs_tail(&spec.container, CONTAINER_LOG_UNITS);
+        let startup = self.logs_tail(&spec.container, CONTAINER_LOG_UNITS, masker);
         lg.sink_only(&format!("--- container logs ---\n{startup}"));
 
         let url = match &self.public {
@@ -893,7 +928,7 @@ impl Docker {
         lg: &Logger,
         conflict_possible: bool,
     ) -> Result<String, LaunchError> {
-        match proc::require_success(args, out) {
+        match proc::require_success_masked(args, out, &|t| lg.masker.apply(t)) {
             Ok(()) => Ok(out.output.clone()),
             Err(e) if conflict_possible && is_port_conflict(&out.output) => {
                 Err(LaunchError::Conflict(e))
@@ -926,7 +961,7 @@ impl Docker {
             std::thread::sleep(self.poll_interval);
             let state = self.inspect_state(name);
             if !state.running {
-                let logs = self.logs_tail(name, CONTAINER_LOG_UNITS);
+                let logs = self.logs_tail(name, CONTAINER_LOG_UNITS, lg.masker);
                 lg.raw(&format!(
                     "[헬스체크 실패: 컨테이너가 기동 직후 종료 (exit={}, {round}초)]\n--- container logs ---\n{logs}\n",
                     state.exit_code
@@ -974,7 +1009,7 @@ impl Docker {
         lg.raw(&format!(
             "[헬스체크 실패: 앱 기동 실패 ({when}, 로그: \"{}\")]\n--- container logs ---\n{}\n",
             marker.unwrap_or("null"),
-            tail_java(&logs, CONTAINER_LOG_UNITS)
+            tail_java(&lg.masker.apply(&logs), CONTAINER_LOG_UNITS)
         ));
         let stop = Docker::args(&["stop", "-t", "10", container]);
         if let Err(e) = self.exec(&stop, None, self.timeouts.stop, None) {

@@ -838,6 +838,13 @@ fn worktree_removed_on_success_kept_on_failure() {
         fx.worktree().join("Dockerfile").exists(),
         "worktree gone after failure"
     );
+    // Ruling 8: a docker failure that is not a generic exception keeps the docker log
+    let log = run.log();
+    assert!(
+        log.contains("[env 주입: 0개 키]\n$ docker build -t "),
+        "{log}"
+    );
+    assert!(log.contains("boom\n"), "{log}");
 }
 
 #[test]
@@ -960,6 +967,23 @@ fn claude_nonzero_exit_reason() {
     assert!(run.log().contains("[Dockerfile 없음 → claude 생성]\n"));
     assert!(run.log().contains("claude broke"), "{}", run.log());
     assert_eq!(fx.count("build"), 0);
+}
+
+#[test]
+fn claude_timeout_reason_is_io_exception() {
+    let mut fx = Fx::new();
+    fx.cfg.dockerfile_timeout = Duration::from_secs(1);
+    fx.claude_env = vec![("FAKE_CLAUDE_SLEEP_MS".to_string(), "20000".to_string())];
+    let sha = fx.push(BRANCH, &[("app.txt", b"app")]);
+    let run = fx.deploy(&fx.claim(&sha, json!({})));
+    assert_eq!(run.reason(), "IOException: claude timeout after PT1S");
+    // Java throws before the output tail is appended: the log ends at the generation line
+    assert!(
+        run.log().ends_with("[Dockerfile 없음 → claude 생성]\n"),
+        "{}",
+        run.log()
+    );
+    assert!(fx.calls().is_empty());
 }
 
 #[test]
@@ -1211,6 +1235,22 @@ fn override_dir_removed_on_failure_too() {
         run.reason()
     );
     assert!(!fx.override_dir().exists(), "override copy left behind");
+
+    // a docker call over its time limit: removed as well
+    fx.script["build"] = json!([{"exit": 0, "sleepMs": 20000}]);
+    fx.cfg.build_timeout = Duration::from_secs(1);
+    let task = fx.claim(
+        &sha,
+        json!({"deployOverrides": override_files(PROPS), "prebuild": prebuild("target/*.war")}),
+    );
+    let run = fx.deploy(&task);
+    assert!(
+        run.reason()
+            .starts_with("IOException: process timeout (1s): docker build "),
+        "{}",
+        run.reason()
+    );
+    assert!(!fx.override_dir().exists(), "override copy left behind");
 }
 
 #[test]
@@ -1230,6 +1270,14 @@ fn failure_reasons_use_java_prefixes() {
         run.reason()
     );
     assert_eq!(fx.count("run"), 1, "other failures are not retried");
+    // Ruling 8: a generic exception drops the docker log (the relay already carried it)
+    assert!(
+        run.log()
+            .ends_with("[containerPort=9090]\n[env 주입: 0개 키]\n"),
+        "{}",
+        run.log()
+    );
+    assert!(has_line(&run.relay, "$ docker build -t "));
 
     // three port conflicts in a row
     fx.script["run"] = json!([fail(

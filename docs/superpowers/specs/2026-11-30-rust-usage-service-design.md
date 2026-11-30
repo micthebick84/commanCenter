@@ -1,6 +1,6 @@
 # Rust 사용량 서비스(B) 설계 — 조회와 수집을 비동기 Rust 서비스로
 
-상태: 승인 대기(2026-11-30)
+상태: 승인됨(2026-11-30, 사용자) — 계획 `docs/superpowers/plans/2026-11-30-rust-usage-service.md`
 앞 단계: `2026-11-28-rust-worker-skeleton-design.md`(A 1단계), `2026-11-29-rust-worker-deploy-design.md`(A 2단계)
 
 ## 왜

@@ -91,6 +91,15 @@ tasks.named('test') {
     forkEvery = 0
     maxParallelForks = 1
 
+    // 시험이 만든 git 저장소에서 fetch 뒤에 뜨는 백그라운드 정리(git maintenance --auto, 분리 실행)를 끈다.
+    // 그 정리가 @TempDir를 지우는 동안 .git/objects/pack에 파일을 써서 정리가 DirectoryNotEmptyException으로
+    // 실패했다(CI 러너 git 2.56, GitRepoCacheTest의 60커밋 시험 — main에서도 2026-11-28부터 실패).
+    environment 'GIT_CONFIG_COUNT', '2'
+    environment 'GIT_CONFIG_KEY_0', 'maintenance.auto'
+    environment 'GIT_CONFIG_VALUE_0', 'false'
+    environment 'GIT_CONFIG_KEY_1', 'gc.auto'
+    environment 'GIT_CONFIG_VALUE_1', '0'
+
     minHeapSize = "256m"
     maxHeapSize = "1024m"
     jvmArgs = ['-XX:+UseSerialGC', '-XX:MaxMetaspaceSize=256m']

@@ -1,12 +1,12 @@
 # Rust 3단계 — 사용량 서비스(usage-rs) 격리 끝-끝 확인 (2026-11-30)
 
-스펙 `docs/superpowers/specs/2026-11-30-rust-usage-service-design.md` §9·§10. 브랜치 `feat/rust-usage-service`의 커밋 `88105457`에서 만든 실행 파일과 jar로 이 PC(Windows 11, `x86_64-pc-windows-gnu`)에서 실행했다.
+스펙 `docs/superpowers/specs/2026-11-30-rust-usage-service-design.md` §9·§10. 브랜치 `feat/rust-usage-service`의 커밋 `88105457`에서 만든 실행 파일과 jar로 이 PC(Windows 11, `x86_64-pc-windows-gnu`)에서 실행했고, 검토 뒤 수정을 반영한 커밋 `2c92f3c6`의 jar로 비교와 수집 한 회차를 다시 돌렸다(usage-rs 소스는 두 커밋 사이에 바뀌지 않았다).
 라이브 API·라이브 DB·라이브 폴더에는 쓰지 않았다. 라이브 DB에서 읽은 것은 사용량 표 세 개의 사본 하나뿐이다(아래).
 
 ## 격리 방법
 
 - **임시 PostgreSQL**: `initdb`로 임시 폴더에 새 클러스터(포트 55433, `127.0.0.1`만). 통합 시험용 `init-test-schema.sql`로 `com."user"` 표를 먼저 만들고, 나머지 스키마는 임시 API의 Flyway가 만들었다(기동 로그의 `Database: jdbc:postgresql://127.0.0.1:55433/…` 줄을 확인한 뒤 진행). 이렇게 만든 빈 DB를 틀로 삼아 시험용 DB 세 개를 복제했다.
-- **라이브 사용량 표 사본**: `pg_dump --data-only`로 `com.claude_usage_event`·`com.claude_usage_collector`·`com.usage_subscription_fee` 세 표만 떠서(pg_dump는 읽기 전용 스냅숏으로 읽는다) 임시 DB 하나에 넣었다. 이벤트 51,835행(2026-10-01~2026-11-30), 수집기 3행, 구독료 0행. 시험이 끝난 뒤 사본과 임시 클러스터는 지운다.
+- **라이브 사용량 표 사본**: `pg_dump --data-only`로 `com.claude_usage_event`·`com.claude_usage_collector`·`com.usage_subscription_fee` 세 표만 떠서(pg_dump는 읽기 전용 스냅숏으로 읽는다) 임시 DB 하나에 넣었다. 이벤트 약 5만 행(2026-10-01~2026-11-30), 수집기 3행, 구독료 0행. 시험이 끝난 뒤 사본과 임시 클러스터는 지운다.
 - **가짜 인증 서버**: `fake-auth`(이 크레이트의 시험용 프로그램)가 만든 키와 토큰. 임시 Java API에는 `issuer-uri`와 `jwk-set-uri`를 이 서버로 지정했고 usage-rs에는 `USAGE_RS_JWKS_URL`·`USAGE_RS_ISSUER`로 같은 값을 줬다. 실제 인증 서버의 키·토큰은 쓰지 않았다.
 - **임시 Java API**: 이 브랜치의 jar, `127.0.0.1`의 다른 포트, 빈 환경에서 필요한 값만. 데이터소스는 명령줄로 임시 DB를 지정하고 `user.home`을 임시 폴더로 돌렸다. 첨부 정리·체크아웃 정리·슬라이드 렌더링·앱 로그·질문 레포 추천을 껐다. 워커 키는 라이브와 다른 값.
 - **usage-rs**: 빈 환경에서 `SPRING_DATASOURCE_URL`을 임시 DB로 명시해 띄웠다(주지 않으면 기본값이 라이브 DB 주소다). 포트도 라이브용 8095가 아닌 값.
@@ -21,6 +21,7 @@
 | 1 | 0행(라이브 그대로) | 146 | 146 | 0 |
 | 2 | 2행(Java로 1개, Rust로 1개 등록) | 146 | 146 | 0 |
 | 3 | 5행 + 서로가 만든 행을 갱신(Java→Rust 행, Rust→Java 행) | 146 | 146 | 0 |
+| 4 | 실행 3과 같은 DB, 수정 뒤 커밋의 jar | 146 | 146 | 0 |
 
 - 146 = (끝난 일 60 + 끝난 주 9 + 끝난 월 1 + 진행 중 일·주·월 각 1) × 두 경로. 끝난 기간은 응답 본문을 바이트 그대로, 상태 코드·`Content-Type`·CSV의 `Content-Disposition`까지 비교한다. 진행 중 기간은 양쪽이 모두 `inProgress: true`라고 답할 때만 "지금"에 따라 변하는 칸(`feeShare`·`ratio`·`previous.until|cost|feeShare|ratio`)의 값을 빼고 비교한다(null 여부는 비교).
 - 라이브에는 구독료가 한 번도 입력되지 않아 실행 1만으로는 구독료 몫 계산이 빠진다. 그래서 임시 DB에 구독료를 넣고 다시 비교했다(실행 2·3) — 끝난 10월의 `feeShare`·`ratio`가 채워진 상태에서 바이트가 같았다.
@@ -35,6 +36,7 @@
 - **워커 쪽**: 기동 로그 `사용량 전송 주소: http://127.0.0.1:<usage-rs 포트>`, 수집 로그 `새로 11 · 갱신 0 · 거절 0`. usage-rs는 진짜 워커의 요청(본문의 `occurredAt`이 초 단위 숫자인 형식)에 200으로 답했다 — 설정 연결과 `Content-Type`이 맞다.
 - **서비스가 내려간 동안**: 워커가 `Claude 사용량 보내기 실패 — 위치를 그대로 두고 다음 회차에 다시 보냄`을 남겼고 행 수는 그대로였다. 서비스를 다시 띄우자 다음 회차에 그 줄들이 들어갔다(11 → 13).
 - **다시 읽기**: 워커의 수집 위치 파일을 지우고 재기동 → 처음부터 다시 읽어 보냈고 `새로 0 · 갱신 0`, 행 수 13 그대로(중복 없음).
+- **수정 뒤 커밋으로 다시**: 위치 파일을 지운 워커를 usage-rs에 붙여 한 회차 → `새로 0 · 갱신 0 · 거절 0`, 행 수 13 그대로. 기동 로그의 전송 주소는 `scheme://host:port`까지만 찍힌다.
 - 다른 워커 호출(하트비트·claim)은 Java API로만 갔다(임시 API DB에 두 워커의 하트비트 행).
 
 ## 측정(스펙 §10)
@@ -88,6 +90,8 @@
 - **CI의 `Usage RS (cargo test)` 잡**(Windows·Ubuntu): 푸시 전이라 한 번도 돌지 않았다. 리눅스 전용 실패는 이 PC에서 재현할 수 없다.
 - **기동·정지 스크립트의 usage-rs 부분**: 라이브 스크립트라 실행하지 않았다(문법·ASCII 검사와 도우미 함수 시험만). 첫 실제 기동에서 확인할 것 — 빌드, 사본 이름, `[ok] usage-rs ready`, `.run\usage-rs.json`, `stop-public.ps1 -Only usage-rs`.
 - **라이브 `public.env`**: `SPRING_DATASOURCE_PASSWORD`가 있는지(없으면 usage-rs는 뜨지 않는다), `PGOPTIONS`가 없는지, 8095가 비었는지.
+- **연결 시간 제한**: usage-rs에는 헤더 읽기·유휴 연결 시간 제한이 아직 없다(인증 없는 사내망 클라이언트가 연결을 붙잡아 둘 수 있다 — DB·CPU에는 닿지 못한다). 방화벽을 열기 전에 넣어야 하는 후속 작업이다.
+- **계약 시험이 보지 않는 것**: SQL 문장, 상태 코드, 검증 오류 문구, 토큰 클레임 해석은 Java와 Rust를 묶는 골든 파일이 없다. `Usage RS (cargo test)` 잡도 필수 체크가 아니다 — 지금은 문서 규칙(CLAUDE.md)으로만 막는다.
 - **방화벽**: usage-rs는 커밋마다 실행 파일 경로가 바뀌는 첫 LAN 수신 프로세스다. 포트 규칙을 **첫 기동 전에** 넣고, Windows 보안 경고가 떠도 취소하지 않는다(취소하면 그 경로의 차단 규칙이 생겨 포트 허용 규칙보다 우선한다).
 - **프론트 경로 전환**: 빌드 산출물에 가짜 대상 둘을 붙여 세 경로만 넘어가는 것은 확인했지만(쿼리·POST 본문·`Authorization` 그대로), 실제 화면 → Cloudflare → Nitro → usage-rs 경로는 보지 않았다.
 - **원격 워커 2대**에서 usage-rs로 보내기(LAN 경유).

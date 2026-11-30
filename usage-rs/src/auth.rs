@@ -10,7 +10,9 @@
 //!
 //! Public keys come from the JWKS URL over plain HTTP, are kept in memory and fetched lazily: on
 //! the first token, and again when a token names a key id the cache does not have, at most once
-//! per refetch interval (30 s). A failed fetch counts as an attempt. Tokens, keys and the JWKS
+//! per refetch interval (30 s). Keys older than the max age (5 min) are not used: the next
+//! request refetches them under the same rate limit, and a failed refetch is 503, never the old
+//! keys. A failed fetch counts as an attempt. Tokens, keys and the JWKS
 //! body never reach a log line, an error text or a `Debug` output.
 
 use crate::config::Secret;
@@ -33,6 +35,9 @@ const LEEWAY_SECONDS: u64 = 60;
 pub const REFETCH_INTERVAL: Duration = Duration::from_secs(30);
 /// Default: a JWKS request (connect, headers and body) that takes longer is a failure.
 pub const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
+/// Default: cached keys older than this are not used (a key the auth server withdrew stops
+/// working within this time); the next request refetches them.
+pub const KEY_MAX_AGE: Duration = Duration::from_secs(300);
 /// A JWKS body larger than this is a failure.
 const MAX_JWKS_BYTES: usize = 1024 * 1024;
 
@@ -181,8 +186,10 @@ pub struct JwtVerifier {
     issuer: String,
     fetch_timeout: Duration,
     refetch_interval: Duration,
+    key_max_age: Duration,
     client: Client<HttpConnector, Empty<Bytes>>,
-    keys: RwLock<Arc<Vec<Key>>>,
+    /// The keys and when they were fetched (`None` = never).
+    keys: RwLock<(Arc<Vec<Key>>, Option<Instant>)>,
     /// Serializes fetches; holds the last attempt.
     last_attempt: tokio::sync::Mutex<Option<Attempt>>,
 }
@@ -225,8 +232,9 @@ impl JwtVerifier {
             issuer: issuer.to_string(),
             fetch_timeout: FETCH_TIMEOUT,
             refetch_interval: REFETCH_INTERVAL,
+            key_max_age: KEY_MAX_AGE,
             client: Client::builder(TokioExecutor::new()).build_http(),
-            keys: RwLock::new(Arc::new(Vec::new())),
+            keys: RwLock::new((Arc::new(Vec::new()), None)),
             last_attempt: tokio::sync::Mutex::new(None),
         })
     }
@@ -237,14 +245,25 @@ impl JwtVerifier {
         self
     }
 
+    /// Changes how long fetched keys may be used.
+    pub fn with_key_max_age(mut self, max_age: Duration) -> JwtVerifier {
+        self.key_max_age = max_age;
+        self
+    }
+
     /// Changes the minimum time between two JWKS requests.
     pub fn with_refetch_interval(mut self, interval: Duration) -> JwtVerifier {
         self.refetch_interval = interval;
         self
     }
 
-    fn cached(&self) -> Arc<Vec<Key>> {
-        self.keys.read().unwrap_or_else(|e| e.into_inner()).clone()
+    /// The cached keys while younger than the max age; `None` when never fetched or too old.
+    fn cached(&self) -> Option<Arc<Vec<Key>>> {
+        let guard = self.keys.read().unwrap_or_else(|e| e.into_inner());
+        match guard.1 {
+            Some(at) if at.elapsed() < self.key_max_age => Some(guard.0.clone()),
+            _ => None,
+        }
     }
 
     /// Checks a bearer token (the text after `Bearer `).
@@ -254,10 +273,10 @@ impl JwtVerifier {
             return Err(AuthError::Invalid);
         }
         let kid = header.kid;
-        let mut keys = self.cached();
-        if keys.is_empty() || !has_kid(&keys, kid.as_deref()) {
-            keys = self.refresh(kid.as_deref()).await?;
-        }
+        let keys = match self.cached() {
+            Some(keys) if !keys.is_empty() && has_kid(&keys, kid.as_deref()) => keys,
+            _ => self.refresh(kid.as_deref()).await?,
+        };
         self.check(token, &keys, kid.as_deref())
     }
 
@@ -266,15 +285,20 @@ impl JwtVerifier {
         let mut last = self.last_attempt.lock().await;
         // Another request may have fetched while this one waited.
         let keys = self.cached();
-        if !keys.is_empty() && has_kid(&keys, kid) {
-            return Ok(keys);
+        if let Some(keys) = &keys
+            && !keys.is_empty()
+            && has_kid(keys, kid)
+        {
+            return Ok(keys.clone());
         }
         if let Some(a) = *last
             && a.at.elapsed() < self.refetch_interval
         {
-            // Throttled. After a failed request the auth server is the problem (503, the admin
-            // is not logged out by a 401); after a good one the key id is simply unknown.
-            return if a.failed || keys.is_empty() {
+            // Throttled. After a failed request, or with no usable keys (none yet, or older than
+            // the max age), the auth server is the problem: 503 (a 401 would log the admin out).
+            // After a good request with fresh keys the key id is simply unknown.
+            let fresh = keys.as_ref().is_some_and(|k| !k.is_empty());
+            return if a.failed || !fresh {
                 Err(AuthError::Unavailable)
             } else {
                 Err(AuthError::Invalid)
@@ -285,7 +309,7 @@ impl JwtVerifier {
             Fetch::Ok(fresh) => {
                 *last = Some(Attempt { at, failed: false });
                 let fresh = Arc::new(fresh);
-                *self.keys.write().unwrap_or_else(|e| e.into_inner()) = fresh.clone();
+                *self.keys.write().unwrap_or_else(|e| e.into_inner()) = (fresh.clone(), Some(at));
                 Ok(fresh)
             }
             // The request's log line says why it got 503; nothing is logged here.

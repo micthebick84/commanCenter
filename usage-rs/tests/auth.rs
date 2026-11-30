@@ -3,7 +3,9 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use netis_usage_rs::auth::{AuthError, JwtVerifier, REFETCH_INTERVAL, bearer_token, worker_key_ok};
+use netis_usage_rs::auth::{
+    AuthError, JwtVerifier, KEY_MAX_AGE, REFETCH_INTERVAL, bearer_token, worker_key_ok,
+};
 use netis_usage_rs::config::Secret;
 use netis_usage_rs::fake_auth::{self, FakeKey, JwksServer, claims, jwks, now_secs};
 use rsa::RsaPrivateKey;
@@ -414,4 +416,64 @@ async fn a_failed_refetch_stays_503_for_the_interval_even_with_cached_keys() {
     // the cached key keeps working meanwhile
     assert!(v.verify(&admin(&a)).await.is_ok());
     assert_eq!(server.hits(), 2);
+}
+
+#[tokio::test]
+async fn cached_keys_expire_after_the_max_age() {
+    assert_eq!(KEY_MAX_AGE, Duration::from_secs(300));
+    let a = key("key-a");
+    let b = key("key-b");
+    let (server, url) = jwks_server(jwks(&[&a, &b])).await;
+    let max_age = Duration::from_millis(300);
+    let v = JwtVerifier::new(&url, ISSUER)
+        .unwrap()
+        .with_refetch_interval(Duration::ZERO)
+        .with_key_max_age(max_age);
+    assert!(v.verify(&admin(&a)).await.is_ok());
+    assert_eq!(server.hits(), 1);
+
+    // (a) the auth server drops key-a: still trusted until the max age, then rejected
+    server.set_body(jwks(&[&b]));
+    assert!(v.verify(&admin(&a)).await.is_ok(), "within the max age");
+    assert_eq!(server.hits(), 1);
+    tokio::time::sleep(max_age + Duration::from_millis(200)).await;
+    assert_eq!(v.verify(&admin(&a)).await, Err(AuthError::Invalid));
+    assert_eq!(server.hits(), 2, "one refetch after the max age");
+    assert!(v.verify(&admin(&b)).await.is_ok());
+    assert_eq!(server.hits(), 2);
+
+    // (b) after the max age with the auth server broken: 503, the old keys are not used
+    tokio::time::sleep(max_age + Duration::from_millis(200)).await;
+    server.set_body("not json".to_string());
+    assert_eq!(v.verify(&admin(&b)).await, Err(AuthError::Unavailable));
+    assert_eq!(server.hits(), 3);
+}
+
+#[tokio::test]
+async fn within_the_max_age_no_request_is_made() {
+    let a = key("key-a");
+    let (server, url) = jwks_server(jwks(&[&a])).await;
+    let v = JwtVerifier::new(&url, ISSUER)
+        .unwrap()
+        .with_refetch_interval(Duration::ZERO)
+        .with_key_max_age(Duration::from_secs(3600));
+    for _ in 0..20 {
+        assert!(v.verify(&admin(&a)).await.is_ok());
+    }
+    assert_eq!(server.hits(), 1);
+}
+
+#[tokio::test]
+async fn a_stale_cache_inside_the_refetch_interval_is_503_not_stale_keys() {
+    let a = key("key-a");
+    let (server, url) = jwks_server(jwks(&[&a])).await;
+    let v = JwtVerifier::new(&url, ISSUER)
+        .unwrap()
+        .with_refetch_interval(Duration::from_secs(3600))
+        .with_key_max_age(Duration::from_millis(200));
+    assert!(v.verify(&admin(&a)).await.is_ok());
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    // stale, and the rate limit forbids a request: never fall back to the stale keys
+    assert_eq!(v.verify(&admin(&a)).await, Err(AuthError::Unavailable));
+    assert_eq!(server.hits(), 1);
 }

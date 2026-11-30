@@ -41,6 +41,7 @@ Deploy settings are read and checked only when `WORKER_KINDS` has `DEPLOY` or `U
 | `DEPLOY_PUBLIC_ACCESS_ENABLED`, `DEPLOY_PUBLIC_BASE_DOMAIN`, `DEPLOY_PUBLIC_SLUG_SUFFIX` | public `https://task-<id><suffix>.<domain>` address through Traefik |
 | `DEPLOY_PUBLIC_DNS_PROVIDER` | `none`; `cloudflare` needs `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_TUNNEL_ID` and public access with a suffix |
 | `DEPLOY_DNS_OWNER_ID` | the DNS records' owner tag; `WORKER_ID` when unset |
+| `CLOUDFLARE_API_BASE` | test-only knob (default `https://api.cloudflare.com/client/v4`): the bearer token is sent to whatever it names, so only `https://` or `http://` to a loopback host (`127.0.0.1`, `localhost`, `[::1]`) is accepted; anything else fails startup. Do not set it in production |
 | `PREBUILD_JDK8_JAVA_HOME`, `PREBUILD_JDK8_PATH` | the `jdk8-maven` prebuild toolchain |
 
 Startup prints `worker-rs started: id=<id> kinds=<kinds>` (with a remote docker daemon also `배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost=<host>`, and a warning when that host is a loopback name); a bad setting prints `worker-rs fatal: <reason>` and exits 1.

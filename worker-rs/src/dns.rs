@@ -42,10 +42,12 @@ impl Cloudflare {
     pub fn new(cfg: &DnsConfig) -> Cloudflare {
         // Redirects are never followed (the bearer token must not travel to another host); a 3xx
         // comes back as a response and fails like any non-2xx. Certificates are checked against
-        // the OS store (SChannel on Windows); `http://` bases (tests) use no TLS at all.
+        // the OS store (SChannel on Windows); `http://` bases (tests) use no TLS at all. Env proxy variables
+        // (`HTTPS_PROXY` …) are ignored, like the readiness probe and Java's HttpClient.
         let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
+            .proxy(None)
             .timeout_connect(Some(CONNECT_TIMEOUT))
             .timeout_global(Some(REQUEST_TIMEOUT))
             .tls_config(

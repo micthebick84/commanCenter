@@ -431,11 +431,13 @@ fn parse_dns(
     if !missing.is_empty() {
         return Err(format!("Cloudflare DNS 설정 누락: {}", missing.join(", ")));
     }
+    let api_base = get(env, "CLOUDFLARE_API_BASE")
+        .unwrap_or(DEFAULT_CLOUDFLARE_API_BASE)
+        .trim_end_matches('/')
+        .to_string();
+    check_cloudflare_api_base(&api_base)?;
     Ok(Some(DnsConfig {
-        api_base: get(env, "CLOUDFLARE_API_BASE")
-            .unwrap_or(DEFAULT_CLOUDFLARE_API_BASE)
-            .trim_end_matches('/')
-            .to_string(),
+        api_base,
         token: token.unwrap_or_default().to_string(),
         zone_id: zone_id.unwrap_or_default().to_string(),
         tunnel_id: tunnel_id.unwrap_or_default().to_string(),
@@ -443,6 +445,38 @@ fn parse_dns(
             .unwrap_or(worker_id)
             .to_string(),
     }))
+}
+
+/// `CLOUDFLARE_API_BASE` is a test knob and the bearer token goes to whatever it names, so only
+/// `https://` is accepted, plus plain `http://` to a loopback host (the in-process fake).
+fn check_cloudflare_api_base(base: &str) -> Result<(), String> {
+    if base.starts_with("https://") {
+        return Ok(());
+    }
+    let Some(rest) = base.strip_prefix("http://") else {
+        return Err(format!(
+            "CLOUDFLARE_API_BASE는 https:// 로 시작해야 한다: '{base}'"
+        ));
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = match authority.strip_prefix('[') {
+        Some(v6) => v6.split_once(']').map(|(h, _)| format!("[{h}]")),
+        None => Some(authority.split(':').next().unwrap_or("").to_string()),
+    };
+    let loopback = !authority.contains('@')
+        && host.is_some_and(|h| {
+            matches!(
+                h.to_ascii_lowercase().as_str(),
+                "127.0.0.1" | "localhost" | "[::1]"
+            )
+        });
+    if loopback {
+        Ok(())
+    } else {
+        Err(format!(
+            "CLOUDFLARE_API_BASE는 https:// 이거나 loopback(127.0.0.1, localhost, [::1])의 http:// 여야 한다 — 토큰이 평문으로 나간다: '{base}'"
+        ))
+    }
 }
 
 fn deploy_from_env(
@@ -1048,6 +1082,35 @@ mod tests {
     }
 
     #[test]
+    fn cloudflare_api_base_allows_https_and_loopback_http_only() {
+        let f = Fixture::new("deploy-cf-base");
+        let mut env = cloudflare_env(&f);
+        for ok in [
+            "https://api.example.test/client/v4",
+            "http://127.0.0.1:9/client/v4",
+            "http://localhost:9",
+            "http://LOCALHOST/x",
+            "http://[::1]:9/client/v4",
+        ] {
+            env.insert("CLOUDFLARE_API_BASE".into(), ok.into());
+            assert!(f.load_deploy(&env).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://api.example.test/client/v4",
+            "http://192.0.2.10:9",
+            "http://127.0.0.1.example.test/x",
+            "http://127.0.0.1@api.example.test/x",
+            "http://localhost.example.test",
+            "ftp://127.0.0.1",
+            "api.example.test/client/v4",
+        ] {
+            env.insert("CLOUDFLARE_API_BASE".into(), bad.into());
+            let err = f.load_deploy(&env).unwrap_err();
+            assert!(err.contains("CLOUDFLARE_API_BASE"), "{bad}: {err}");
+        }
+    }
+
+    #[test]
     fn toolchain_configured_only_with_java_home() {
         let f = Fixture::new("deploy-toolchain");
         let mut env = f.deploy_env();
@@ -1077,7 +1140,7 @@ mod tests {
     fn remote_daemon_detection() {
         for (host, remote) in [
             ("ssh://user@host.example.test", true),
-            ("tcp://10.0.0.1:2375", true),
+            ("tcp://192.0.2.10:2375", true),
             ("TCP://host:2375", true),
             ("npipe:////./pipe/docker_engine", false),
             ("unix:///var/run/docker.sock", false),

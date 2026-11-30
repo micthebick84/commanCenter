@@ -566,7 +566,9 @@ fn copy_replaces_a_file_symlink_instead_of_writing_through() {
     #[cfg(unix)]
     let made = std::os::unix::fs::symlink(&victim, &dst);
     if let Err(e) = made {
-        eprintln!("SKIPPED copy_replaces_a_file_symlink_instead_of_writing_through: cannot create a symlink here ({e})");
+        eprintln!(
+            "SKIPPED copy_replaces_a_file_symlink_instead_of_writing_through: cannot create a symlink here ({e})"
+        );
         return;
     }
     prebuild::copy_replacing(&src, &dst).unwrap();
@@ -595,7 +597,9 @@ fn copy_replaces_a_junction_instead_of_writing_through() {
         .arg(&victim_dir)
         .output();
     if !out.is_ok_and(|o| o.status.success()) {
-        eprintln!("SKIPPED copy_replaces_a_junction_instead_of_writing_through: cannot create a junction here");
+        eprintln!(
+            "SKIPPED copy_replaces_a_junction_instead_of_writing_through: cannot create a junction here"
+        );
         return;
     }
     prebuild::copy_replacing(&src, &dst).unwrap();

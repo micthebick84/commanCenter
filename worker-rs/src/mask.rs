@@ -49,6 +49,13 @@ impl SecretMasker {
             let mut push = |s: &str| {
                 if s.encode_utf16().count() >= SECRET_MIN_UTF16 {
                     needles.push(s.to_string());
+                    // A panic or `unwrap` message prints the value `{:?}`-escaped (`"` -> `\"`,
+                    // a backslash doubled, control characters as `\t`, `\n`), which the raw text does not match.
+                    let debug = format!("{s:?}");
+                    let inner = &debug[1..debug.len() - 1];
+                    if inner != s {
+                        needles.push(inner.to_string());
+                    }
                 }
             };
             push(value);
@@ -136,6 +143,29 @@ mod tests {
         assert_eq!(m.apply("x abcdefghij y abcdef z"), "x ••• y ••• z");
         assert_eq!(m.apply("[zz-secret-zz]"), "[•••]");
         assert_eq!(m.apply("abcdefghijabcdef"), "••••••");
+    }
+
+    #[test]
+    fn debug_escaped_forms_of_secrets_are_masked_too() {
+        // quote, backslash and a tab: all escaped by `{:?}`
+        let secret = "pa\"ss\\wo\trd-1";
+        let multi = "line-one-xx\nline-two-yy";
+        let claim = claim_with(&[("PW", secret, true), ("ML", multi, true)], &[]);
+        let m = SecretMasker::from_claim(&claim);
+        // what `unwrap` prints for an error that quotes the value
+        let unwrap_msg = format!(
+            "called `Result::unwrap()` on an `Err` value: {:?}",
+            Err::<(), _>(secret)
+        );
+        assert!(unwrap_msg.contains(r#"pa\"ss\\wo\trd-1"#), "{unwrap_msg}");
+        assert_eq!(
+            m.apply(&unwrap_msg),
+            "called `Result::unwrap()` on an `Err` value: Err(\"•••\")"
+        );
+        // the raw form still goes
+        assert_eq!(m.apply(&format!("x {secret} y")), "x ••• y");
+        // a multi-line value printed escaped as one string
+        assert_eq!(m.apply(&format!("{multi:?}")), "\"•••\"");
     }
 
     #[test]

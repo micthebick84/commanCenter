@@ -1,6 +1,6 @@
 # worker-rs
 
-Rust pilot of the NetisMaker worker daemon (analysis, deploy and undeploy tasks). Pure-Rust dependencies, no C compiler needed (https uses the OS TLS stack: SChannel on Windows; Linux builds need `libssl-dev` and `pkg-config`).
+Rust pilot of the NetisMaker worker daemon (analysis, deploy and undeploy tasks). Pure-Rust dependencies; no C compiler is needed on Windows (https uses SChannel). On Linux, native-tls builds `openssl-sys`, which needs the system OpenSSL headers (`libssl-dev`), `pkg-config` and a C toolchain.
 
 ## Build and test
 

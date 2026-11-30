@@ -207,6 +207,39 @@ fn is_file_no_follow(p: &Path) -> bool {
     fs::symlink_metadata(p).is_ok_and(|m| m.is_file())
 }
 
+/// A reparse point (symlink or junction) at `p`, looked at without following it.
+fn is_link_no_follow(p: &Path) -> bool {
+    let Ok(m) = fs::symlink_metadata(p) else {
+        return false;
+    };
+    if m.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        return m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+    }
+    #[cfg(not(windows))]
+    false
+}
+
+/// `Files.copy(source, target, REPLACE_EXISTING)`: the same file is left alone, and a link at the
+/// target is replaced itself instead of being written through to what it points at.
+pub fn copy_replacing(source: &Path, target: &Path) -> std::io::Result<()> {
+    if is_link_no_follow(target) {
+        fs::remove_file(target).or_else(|_| fs::remove_dir(target))?;
+    } else if fs::symlink_metadata(target).is_ok() {
+        if let (Ok(a), Ok(b)) = (fs::canonicalize(source), fs::canonicalize(target)) {
+            if a == b {
+                return Ok(());
+            }
+        }
+    }
+    fs::copy(source, target).map(|_| ())
+}
+
 /// `Path.normalize()`: resolves `.` and `..` lexically, touching no file.
 fn normalize(p: &Path) -> PathBuf {
     let mut out = PathBuf::new();
@@ -526,7 +559,7 @@ pub fn stage_delivery(
         let dir = worktree.join(DELIVERY_STAGE_DIR);
         fs::create_dir_all(&dir)?;
         let target = dir.join(&name);
-        fs::copy(worktree.join(DELIVERY_SOURCE_DIR).join(&name), &target)?;
+        copy_replacing(&worktree.join(DELIVERY_SOURCE_DIR).join(&name), &target)?;
         fs::metadata(&target).map(|m| m.len())
     })()
     .map_err(|e| delivery_error(&format!("복사 실패: {e}")))?;
@@ -696,7 +729,7 @@ pub fn run_masked(
         let stage = worktree.join(STAGE_DIR);
         fs::create_dir_all(&stage)?;
         let target = stage.join(&file_name);
-        fs::copy(&artifact, &target)?;
+        copy_replacing(&artifact, &target)?;
         fs::metadata(&target).map(|m| m.len())
     })()
     .map_err(|e| PrebuildError::with_tail(format!("미리 빌드 산출물 복사 실패: {e}"), &buf))?;

@@ -526,3 +526,81 @@ fn missing_artifact_after_build_keeps_the_output_tail() {
     assert_eq!(err.message, "미리 빌드 산출물 없음: out.war");
     assert_eq!(err.log_tail, "done\n");
 }
+
+#[test]
+fn copy_onto_the_same_file_leaves_it_alone() {
+    let dir = TempDir::new("copy-same");
+    let f = dir.path().join("app.war");
+    fs::write(&f, b"payload").unwrap();
+    prebuild::copy_replacing(&f, &f).unwrap();
+    assert_eq!(fs::read(&f).unwrap(), b"payload");
+    // Another spelling of the same path (`dir/./app.war`) is the same file too.
+    let dotted = dir.path().join(".").join("app.war");
+    prebuild::copy_replacing(&f, &dotted).unwrap();
+    assert_eq!(fs::read(&f).unwrap(), b"payload");
+}
+
+#[test]
+fn copy_replaces_a_plain_existing_file() {
+    let dir = TempDir::new("copy-plain");
+    let (src, dst) = (dir.path().join("a"), dir.path().join("b"));
+    fs::write(&src, b"new").unwrap();
+    fs::write(&dst, b"older and longer").unwrap();
+    prebuild::copy_replacing(&src, &dst).unwrap();
+    assert_eq!(fs::read(&dst).unwrap(), b"new");
+}
+
+/// A file link at the destination is replaced, and what it pointed at is not written through.
+#[test]
+fn copy_replaces_a_file_symlink_instead_of_writing_through() {
+    let dir = TempDir::new("copy-symlink");
+    let (src, victim, dst) = (
+        dir.path().join("src"),
+        dir.path().join("victim"),
+        dir.path().join("dst"),
+    );
+    fs::write(&src, b"new").unwrap();
+    fs::write(&victim, b"keep me").unwrap();
+    #[cfg(windows)]
+    let made = std::os::windows::fs::symlink_file(&victim, &dst);
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(&victim, &dst);
+    if let Err(e) = made {
+        eprintln!("SKIPPED copy_replaces_a_file_symlink_instead_of_writing_through: cannot create a symlink here ({e})");
+        return;
+    }
+    prebuild::copy_replacing(&src, &dst).unwrap();
+    assert_eq!(fs::read(&victim).unwrap(), b"keep me", "written through");
+    let meta = fs::symlink_metadata(&dst).unwrap();
+    assert!(meta.is_file() && !meta.file_type().is_symlink());
+    assert_eq!(fs::read(&dst).unwrap(), b"new");
+}
+
+/// A Windows junction (a directory link) at the destination is removed, not followed.
+#[cfg(windows)]
+#[test]
+fn copy_replaces_a_junction_instead_of_writing_through() {
+    let dir = TempDir::new("copy-junction");
+    let (src, victim_dir, dst) = (
+        dir.path().join("src"),
+        dir.path().join("victim"),
+        dir.path().join("dst"),
+    );
+    fs::write(&src, b"new").unwrap();
+    fs::create_dir(&victim_dir).unwrap();
+    fs::write(victim_dir.join("keep.txt"), b"keep me").unwrap();
+    let out = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .arg(&dst)
+        .arg(&victim_dir)
+        .output();
+    if !out.is_ok_and(|o| o.status.success()) {
+        eprintln!("SKIPPED copy_replaces_a_junction_instead_of_writing_through: cannot create a junction here");
+        return;
+    }
+    prebuild::copy_replacing(&src, &dst).unwrap();
+    assert_eq!(fs::read(victim_dir.join("keep.txt")).unwrap(), b"keep me");
+    let meta = fs::symlink_metadata(&dst).unwrap();
+    assert!(meta.is_file(), "the junction itself must be replaced");
+    assert_eq!(fs::read(&dst).unwrap(), b"new");
+}

@@ -49,5 +49,5 @@ Startup prints `worker-rs started: id=<id> kinds=<kinds>` (with a remote docker 
 
 - Claims carry `kinds=<WORKER_KINDS>`, plus `supports=deployOverrides` when `DEPLOY` is configured. A claim of a kind not configured stops the worker (`worker-rs fatal:`, exit 1); the server's dead-worker recovery requeues it.
 - A deploy streams its build log to the API line by line (`seq` from 0) and reports `DEPLOYED` or `DEPLOY_FAILED`; an undeploy reports `PR_CREATED` or `DEPLOY_FAILED`. Heartbeats keep going meanwhile.
-- After the startup notice, every worker removes override copies (`deploy-override/task-<id>` next to `REPOS_DIR`) left by a process that died mid-deploy, keeping those of tasks the API lists as active; a failed sweep is retried on the next poll and never holds back a claim.
+- After the startup notice, a worker that takes `DEPLOY` removes override copies (`deploy-override/task-<id>` next to `REPOS_DIR`) left by a process that died mid-deploy, keeping those of tasks the API lists as active; a failed sweep is retried on the next poll and never holds back a claim. A worker without `DEPLOY` never sweeps (it neither asks for the active list nor deletes anything there).
 - While a claim is processed, panic lines also mask its secret env values.

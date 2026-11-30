@@ -6,21 +6,19 @@
 mod common;
 
 use common::TempDir;
-use common::git::{Remote, git};
+use common::deploy::{DOCKERFILE_BRANCH, fake_deploy_config, remote_with_dockerfile};
 use common::http::FakeServer;
-use netis_worker_rs::config::{Config, DeployConfig};
+use netis_worker_rs::config::Config;
 use netis_worker_rs::docker::Docker;
 use netis_worker_rs::log;
 use netis_worker_rs::runner::{self, RunOptions, Timings};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const SECRET: &str = "fake-password-zqxv";
-const BRANCH: &str = "feature/x";
 
 /// A std panic whose message quotes its input: `unwrap` on an error that carries the text
 /// (``called `Result::unwrap()` on an `Err` value: "not a number: <text>"``).
@@ -46,12 +44,7 @@ fn panic_while_processing_a_claim_is_logged_with_its_secrets_masked() {
         sink.lock().unwrap().push(line);
     }));
 
-    let remote = Remote::new();
-    git(&remote.work, &["checkout", "-b", BRANCH, "main"]);
-    std::fs::write(remote.work.join("Dockerfile"), "FROM base\nEXPOSE 8080\n").unwrap();
-    git(&remote.work, &["add", "-A"]);
-    git(&remote.work, &["commit", "-m", "dockerfile"]);
-    git(&remote.work, &["push", "origin", BRANCH]);
+    let remote = remote_with_dockerfile();
 
     let claims = AtomicUsize::new(0);
     let remote_url = remote.url();
@@ -61,7 +54,7 @@ fn panic_while_processing_a_claim_is_logged_with_its_secrets_masked() {
                 let claim = json!({
                     "id": 1, "kind": "DEPLOY", "githubRepo": "acme/widgets",
                     "githubBranch": "main", "title": "t", "gitUrl": remote_url,
-                    "headBranch": BRANCH,
+                    "headBranch": DOCKERFILE_BRANCH,
                     "envVars": [{"key": "DB_PASSWORD", "value": SECRET, "secret": true}],
                 });
                 return (200, claim.to_string());
@@ -89,27 +82,7 @@ fn panic_while_processing_a_claim_is_logged_with_its_secrets_masked() {
         gitlab_token: None,
         auth_check_interval: Duration::from_secs(3600),
         home,
-        deploy: Some(DeployConfig {
-            docker_bin: PathBuf::from(env!("CARGO_BIN_EXE_fake-docker")),
-            worktree_root: root.path().join("worktrees"),
-            public_host: "deploy-host.example.test".to_string(),
-            port_from: 19000,
-            port_to: 19099,
-            default_port: 8080,
-            build_timeout: Duration::from_secs(60),
-            dockerfile_timeout: Duration::from_secs(120),
-            prebuild_timeout: Duration::from_secs(60),
-            healthcheck_seconds: 3,
-            readiness_seconds: 3,
-            readiness_path: "/".to_string(),
-            public_access: false,
-            base_domain: "apps.example.test".to_string(),
-            slug_suffix: String::new(),
-            network: "netis-deploy".to_string(),
-            dns: None,
-            toolchains: BTreeMap::new(),
-            remote_daemon: true,
-        }),
+        deploy: Some(fake_deploy_config(root.path())),
     };
     let script: Value = json!({
         "run": [{"exit": 0, "stdout": "c0ffee123456\n"}],

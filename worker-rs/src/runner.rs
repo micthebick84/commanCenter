@@ -440,7 +440,10 @@ impl Shared<'_> {
             min_regenerate_time: deploy::MIN_REGENERATE_TIME,
         });
         let override_root = overrides::override_root(&self.config.repos_dir);
-        let mut overrides_swept = false;
+        // Only a worker that takes DEPLOY (the one kind that writes override copies) sweeps them:
+        // an analysis-only worker sharing `REPOS_DIR` must never ask for the active list or
+        // delete anything there (Ruling 18; unlike Java, where every worker sweeps).
+        let mut overrides_swept = !takes(self.config, "DEPLOY");
         while !self.stopped() {
             // Java `cleanStaleDeployOverrides`: after the startup notice (which has turned this
             // worker's interrupted deploys into failures, so they are off the active list), once
@@ -521,7 +524,9 @@ impl Shared<'_> {
     }
 }
 
-/// Reason for the fatal stop after a claim of a kind this worker does not implement.
+/// Reason for the fatal stop after a claim of a kind this worker does not take. The phase-1
+/// wording ("does not implement") is kept on purpose (tests pin it); it also covers a kind that
+/// is implemented but not configured.
 pub fn fatal_wrong_kind(kind: &str, task_id: i64) -> String {
     format!("claimed a task of a kind this worker does not implement: {kind} (task {task_id})")
 }

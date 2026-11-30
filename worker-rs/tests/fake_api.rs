@@ -6,15 +6,16 @@
 mod common;
 
 use common::TempDir;
-use common::git::{Remote, git};
+use common::deploy::{DOCKERFILE_BRANCH, fake_deploy_config, remote_with_dockerfile};
+use common::git::Remote;
 use common::http::{FakeServer, Recorded};
-use netis_worker_rs::config::{Config, DeployConfig};
+use netis_worker_rs::config::Config;
 use netis_worker_rs::docker::Docker;
 use netis_worker_rs::dto::ResultRequest;
 use netis_worker_rs::report::DeadLetter;
 use netis_worker_rs::runner::{self, RunOptions, Timings};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -22,8 +23,6 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 const WORKER_ID: &str = "w-test";
-/// The deploy claims' head branch (pushed with a Dockerfile by [`remote_with_dockerfile`]).
-const BRANCH: &str = "feature/x";
 /// A secret env value of the deploy claims; it must never reach a log chunk or a result.
 const SECRET: &str = "fake-password-zqxv";
 const ALL_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY"];
@@ -119,53 +118,18 @@ fn healthy_docker() -> Value {
     })
 }
 
-fn deploy_config(root: &Path) -> DeployConfig {
-    DeployConfig {
-        docker_bin: PathBuf::from(env!("CARGO_BIN_EXE_fake-docker")),
-        worktree_root: root.join("worktrees"),
-        public_host: "deploy-host.example.test".to_string(),
-        port_from: 19000,
-        port_to: 19099,
-        default_port: 8080,
-        build_timeout: Duration::from_secs(60),
-        dockerfile_timeout: Duration::from_secs(120),
-        prebuild_timeout: Duration::from_secs(60),
-        healthcheck_seconds: 3,
-        readiness_seconds: 3,
-        readiness_path: "/".to_string(),
-        public_access: false,
-        base_domain: "apps.example.test".to_string(),
-        slug_suffix: String::new(),
-        network: "netis-deploy".to_string(),
-        dns: None,
-        toolchains: BTreeMap::new(),
-        // no local bind test: ports must not depend on what runs on the test machine
-        remote_daemon: true,
-    }
-}
-
-/// A remote whose branch [`BRANCH`] carries a Dockerfile (the repo-Dockerfile deploy path: no
-/// claude call).
-fn remote_with_dockerfile() -> Remote {
-    let remote = Remote::new();
-    let work = &remote.work;
-    git(work, &["checkout", "-b", BRANCH, "main"]);
-    std::fs::write(work.join("Dockerfile"), "FROM base\nEXPOSE 8080\n").unwrap();
-    git(work, &["add", "-A"]);
-    git(work, &["commit", "-m", "dockerfile"]);
-    git(work, &["push", "origin", BRANCH]);
-    git(work, &["checkout", "main"]);
-    remote
-}
-
 fn claim_json(remote_url: &str, kind: &str) -> String {
+    claim_json_for(1, remote_url, kind)
+}
+
+fn claim_json_for(id: i64, remote_url: &str, kind: &str) -> String {
     let mut claim = json!({
-        "id": 1, "githubRepo": "acme/widgets", "githubBranch": "main",
+        "id": id, "githubRepo": "acme/widgets", "githubBranch": "main",
         "title": "제목", "description": "상세", "kind": kind,
         "gitUrl": remote_url
     });
     if kind == "DEPLOY" {
-        claim["headBranch"] = json!(BRANCH);
+        claim["headBranch"] = json!(DOCKERFILE_BRANCH);
         claim["envVars"] = json!([{"key": "DB_PASSWORD", "value": SECRET, "secret": true}]);
     }
     claim.to_string()
@@ -200,7 +164,7 @@ fn start(
         gitlab_token: None,
         auth_check_interval: Duration::from_secs(3600),
         home,
-        deploy: setup.deploy.then(|| deploy_config(root.path())),
+        deploy: setup.deploy.then(|| fake_deploy_config(root.path())),
     };
     if let Some(adjust) = setup.adjust {
         config = adjust(config);
@@ -824,8 +788,8 @@ fn stale_override_dirs_cleaned_once_after_startup() {
 
 #[test]
 fn stale_cleanup_retries_until_api_ok_and_claims_meanwhile() {
-    // an analysis-only worker sweeps too: Java does it in every worker, whatever it takes
-    let mut setup = Setup::new();
+    // a deploy worker; the claim it keeps taking meanwhile is an analysis
+    let mut setup = Setup::deploy();
     setup.prepare = Some(Box::new(|root| {
         leftover_override(root, 7);
     }));
@@ -885,4 +849,115 @@ fn deploy_kinds_without_deploy_settings_refuse_to_start() {
         Err("DEPLOY/UNDEPLOY configured without deploy settings".into())
     );
     assert!(h.requests().is_empty(), "the worker talked to the API");
+}
+
+#[test]
+fn analysis_only_worker_never_sweeps_override_copies() {
+    // Ruling 18: only a worker that takes DEPLOY sweeps; UNDEPLOY makes no copies either
+    let undeploy_only = Setup {
+        kinds: vec!["ANALYSIS", "UNDEPLOY"],
+        ..Setup::deploy()
+    };
+    for (what, mut setup) in [("analysis-only", Setup::new()), ("undeploy", undeploy_only)] {
+        setup.prepare = Some(Box::new(|root| {
+            leftover_override(root, 7);
+        }));
+        // an empty active list: a sweep would delete the copy
+        let h = start(Remote::new(), setup, |r, _| {
+            if is_active_list(r) {
+                return (200, "[]".into());
+            }
+            if is_next_task(r) {
+                return (204, String::new());
+            }
+            (200, "{}".into())
+        });
+        h.wait("ten polls", |reqs| {
+            reqs.iter().filter(|r| is_next_task(r)).count() >= 10
+        });
+        assert_eq!(
+            h.count("/worker/active-worktree-tasks"),
+            0,
+            "{what}: asked for the active list"
+        );
+        let copy = override_root(&h.root).join("task-7");
+        assert!(
+            copy.join("WEB-INF").join("db.properties").exists(),
+            "{what}: the override copy was touched"
+        );
+    }
+}
+
+#[test]
+fn relay_seq_restarts_for_each_deploy_and_adds_one_line_break() {
+    let claims = AtomicUsize::new(0);
+    let h = start(
+        remote_with_dockerfile(),
+        Setup::deploy(),
+        move |r, remote| {
+            if is_next_task(r) {
+                let n = claims.fetch_add(1, Ordering::SeqCst);
+                if n < 2 {
+                    return (200, claim_json_for(n as i64 + 1, remote, "DEPLOY"));
+                }
+                return (204, String::new());
+            }
+            (200, "{}".into())
+        },
+    );
+    h.wait("both results", |reqs| {
+        reqs.iter().filter(|r| is_result(r)).count() >= 2
+    });
+    let reqs = h.requests();
+    let chunks_of = |id: i64| -> Vec<(i64, String)> {
+        let url = format!("/worker/tasks/{id}/deploy-log");
+        reqs.iter()
+            .filter(|r| r.url == url)
+            .map(|r| {
+                let chunk = body(r);
+                let seq = chunk["seq"].as_i64().unwrap();
+                (seq, chunk["content"].as_str().unwrap().to_string())
+            })
+            .collect()
+    };
+    let (first, second) = (chunks_of(1), chunks_of(2));
+    for (id, chunks) in [(1, &first), (2, &second)] {
+        assert!(chunks.len() >= 3, "task {id}: {} chunks", chunks.len());
+        let seqs: Vec<i64> = chunks.iter().map(|(seq, _)| *seq).collect();
+        let expected: Vec<i64> = (0..seqs.len() as i64).collect();
+        assert_eq!(
+            seqs, expected,
+            "task {id}: seq must count from 0 per deploy"
+        );
+    }
+    for id in [1, 2] {
+        let res = reqs
+            .iter()
+            .find(|r| r.url == format!("/worker/tasks/{id}/result"))
+            .unwrap();
+        assert_eq!(body(res)["status"], "DEPLOYED", "task {id}");
+    }
+
+    // the second deploy relays the same texts as the first (its task id aside)
+    let texts: Vec<String> = first.iter().map(|(_, c)| c.clone()).collect();
+    let second_texts: Vec<String> = second
+        .iter()
+        .map(|(_, c)| {
+            c.replace("netis-task-2", "netis-task-1")
+                .replace("task=2", "task=1")
+        })
+        .collect();
+    assert_eq!(second_texts, texts);
+
+    // exactly one line break is added to every relayed text (Java `line + "\n"`): a line ends
+    // in one, and a text that brings its own break (Java's sink gets those too) ends in two
+    for line in ["Step 1/2 : FROM base", "Successfully built abc"] {
+        assert!(texts.contains(&format!("{line}\n")), "{line}: {texts:#?}");
+    }
+    let health = "\n[헬스체크: 최대 3초 — 생존 확인 + HTTP readiness(/)]\n";
+    assert!(texts.contains(&format!("{health}\n")), "{texts:#?}");
+    for text in &texts {
+        assert!(text.ends_with('\n'), "{text:?}");
+        assert!(!text.ends_with("\n\n\n"), "{text:?}");
+    }
 }

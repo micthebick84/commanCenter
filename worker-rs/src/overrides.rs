@@ -265,9 +265,9 @@ fn is_real_dir(path: &Path) -> bool {
 /// Java `cleanStaleOverrides`: removes `task-<id>` folders left by a process that died mid-deploy,
 /// except those of tasks in the active list. Returns how many folders were removed.
 ///
-/// No folder, or no candidate folder, means the active list is not even asked (a worker that
-/// takes no deploys never calls the API). When the list cannot be fetched this returns its
-/// error and deletes nothing (fail closed). The root goes away when it ends up empty.
+/// No folder, or no candidate folder, means the active list is not even asked. When the list
+/// cannot be fetched this returns its error and deletes nothing (fail closed). The root goes
+/// away when it ends up empty. The runner sweeps only on a worker that takes `DEPLOY`.
 pub fn clean_stale(root: &Path, active: &dyn ActiveTasks) -> Result<usize, String> {
     if !is_real_dir(root) {
         return Ok(0);

@@ -1,75 +1,143 @@
-//! Ambient `PG*` variables must not change the connection. Environment changes are process-wide,
-//! so this is the only test in its own binary, and it puts the environment back before the
-//! test database is dropped.
+//! Ambient `PG*` variables must not change the connection. The environment is only ever set on a
+//! child process (the real binary), never on this test process: no `unsafe` env calls.
+//! - `PGOPTIONS` (non-empty) refuses to connect: sqlx would send it as session options and there
+//!   is no way to clear it.
+//! - Every other variable sqlx reads is overridden by an explicit option from the config.
 #![cfg(feature = "db-tests")]
 
 mod common;
 
 use common::pg::TestDb;
-use netis_usage_rs::db::Db;
-use netis_usage_rs::dto::Event;
-use netis_usage_rs::sanitize::Sanitized;
-use sqlx::ConnectOptions;
-use std::str::FromStr;
+use std::io::{BufRead, BufReader};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
-/// Removes the variable even when the test panics (declared after the `TestDb`, so it drops first).
-struct Restore(&'static str);
+/// Kills the child on drop, so a failing test leaves no process.
+struct Child(std::process::Child);
 
-impl Drop for Restore {
+impl Drop for Child {
     fn drop(&mut self) {
-        // SAFETY: single-threaded use at the end of the only test of this binary.
-        unsafe { std::env::remove_var(self.0) };
+        let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }
 
-#[tokio::test]
-async fn ambient_pgoptions_does_not_change_the_connection() {
-    let t = TestDb::new().await;
-    let url = std::env::var(common::pg::URL_VAR).unwrap();
-    let _restore = Restore("PGOPTIONS");
-    // SAFETY: no other thread of this binary reads the environment concurrently.
-    unsafe { std::env::set_var("PGOPTIONS", "-c default_transaction_read_only=on") };
-
-    // control: a plain sqlx connection does pick it up (so the variable would matter)
-    let mut plain = sqlx::postgres::PgConnectOptions::from_str(&url)
+fn service(t: &TestDb, extra: &[(&str, &str)]) -> Command {
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()
-        .database(&t.config.database)
-        .connect()
-        .await
-        .unwrap();
-    let control = sqlx::query("CREATE TABLE public.control (i int)")
-        .execute(&mut plain)
-        .await;
-    assert!(control.is_err(), "PGOPTIONS would make writes fail");
+        .local_addr()
+        .unwrap()
+        .port();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_netis-usage-rs"));
+    cmd.env_clear();
+    for keep in ["SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP"] {
+        if let Ok(v) = std::env::var(keep) {
+            cmd.env(keep, v);
+        }
+    }
+    cmd.env(
+        "SPRING_DATASOURCE_URL",
+        format!(
+            "jdbc:postgresql://{}:{}/{}",
+            t.config.host, t.config.port, t.config.database
+        ),
+    )
+    .env("SPRING_DATASOURCE_USERNAME", &t.config.username)
+    .env("SPRING_DATASOURCE_PASSWORD", "fake-password-123")
+    .env("WORKER_API_KEY", "fake-worker-key-123")
+    // nothing listens there; no token is verified in these tests
+    .env("USAGE_RS_JWKS_URL", "http://127.0.0.1:9/oauth2/jwks")
+    .env("USAGE_RS_ISSUER", "https://auth.example.test")
+    .env("USAGE_RS_PORT", port.to_string());
+    for (k, v) in extra {
+        cmd.env(k, v);
+    }
+    cmd.stdout(Stdio::piped()).stderr(Stdio::null());
+    cmd
+}
 
-    // the service connection ignores it
-    let db = Db::connect(&t.config, 1).await.unwrap();
-    let event = Event {
-        event_key: "k".into(),
-        occurred_at: chrono::DateTime::parse_from_rfc3339("2026-11-01T10:00:00+09:00").unwrap(),
-        category: "DIRECT".into(),
-        model: "m".into(),
-        speed: None,
-        service_tier: None,
-        entrypoint: None,
-        session_id: None,
-        sidechain: false,
-        input_tokens: 1,
-        output_tokens: 1,
-        cache_write5m_tokens: 0,
-        cache_write1h_tokens: 0,
-        cache_read_tokens: 0,
-    };
-    let batch = Sanitized {
-        last_event_at: Some(event.occurred_at),
-        events: vec![event],
-        skipped: 0,
-    };
-    let counts = db.ingest("pc-1", None, &batch).await.unwrap();
-    assert_eq!((counts.inserted, counts.updated), (1, 0));
-    assert_eq!(
-        std::env::var("PGOPTIONS").as_deref(),
-        Ok("-c default_transaction_read_only=on"),
-        "connect puts the variable back"
+/// Lines of stdout until the ready line, the fatal line or the deadline.
+fn first_outcome(child: &mut std::process::Child) -> Vec<String> {
+    let stdout = child.stdout.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if tx.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let mut lines = Vec::new();
+    while let Ok(line) = rx.recv_timeout(Duration::from_secs(30)) {
+        let done = line.contains("usage-rs started:") || line.contains("usage-rs fatal:");
+        lines.push(line);
+        if done {
+            break;
+        }
+    }
+    lines
+}
+
+#[tokio::test]
+async fn ambient_pgoptions_refuses_to_connect_without_echoing_it() {
+    let t = TestDb::new().await;
+    let value = "-c default_transaction_read_only=on";
+    let mut child = Child(
+        service(&t, &[("PGOPTIONS", value)])
+            .spawn()
+            .expect("start netis-usage-rs"),
     );
+    let lines = first_outcome(&mut child.0);
+    let text = lines.join("\n");
+    assert!(text.contains("usage-rs fatal:"), "{text}");
+    assert!(text.contains("PGOPTIONS"), "{text}");
+    assert!(!text.contains("default_transaction_read_only"), "{text}");
+    let status = child.0.wait().unwrap();
+    assert_eq!(status.code(), Some(1));
+}
+
+#[tokio::test]
+async fn other_pg_variables_do_not_change_the_connection() {
+    let t = TestDb::new().await;
+    // each would point the connection elsewhere if it were used (sqlx-postgres 0.8
+    // `PgConnectOptions::new_without_pgpass` reads all of them); an empty PGOPTIONS is harmless
+    let mut child = Child(
+        service(
+            &t,
+            &[
+                ("PGHOST", "192.0.2.10"),
+                ("PGHOSTADDR", "192.0.2.10"),
+                ("PGPORT", "1"),
+                ("PGUSER", "nobody"),
+                ("PGPASSWORD", "wrong-password"),
+                ("PGDATABASE", "no_such_database"),
+                ("PGSSLMODE", "require"),
+                ("PGSSLROOTCERT", "C:/no/such/root.crt"),
+                ("PGSSLCERT", "C:/no/such/client.crt"),
+                ("PGSSLKEY", "C:/no/such/client.key"),
+                ("PGAPPNAME", "not-the-service"),
+                ("PGOPTIONS", ""),
+                ("PGPASSFILE", "C:/no/such/pgpass"),
+            ],
+        )
+        .spawn()
+        .expect("start netis-usage-rs"),
+    );
+    let lines = first_outcome(&mut child.0);
+    let text = lines.join("\n");
+    assert!(text.contains("usage-rs started: port="), "{text}");
+    // the pool's sessions are ours, under our name, on the configured database
+    let names: Vec<String> = sqlx::query_scalar(
+        "SELECT application_name::text FROM pg_stat_activity \
+         WHERE datname = current_database() AND pid <> pg_backend_pid() AND usename IS NOT NULL",
+    )
+    .fetch_all(&t.sql)
+    .await
+    .unwrap();
+    assert!(
+        names.iter().any(|n| n == "netis-usage-rs"),
+        "sessions: {names:?}"
+    );
+    assert!(!names.iter().any(|n| n == "not-the-service"), "{names:?}");
 }

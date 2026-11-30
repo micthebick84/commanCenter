@@ -384,6 +384,7 @@ async fn ingest_without_or_wrong_key_is_rejected_like_java() {
     .await;
     assert_eq!(r.status, 403);
     assert_eq!(s.count("claude_usage_collector").await, 0);
+    assert_eq!(s.count("usage_subscription_fee").await, 0);
     s.shutdown().await.unwrap();
 }
 
@@ -531,9 +532,24 @@ async fn ingest_db_down_is_5xx() {
     let r = s.ingest(Some(WORKER_KEY), &body).await;
     assert_eq!(r.status, 500);
     assert_eq!(r.text(), r#"{"error":"Internal Server Error"}"#);
-    let summary = s.get("/api/usage/summary", Some(&s.admin_token())).await;
-    assert_eq!(summary.status, 500);
-    assert_eq!(summary.text(), r#"{"error":"Internal Server Error"}"#);
+    let token = s.admin_token();
+    for path in [
+        "/api/usage/summary",
+        "/api/usage/summary.csv",
+        "/api/usage/subscription-fees",
+    ] {
+        let r = s.get(path, Some(&token)).await;
+        assert_eq!(r.status, 500, "{path}");
+        assert_eq!(r.text(), r#"{"error":"Internal Server Error"}"#, "{path}");
+    }
+    let r = s
+        .post_fee(
+            &token,
+            r#"{"effectiveFrom":"2026-11-01","monthlyFee":200.00}"#,
+        )
+        .await;
+    assert_eq!(r.status, 500);
+    assert_eq!(r.text(), r#"{"error":"Internal Server Error"}"#);
     admin
         .execute(format!("ALTER DATABASE \"{name}\" ALLOW_CONNECTIONS true").as_str())
         .await
@@ -610,6 +626,16 @@ async fn summary_requires_admin() {
         )
         .await;
     assert_eq!(r.status, 403);
+    // ruling P11: the admin check comes before the body, so an invalid body is 403 too (Java: 400)
+    for body in [
+        "{",
+        "{}",
+        r#"{"effectiveFrom":"2026-11-01","monthlyFee":-1}"#,
+    ] {
+        let r = s.post_fee(&s.user_token(), body).await;
+        assert_eq!(r.status, 403, "{body}");
+        assert!(r.body.is_empty());
+    }
     assert_eq!(s.count("usage_subscription_fee").await, 0);
     let r = s.get("/api/usage/summary", Some(&s.admin_token())).await;
     assert_eq!(r.status, 200);
@@ -1283,11 +1309,59 @@ async fn token_and_key_never_in_logs_or_bodies() {
         200
     );
 
+    // the database goes away: the 5xx answers and their log lines must not leak either
+    let admin_url = std::env::var(common::pg::URL_VAR).unwrap();
+    let mut admin_conn = <sqlx::PgConnection as sqlx::Connection>::connect(&admin_url)
+        .await
+        .unwrap();
+    let db_name = tdb.config.database.clone();
+    admin_conn
+        .execute(format!("ALTER DATABASE \"{db_name}\" ALLOW_CONNECTIONS false").as_str())
+        .await
+        .unwrap();
+    sqlx::query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1")
+        .bind(&db_name)
+        .execute(&mut admin_conn)
+        .await
+        .unwrap();
+    let r = send(
+        "GET",
+        &format!("{base}/api/usage/summary"),
+        &[("authorization", &auth)],
+        Vec::new(),
+    )
+    .await;
+    assert_eq!(r.status, 500);
+    bodies.push(r.text());
+    let r = send(
+        "POST",
+        &ingest_url,
+        &[
+            ("x-worker-api-key", WORKER_KEY),
+            ("content-type", "application/json"),
+        ],
+        body.clone(),
+    )
+    .await;
+    assert_eq!(r.status, 500);
+    bodies.push(r.text());
+    admin_conn
+        .execute(format!("ALTER DATABASE \"{db_name}\" ALLOW_CONNECTIONS true").as_str())
+        .await
+        .unwrap();
+
     drop(child);
     reader.join().unwrap();
     let log = lines.lock().unwrap().join("\n");
     let jwk_n = key.jwk()["n"].as_str().unwrap().to_string();
+    let jdbc_url = format!(
+        "jdbc:postgresql://{}:{}/{}",
+        tdb.config.host, tdb.config.port, tdb.config.database
+    );
     let secrets = [
+        jdbc_url.as_str(),
+        "postgres://",
+        "jdbc:",
         admin.as_str(),
         user.as_str(),
         expired.as_str(),
@@ -1321,11 +1395,16 @@ async fn token_and_key_never_in_logs_or_bodies() {
     assert!(log.contains("GET /api/usage/summary 200 "), "{log}");
     assert!(log.contains("GET /api/usage/summary 401 "), "{log}");
     assert!(!log.contains("period=month"), "{log}");
+    assert!(log.contains("GET /api/usage/summary 500 "), "{log}");
+    assert!(
+        log.contains("POST /worker/usage/claude-code-events 500 "),
+        "{log}"
+    );
     let request_lines = log
         .lines()
         .filter(|l| l.contains(" /api/") || l.contains(" /worker/") || l.contains(" /health"))
         .count();
-    assert_eq!(request_lines, 10, "{log}");
+    assert_eq!(request_lines, 12, "{log}");
     assert_eq!(jwks_srv.hits(), 1);
 }
 

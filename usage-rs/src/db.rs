@@ -14,9 +14,7 @@ use crate::sanitize::Sanitized;
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, Utc};
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode};
 use sqlx::{Postgres, Row, Transaction};
-use std::ffi::OsString;
 use std::fmt;
-use std::sync::Mutex;
 use std::time::Duration;
 
 /// How long a connection attempt may take before it is an error (a dead database must not hang
@@ -182,49 +180,15 @@ fn round_micros(t: DateTime<FixedOffset>) -> DateTime<FixedOffset> {
     DateTime::from_timestamp_micros(micros).map_or(t, |u| u.with_timezone(t.offset()))
 }
 
-/// Variables `PgConnectOptions::new_without_pgpass()` reads.
-const AMBIENT_PG_VARS: &[&str] = &[
-    "PGHOST",
-    "PGHOSTADDR",
-    "PGPORT",
-    "PGUSER",
-    "PGPASSWORD",
-    "PGDATABASE",
-    "PGSSLMODE",
-    "PGSSLROOTCERT",
-    "PGSSLCERT",
-    "PGSSLKEY",
-    "PGAPPNAME",
-    "PGOPTIONS",
-];
-
-static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-/// Default options built while the ambient `PG*` variables are hidden: sqlx has no way to clear
-/// `options` (PGOPTIONS) and the TLS file settings once read, so they must never be read. The
-/// variables are put back right after. Process-global, so calls are serialized here; the service
-/// connects once at start, before it serves.
-fn options_without_ambient_pg_vars() -> PgConnectOptions {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let saved: Vec<(&str, Option<OsString>)> = AMBIENT_PG_VARS
-        .iter()
-        .map(|name| (*name, std::env::var_os(name)))
-        .collect();
-    // SAFETY: serialized by ENV_LOCK against our own callers; nothing else here touches PG*.
-    unsafe {
-        for (name, _) in &saved {
-            std::env::remove_var(name);
-        }
-    }
-    let options = PgConnectOptions::new_without_pgpass();
-    unsafe {
-        for (name, value) in saved {
-            if let Some(value) = value {
-                std::env::set_var(name, value);
-            }
-        }
-    }
-    options
+/// `PGOPTIONS` would be sent as session options (`-c ...`) and sqlx cannot clear it once read, so
+/// a non-empty value refuses the connection. The message names the variable, never its value.
+fn pgoptions_problem(value: Option<&std::ffi::OsStr>) -> Option<DbError> {
+    value.filter(|v| !v.is_empty()).map(|_| {
+        DbError::new(
+            "the environment variable PGOPTIONS is set; unset it for this service \
+             (it would change every database session)",
+        )
+    })
 }
 
 impl Db {
@@ -239,9 +203,17 @@ impl Db {
         max: u32,
         timeout: Duration,
     ) -> Result<Db, DbError> {
-        // Every setting comes from the config or is fixed here; ambient PG* variables (PGOPTIONS,
-        // TLS files, ...) and the password file are not read at all.
-        let mut options = options_without_ambient_pg_vars()
+        if let Some(e) = pgoptions_problem(std::env::var_os("PGOPTIONS").as_deref()) {
+            return Err(e);
+        }
+        // `new_without_pgpass` (no password file) reads PG* variables; each one that could matter
+        // is overridden here from the config:
+        //   PGHOST / PGHOSTADDR -> .host     PGPORT -> .port        PGDATABASE -> .database
+        //   PGUSER -> .username              PGPASSWORD -> .password PGAPPNAME -> .application_name
+        //   PGSSLMODE -> .ssl_mode(Disable); PGSSLROOTCERT / PGSSLCERT / PGSSLKEY are only used with
+        //   TLS, which Disable never starts.   PGOPTIONS -> refused above.
+        // tests/db_env.rs starts the binary with all of them pointing elsewhere.
+        let mut options = PgConnectOptions::new_without_pgpass()
             .host(&config.host)
             .port(config.port)
             .database(&config.database)
@@ -528,4 +500,20 @@ async fn upsert(
     rows.iter()
         .map(|r| r.try_get::<bool, _>(0).map_err(DbError::from))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn only_a_non_empty_pgoptions_is_refused_and_its_value_is_not_echoed() {
+        assert!(pgoptions_problem(None).is_none());
+        assert!(pgoptions_problem(Some(OsStr::new(""))).is_none());
+        let e = pgoptions_problem(Some(OsStr::new("-c search_path=evil"))).unwrap();
+        let text = e.to_string();
+        assert!(text.contains("PGOPTIONS"), "{text}");
+        assert!(!text.contains("search_path"), "{text}");
+    }
 }

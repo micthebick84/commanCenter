@@ -21,6 +21,11 @@ db-tests = ["test-bins"]
 name = "netis-usage-rs"
 path = "src/main.rs"
 
+# Operator tool: compares the Java API usage summary with this service (src/compare.rs). Built by default.
+[[bin]]
+name = "usage-compare"
+path = "src/bin/usage_compare.rs"
+
 # Test-only stand-in for the auth server (see src/bin/fake_auth.rs). Built only with `--features test-bins`.
 [[bin]]
 name = "fake-auth"

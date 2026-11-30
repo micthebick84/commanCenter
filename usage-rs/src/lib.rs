@@ -2,6 +2,7 @@
 
 pub mod assemble;
 pub mod auth;
+pub mod compare;
 pub mod config;
 pub mod contract;
 pub mod cost;

@@ -73,6 +73,17 @@ scripts/test-db.sh stop "<the printed DIR>"    # stops the server and deletes th
 
 CI (`Usage RS (cargo test)`, Windows and Ubuntu) runs the same with the DB tests: Ubuntu against a `postgres:16` container with trust authentication, Windows through `scripts/test-db.sh` with the runner's PostgreSQL (`$PGBIN`).
 
+## usage-compare
+
+`usage-compare` (built with the crate, no feature needed; `target/release/usage-compare.exe`) is the gate before the report screens are switched to this service. It requests `GET /api/usage/summary` and `/api/usage/summary.csv` from the Java API and from this service for every day, ISO week and month between `--from` (default: the count-from date) and `--to` (default: today, +09:00) and compares them: finished periods byte for byte (body, status, `Content-Type`, and `Content-Disposition` for the csv); the period in progress without the fields that move with the clock (`feeShare`, `ratio`, `previous.until|cost|feeShare|ratio`). The token is read from an environment variable and never printed. Plain `http://` only (an `https://` base is refused: no TLS in this build).
+
+```bash
+export REPORT_ADMIN_TOKEN="<an admin bearer token>"
+target/release/usage-compare.exe --java http://<java-host>:8090 --rust http://<rust-host>:8095 --token-env REPORT_ADMIN_TOKEN
+```
+
+Exit codes: 0 all equal, 1 differences (period, path, byte offset and an excerpt are printed), 2 usage or transport problem (unreachable, timeout, 5xx, 401/403). `--help` lists the options and the limits (usage events that arrive between the two requests can make recent periods differ).
+
 ## Contract files
 
 `contract/` holds golden files written and guarded by the Java tests `UsageRsContractTest` (`values.json` — the price book bound from `application.yml`, the count-from default, length limits, category names, datasource defaults — and the body shapes) and `UsageRsCasesTest` (`contract/cases/*.json` — inputs with the output Java produced). Do not edit them by hand. `values.json` is compiled into the binary (`include_str!` in `src/contract.rs`), so a change only reaches the running service after a rebuild.

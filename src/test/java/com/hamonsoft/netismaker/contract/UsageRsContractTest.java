@@ -39,6 +39,7 @@ import org.springframework.core.env.MutablePropertySources;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
@@ -220,6 +221,35 @@ class UsageRsContractTest {
         checkText("ingest-response.json", render(res));
         String file = Files.readString(DIR.resolve("ingest-response.json"), StandardCharsets.UTF_8);
         assertThat(api.readValue(file, ClaudeCodeUsageBatchResponse.class)).isEqualTo(res);
+    }
+
+    /**
+     * 워커가 실제로 보내는 본문 그대로. WorkerHttpClient는 정적 RestClient.builder()라 본문을
+     * new MappingJackson2HttpMessageConverter()의 매퍼로 쓴다 - 부트 설정이 닿지 않아 WRITE_DATES_AS_TIMESTAMPS가 켜져 있어
+     * occurredAt이 epoch 초 숫자(1796000523.456000000)로 나간다. 매퍼를 손으로 설정하지 않고 그 변환기에서 꺼낸다.
+     * 시각은 수집기처럼 Claude 기록의 timestamp(밀리초, Z)를 OffsetDateTime.parse한 값이고, sidechain은 수집기에서 늘 true/false,
+     * speed·serviceTier·entrypoint·sessionId는 null일 수 있고, 토큰은 0 이상 long(2^53을 넘는 값 포함)이다.
+     */
+    @Test
+    void ingest_request_wire_is_what_the_worker_sends() throws Exception {
+        ObjectMapper wire = new MappingJackson2HttpMessageConverter().getObjectMapper();
+        var fractional = new ClaudeCodeUsageEvent("msg_01abc:req_01xyz", OffsetDateTime.parse("2026-11-30T01:02:03.456Z"),
+                "SYMPHONY", "claude-opus-5-5", "fast", "standard", "cli", "0f8e6c1a-2b3d-4e5f-8a9b-0c1d2e3f4a5b", true,
+                9_007_199_254_740_993L, 3_000_000_000L, 1_234_567L, 0L, Long.MAX_VALUE);
+        var wholeSecond = new ClaudeCodeUsageEvent("msg_02abc", OffsetDateTime.parse("2026-11-30T01:05:00Z"),
+                "DIRECT", "unknown", null, null, null, null, false,
+                0L, 0L, 0L, 0L, 0L);
+        var leadingZeroMillis = new ClaudeCodeUsageEvent("msg_03abc:req_03xyz", OffsetDateTime.parse("2026-11-30T23:59:59.001Z"),
+                "DIRECT", "claude-sonnet-5-5", null, "priority", "sdk-ts", "session-3", false,
+                12L, 345L, 0L, 6_789L, 10L);
+        var req = new ClaudeCodeUsageBatchRequest("test-pc", 0, List.of(fractional, wholeSecond, leadingZeroMillis));
+        String text = wire.writeValueAsString(req);
+        // 숫자 시각이 이 골든의 핵심이다 - 매퍼 기본이 바뀌어 문자열로 나가면 여기서 알린다
+        assertThat(text).contains("\"occurredAt\":1796000523.456000000");
+        checkText("ingest-request-wire.json", text);
+        String file = Files.readString(DIR.resolve("ingest-request-wire.json"), StandardCharsets.UTF_8);
+        // API 쪽 매퍼가 같은 요청으로 읽는다(수집기 시각은 Z라 UTC로 맞추는 읽기와도 같다)
+        assertThat(api.readValue(file, ClaudeCodeUsageBatchRequest.class)).isEqualTo(req);
     }
 
     // ---------- summary ----------

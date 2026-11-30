@@ -7172,5 +7172,162 @@
         }
       ]
     }
+  },
+  {
+    "name": "assemble/unpriced-equal-totals-order-by-label-utf16",
+    "input": {
+      "fn": "assemble",
+      "prices": {
+        "claude-haiku-4-5": {
+          "input": "1",
+          "output": "5",
+          "cacheWrite5m": "1.25",
+          "cacheWrite1h": "2",
+          "cacheRead": "0.1"
+        },
+        "claude-opus-5": {
+          "input": "5",
+          "output": "25",
+          "cacheWrite5m": "6.25",
+          "cacheWrite1h": "10",
+          "cacheRead": "0.5",
+          "fastMultiplier": "2"
+        },
+        "claude-opus-5-5": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
+        "claude-sonnet-5": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-5": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.2"
+        }
+      },
+      "rows": [
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "category": "DIRECT",
+          "model": "zz-～",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 500,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "bucket": "2026-11-02T00:00:00",
+          "category": "SYMPHONY",
+          "model": "zz-😀",
+          "speed": null,
+          "over": [ ],
+          "tokens": {
+            "input": 0,
+            "output": 500,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        }
+      ]
+    },
+    "expected": {
+      "thresholds": [ ],
+      "tokens": {
+        "input": 500,
+        "output": 500,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      },
+      "cost": "0",
+      "byCategory": [
+        {
+          "category": "SYMPHONY",
+          "tokens": {
+            "input": 0,
+            "output": 500,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "0.0000"
+        },
+        {
+          "category": "DIRECT",
+          "tokens": {
+            "input": 500,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": "0.0000"
+        }
+      ],
+      "byModel": [
+        {
+          "model": "zz-😀",
+          "tokens": {
+            "input": 0,
+            "output": 500,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": null
+        },
+        {
+          "model": "zz-～",
+          "tokens": {
+            "input": 500,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          },
+          "cost": null
+        }
+      ],
+      "costByBucket": [ ],
+      "unpriced": [
+        {
+          "model": "zz-😀",
+          "tokens": {
+            "input": 0,
+            "output": 500,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        },
+        {
+          "model": "zz-～",
+          "tokens": {
+            "input": 500,
+            "output": 0,
+            "cacheWrite5m": 0,
+            "cacheWrite1h": 0,
+            "cacheRead": 0
+          }
+        }
+      ]
+    }
   }
 ]

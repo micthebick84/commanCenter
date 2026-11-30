@@ -92,7 +92,7 @@ class UsageRsCasesTest {
     static final int PERIOD_COUNT = 87;
     static final int COST_COUNT = 40;
     static final int FEE_SHARE_COUNT = 40;
-    static final int ASSEMBLE_COUNT = 42;
+    static final int ASSEMBLE_COUNT = 43;
     static final int CSV_COUNT = 30;
     static final int SUMMARY_COUNT = 27;
 
@@ -981,6 +981,10 @@ class UsageRsCasesTest {
                 r(rb, d2, "DIRECT", "m-\uD83D\uDE00", null, tk(1_000, 0, 0, 0, 0)),
                 r(rb, d2, "DIRECT", "m-z", null, tk(1_000, 0, 0, 0, 0)),
                 r(rb, d2, "DIRECT", "m-\u00e9", null, tk(1_000, 0, 0, 0, 0))));
+        // 미등록 모델 둘의 토큰 합이 같으면 경고 목록은 이름(UTF-16 순서)으로 가른다 - U+1F600이 U+FF5E보다 앞(UTF-8로는 뒤)
+        assembleCase(c, "unpriced-equal-totals-order-by-label-utf16", real, List.of(
+                r(rb, d2, "DIRECT", "zz-\uFF5E", null, tk(500, 0, 0, 0, 0)),
+                r(rb, d2, "SYMPHONY", "zz-\uD83D\uDE00", null, tk(0, 500, 0, 0, 0))));
         check("assemble.json", c, ASSEMBLE_COUNT);
     }
 

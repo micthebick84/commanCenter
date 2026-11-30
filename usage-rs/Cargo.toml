@@ -13,6 +13,9 @@ path = "src/lib.rs"
 # Test-only helper programs (Task 6 adds fake-auth here). Kept even while empty so the
 # verification commands stay the same across tasks.
 test-bins = []
+# Tests that need a throwaway PostgreSQL (env USAGE_RS_TEST_DATABASE_URL, see scripts/test-db.sh).
+# With the feature on and the variable missing they fail; they never skip.
+db-tests = []
 
 [dependencies]
 # "now" is only the system clock (std); no local time zone database is needed: all times are Seoul (+09:00).
@@ -22,6 +25,9 @@ num-integer = "0.1"
 num-traits = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
+# No TLS feature: the database is reached over the LAN without TLS, like the Java service.
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net"] }
 
 [profile.release]
 opt-level = "s"

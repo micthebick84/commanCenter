@@ -45,7 +45,8 @@ pub struct DbConfig {
     pub host: String,
     pub port: u16,
     pub database: String,
-    /// Query parameters of the JDBC URL in order, split at the first `=`, not decoded.
+    /// Query parameters of the JDBC URL in order, split at the first `=`, then percent-decoded.
+    /// Never `password` or `user` (refused at parse time).
     pub params: Vec<(String, String)>,
     pub username: String,
     pub password: Secret,
@@ -212,8 +213,33 @@ impl Config {
 
 type JdbcLocation = (String, u16, String, Vec<(String, String)>);
 
+/// `%XX` escapes only (`+` stays `+`); the result must be UTF-8.
+fn percent_decode(text: &str) -> Result<String, &'static str> {
+    const BAD: &str = "bad percent-encoding";
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = bytes.get(i + 1..i + 3).ok_or(BAD)?;
+            let hex = std::str::from_utf8(hex).map_err(|_| BAD)?;
+            if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(BAD);
+            }
+            out.push(u8::from_str_radix(hex, 16).map_err(|_| BAD)?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|_| BAD)
+}
+
 /// `jdbc:postgresql://host[:port]/database[?params]`, one host (an IPv6 host in brackets).
-/// The reason never quotes the URL.
+/// Host, database and parameters are percent-decoded. The credentials come only from
+/// `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD`, so a `password` or `user`
+/// parameter is refused (by name; its value is never quoted). The reason never quotes the URL.
 fn parse_jdbc_url(url: &str) -> Result<JdbcLocation, &'static str> {
     let rest = url
         .strip_prefix(JDBC_PREFIX)
@@ -254,14 +280,30 @@ fn parse_jdbc_url(url: &str) -> Result<JdbcLocation, &'static str> {
             _ => return Err("bad port"),
         },
     };
-    let params = query
+    let host = percent_decode(host)?;
+    let database = percent_decode(database)?;
+    if database.is_empty() || database.contains('/') {
+        return Err("bad database name");
+    }
+    let mut params = Vec::new();
+    for part in query
         .into_iter()
         .flat_map(|q| q.split('&'))
         .filter(|p| !p.is_empty())
-        .map(|p| match p.split_once('=') {
-            Some((k, v)) => (k.to_string(), v.to_string()),
-            None => (p.to_string(), String::new()),
-        })
-        .collect();
-    Ok((host.to_string(), port, database.to_string(), params))
+    {
+        let (key, value) = part.split_once('=').unwrap_or((part, ""));
+        let (key, value) = (percent_decode(key)?, percent_decode(value)?);
+        if key.eq_ignore_ascii_case("password") {
+            return Err(
+                "the password parameter is not allowed; the password comes only from SPRING_DATASOURCE_PASSWORD",
+            );
+        }
+        if key.eq_ignore_ascii_case("user") {
+            return Err(
+                "the user parameter is not allowed; the user name comes only from SPRING_DATASOURCE_USERNAME",
+            );
+        }
+        params.push((key, value));
+    }
+    Ok((host, port, database, params))
 }

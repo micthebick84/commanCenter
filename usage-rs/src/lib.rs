@@ -4,6 +4,7 @@ pub mod assemble;
 pub mod config;
 pub mod contract;
 pub mod cost;
+pub mod db;
 pub mod dec;
 pub mod dto;
 pub mod fee;

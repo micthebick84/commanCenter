@@ -30,3 +30,16 @@ Errors name the variable, never its value; any problem stops the start.
 | `USAGE_RS_JWKS_URL` | yes | `http(s)://…` of the auth server's public keys |
 | `USAGE_RS_ISSUER` | yes | the `iss` value tokens must carry |
 | `USAGE_COUNT_FROM` | no | `countFromDefault` (`YYYY-MM-DD`, Seoul midnight); blank = default |
+
+## Database tests
+
+The tests that need PostgreSQL are behind the Cargo feature `db-tests` and read `USAGE_RS_TEST_DATABASE_URL`. With the feature on and the variable missing they fail (they never skip). Each test creates its own database `usage_rs_t_*` and applies the repository real `V42__claude_usage.sql`.
+
+```bash
+# PG_BIN: folder with initdb and pg_ctl (unset = taken from PATH)
+export PG_BIN="$USERPROFILE/pgsql/bin"
+scripts/test-db.sh start          # prints USAGE_RS_TEST_DATABASE_URL=... and USAGE_RS_TEST_DATABASE_DIR=...
+export USAGE_RS_TEST_DATABASE_URL="<the printed URL>"
+cargo test --locked --features test-bins,db-tests --no-fail-fast
+scripts/test-db.sh stop "<the printed DIR>"
+```

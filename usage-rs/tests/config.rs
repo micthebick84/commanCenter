@@ -167,7 +167,7 @@ fn bad_port_or_date_refuses() {
 fn secrets_never_in_debug_or_error() {
     let c = Config::from_env_with(&with(&[(
         "SPRING_DATASOURCE_URL",
-        "jdbc:postgresql://localhost/postgres?password=fake-url-secret-qzx2&ssl=false",
+        "jdbc:postgresql://localhost/postgres?ssl=false&token=fake-url-secret-qzx2",
     )]))
     .unwrap();
     let debug = format!("{c:?}");
@@ -192,4 +192,83 @@ fn secrets_never_in_debug_or_error() {
     for secret in [PASSWORD, WORKER_KEY] {
         assert!(!e.contains(secret), "{e}");
     }
+}
+
+#[test]
+fn jdbc_url_parts_are_percent_decoded() {
+    let db = |url: &str| {
+        Config::from_env_with(&with(&[("SPRING_DATASOURCE_URL", url)]))
+            .map(|c| c.db)
+            .map_err(|e| e.to_string())
+    };
+    let d = db(
+        "jdbc:postgresql://db%2Eexample.test:5433/my%2Ddb%20x?application%5FName=a%20b%26c&%73sl=fa%6Cse",
+    )
+    .unwrap();
+    assert_eq!(d.host, "db.example.test");
+    assert_eq!(d.database, "my-db x");
+    assert_eq!(
+        d.params,
+        vec![
+            ("application_Name".to_string(), "a b&c".to_string()),
+            ("ssl".to_string(), "false".to_string())
+        ]
+    );
+    // a decoded slash is part of the name, not a path separator
+    assert!(db("jdbc:postgresql://localhost/a%2Fb").is_err());
+    for bad in [
+        "jdbc:postgresql://localhost/db%zz",
+        "jdbc:postgresql://localhost/db%2",
+        "jdbc:postgresql://localhost/db%ff",
+        "jdbc:postgresql://loc%ffalhost/db",
+        "jdbc:postgresql://localhost/db?a=%",
+        "jdbc:postgresql://localhost/db?%c3=1",
+    ] {
+        let e = db(bad).expect_err(bad);
+        assert!(e.contains("SPRING_DATASOURCE_URL"), "{bad}: {e}");
+        assert!(e.contains("percent"), "{bad}: {e}");
+    }
+}
+
+#[test]
+fn jdbc_url_with_password_or_user_parameter_is_refused_without_echo() {
+    for (url, name, secret) in [
+        (
+            "jdbc:postgresql://localhost/postgres?password=fake-url-secret-qzx4",
+            "password",
+            "fake-url-secret-qzx4",
+        ),
+        (
+            "jdbc:postgresql://localhost/postgres?ssl=false&Password=fake-url-secret-qzx5",
+            "password",
+            "fake-url-secret-qzx5",
+        ),
+        (
+            "jdbc:postgresql://localhost/postgres?pass%77ord=fake-url-secret-qzx6",
+            "password",
+            "fake-url-secret-qzx6",
+        ),
+        (
+            "jdbc:postgresql://localhost/postgres?password",
+            "password",
+            "never-present",
+        ),
+        (
+            "jdbc:postgresql://localhost/postgres?user=fake-user-qzx7",
+            "user",
+            "fake-user-qzx7",
+        ),
+    ] {
+        let e = Config::from_env_with(&with(&[("SPRING_DATASOURCE_URL", url)])).unwrap_err();
+        assert!(e.contains("SPRING_DATASOURCE_URL"), "{url}: {e}");
+        assert!(e.contains(name), "names the parameter: {e}");
+        assert!(!e.contains(secret), "value echoed: {e}");
+        assert!(!e.contains(PASSWORD), "{e}");
+    }
+    // other parameter names are fine
+    Config::from_env_with(&with(&[(
+        "SPRING_DATASOURCE_URL",
+        "jdbc:postgresql://localhost/postgres?passwordless=1&users=2",
+    )]))
+    .unwrap();
 }

@@ -103,3 +103,6 @@ pub fn assert_all(cases: &[&Value], run: impl Fn(&Value) -> Value) {
         failures.join("\n")
     );
 }
+
+#[cfg(feature = "db-tests")]
+pub mod pg;

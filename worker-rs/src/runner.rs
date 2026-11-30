@@ -13,7 +13,7 @@ use crate::analysis::{self, Deps};
 use crate::api::ApiClient;
 use crate::auth_probe::{self, AuthState};
 use crate::claude::ClaudeExec;
-use crate::config::{Config, DeployConfig, remote_config_warning};
+use crate::config::{Config, DeployConfig, Toolchain, remote_config_warning};
 use crate::deploy::{self, DeployDeps};
 use crate::dns::Cloudflare;
 use crate::docker::Docker;
@@ -26,7 +26,7 @@ use crate::proc;
 use crate::repo::GitCache;
 use crate::report::{self, DEFAULT_BACKOFF, DeadLetter};
 use crate::worktree::Worktrees;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -223,6 +223,7 @@ pub fn run_with(
         config.kinds.join(",")
     ));
     if let Some(d) = &config.deploy {
+        log::info(&prebuild_tools_line(&d.toolchains));
         let (info, warning) = docker_daemon_lines(d.remote_daemon, &d.public_host);
         if let Some(line) = info {
             log::info(&line);
@@ -345,6 +346,23 @@ fn docker_daemon_lines(remote_daemon: bool, public_host: &str) -> (Option<String
     let info = remote_daemon
         .then(|| format!("배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost={public_host}"));
     (info, remote_config_warning(remote_daemon, public_host))
+}
+
+/// Java `DeployPrebuilder.logToolchains`: the configured pre-build toolchains, sorted by name.
+fn prebuild_tools_line(toolchains: &BTreeMap<String, Toolchain>) -> String {
+    let configured = toolchains
+        .iter()
+        .map(|(name, tc)| format!("{name}(java={})", tc.java_home))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "미리 빌드 도구: {}",
+        if configured.is_empty() {
+            "없음"
+        } else {
+            &configured
+        }
+    )
 }
 
 impl Shared<'_> {
@@ -616,6 +634,23 @@ mod tests {
         assert_eq!(t.auth_check, Duration::from_secs(300));
         assert_eq!(t.analysis_timeout, Duration::from_secs(600));
         assert_eq!(t.backoff.len(), 5);
+    }
+
+    #[test]
+    fn prebuild_tools_line_follows_java_wording() {
+        let mut tools = BTreeMap::new();
+        assert_eq!(prebuild_tools_line(&tools), "미리 빌드 도구: 없음");
+        for (name, home) in [("jdk8-maven", "/jdk8"), ("jdk11-maven", "/jdk11")] {
+            let tc = Toolchain {
+                java_home: home.to_string(),
+                path: vec![],
+            };
+            tools.insert(name.to_string(), tc);
+        }
+        assert_eq!(
+            prebuild_tools_line(&tools),
+            "미리 빌드 도구: jdk11-maven(java=/jdk11), jdk8-maven(java=/jdk8)"
+        );
     }
 
     #[test]

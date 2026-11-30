@@ -11,6 +11,7 @@ use serde_json::Value;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::config::DnsConfig;
+use crate::log;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
@@ -78,18 +79,19 @@ impl Cloudflare {
         match self.find_id(host)? {
             Some(id) => self.call("PUT", &format!("{}/{id}", self.records()), Some(&body)),
             None => self.call("POST", &self.records(), Some(&body)),
-        }
-        .map(|_| ())
+        }?;
+        log::info(&format!("공개 주소 DNS upsert: {host} → {}", self.target));
+        Ok(())
     }
 
     /// Deletes the record of `host`; nothing to do when there is none.
     pub fn delete(&self, host: &str) -> Result<(), String> {
-        match self.find_id(host)? {
-            Some(id) => self
-                .call("DELETE", &format!("{}/{id}", self.records()), None)
-                .map(|_| ()),
-            None => Ok(()),
-        }
+        let Some(id) = self.find_id(host)? else {
+            return Ok(());
+        };
+        self.call("DELETE", &format!("{}/{id}", self.records()), None)?;
+        log::info(&format!("공개 주소 DNS 삭제: {host}"));
+        Ok(())
     }
 
     fn find_id(&self, host: &str) -> Result<Option<String>, String> {

@@ -70,7 +70,7 @@ impl fmt::Debug for DbConfig {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
     /// `USAGE_RS_PORT`, default 8095.
     pub port: u16,
@@ -83,6 +83,20 @@ pub struct Config {
     pub issuer: String,
     /// `USAGE_COUNT_FROM`, default `values.json` `countFromDefault`.
     pub count_from: NaiveDate,
+}
+
+/// Hand-written so the worker key never prints (`***`); the database part hides its own secrets.
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("port", &self.port)
+            .field("db", &self.db)
+            .field("worker_key", &"***")
+            .field("jwks_url", &self.jwks_url)
+            .field("issuer", &self.issuer)
+            .field("count_from", &self.count_from)
+            .finish()
+    }
 }
 
 /// Trimmed value; `None` when missing or blank.

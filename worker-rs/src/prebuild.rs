@@ -576,6 +576,7 @@ fn execute(
     toolchains: &BTreeMap<String, Toolchain>,
     timeout: Duration,
     parent_env: &[(String, String)],
+    mask: &dyn Fn(&str) -> String,
     sink: &mut dyn FnMut(&str),
 ) -> Result<Vec<u16>, PrebuildError> {
     let tool_name = spec
@@ -614,8 +615,9 @@ fn execute(
 
     let result = {
         let mut both = |line: &str| {
-            append_bounded(&mut buf, line);
-            sink(line);
+            let line = mask(line);
+            append_bounded(&mut buf, &line);
+            sink(&line);
         };
         proc::run_merged(&mut cmd, timeout, Some(&mut both))
     };
@@ -654,7 +656,30 @@ pub fn run(
     parent_env: &[(String, String)],
     sink: &mut dyn FnMut(&str),
 ) -> Result<Staged, PrebuildError> {
-    let buf = execute(spec, worktree, toolchains, timeout, parent_env, sink)?;
+    run_masked(
+        spec,
+        worktree,
+        toolchains,
+        timeout,
+        parent_env,
+        &|line| line.to_string(),
+        sink,
+    )
+}
+
+/// [`run`] with every output line of the build command passed through `mask` before it is kept
+/// for a failure's log tail and before it reaches `sink`: the tail is masked before it is cut,
+/// so a secret at the cut cannot leave a piece of itself behind (the deploy flow masks secrets).
+pub fn run_masked(
+    spec: &PrebuildSpec,
+    worktree: &Path,
+    toolchains: &BTreeMap<String, Toolchain>,
+    timeout: Duration,
+    parent_env: &[(String, String)],
+    mask: &dyn Fn(&str) -> String,
+    sink: &mut dyn FnMut(&str),
+) -> Result<Staged, PrebuildError> {
+    let buf = execute(spec, worktree, toolchains, timeout, parent_env, mask, sink)?;
 
     let artifact = resolve_artifact(worktree, &spec.artifact)
         .map_err(|m| PrebuildError::with_tail(m, &buf))?;

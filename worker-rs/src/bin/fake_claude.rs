@@ -21,6 +21,11 @@
 //! |                               | (sleep first, then write `text` or the raw bytes of `hex`, flush) |
 //! | `FAKE_CLAUDE_NEST=1`           | with SPAWN_CHILD: the child spawns the grandchild and exits at once |
 //! | `FAKE_CLAUDE_CHILD_SCRIPT`    | with SPAWN_CHILD: becomes the spawned child's SCRIPT           |
+//! | `FAKE_CLAUDE_DOCKERFILES`     | JSON list: the Nth claude-style call (args contain `-p`) writes |
+//! |                               | entry N (the last one repeats) to `./Dockerfile`; `null` writes |
+//! |                               | nothing. Other calls (e.g. as a build command) never write     |
+//! | `FAKE_CLAUDE_CALLS`           | file holding the number of claude-style calls so far (needed  |
+//! |                               | for N > 0; without it every call is the first)                 |
 //!
 //! Stdin is only read when `ECHO_STDIN` or `RECORD` is set, so a caller that never
 //! closes stdin does not hang a run that does not need it.
@@ -66,6 +71,31 @@ fn run_script(script: &str) {
     }
 }
 
+/// Counts this claude-style call in `FAKE_CLAUDE_CALLS` and writes the matching
+/// `FAKE_CLAUDE_DOCKERFILES` entry to `./Dockerfile`.
+fn write_dockerfile() {
+    let calls = var("FAKE_CLAUDE_CALLS");
+    let index = calls
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| t.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    if let Some(path) = &calls {
+        std::fs::write(path, (index + 1).to_string()).expect("write calls file");
+    }
+    let Some(list) = var("FAKE_CLAUDE_DOCKERFILES") else {
+        return;
+    };
+    let list: Vec<serde_json::Value> =
+        serde_json::from_str(&list).expect("FAKE_CLAUDE_DOCKERFILES json");
+    if let Some(text) = list
+        .get(index.min(list.len().saturating_sub(1)))
+        .and_then(|v| v.as_str())
+    {
+        std::fs::write("Dockerfile", text).expect("write Dockerfile");
+    }
+}
+
 // The spawned child is deliberately never waited for: tests need it to outlive us.
 #[allow(clippy::zombie_processes)]
 fn main() {
@@ -89,8 +119,12 @@ fn main() {
         std::fs::write(path, doc.to_string()).expect("write record file");
     }
 
-    let mut stdout = std::io::stdout();
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    if argv.iter().any(|a| a == "-p") {
+        write_dockerfile();
+    }
+
+    let mut stdout = std::io::stdout();
     if argv == ["auth", "status", "--json"]
         && let Some(json) = var("FAKE_CLAUDE_AUTH_JSON")
     {

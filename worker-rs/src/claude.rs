@@ -7,6 +7,7 @@ use crate::log;
 use crate::mcp::{McpArgs, McpSupport};
 use crate::proc;
 use serde_json::Value;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -62,6 +63,16 @@ pub fn build_args(model: Option<&str>, effort: Option<&str>, mcp_args: &[String]
         args.push("--effort".into());
         args.push(e.to_string());
     }
+    args.extend(mcp_args.iter().cloned());
+    args
+}
+
+/// Arguments of the Dockerfile-generation run, Java `buildCommand(path, true, null, null,
+/// mcpArgs)`: the fixed five, `--dangerously-skip-permissions`, then the MCP arguments. No model,
+/// no effort. Only the deploy uses it; [`build_args`] never adds the flag.
+pub fn skip_permissions_args(mcp_args: &[String]) -> Vec<String> {
+    let mut args = build_args(None, None, &[]);
+    args.push("--dangerously-skip-permissions".into());
     args.extend(mcp_args.iter().cloned());
     args
 }
@@ -236,6 +247,24 @@ pub fn parse_envelope(raw: &str) -> (String, Option<Usage>) {
 }
 
 impl ClaudeExec {
+    /// Dockerfile generation (Java `exec(prompt, dir, timeout, List.of(), true)`): permission
+    /// checks skipped, the merged base MCP config only, no model or effort. The child starts from
+    /// `parent_env` (OS strings, so nothing is converted lossily) minus the stack secrets.
+    /// `Err` = could not run, or the limit was hit (`claude timeout after PT10M`).
+    pub fn exec_skip_permissions(
+        &self,
+        prompt: &str,
+        dir: &Path,
+        timeout: Duration,
+        parent_env: &[(OsString, OsString)],
+    ) -> Result<ExecResult, String> {
+        let mut cmd = Command::new(&self.cli);
+        proc::apply_env(&mut cmd, parent_env, secret_env_names(), &[]);
+        cmd.args(skip_permissions_args(&self.mcp.base_args()))
+            .current_dir(dir);
+        self.run_command(cmd, prompt, timeout)
+    }
+
     /// Runs claude with the worker's own environment (secrets stripped).
     pub fn exec(
         &self,
@@ -318,6 +347,17 @@ impl ClaudeExec {
             .current_dir(dir)
             .env_clear()
             .envs(child_env(parent_env));
+        self.run_command(cmd, prompt, timeout)
+    }
+
+    /// Runs a prepared claude command: prompt on stdin, envelope unwrapped, stderr tail added
+    /// to a failed run's text.
+    fn run_command(
+        &self,
+        mut cmd: Command,
+        prompt: &str,
+        timeout: Duration,
+    ) -> Result<ExecResult, String> {
         let out = proc::run(&mut cmd, Some(prompt.as_bytes()), timeout)
             .map_err(|e| format!("claude could not be started: {}", e.kind()))?;
         if out.timed_out {

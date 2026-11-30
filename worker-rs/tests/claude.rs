@@ -55,6 +55,39 @@ fn args_with_model_effort_and_mcp_in_java_order() {
 }
 
 #[test]
+fn skip_permission_args_in_java_order() {
+    // Java buildCommand(path, true, null, null, mcpArgs): the flag right after
+    // `--setting-sources project`, no model/effort, the MCP arguments last.
+    let mcp = s(&[
+        "--mcp-config",
+        "/x/mcp.json",
+        "--strict-mcp-config",
+        "--allowedTools",
+        "mcp__a",
+    ]);
+    assert_eq!(
+        netis_worker_rs::claude::skip_permissions_args(&mcp),
+        s(&[
+            "-p",
+            "--output-format",
+            "json",
+            "--setting-sources",
+            "project",
+            "--dangerously-skip-permissions",
+            "--mcp-config",
+            "/x/mcp.json",
+            "--strict-mcp-config",
+            "--allowedTools",
+            "mcp__a",
+        ])
+    );
+    // the other paths never get the flag
+    assert!(
+        !build_args(Some("m"), Some("e"), &mcp).contains(&"--dangerously-skip-permissions".into())
+    );
+}
+
+#[test]
 fn blank_model_is_omitted() {
     let args = build_args(Some("  "), Some(""), &[]);
     assert_eq!(args, build_args(None, None, &[]));
@@ -247,6 +280,50 @@ mod integration {
             .iter()
             .map(|x| x.as_str().unwrap().to_string())
             .collect()
+    }
+
+    #[test]
+    fn skip_permissions_exec_passes_flag_prompt_and_strips_secrets() {
+        let dir = TempDir::new("claude-skip");
+        let work = dir.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let record = dir.path().join("rec.json");
+        let cj = dir.path().join("claude.json");
+        std::fs::write(
+            &cj,
+            r#"{"mcpServers":{"srv":{"type":"http","url":"https://mcp.example.test/srv"}}}"#,
+        )
+        .unwrap();
+        let exec = ClaudeExec {
+            cli: env!("CARGO_BIN_EXE_fake-claude").into(),
+            mcp: McpSupport::init(&cj, &dir.path().join("worker-mcp.json")),
+        };
+        let secret = netis_worker_rs::contract::secret_env_names()[0].clone();
+        let mut parent: Vec<(std::ffi::OsString, std::ffi::OsString)> =
+            base_env(&[("FAKE_CLAUDE_RECORD", record.to_str().unwrap())])
+                .into_iter()
+                .map(|(k, v)| (k.into(), v.into()))
+                .collect();
+        parent.push((secret.to_lowercase().into(), "fake-password-123".into()));
+        let res = exec
+            .exec_skip_permissions("만들어 주세요", &work, Duration::from_secs(30), &parent)
+            .unwrap();
+        assert_eq!(res.exit_code, 0);
+        let rec = read_record(&record);
+        assert_eq!(rec["stdin"], "만들어 주세요");
+        assert_eq!(
+            strings(&rec["args"]),
+            netis_worker_rs::claude::skip_permissions_args(&exec.mcp.base_args())
+        );
+        assert!(
+            strings(&rec["args"]).ends_with(&["--allowedTools".to_string(), "mcp__srv".into()])
+        );
+        let keys = strings(&rec["envKeys"]);
+        assert!(
+            keys.iter().all(|k| !k.eq_ignore_ascii_case(&secret)),
+            "secret name reached the child: {keys:?}"
+        );
+        assert!(keys.iter().any(|k| k == "FAKE_CLAUDE_RECORD"));
     }
 
     #[test]

@@ -106,7 +106,9 @@ jobs:
       # 배포 단계의 https(Cloudflare)는 OS TLS 스택을 쓴다: Windows는 SChannel, 리눅스는 openssl-sys 가 필요하다.
       - name: Install OpenSSL build packages (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y libssl-dev pkg-config
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev pkg-config
       # rust-toolchain.toml 의 버전·구성요소(rustfmt, clippy)를 설치한다.
       - name: Install pinned toolchain
         run: rustup show

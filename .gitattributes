@@ -1,1 +1,3 @@
 worker-rs/contract/** text eol=lf
+usage-rs/contract/** text eol=lf
+usage-rs/scripts/*.sh text eol=lf

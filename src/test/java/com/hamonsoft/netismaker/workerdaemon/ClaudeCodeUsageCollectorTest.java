@@ -92,7 +92,7 @@ class ClaudeCodeUsageCollectorTest {
     }
 
     private static UsageCollectProperties cfg(boolean includeDirect, String machine, int maxMb) {
-        return new UsageCollectProperties(true, 300, includeDirect, List.of(), "2026-10-01", machine, maxMb);
+        return new UsageCollectProperties(true, 300, includeDirect, List.of(), "2026-10-01", machine, maxMb, null);
     }
 
     private ClaudeCodeUsageCollector collector() {
@@ -620,7 +620,7 @@ class ClaudeCodeUsageCollectorTest {
         assertThat(tasks.get(0).getInitialDelayDuration()).isEqualTo(Duration.ofSeconds(60));
         assertThat(ClaudeCodeUsageCollector.INITIAL_DELAY).isEqualTo(Duration.ofSeconds(60));
 
-        UsageCollectProperties off = new UsageCollectProperties(false, 300, false, List.of(), null, null, null);
+        UsageCollectProperties off = new UsageCollectProperties(false, 300, false, List.of(), null, null, null, null);
         ScheduledTaskRegistrar none = new ScheduledTaskRegistrar();
         ClaudeCodeUsageCollector disabled = collector(off, Map.of());
         disabled.configureTasks(none);

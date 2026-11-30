@@ -1,0 +1,60 @@
+{
+  "prices": {
+    "claude-haiku-4-5": {
+      "input": "1",
+      "output": "5",
+      "cacheWrite5m": "1.25",
+      "cacheWrite1h": "2",
+      "cacheRead": "0.1"
+    },
+    "claude-opus-5": {
+      "input": "5",
+      "output": "25",
+      "cacheWrite5m": "6.25",
+      "cacheWrite1h": "10",
+      "cacheRead": "0.5",
+      "fastMultiplier": "2"
+    },
+    "claude-opus-5-5": {
+      "input": "4",
+      "output": "20",
+      "cacheWrite5m": "5",
+      "cacheWrite1h": "8",
+      "cacheRead": "0.2",
+      "fastMultiplier": "2"
+    },
+    "claude-sonnet-5": {
+      "input": "2",
+      "output": "10",
+      "cacheWrite5m": "2.5",
+      "cacheWrite1h": "4",
+      "cacheRead": "0.2"
+    },
+    "claude-sonnet-5-5": {
+      "input": "2",
+      "output": "10",
+      "cacheWrite5m": "2.5",
+      "cacheWrite1h": "4",
+      "cacheRead": "0.2"
+    }
+  },
+  "countFromDefault": "2026-10-01",
+  "limits": {
+    "key": 200,
+    "model": 100,
+    "speed": 20,
+    "tier": 30,
+    "entrypoint": 30,
+    "session": 100,
+    "machine": 100,
+    "batch": 1000
+  },
+  "categories": [
+    "SYMPHONY",
+    "DIRECT"
+  ],
+  "datasourceDefaults": {
+    "url": "jdbc:postgresql://localhost:5432/postgres",
+    "username": "postgres"
+  }
+}

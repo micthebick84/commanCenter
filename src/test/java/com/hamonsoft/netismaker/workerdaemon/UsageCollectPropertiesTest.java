@@ -32,13 +32,14 @@ class UsageCollectPropertiesTest {
 
     @Test
     void 모두_null이면_기본값() {
-        UsageCollectProperties p = new UsageCollectProperties(null, null, null, null, null, null, null);
+        UsageCollectProperties p = new UsageCollectProperties(null, null, null, null, null, null, null, null);
         assertThat(p.enabled()).isTrue();
         assertThat(p.intervalSeconds()).isEqualTo(300);
         assertThat(p.includeDirect()).isFalse();
         assertThat(p.symphonyRoots()).isEmpty();
         assertThat(p.countFromDate()).isEqualTo(LocalDate.of(2026, 10, 1));
         assertThat(p.machine()).isNull();
+        assertThat(p.apiBaseUrl()).isEmpty();
         assertThat(p.maxBytesPerRun()).isEqualTo(256L * 1024 * 1024);
     }
 
@@ -69,17 +70,18 @@ class UsageCollectPropertiesTest {
                 "USAGE_COLLECT_MAX_MB_PER_RUN", ""));
         assertThat(p.intervalSeconds()).isEqualTo(300);
         assertThat(p.machine()).isNull();
+        assertThat(p.apiBaseUrl()).isEmpty();
         assertThat(p.countFromDate()).isEqualTo(LocalDate.of(2026, 10, 1));
         assertThat(p.maxMbPerRun()).isEqualTo(256);
     }
 
     @Test
     void 잘못된_값은_env_이름과_함께() {
-        assertThatThrownBy(() -> new UsageCollectProperties(null, 10, null, null, null, null, null))
+        assertThatThrownBy(() -> new UsageCollectProperties(null, 10, null, null, null, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("USAGE_COLLECT_INTERVAL_SECONDS");
-        assertThatThrownBy(() -> new UsageCollectProperties(null, null, null, null, "2026/10/01", null, null))
+        assertThatThrownBy(() -> new UsageCollectProperties(null, null, null, null, "2026/10/01", null, null, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("USAGE_COLLECT_COUNT_FROM");
-        assertThatThrownBy(() -> new UsageCollectProperties(null, null, null, null, null, null, 0))
+        assertThatThrownBy(() -> new UsageCollectProperties(null, null, null, null, null, null, 0, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("USAGE_COLLECT_MAX_MB_PER_RUN");
     }
 }

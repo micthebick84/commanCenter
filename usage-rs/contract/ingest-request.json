@@ -1,0 +1,38 @@
+{
+  "machine": "test-pc",
+  "unreadableLines": 2,
+  "events": [
+    {
+      "eventKey": "msg_01:req_01",
+      "occurredAt": "2026-11-15T01:02:03Z",
+      "category": "SYMPHONY",
+      "model": "claude-opus-5-5",
+      "speed": "fast",
+      "serviceTier": "standard",
+      "entrypoint": "cli",
+      "sessionId": "session-0001",
+      "sidechain": false,
+      "inputTokens": 1200,
+      "outputTokens": 340,
+      "cacheWrite5mTokens": 5000,
+      "cacheWrite1hTokens": 0,
+      "cacheReadTokens": 9000
+    },
+    {
+      "eventKey": "msg_02:req_02",
+      "occurredAt": "2026-11-15T01:05:00Z",
+      "category": "DIRECT",
+      "model": "claude-sonnet-5-5",
+      "speed": null,
+      "serviceTier": null,
+      "entrypoint": null,
+      "sessionId": null,
+      "sidechain": null,
+      "inputTokens": 10,
+      "outputTokens": 20,
+      "cacheWrite5mTokens": 0,
+      "cacheWrite1hTokens": 0,
+      "cacheReadTokens": 0
+    }
+  ]
+}

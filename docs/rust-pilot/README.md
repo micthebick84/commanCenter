@@ -15,6 +15,7 @@
 |---|---|---|
 | 1단계 | 뼈대 + 분석(ANALYSIS) 경로: 하트비트, 기동 알림, 폴링, git 캐시, claude 실행, 결과 파싱, 보고 재시도, 유실 보고 재전송, claude 로그인 판정. 기본은 꺼짐(`WORKER_RS_ENABLED=true`일 때만 기동) | 병합됨(라이브, 2026-11-28) |
 | 2단계 | 배포(DEPLOY)·배포 중지(UNDEPLOY) 처리: 미리 빌드, Dockerfile 생성, 설정 파일 덮어쓰기, docker, 공개 주소(Cloudflare DNS). 기본은 꺼짐(`WORKER_RS_KINDS`에 `DEPLOY`를 넣어야 함) | 구현됨, 라이브 전환은 사용자 결정 |
+| 3단계(B) | 사용량 이벤트 수집과 관리자 사용량 보고를 비동기 Rust 서비스(`usage-rs/`)로. 스위치 셋 모두 기본 꺼짐(아래 "3단계") | 구현됨, 라이브 전환은 단계마다 사용자 결정 |
 | 이후 | 종료·구현·디자인 처리 여부 | 2단계 결과를 보고 결정 |
 
 숨기지 않을 사실: 분석 경로는 현재 운영에서 거의 도달하지 않는다(작업 등록은 승인대기 → 인터뷰로 가고, 워커 분석 큐는 `분석실패` 재시도 때만 생긴다). 1단계의 분석은 가장 짧은 끝-끝 경로라서 고른 시험용 레일이고, 실제 일감 검증은 2단계(배포)부터다.
@@ -48,6 +49,46 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE
 **측정 항목** (`docs/rust-pilot/phase2-results.md`): Rust가 처리한 배포 건수와 성공·실패(Java 처리분과 나란히), 걸린 시간 비교, 상주 메모리, 코드·시험 줄 수와 같은 범위 Java 줄 수, 2단계 동안 Java 배포 코드가 바뀌어 계약 시험이 잡아 준 횟수.
 
 **다음으로 가는 조건** (종료·구현·디자인 이식 등): Rust 처리 배포 10건 이상에서 Rust 탓의 실패 0, 격리 끝-끝 전 항목 통과, 양쪽 CI 통과. 안 되면 원인과 함께 보고하고 멈춘다.
+
+## 3단계: 사용량 서비스(usage-rs) 전환·되돌리기·장애 영향
+
+설계 `docs/superpowers/specs/2026-11-30-rust-usage-service-design.md`, 계획 `docs/superpowers/plans/2026-11-30-rust-usage-service.md`. A(워커)가 쓰지 않은 비동기 웹 스택(axum·tokio·sqlx·JWT)을 실제 트래픽으로 시험하는 자리다. 메모리 이득은 없다(API JVM은 그대로이고 프로세스가 하나 는다). 빌드는 이 PC에 둔 binutils가 필요하다(`docs/rust-pilot/build-tools.md`). 빌드·실행·시험 방법은 `usage-rs/README.md`.
+
+옮기는 경로는 다섯 개다: 수집 `POST /worker/usage/claude-code-events`(워커 키)와 보고 `GET /api/usage/summary`·`GET /api/usage/summary.csv`·`GET`/`POST /api/usage/subscription-fees`(JWT 관리자). 사이드바 구독 한도 패널(`/api/usage/claude`)과 한도 수집(`/worker/usage/rate-limits`)은 Java에 남고, 표 마이그레이션도 계속 Java Flyway가 한다. **Java의 사용량 경로는 지우지 않았다** — 스위치를 지우면 예전 경로로 돌아간다.
+
+**스위치 셋** (모두 기본 꺼짐, 따로 켜고 따로 되돌린다)
+
+| 스위치 | 어디에 | 하는 일 |
+|---|---|---|
+| `USAGE_RS_ENABLED=true` | API PC `public.env` | `start-public.ps1`이 `-WithWorkers`와 무관하게 다른 서비스를 다 띄운 뒤 usage-rs를 빌드(`cargo build --release --locked`, 900초 상한, 이 빌드만 PATH 앞에 binutils 폴더 — 없으면 `[FAIL]`)하고 `%USERPROFILE%\netis-maker\run\bin\netis-usage-rs-<sha7>.exe` 사본으로 띄운다. 준비 줄 `usage-rs started:`, 로그 `.run\usage-rs.log`, 빌드 로그 `.run\usage-rs-build.log`. 스위치가 없으면 시작·정지 스크립트는 usage-rs에 대해 아무 줄도 찍지 않는다 |
+| `USAGE_API_BASE_URL=http://<API PC>:8095` | 각 워커 PC(이 PC `public.env`, 원격 워커 `worker.env`) | Java 워커의 사용량 이벤트 전송만 이 주소로(`netis-maker.worker.usage-collect.api-base-url`, 비면 `API_BASE_URL`). 기동 로그 `사용량 전송 주소: …`로 확인. 키는 같은 `WORKER_API_KEY` |
+| `NUXT_USAGE_PROXY_TARGET=http://localhost:8095` | API PC `public.env`, **프론트 빌드 때** 읽음 | 보고 경로 세 개(`/api/usage/summary`, `/api/usage/summary.csv`, `/api/usage/subscription-fees`)만 usage-rs로 보내는 프록시 규칙을 빌드에 넣는다(`frontend/config/usageProxyRules.ts`). 비면 산출물이 예전과 같다. 실행 중에 바꿔도 소용없고 `start-public.ps1 -RebuildFront`로 다시 빌드해야 반영된다 |
+
+usage-rs가 받는 설정: 시작 스크립트가 `WORKER_API_KEY`(API가 보는 값 그대로 — 없으면 같은 개발용 값), `USAGE_RS_JWKS_URL=http://localhost:9000/oauth2/jwks`, `USAGE_RS_ISSUER=<공개 auth 주소>`를 넘기고, `SPRING_DATASOURCE_URL`·`USERNAME`·`PASSWORD`, `USAGE_RS_PORT`(기본 8095), `USAGE_COUNT_FROM`은 API처럼 `public.env`에서 물려받는다. **usage-rs에는 DB 비밀번호 기본값이 없다**(API는 `application.yml` 값으로 물러나지만 usage-rs는 실행 파일에 비밀번호를 넣지 않는다) — `SPRING_DATASOURCE_PASSWORD`가 비어 있으면 시작 스크립트가 띄우지 않고 `[FAIL] usage-rs: SPRING_DATASOURCE_PASSWORD is not set …`를 찍는다(값은 어디에도 찍지 않는다). 서비스는 사내망의 모든 주소에서 받는다(원격 워커가 직접 보내므로).
+
+**켜기 전에**: 서비스에 헤더 읽기·유휴 연결 시간 제한이 들어가 있어야 한다. 지금은 없어서 키도 토큰도 없는 사내망 클라이언트가 연결을 열어 둔 채 붙잡을 수 있다 — 이 후속 작업이 병합되기 전에는 방화벽을 열지도, 어느 스위치도 켜지도 않는다.
+
+**켜는 순서** (병합 뒤, 단계마다 사용자 승인)
+
+1. **방화벽(서비스 첫 기동 전에)**: API PC에 서비스 포트(기본 8095)의 사내망 인바운드 규칙을 **먼저** 넣는다. 기동 때 "Windows 보안 경고" 창이 떠도 **취소하지 않는다** — 실행 파일 경로(`run\bin\netis-usage-rs-<sha7>.exe`)가 커밋마다 바뀌는데, 취소하면 그 경로의 차단 규칙이 생기고 차단 규칙은 포트 허용 규칙보다 우선한다. 그러면 원격 워커의 전송만 조용히 실패한다(이 PC 워커·프론트는 localhost라 그대로 돌아 알아채기 어렵다).
+2. **서비스**: `public.env`에 `USAGE_RS_ENABLED=true` → `stop-public.ps1 -Only usage-rs` → 작업 스케줄러(`Start-ScheduledTask -TaskName netisMaker-public`). `[ok] usage-rs ready`를 확인하고, 아직 아무도 쓰지 않는 동안 비교 도구로 끝난 기간의 요약·CSV가 Java와 글자 그대로 같은지 본다(스펙 §8).
+3. **수집**: 워커마다 `USAGE_API_BASE_URL=http://<API PC>:8095`. 이 PC 워커 먼저(`stop-public.ps1 -Only worker` → 작업 스케줄러, 진행 중 구현·배포가 없을 때) 한 회차 확인(수집기 표 `com.claude_usage_collector`의 마지막 보고 시각) → 원격 워커 두 대(jar 갱신 + `worker.env`).
+4. **조회**: `public.env`에 `NUXT_USAGE_PROXY_TARGET=http://localhost:8095` → 프론트 `.output`을 평소 프론트 반영 절차대로 다시 빌드하고 프론트를 재기동한다(시작 스크립트로는 `-RebuildFront` — 작업 스케줄러 `netisMaker-public`은 이 인자를 넘기지 않는다; 빌드는 이 값이 든 환경에서 해야 한다). 보고서 화면에서 직접 확인.
+
+**되돌리기는 켠 순서의 반대로**: 4는 `NUXT_USAGE_PROXY_TARGET` 줄을 지우고 프론트를 다시 빌드·재기동, 3은 각 워커의 `USAGE_API_BASE_URL` 줄을 지우고 워커 재기동(그동안 못 보낸 것은 다음 회차에 API로 간다), 2는 `USAGE_RS_ENABLED` 줄을 지우고 `stop-public.ps1 -Only usage-rs`, 1은 방화벽 규칙 삭제(서비스를 멈춘 뒤). **3이나 4가 켜진 채로 서비스만 끄지 않는다.** Java 경로는 그대로 있으므로 스위치만 지우면 예전 상태다.
+
+**usage-rs가 내려가 있을 때** (스위치는 켜져 있는데 죽었거나, 재기동 때 빌드가 실패한 경우 — 이전 실행 파일로 넘어가지 않는다):
+
+- 워커의 사용량 전송이 실패한다. 수집기는 읽은 위치를 그대로 두고 다음 회차에 **같은 파일 위치부터** 다시 보내므로 늦어질 뿐 빠지지 않는다(같은 줄이 두 번 가도 upsert가 막는다).
+- 4를 켠 뒤라면 관리자 보고서 화면(요약·CSV·구독료)이 오류가 된다.
+- 사이드바 사용량 패널(`/api/usage/claude`)과 그 밖의 모든 화면·작업은 그대로 돈다.
+- 알아채는 곳: 시작 스크립트의 `[FAIL] usage-rs`, `.run\usage-rs.log`의 `usage-rs fatal:` 줄, 수집기 표의 마지막 보고 시각. 이것이 Java 하나로 돌 때보다 늘어나는 운영 부담이다.
+
+**가격표가 바뀔 때**: 가격표는 `usage-rs/contract/values.json`을 거쳐 실행 파일에 컴파일돼 들어간다. yml을 고친 PR에서 `./gradlew test --tests '*UsageRsContractTest' --tests '*UsageRsCasesTest' -Dcontract.update=true --no-daemon`으로 계약 파일을 다시 쓰고 Rust 시험을 돌린 뒤, 병합하고 **API와 usage-rs를 둘 다** 재기동한다(`CLAUDE.md` "Claude 사용량 수집·비용 보고").
+
+**CI**: `Usage RS (cargo test)` 잡(Windows·Ubuntu, 필수 체크 아님). 두 다리 모두 버리는 PostgreSQL로 DB 시험(`--features test-bins,db-tests`)까지 돈다 — 리눅스는 도커 `postgres:16`(trust 인증), Windows는 러너에 깔린 PostgreSQL로 `usage-rs/scripts/test-db.sh`.
+
+**측정 항목** (`docs/rust-pilot/phase3-results.md`, 스펙 §10): 상주 메모리, 요약 응답 시간(Java와 같은 DB·같은 요청, 중앙값과 95%), 실행 파일 크기와 기동 시간, 코드·시험 줄 수와 같은 범위 Java 줄 수, 비교에서 나온 차이와 원인, 2주 운영 동안 수집 거절·오류 수, 계약 시험이 잡은 변경 횟수, 빌드 도구·의존성에서 겪은 일.
 
 ## 2단계로 가는 판단 기준 (다섯 가지, 스펙 §13)
 

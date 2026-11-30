@@ -1,0 +1,254 @@
+{
+  "period": "month",
+  "date": "2026-11-15",
+  "start": "2026-11-01T00:00:00+09:00",
+  "end": "2026-12-01T00:00:00+09:00",
+  "countFrom": "2026-10-01",
+  "inProgress": true,
+  "tokens": {
+    "input": 2147000,
+    "output": 513000,
+    "cacheWrite5m": 400000,
+    "cacheWrite1h": 100000,
+    "cacheRead": 7900000
+  },
+  "cost": 19.6800,
+  "byCategory": [
+    {
+      "category": "SYMPHONY",
+      "tokens": {
+        "input": 1207000,
+        "output": 303000,
+        "cacheWrite5m": 400000,
+        "cacheWrite1h": 0,
+        "cacheRead": 5000000
+      },
+      "cost": 13.8000
+    },
+    {
+      "category": "DIRECT",
+      "tokens": {
+        "input": 940000,
+        "output": 210000,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 100000,
+        "cacheRead": 2900000
+      },
+      "cost": 5.8800
+    }
+  ],
+  "byModel": [
+    {
+      "model": "claude-opus-5-5",
+      "tokens": {
+        "input": 1200000,
+        "output": 300000,
+        "cacheWrite5m": 400000,
+        "cacheWrite1h": 0,
+        "cacheRead": 5000000
+      },
+      "cost": 13.8000
+    },
+    {
+      "model": "claude-sonnet-5-5-20261001",
+      "tokens": {
+        "input": 800000,
+        "output": 150000,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 100000,
+        "cacheRead": 2500000
+      },
+      "cost": 4.0000
+    },
+    {
+      "model": "claude-opus-5-5 (fast)",
+      "tokens": {
+        "input": 50000,
+        "output": 20000,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 100000
+      },
+      "cost": 1.2400
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "tokens": {
+        "input": 90000,
+        "output": 40000,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 300000
+      },
+      "cost": 0.6400
+    },
+    {
+      "model": "claude-mystery-9",
+      "tokens": {
+        "input": 7000,
+        "output": 3000,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      },
+      "cost": null
+    }
+  ],
+  "feeConfigured": true,
+  "feeMissing": false,
+  "feeShare": 96.6667,
+  "fullPeriodFeeShare": 200.0000,
+  "ratio": 0.20,
+  "previous": {
+    "start": "2026-10-01T00:00:00+09:00",
+    "until": "2026-10-15T12:00:00+09:00",
+    "cost": 1.1000,
+    "feeShare": 0.0000,
+    "ratio": null
+  },
+  "series": [
+    {
+      "at": "2026-11-01T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-02T00:00:00+09:00",
+      "cost": 17.8000
+    },
+    {
+      "at": "2026-11-03T00:00:00+09:00",
+      "cost": 1.2400
+    },
+    {
+      "at": "2026-11-04T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-05T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-06T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-07T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-08T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-09T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-10T00:00:00+09:00",
+      "cost": 0.6400
+    },
+    {
+      "at": "2026-11-11T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-12T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-13T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-14T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-15T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-16T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-17T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-18T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-19T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-20T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-21T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-22T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-23T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-24T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-25T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-26T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-27T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-28T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-29T00:00:00+09:00",
+      "cost": 0.0000
+    },
+    {
+      "at": "2026-11-30T00:00:00+09:00",
+      "cost": 0.0000
+    }
+  ],
+  "coverage": {
+    "collectors": [
+      {
+        "machine": "test-pc",
+        "lastReportedAt": "2026-11-15T11:55:00+09:00",
+        "lastEventAt": "2026-11-15T11:50:30+09:00",
+        "unreadableLines": 3
+      }
+    ],
+    "earliestEventAt": "2026-10-05T09:30:00+09:00",
+    "unpricedModels": [
+      {
+        "model": "claude-mystery-9",
+        "tokens": {
+          "input": 7000,
+          "output": 3000,
+          "cacheWrite5m": 0,
+          "cacheWrite1h": 0,
+          "cacheRead": 0
+        }
+      }
+    ]
+  }
+}

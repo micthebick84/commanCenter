@@ -120,3 +120,76 @@ jobs:
         # --no-fail-fast: run every test file even after one fails, so a single CI run shows all
         # platform-specific failures instead of only the first.
         run: cargo test --locked --features test-bins --no-fail-fast
+
+  # Rust 사용량 서비스(usage-rs). worker-rs 잡처럼 main 브랜치 보호의 필수 체크가 아니다.
+  # DB 시험(--features db-tests)은 USAGE_RS_TEST_DATABASE_URL의 버리는 PostgreSQL이 있어야 하고, 없으면 건너뛰지 않고 실패한다.
+  # 시험이 데이터베이스를 직접 만들고 지우며(usage_rs_t_*, DROP ... WITH (FORCE) = 13 이상) 시험 대상 코드는 빈 비밀번호로 붙으므로
+  # 인증은 trust여야 한다. 리눅스는 도커로 띄운 postgres:16(서비스 컨테이너는 matrix의 Windows 다리에서 돌 수 없어 docker run 스텝),
+  # Windows는 러너에 깔린 PostgreSQL($PGBIN, 서비스는 멈춰 있음)로 scripts/test-db.sh가 임시 클러스터를 띄운다.
+  # GitHub 러너에는 GNU binutils(as·dlltool)가 이미 있어 docs/rust-pilot/build-tools.md의 설정이 필요 없다.
+  usage-rs:
+    name: Usage RS (cargo test)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    defaults:
+      run:
+        working-directory: usage-rs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the GNU toolchain host (Windows)
+        if: runner.os == 'Windows'
+        run: rustup set default-host x86_64-pc-windows-gnu
+      # rust-toolchain.toml 의 버전·구성요소(rustfmt, clippy)를 설치한다.
+      - name: Install pinned toolchain
+        run: rustup show
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy (test-bins)
+        run: cargo clippy --all-targets --features test-bins -- -D warnings
+      - name: Clippy (default features)
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Start throwaway PostgreSQL (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          docker run -d --name usage-rs-pg -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16 -c max_connections=200
+          # TCP로 확인한다: 초기화 중의 임시 서버는 소켓으로만 받으므로 그때는 준비로 보이지 않는다.
+          for i in $(seq 1 60); do
+            if docker exec usage-rs-pg pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec usage-rs-pg pg_isready -h 127.0.0.1 -U postgres
+          echo "USAGE_RS_TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres" >> "$GITHUB_ENV"
+      - name: Start throwaway PostgreSQL (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          PG_BIN="$(cygpath -u "$PGBIN")"
+          export PG_BIN
+          out="$(scripts/test-db.sh start)"
+          url="$(printf '%s\n' "$out" | sed -n 's/^USAGE_RS_TEST_DATABASE_URL=//p')"
+          dir="$(printf '%s\n' "$out" | sed -n 's/^USAGE_RS_TEST_DATABASE_DIR=//p')"
+          if [ -z "$url" ] || [ -z "$dir" ]; then
+            echo "test-db.sh start printed no USAGE_RS_TEST_DATABASE_URL/_DIR:" >&2
+            printf '%s\n' "$out" >&2
+            exit 1
+          fi
+          echo "USAGE_RS_TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "USAGE_RS_TEST_DATABASE_DIR=$dir" >> "$GITHUB_ENV"
+      - name: Test (with DB tests)
+        # --no-fail-fast: run every test file even after one fails, so a single CI run shows all
+        # platform-specific failures instead of only the first.
+        run: cargo test --locked --features test-bins,db-tests --no-fail-fast
+      - name: Stop throwaway PostgreSQL (Windows)
+        if: always() && runner.os == 'Windows'
+        shell: bash
+        run: |
+          if [ -n "${USAGE_RS_TEST_DATABASE_DIR:-}" ]; then
+            PG_BIN="$(cygpath -u "$PGBIN")"
+            export PG_BIN
+            scripts/test-db.sh stop "$USAGE_RS_TEST_DATABASE_DIR"
+          fi

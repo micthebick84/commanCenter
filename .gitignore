@@ -58,3 +58,4 @@ graphify-out/
 
 # Rust worker build output
 worker-rs/target/
+usage-rs/target/

@@ -7,6 +7,8 @@
 #   4) worker + interview service (only with -WithWorkers; they consume claude quota)
 #      + worker-rs, a native Rust worker (only with -WithWorkers AND WORKER_RS_ENABLED=true; off by default;
 #        started last, after the interview service; build limit 900 s; WORKER_RS_ID must differ from WORKER_ID)
+#   5) usage-rs (:8095, USAGE_RS_PORT)  native Rust usage service (only with USAGE_RS_ENABLED=true; independent of
+#        -WithWorkers; off by default; started after everything else; build limit 900 s)
 #
 # The tunnel (cloudflared) is NOT managed here. Expected ingress in
 # %USERPROFILE%\.cloudflared\config.yml:
@@ -32,7 +34,11 @@
 # worker-rs (native exe, spec docs/superpowers/specs/2026-11-28-rust-worker-skeleton-design.md section 10): built with
 # cargo build --release --locked in worker-rs\ and run from %USERPROFILE%\netis-maker\run\bin\netis-worker-rs-<sha7>[-dirty-<time>].exe
 # by the same copy-then-run rules as the jars (5 newest + running ones kept). Build log: .run\worker-rs-build.log.
-# Logs / pids: .run\{auth,api,front,worker,worker-rs,interview}.log|.pid
+# usage-rs (native exe, spec docs/superpowers/specs/2026-11-30-rust-usage-service-design.md section 7): the same rules
+# with usage-rs\ and netis-usage-rs-<sha7>[...].exe; its cargo build alone sees the binutils folder of
+# docs/rust-pilot/build-tools.md at the front of PATH (missing folder = [FAIL], never a build without it).
+# Build log: .run\usage-rs-build.log.
+# Logs / pids: .run\{auth,api,front,worker,worker-rs,interview,usage-rs}.log|.pid
 # Previous runs' logs: .run\logs\<name>-<yyyyMMdd-HHmmss-fff>.log (newest 20 of each, see Save-PreviousLog)|.json
 #   .pid  = the cmd wrapper's pid (unchanged); .json = the real JVM / node process (scripts/public-proc.ps1)
 #
@@ -46,8 +52,16 @@
 #                               Java worker, which then needs WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE;
 #                               other deploy settings come from this file like the Java worker's);
 #                               anything else = worker-rs is not touched at all
+#   USAGE_RS_ENABLED            true = also start usage-rs (gets WORKER_API_KEY as the API sees it, USAGE_RS_JWKS_URL =
+#                               http://localhost:9000/oauth2/jwks, USAGE_RS_ISSUER = the auth origin; USAGE_RS_PORT,
+#                               USAGE_COUNT_FROM and SPRING_DATASOURCE_* reach it from this file like they reach the API);
+#                               anything else = usage-rs is not touched at all
+#   USAGE_API_BASE_URL          Java worker: where it posts usage events (unset = the API). Reaches the worker from
+#                               this file like its other optional settings; this script does not set it
+#   NUXT_USAGE_PROXY_TARGET     frontend BUILD time: send the usage report paths there (needs -RebuildFront)
 # Secrets are read from there too, never stored in this file:
-#   SPRING_DATASOURCE_PASSWORD  DB password (both Spring apps; falls back to application.yml)
+#   SPRING_DATASOURCE_PASSWORD  DB password (both Spring apps; falls back to application.yml; usage-rs has no
+#                               fallback and is not started without it)
 #   WORKER_API_KEY              shared secret for API <-> worker/interview (dev default if unset)
 #   GITHUB_PAT                  optional, private repos / push
 #   NETISMAKER_DB_SECRET_KEY    question-session DB connections: password encryption key (API; feature off if unset)
@@ -284,15 +298,19 @@ function Remove-OldJars {
     }
 }
 
-# ---- native exe build / run (worker-rs; only used when WORKER_RS_ENABLED=true) -----------------------
+# ---- native exe build / run (worker-rs, usage-rs; only used when their switch is true) ---------------
 # Same idea as Get-ServiceJar: cargo builds in the source folder, the exe is copied to
 # %USERPROFILE%\netis-maker\run\bin under a commit-named file and that copy is run.
 $BinDir = Join-Path $env:USERPROFILE 'netis-maker\run\bin'
 $script:workerRsSha7 = ''
+# GNU as / dlltool for usage-rs's async crates (docs/rust-pilot/build-tools.md); only its cargo calls see it.
+$UsageRsToolDir = Join-Path $env:USERPROFILE 'netis-maker\tools\binutils-2.47-winlibs-r2'
 
 # The exe copy to run for $SrcDir's current state, building it when needed; $null on any failure
 # (already reported as [FAIL]). Never falls back to an older copy. Sets $script:workerRsSha7.
-function Get-ServiceExe([string]$Prefix, [string]$SrcDir, [string]$Name) {
+# The built file is target\release\<Prefix>.exe. $ToolDir (optional): a folder put at the front of
+# PATH for the cargo calls only (restored right after); when it is missing nothing is built.
+function Get-ServiceExe([string]$Prefix, [string]$SrcDir, [string]$Name, [string]$ToolDir = '') {
     # git / cargo write to stderr; under 'Stop' that would throw instead of being reported
     $ErrorActionPreference = 'Continue'
     $sha = [string](& git -C $SrcDir rev-parse HEAD 2>$null)
@@ -315,18 +333,25 @@ function Get-ServiceExe([string]$Prefix, [string]$SrcDir, [string]$Name) {
     }
     $cargo = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'
     if (-not (Test-Path -LiteralPath $cargo)) { Write-Host "[FAIL] ${Name}: cargo not found ($cargo)"; return $null }
+    if ($ToolDir -and -not (Test-Path -LiteralPath $ToolDir -PathType Container)) {
+        Write-Host "[FAIL] ${Name}: build tools not found ($ToolDir) - see docs/rust-pilot/build-tools.md"; return $null
+    }
     Write-Host "[..]   $Name building $(Split-Path -Leaf $target) (cargo build --release)"
     # 900 s each: a first build may download crates or install a toolchain, but a stuck cargo
     # (lock held elsewhere) must not hold up the rest of the start.
-    if ($Rebuild) {
-        $cleanExit = Invoke-Logged $SrcDir "`"$cargo`" clean" "$Name-clean.log" 900
-        if ($cleanExit -eq $InvokeTimedOut) { Write-Host "[FAIL] $Name cargo clean - timed out after 900s (see .run\$Name-clean.log)"; return $null }
-        if ($cleanExit -ne 0) { Write-Host "[FAIL] $Name cargo clean - see .run\$Name-clean.log"; return $null }
-    }
-    $exit = Invoke-Logged $SrcDir "`"$cargo`" build --release --locked" "$Name-build.log" 900
+    $savedPath = $env:PATH
+    if ($ToolDir) { $env:PATH = "$ToolDir;$savedPath" }
+    try {
+        if ($Rebuild) {
+            $cleanExit = Invoke-Logged $SrcDir "`"$cargo`" clean" "$Name-clean.log" 900
+            if ($cleanExit -eq $InvokeTimedOut) { Write-Host "[FAIL] $Name cargo clean - timed out after 900s (see .run\$Name-clean.log)"; return $null }
+            if ($cleanExit -ne 0) { Write-Host "[FAIL] $Name cargo clean - see .run\$Name-clean.log"; return $null }
+        }
+        $exit = Invoke-Logged $SrcDir "`"$cargo`" build --release --locked" "$Name-build.log" 900
+    } finally { $env:PATH = $savedPath }
     if ($exit -eq $InvokeTimedOut) { Write-Host "[FAIL] $Name build - timed out after 900s (see .run\$Name-build.log)"; return $null }
     if ($exit -ne 0) { Write-Host "[FAIL] $Name build - see .run\$Name-build.log"; return $null }
-    $built = Join-Path $SrcDir 'target\release\netis-worker-rs.exe'
+    $built = Join-Path $SrcDir "target\release\$Prefix.exe"
     if (-not (Test-Path -LiteralPath $built)) { Write-Host "[FAIL] $Name build - $built not found"; return $null }
     # Copy to .part, then rename: a copy cut short must never leave a truncated <sha7>.exe that every
     # later clean start would reuse. An existing target is never overwritten.
@@ -342,14 +367,17 @@ function Get-ServiceExe([string]$Prefix, [string]$SrcDir, [string]$Name) {
     return $target
 }
 
-# Keep the 5 newest worker-rs copies and every copy a running process uses; never throws.
-function Remove-OldExes {
+# Keep the 5 newest copies per prefix (netis-worker-rs, netis-usage-rs) and every copy a running
+# process uses; never throws.
+function Remove-OldExes([string[]]$Prefixes) {
     try {
         $files = Get-ChildItem $BinDir -File -Filter '*.exe' -ErrorAction SilentlyContinue
         $inUse = @(Select-ExesInUse (Get-CimInstance Win32_Process -ErrorAction SilentlyContinue) $BinDir)
-        foreach ($path in @(Select-FilesToPrune $files 'netis-worker-rs' '.exe' 5 $inUse)) {
-            try { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
-            catch { Write-Host "[warn] old exe not removed: $path ($($_.Exception.Message))" }
+        foreach ($prefix in $Prefixes) {
+            foreach ($path in @(Select-FilesToPrune $files $prefix '.exe' 5 $inUse)) {
+                try { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
+                catch { Write-Host "[warn] old exe not removed: $path ($($_.Exception.Message))" }
+            }
         }
     } catch {
         Write-Host "[warn] old exe cleanup skipped: $($_.Exception.Message)"
@@ -490,9 +518,12 @@ if ($frontStarted) {
     else { Write-Host "[FAIL] front - see .run\front.log"; $failed += 'front' }
 }
 
+# The worker key as the API sees it (application.yml falls back to the same dev value). The workers,
+# the interview service and usage-rs all get exactly this value.
+$workerKey = if ($env:WORKER_API_KEY) { $env:WORKER_API_KEY } else { 'dev-only-change-me' }
+
 # ---- 4) worker + interview service (optional) -------------------------------
 if ($WithWorkers) {
-    $workerKey = if ($env:WORKER_API_KEY) { $env:WORKER_API_KEY } else { 'dev-only-change-me' }
     if (-not $env:WORKER_API_KEY) { Write-Host "[warn] WORKER_API_KEY not set - using the dev default. Change it before exposing /worker/*." }
 
     $claudeCli = $env:CLAUDE_CLI
@@ -597,8 +628,48 @@ if ($WithWorkers) {
     }
 }
 
+# ---- 5) usage-rs (optional, native exe; independent of -WithWorkers) --------
+# Chain is cmd wrapper -> netis-usage-rs-<sha7>.exe. Last on purpose: a slow first cargo build (900 s
+# limit) never delays the other services; usage posts that workers send before it is ready fail and are
+# sent again from the same file position next round. Switch off = nothing at all, not even a line.
+# SPRING_DATASOURCE_*, USAGE_RS_PORT and USAGE_COUNT_FROM are inherited from this process (public.env),
+# exactly as the API gets them; values are never printed.
+if ($env:USAGE_RS_ENABLED -eq 'true') {
+    try {
+        $usageBlocker = Get-UsageRsBlocker $env:SPRING_DATASOURCE_PASSWORD
+        if (Test-ServiceAlive $RunDir 'usage-rs') {
+            Write-Host "[skip] usage-rs: already running"
+        } elseif ($usageBlocker) {
+            Write-Host "[FAIL] usage-rs: $usageBlocker"; $failed += 'usage-rs'
+        } else {
+            $usageExe = Get-ServiceExe 'netis-usage-rs' (Join-Path $Root 'usage-rs') 'usage-rs' $UsageRsToolDir
+            if (-not $usageExe) {
+                $failed += 'usage-rs'
+            } else {
+                $usagePort = if ($env:USAGE_RS_PORT) { $env:USAGE_RS_PORT.Trim() } else { '8095' }
+                if (-not $env:WORKER_API_KEY) { Write-Host "[warn] WORKER_API_KEY not set - usage-rs listens on the LAN (:$usagePort) with the dev default key. Change it before opening the firewall." }
+                Write-Host "[..]   usage-rs starting (:$usagePort) - $(Split-Path -Leaf $usageExe)"
+                $usagePid = Start-Service-Proc 'usage-rs' $Root "`"$usageExe`"" @{
+                    WORKER_API_KEY    = $workerKey
+                    # keys from the local auth server; the issuer is only compared (like the API's two values)
+                    USAGE_RS_JWKS_URL = 'http://localhost:9000/oauth2/jwks'
+                    USAGE_RS_ISSUER   = $AuthOrigin
+                }
+                # the ready / fatal lines follow a time and level prefix, so match the text anywhere in the line
+                if (Wait-Log 'usage-rs' 'usage-rs started:' 'usage-rs fatal' 60 $usagePid) { Write-Host "[ok]   usage-rs ready"; Register-Service 'usage-rs' $usagePid $usageExe }
+                else { Write-Host "[FAIL] usage-rs - see .run\usage-rs.log"; $failed += 'usage-rs' }
+            }
+        }
+    } catch {
+        Write-Host "[FAIL] usage-rs - $($_.Exception.Message)"; $failed += 'usage-rs'
+    }
+}
+
 Remove-OldJars
-if ($env:WORKER_RS_ENABLED -eq 'true') { Remove-OldExes }
+$exePrefixes = @()
+if ($env:WORKER_RS_ENABLED -eq 'true') { $exePrefixes += 'netis-worker-rs' }
+if ($env:USAGE_RS_ENABLED -eq 'true') { $exePrefixes += 'netis-usage-rs' }
+if ($exePrefixes.Count -gt 0) { Remove-OldExes $exePrefixes }
 
 Write-Host ""
 if ($failed.Count -gt 0) {

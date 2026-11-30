@@ -423,3 +423,25 @@ impl ClaudeExec {
         })
     }
 }
+
+/// The `tailChars` goldens (Java `DeployService.tail`) against the claude-output tail rule in deploy.rs (`…` pushed before `tail_utf16`'s text when it cut).
+#[cfg(test)]
+mod tail_golden {
+    #[test]
+    fn tail_chars_cases_from_contract() {
+        let raw = include_str!("../contract/cases/prebuild.json");
+        let cases: Vec<serde_json::Value> = serde_json::from_str(raw).unwrap();
+        let mut n = 0;
+        for case in cases.iter().filter(|c| c["input"]["fn"] == "tailChars") {
+            let input = &case["input"];
+            // a null text is "" in Rust
+            let text = input["text"].as_str().unwrap_or("");
+            let max = usize::try_from(input["max"].as_i64().unwrap()).unwrap();
+            let (tail, cut) = super::tail_utf16(text, max);
+            let got = if cut { format!("…{tail}") } else { tail };
+            assert_eq!(got, case["expected"].as_str().unwrap(), "{}", case["name"]);
+            n += 1;
+        }
+        assert_eq!(n, 9, "tailChars case count");
+    }
+}

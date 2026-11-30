@@ -175,11 +175,29 @@ fn prebuild_cases_from_contract() {
                 };
                 assert_eq!(got, *exp, "{name}");
             }
-            // Dockerfile helpers and `DeployService.tail` belong to other modules.
-            "promptSection"
-            | "dockerfileUsesStage"
-            | "dockerfileUsesDeliveryStage"
-            | "tailChars" => {}
+            "dockerfileUsesStage" | "dockerfileUsesDeliveryStage" => {
+                let df = text(&input["dockerfile"]).unwrap_or_default();
+                let got = if f == "dockerfileUsesStage" {
+                    prebuild::dockerfile_uses_stage(&df)
+                } else {
+                    prebuild::dockerfile_uses_delivery_stage(&df)
+                };
+                assert_eq!(serde_json::json!(got), *exp, "{name}");
+            }
+            "promptSection" => {
+                let staged = Staged {
+                    artifact_name: input["stagedName"].as_str().unwrap().to_string(),
+                    size_bytes: 1,
+                    source_relative: String::new(),
+                    delivery_name: None,
+                };
+                let got =
+                    prebuild::prompt_section(&staged, input["artifactPattern"].as_str().unwrap());
+                assert_eq!(serde_json::json!(got), *exp, "{name}");
+            }
+            // The plain tail rule is checked next to its Rust implementations (claude.rs,
+            // docker.rs, proc.rs), not here.
+            "tailChars" => {}
             other => panic!("unknown case function {other}"),
         }
     }
@@ -192,6 +210,10 @@ fn prebuild_cases_from_contract() {
         ("appendBounded", 6),
         ("resolveArtifact", 41),
         ("stageDelivery", 21),
+        ("dockerfileUsesStage", 8),
+        ("dockerfileUsesDeliveryStage", 8),
+        ("promptSection", 5),
+        ("tailChars", 9),
     ] {
         assert_eq!(counts.get(f), Some(&n), "case count for {f}");
     }

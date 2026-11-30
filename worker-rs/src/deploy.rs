@@ -455,7 +455,7 @@ fn deploy(
     } else {
         result_log.push_str("[기존 Dockerfile 사용]\n");
         if staged.as_ref().is_some_and(|s| s.delivery_name.is_some())
-            && !read_text(&dockerfile_path, &result_log)?.contains(prebuild::DELIVERY_STAGE_DIR)
+            && !prebuild::dockerfile_uses_delivery_stage(&read_text(&dockerfile_path, &result_log)?)
         {
             result_log.push_str(&format!(
                 "[경고] Dockerfile이 {}/를 쓰지 않음 — 납품 파일이 이미지에 들어가지 않음\n",
@@ -463,7 +463,8 @@ fn deploy(
             ));
         }
     }
-    if staged.is_some() && !read_text(&dockerfile_path, &result_log)?.contains(prebuild::STAGE_DIR)
+    if staged.is_some()
+        && !prebuild::dockerfile_uses_stage(&read_text(&dockerfile_path, &result_log)?)
     {
         result_log.push_str(&format!(
             "[경고] Dockerfile이 {}/를 쓰지 않음 — 미리 빌드 산출물이 이미지에 들어가지 않을 수 있음\n",

@@ -630,14 +630,15 @@ fn base_image_still_missing_after_regenerating_fails() {
 #[test]
 fn first_generation_can_use_up_the_regeneration_time() {
     let mut fx = Fx::new();
-    fx.cfg.dockerfile_timeout = Duration::from_secs(2);
+    fx.cfg.dockerfile_timeout = Duration::from_secs(3);
     fx.min_regenerate = Duration::from_secs(1);
     fx.script["image"] = json!([fail(1, "Error: No such image\n")]);
     fx.script["manifest"] = json!([fail(1, "no such manifest: x\n"), ok("{}\n")]);
-    // the first run takes 1.2 s of the 2 s: less than the 1 s minimum is left
+    // the first run takes 2.2 s of the 3 s: 0.8 s is left, less than the 1 s minimum (0.8 s of slack
+    // before the first run itself would hit the budget)
     fx.claude_env = vec![
         dockerfiles(&["FROM tomcat:7.0.109-jre8\n", "FROM tomcat:9.0\n"]),
-        ("FAKE_CLAUDE_SLEEP_MS".to_string(), "1200".to_string()),
+        ("FAKE_CLAUDE_SLEEP_MS".to_string(), "2200".to_string()),
     ];
     let sha = fx.push(BRANCH, &[("app.txt", b"app")]);
     let run = fx.deploy(&fx.claim(&sha, json!({})));

@@ -207,21 +207,33 @@ fn is_file_no_follow(p: &Path) -> bool {
     fs::symlink_metadata(p).is_ok_and(|m| m.is_file())
 }
 
+/// `DeployPrebuilder.dockerfileUsesStage`: the Dockerfile text mentions the staging folder.
+pub fn dockerfile_uses_stage(dockerfile_text: &str) -> bool {
+    dockerfile_text.contains(STAGE_DIR)
+}
+
+/// `DeployPrebuilder.dockerfileUsesDeliveryStage`: it mentions the delivery staging folder.
+pub fn dockerfile_uses_delivery_stage(dockerfile_text: &str) -> bool {
+    dockerfile_text.contains(DELIVERY_STAGE_DIR)
+}
+
 /// A reparse point (symlink or junction) at `p`, looked at without following it.
 fn is_link_no_follow(p: &Path) -> bool {
     let Ok(m) = fs::symlink_metadata(p) else {
         return false;
     };
-    if m.file_type().is_symlink() {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        return m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
-    }
-    #[cfg(not(windows))]
+    m.file_type().is_symlink() || is_reparse_point(&m)
+}
+
+#[cfg(windows)]
+fn is_reparse_point(m: &fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
+#[cfg(not(windows))]
+fn is_reparse_point(_: &fs::Metadata) -> bool {
     false
 }
 
@@ -230,12 +242,11 @@ fn is_link_no_follow(p: &Path) -> bool {
 pub fn copy_replacing(source: &Path, target: &Path) -> std::io::Result<()> {
     if is_link_no_follow(target) {
         fs::remove_file(target).or_else(|_| fs::remove_dir(target))?;
-    } else if fs::symlink_metadata(target).is_ok() {
-        if let (Ok(a), Ok(b)) = (fs::canonicalize(source), fs::canonicalize(target)) {
-            if a == b {
-                return Ok(());
-            }
-        }
+    } else if fs::symlink_metadata(target).is_ok()
+        && let (Ok(a), Ok(b)) = (fs::canonicalize(source), fs::canonicalize(target))
+        && a == b
+    {
+        return Ok(());
     }
     fs::copy(source, target).map(|_| ())
 }

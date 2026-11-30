@@ -5,7 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hamonsoft.netismaker.dto.ClaudeCodeUsageBatchRequest;
 import com.hamonsoft.netismaker.dto.ClaudeCodeUsageBatchResponse;
 import com.hamonsoft.netismaker.dto.ClaudeCodeUsageEvent;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.hamonsoft.netismaker.dto.WorkerHeartbeatRequest;
 import com.sun.net.httpserver.HttpServer;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.HttpClientErrorException;
@@ -14,6 +19,7 @@ import org.springframework.web.client.RestClientException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -102,5 +108,111 @@ class WorkerHttpClientUsageTest {
         assertThatThrownBy(() -> client.postClaudeCodeUsage(request()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("응답 본문 없음");
+    }
+
+    // ---- 사용량 전송 주소 따로 두기 (USAGE_API_BASE_URL) ----
+
+    private final List<HttpServer> extraServers = new ArrayList<>();
+
+    @AfterEach
+    void stopExtra() {
+        extraServers.forEach(s -> s.stop(0));
+    }
+
+    /** 모든 경로에 200으로 답하며 받은 경로·키를 기록하는 서버. 주소(http://127.0.0.1:포트)를 돌려준다. */
+    private String serverRecording(String json, AtomicReference<Seen> seen) throws Exception {
+        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/", ex -> {
+            String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            seen.set(new Seen(ex.getRequestMethod(), ex.getRequestURI().getPath(),
+                    ex.getRequestHeaders().getFirst("X-Worker-API-Key"), body));
+            byte[] out = json.getBytes(StandardCharsets.UTF_8);
+            if (out.length > 0) ex.getResponseHeaders().add("Content-Type", "application/json");
+            ex.sendResponseHeaders(200, out.length == 0 ? -1 : out.length);
+            if (out.length > 0) ex.getResponseBody().write(out);
+            ex.close();
+        });
+        s.start();
+        extraServers.add(s);
+        return "http://127.0.0.1:" + s.getAddress().getPort();
+    }
+
+    private static WorkerHttpClient clientWith(String apiBase, String usageBase) {
+        WorkerProperties props = mock(WorkerProperties.class);
+        when(props.apiBaseUrl()).thenReturn(apiBase);
+        when(props.apiKey()).thenReturn("k1");
+        when(props.id()).thenReturn("w1");
+        return new WorkerHttpClient(props, "", usageBase);
+    }
+
+    private static final String OK = "{\"received\":1,\"inserted\":1,\"updated\":0,\"skipped\":0}";
+
+    @Test
+    void usage_events_go_to_the_override_when_set() throws Exception {
+        AtomicReference<Seen> api = new AtomicReference<>();
+        AtomicReference<Seen> usage = new AtomicReference<>();
+        WorkerHttpClient client = clientWith(serverRecording(OK, api), serverRecording(OK, usage));
+
+        client.postClaudeCodeUsage(request());
+
+        assertThat(api.get()).isNull();
+        assertThat(usage.get().path()).isEqualTo(PATH);
+        assertThat(usage.get().apiKey()).isEqualTo("k1");
+        assertThat(new ObjectMapper().readTree(usage.get().body()).path("machine").asText()).isEqualTo("pc-a");
+    }
+
+    @Test
+    void blank_override_uses_the_api_base() throws Exception {
+        for (String blank : new String[] {null, "", "   "}) {
+            AtomicReference<Seen> api = new AtomicReference<>();
+            WorkerHttpClient client = clientWith(serverRecording(OK, api), blank);
+
+            client.postClaudeCodeUsage(request());
+
+            assertThat(api.get()).as("override=%s", blank).isNotNull();
+            assertThat(api.get().path()).isEqualTo(PATH);
+        }
+    }
+
+    @Test
+    void other_worker_calls_ignore_the_override() throws Exception {
+        AtomicReference<Seen> api = new AtomicReference<>();
+        AtomicReference<Seen> usage = new AtomicReference<>();
+        WorkerHttpClient client = clientWith(serverRecording("", api), serverRecording("", usage));
+
+        client.heartbeat(new WorkerHeartbeatRequest("w1", "host", "v", null, null, null, null, null, null, null));
+
+        assertThat(usage.get()).isNull();
+        assertThat(api.get().path()).isEqualTo("/worker/heartbeat");
+        assertThat(api.get().apiKey()).isEqualTo("k1");
+    }
+
+    @Test
+    void trailing_slash_is_tolerated() throws Exception {
+        AtomicReference<Seen> usage = new AtomicReference<>();
+        String base = serverRecording(OK, usage);
+        WorkerHttpClient client = clientWith("http://127.0.0.1:1", " " + base + "/// ");
+
+        client.postClaudeCodeUsage(request());
+
+        assertThat(usage.get().path()).isEqualTo(PATH);
+    }
+
+    @Test
+    void startup_logs_the_usage_address_without_the_key() {
+        Logger logger = (Logger) LoggerFactory.getLogger(WorkerHttpClient.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            clientWith("http://api.example.test", "http://usage.example.test:8091/");
+            clientWith("http://api.example.test", "");
+        } finally {
+            logger.detachAppender(appender);
+        }
+        List<String> lines = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+        assertThat(lines).contains("사용량 전송 주소: http://usage.example.test:8091",
+                "사용량 전송 주소: http://api.example.test (API_BASE_URL)");
+        assertThat(String.join(" | ", lines)).doesNotContain("k1");
     }
 }

@@ -12,6 +12,7 @@ import java.util.List;
  *  enabled 수집 켜기 · intervalSeconds 회차 주기(30 이상) · includeDirect 직접 사용분도 보냄
  *  symphonyRoots 추가 Symphony 폴더 · countFrom 세는 시작일(서울 자정) · machine PC 이름(비면 호스트 이름)
  *  maxMbPerRun 한 회차에 읽는 상한(MB)
+ *  apiBaseUrl 사용량 이벤트만 보낼 주소(USAGE_API_BASE_URL, Rust 사용량 서비스). 비면 API_BASE_URL — 끝 슬래시는 떼고 ""로 맞춘다
  */
 @ConfigurationProperties(prefix = "netis-maker.worker.usage-collect")
 public record UsageCollectProperties(
@@ -21,11 +22,13 @@ public record UsageCollectProperties(
         List<String> symphonyRoots,
         String countFrom,
         String machine,
-        Integer maxMbPerRun) {
+        Integer maxMbPerRun,
+        String apiBaseUrl) {
 
     static final String DEFAULT_COUNT_FROM = "2026-10-01";
 
     public UsageCollectProperties {
+        apiBaseUrl = normalizeBaseUrl(apiBaseUrl);
         if (enabled == null) enabled = true;
         if (intervalSeconds == null) intervalSeconds = 300;
         if (intervalSeconds < 30) {
@@ -45,6 +48,14 @@ public record UsageCollectProperties(
         if (maxMbPerRun < 1) {
             throw new IllegalArgumentException("USAGE_COLLECT_MAX_MB_PER_RUN은 1 이상이어야 합니다: " + maxMbPerRun);
         }
+    }
+
+    /** 앞뒤 공백과 끝 슬래시를 떼고, null·공백뿐이면 ""(= 따로 두지 않음). */
+    static String normalizeBaseUrl(String url) {
+        if (url == null) return "";
+        String s = url.trim();
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s.trim();
     }
 
     public LocalDate countFromDate() {

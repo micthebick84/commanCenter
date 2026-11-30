@@ -52,6 +52,8 @@ import java.util.stream.Collectors;
 public class WorkerHttpClient {
 
     private final RestClient http;
+    /** 사용량 이벤트 전송 전용 — USAGE_API_BASE_URL이 비면 http와 같은 클라이언트. 키·본문·경로는 그대로, 주소만 다르다. */
+    private final RestClient usageHttp;
     private final WorkerProperties props;
 
     /** 산출물 업로드 전용 — RestClient는 본문을 버퍼링할 수 있어 254MB를 파일에서 바로 흘리려고 JDK HttpClient를 쓴다. */
@@ -68,13 +70,28 @@ public class WorkerHttpClient {
     }
 
     @Autowired
-    public WorkerHttpClient(WorkerProperties props, @Value("${netis-maker.worker.kinds:}") String kinds) {
+    public WorkerHttpClient(WorkerProperties props, @Value("${netis-maker.worker.kinds:}") String kinds,
+                            UsageCollectProperties usage) {
+        this(props, kinds, usage.apiBaseUrl());
+    }
+
+    public WorkerHttpClient(WorkerProperties props, String kinds) {
+        this(props, kinds, "");
+    }
+
+    WorkerHttpClient(WorkerProperties props, String kinds, String usageApiBaseUrl) {
         this.props = props;
         this.kinds = normalizeKinds(kinds);
         this.http = RestClient.builder()
                 .baseUrl(props.apiBaseUrl())
                 .defaultHeader("X-Worker-API-Key", props.apiKey())
                 .build();
+        String usageBase = UsageCollectProperties.normalizeBaseUrl(usageApiBaseUrl);
+        this.usageHttp = usageBase.isEmpty() ? this.http : RestClient.builder()
+                .baseUrl(usageBase)
+                .defaultHeader("X-Worker-API-Key", props.apiKey())
+                .build();
+        log.info("사용량 전송 주소: {}", usageBase.isEmpty() ? props.apiBaseUrl() + " (API_BASE_URL)" : usageBase);
         if (!this.kinds.isEmpty()) log.info("받는 작업 종류: {} (WORKER_KINDS)", this.kinds);
     }
 
@@ -124,7 +141,7 @@ public class WorkerHttpClient {
      * 수집기가 위치를 옮기지 않고 다음 회차에 다시 보낸다. 본문 없는 2xx도 실패로 본다.
      */
     public ClaudeCodeUsageBatchResponse postClaudeCodeUsage(ClaudeCodeUsageBatchRequest req) {
-        ClaudeCodeUsageBatchResponse body = http.post().uri("/worker/usage/claude-code-events")
+        ClaudeCodeUsageBatchResponse body = usageHttp.post().uri("/worker/usage/claude-code-events")
                 .body(req)
                 .retrieve()
                 .body(ClaudeCodeUsageBatchResponse.class);

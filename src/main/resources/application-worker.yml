@@ -73,6 +73,8 @@ netis-maker:
       count-from: ${USAGE_COLLECT_COUNT_FROM:2026-10-01}
       machine: ${USAGE_COLLECT_MACHINE:}
       max-mb-per-run: ${USAGE_COLLECT_MAX_MB_PER_RUN:256}
+      # 사용량 이벤트(/worker/usage/claude-code-events)만 보낼 주소(Rust 사용량 서비스). 비면 API_BASE_URL. 같은 WORKER_API_KEY를 쓴다.
+      api-base-url: ${USAGE_API_BASE_URL:}
     # 작업 종료(kind=CLOSE) — PR 병합 → 배포 중지 → 옵시디언 노트 → 브랜치 정리 (스펙 2026-10-13).
     # obsidian-vault-dir가 비면 노트 단계에서 종료실패가 된다(볼트가 이 워커 PC에 있어야 한다).
     # note-folder = 진행상황 노트 폴더 겸 레포 별칭이 없을 때의 노트 폴더. 노트 자체는 레포 카탈로그의 노트 폴더(비면 첫 단계

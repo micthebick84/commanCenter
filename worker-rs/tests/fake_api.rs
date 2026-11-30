@@ -421,29 +421,17 @@ fn result_5xx_is_dead_lettered_then_replayed() {
 #[test]
 fn no_polling_while_processing() {
     let mut setup = Setup::new();
-    let rec_dir = Arc::new(TempDir::new("rec"));
-    let record = rec_dir.path().join("rec.json");
-    setup.env = vec![
-        ("FAKE_CLAUDE_SLEEP_MS", "1500".to_string()),
-        ("FAKE_CLAUDE_RECORD", record.to_str().unwrap().to_string()),
-    ];
+    setup.env = vec![("FAKE_CLAUDE_SLEEP_MS", "1500".to_string())];
     let h = start(Remote::new(), setup, claim_once("ANALYSIS"));
-    let started = Instant::now();
-    while !record.exists() {
-        assert!(
-            started.elapsed() < Duration::from_secs(30),
-            "claude never started"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let polls_when_claude_started = h.requests().iter().filter(|r| is_next_task(r)).count();
     h.wait("the result report", |reqs| reqs.iter().any(is_result));
     let reqs = h.requests();
     let result_at = reqs.iter().position(is_result).unwrap();
+    // claim_once serves the task on the first next-task poll, so the claiming poll is the only
+    // legitimate one before the result. The task runs for 1.5 s, so any further poll before the
+    // result was made while it was being processed.
     let polls_before_result = reqs[..result_at].iter().filter(|r| is_next_task(r)).count();
     assert_eq!(
-        polls_before_result, polls_when_claude_started,
+        polls_before_result, 1,
         "next-task was polled while the task was being processed"
     );
-    drop(rec_dir);
 }

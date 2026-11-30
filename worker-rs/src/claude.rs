@@ -7,6 +7,7 @@ use crate::log;
 use crate::mcp::{McpArgs, McpSupport};
 use crate::proc;
 use serde_json::Value;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -62,6 +63,16 @@ pub fn build_args(model: Option<&str>, effort: Option<&str>, mcp_args: &[String]
         args.push("--effort".into());
         args.push(e.to_string());
     }
+    args.extend(mcp_args.iter().cloned());
+    args
+}
+
+/// Arguments of the Dockerfile-generation run, Java `buildCommand(path, true, null, null,
+/// mcpArgs)`: the fixed five, `--dangerously-skip-permissions`, then the MCP arguments. No model,
+/// no effort. Only the deploy uses it; [`build_args`] never adds the flag.
+pub fn skip_permissions_args(mcp_args: &[String]) -> Vec<String> {
+    let mut args = build_args(None, None, &[]);
+    args.push("--dangerously-skip-permissions".into());
     args.extend(mcp_args.iter().cloned());
     args
 }
@@ -236,6 +247,49 @@ pub fn parse_envelope(raw: &str) -> (String, Option<Usage>) {
 }
 
 impl ClaudeExec {
+    /// Dockerfile generation (Java `exec(prompt, dir, timeout, List.of(), true)`): permission
+    /// checks skipped, the merged base MCP config only, no model or effort. The child starts from
+    /// `parent_env` (OS strings, so nothing is converted lossily) minus the stack secrets.
+    /// `Err` = could not run, or the limit was hit (`claude timeout after PT10M`).
+    pub fn exec_skip_permissions(
+        &self,
+        prompt: &str,
+        dir: &Path,
+        timeout: Duration,
+        parent_env: &[(OsString, OsString)],
+    ) -> Result<ExecResult, String> {
+        self.skip_permissions_run(prompt, dir, timeout, parent_env, None)
+    }
+
+    /// [`ClaudeExec::exec_skip_permissions`] with `mask` applied to the answer text and to stderr
+    /// before the stderr tail is cut (2000 units, as in Java): a secret at the cut cannot leave a
+    /// piece of itself behind. The deploy passes its claim's `SecretMasker`.
+    pub fn exec_skip_permissions_masked(
+        &self,
+        prompt: &str,
+        dir: &Path,
+        timeout: Duration,
+        parent_env: &[(OsString, OsString)],
+        mask: &dyn Fn(&str) -> String,
+    ) -> Result<ExecResult, String> {
+        self.skip_permissions_run(prompt, dir, timeout, parent_env, Some(mask))
+    }
+
+    fn skip_permissions_run(
+        &self,
+        prompt: &str,
+        dir: &Path,
+        timeout: Duration,
+        parent_env: &[(OsString, OsString)],
+        mask: Option<&dyn Fn(&str) -> String>,
+    ) -> Result<ExecResult, String> {
+        let mut cmd = Command::new(&self.cli);
+        proc::apply_env(&mut cmd, parent_env, secret_env_names(), &[]);
+        cmd.args(skip_permissions_args(&self.mcp.base_args()))
+            .current_dir(dir);
+        self.run_command(cmd, prompt, timeout, mask)
+    }
+
     /// Runs claude with the worker's own environment (secrets stripped).
     pub fn exec(
         &self,
@@ -318,6 +372,20 @@ impl ClaudeExec {
             .current_dir(dir)
             .env_clear()
             .envs(child_env(parent_env));
+        self.run_command(cmd, prompt, timeout, None)
+    }
+
+    /// Runs a prepared claude command: prompt on stdin, envelope unwrapped, stderr tail added
+    /// to a failed run's text.
+    /// `mask` (deploy only) is applied to the answer text and to stderr before its tail is cut;
+    /// without it the output is exactly Java's.
+    fn run_command(
+        &self,
+        mut cmd: Command,
+        prompt: &str,
+        timeout: Duration,
+        mask: Option<&dyn Fn(&str) -> String>,
+    ) -> Result<ExecResult, String> {
         let out = proc::run(&mut cmd, Some(prompt.as_bytes()), timeout)
             .map_err(|e| format!("claude could not be started: {}", e.kind()))?;
         if out.timed_out {
@@ -332,7 +400,14 @@ impl ClaudeExec {
                 stdout.len()
             ));
         }
+        if let Some(mask) = mask {
+            text = mask(&text);
+        }
         if out.exit_code != 0 && !stderr.is_empty() {
+            let stderr = match mask {
+                Some(mask) => mask(&stderr),
+                None => stderr,
+            };
             let (tail, cut) = tail_utf16(&stderr, STDERR_TAIL_UNITS);
             text.push_str("\n[stderr]\n");
             if cut {
@@ -346,5 +421,27 @@ impl ClaudeExec {
             duration_ms: out.duration_ms,
             usage,
         })
+    }
+}
+
+/// The `tailChars` goldens (Java `DeployService.tail`) against the claude-output tail rule in deploy.rs (`…` pushed before `tail_utf16`'s text when it cut).
+#[cfg(test)]
+mod tail_golden {
+    #[test]
+    fn tail_chars_cases_from_contract() {
+        let raw = include_str!("../contract/cases/prebuild.json");
+        let cases: Vec<serde_json::Value> = serde_json::from_str(raw).unwrap();
+        let mut n = 0;
+        for case in cases.iter().filter(|c| c["input"]["fn"] == "tailChars") {
+            let input = &case["input"];
+            // a null text is "" in Rust
+            let text = input["text"].as_str().unwrap_or("");
+            let max = usize::try_from(input["max"].as_i64().unwrap()).unwrap();
+            let (tail, cut) = super::tail_utf16(text, max);
+            let got = if cut { format!("…{tail}") } else { tail };
+            assert_eq!(got, case["expected"].as_str().unwrap(), "{}", case["name"]);
+            n += 1;
+        }
+        assert_eq!(n, 9, "tailChars case count");
     }
 }

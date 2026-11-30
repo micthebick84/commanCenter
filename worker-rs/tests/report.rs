@@ -67,6 +67,7 @@ fn result(status: &str) -> ResultRequest {
         duration_ms: Some(10),
         failure_reason: None,
         usage: None,
+        ..ResultRequest::default()
     }
 }
 

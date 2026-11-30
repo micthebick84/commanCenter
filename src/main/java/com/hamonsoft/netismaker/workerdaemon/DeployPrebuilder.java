@@ -120,8 +120,7 @@ public class DeployPrebuilder {
         } catch (IOException e) {
             throw new PrebuildException("미리 빌드 산출물 복사 실패: " + e.getMessage(), tail(buf));
         }
-        sink.accept("[미리 빌드 산출물] " + sourceRelative + " ("
-                + String.format(Locale.ROOT, "%.1f", size / (1024.0 * 1024.0)) + "MB) → " + STAGE_DIR + "/" + fileName);
+        sink.accept(artifactStagedLine(sourceRelative, size, fileName));
         String delivery;
         try {
             delivery = stageDelivery(worktree, sink).orElse(null);
@@ -129,6 +128,12 @@ public class DeployPrebuilder {
             throw new PrebuildException(e.getMessage(), tail(buf));
         }
         return new Staged(fileName, size, sourceRelative, delivery);
+    }
+
+    /** 산출물 스테이징 뒤 화면에 남기는 줄. */
+    public static String artifactStagedLine(String sourceRelative, long sizeBytes, String fileName) {
+        return "[미리 빌드 산출물] " + sourceRelative + " ("
+                + String.format(Locale.ROOT, "%.1f", sizeBytes / (1024.0 * 1024.0)) + "MB) → " + STAGE_DIR + "/" + fileName;
     }
 
     /**
@@ -188,10 +193,7 @@ public class DeployPrebuilder {
 
         StringBuilder buf = new StringBuilder();
         Consumer<String> both = line -> {
-            synchronized (buf) {
-                buf.append(line).append('\n');
-                if (buf.length() > BUFFER_MAX_CHARS) buf.delete(0, buf.length() - 2 * LOG_TAIL_CHARS);
-            }
+            appendBounded(buf, line);
             sink.accept(line);
         };
         // 머리줄은 화면(sink)으로만 — DeployService가 "[미리 빌드" 줄을 deploy_log에 남기므로 꼬리에도 넣으면 두 번 적힌다.
@@ -205,7 +207,7 @@ public class DeployPrebuilder {
         } catch (IOException e) {
             String msg = e.getMessage() == null ? "" : e.getMessage();
             if (msg.startsWith("process timeout")) {
-                throw new PrebuildException("미리 빌드 시간 초과(" + describe(timeout) + ")", tail(buf));
+                throw new PrebuildException(timeoutReason(timeout), tail(buf));
             }
             throw new PrebuildException("미리 빌드 실행 실패: " + msg, tail(buf));
         } catch (InterruptedException e) {
@@ -224,7 +226,7 @@ public class DeployPrebuilder {
      * 폴더가 없으면 empty. 있으면 바로 아래 일반 파일(링크 따라가지 않음, 하위 폴더 무시)이 정확히 하나이고 확장자가
      * 허용 목록이어야 한다 — 아니면 카탈로그 명령이 잘못된 것이라 배포실패로 바로 알린다.
      */
-    static Optional<String> stageDelivery(Path worktree, Consumer<String> sink) throws PrebuildException {
+    public static Optional<String> stageDelivery(Path worktree, Consumer<String> sink) throws PrebuildException {
         if (!Files.isDirectory(worktree.resolve(DELIVERY_SOURCE_DIR), LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
         // 폴더는 있는데 파일이 없으면 오류(singleDeliveryFile은 둘 다 empty라 위에서 따로 가른다)
         Path source = singleDeliveryFile(worktree).orElseThrow(() -> deliveryError("파일 없음"));
@@ -254,7 +256,7 @@ public class DeployPrebuilder {
      * Windows는 명령을 따옴표 한 쌍으로 직접 감싼다 — cmd /s가 벗길 바깥 쌍. 감싸지 않으면 앞뒤가 모두 {@code "}인 명령
      * ({@code "C:\x\where.exe" "cmd.exe"})을 Java가 이미 따옴표 친 인자로 보고 그대로 넘겨, cmd가 명령 자체의 따옴표를 벗긴다.
      */
-    static List<String> shellCommand(String command, boolean windows) {
+    public static List<String> shellCommand(String command, boolean windows) {
         return windows ? List.of("cmd.exe", "/d", "/s", "/c", "\"" + command + "\"") : List.of("sh", "-c", command);
     }
 
@@ -267,7 +269,7 @@ public class DeployPrebuilder {
      * 툴체인 env: JAVA_HOME=javaHome, PATH = javaHome/bin + tc.path의 조각 + 현재 PATH(빈 조각은 버린다).
      * tc.path는 pathSeparator로만 나눈다 — Windows에서 ':'로 나누면 드라이브 문자(C:)가 쪼개진다.
      */
-    static Map<String, String> toolchainEnv(PrebuildProperties.Toolchain tc, String currentPath, String pathSeparator) {
+    public static Map<String, String> toolchainEnv(PrebuildProperties.Toolchain tc, String currentPath, String pathSeparator) {
         String home = tc.javaHome().trim();
         boolean backslash = home.contains("\\") && !home.contains("/");
         String sep = backslash ? "\\" : "/";
@@ -291,7 +293,7 @@ public class DeployPrebuilder {
      * 산출물 경로를 펼친다. '\'는 '/'로 바꾸고, 마지막 조각만 glob(상위 폴더는 그대로). 링크를 따라가지 않고 일반 파일만 센다
      * — 같은 이름의 폴더(target/hm-dash/)가 함께 맞아도 파일만 고른다. 정확히 1개가 아니면 사유와 함께 실패.
      */
-    static Path resolveArtifact(Path root, String pattern) throws PrebuildException {
+    public static Path resolveArtifact(Path root, String pattern) throws PrebuildException {
         String normalized = pattern == null ? "" : pattern.trim().replace('\\', '/');
         int slash = normalized.lastIndexOf('/');
         String parent = slash < 0 ? "" : normalized.substring(0, slash);
@@ -338,7 +340,7 @@ public class DeployPrebuilder {
     }
 
     /** Dockerfile 생성 프롬프트 덧붙임(스펙 §5.3 본문 그대로) — 미리 빌드가 켜졌을 때만 DeployService가 붙인다. */
-    static String promptSection(String stagedName, String artifactPattern) {
+    public static String promptSection(String stagedName, String artifactPattern) {
         return "## 미리 빌드된 산출물 (필수)\n"
                 + "- 이 절은 위의 Dockerfile 작성 지침(멀티스테이지 빌드 등)보다 우선합니다.\n"
                 + "- 워커가 이미 빌드했습니다: `" + STAGE_DIR + "/" + stagedName + "` (원래 위치 `" + artifactPattern + "`).\n"
@@ -350,21 +352,34 @@ public class DeployPrebuilder {
     }
 
     /** Dockerfile이 스테이징 폴더를 쓰는지 — 안 쓰면 DeployService가 경고한다(미리 빌드 산출물이 이미지에 안 들어감). */
-    static boolean dockerfileUsesStage(String dockerfileText) {
+    public static boolean dockerfileUsesStage(String dockerfileText) {
         return dockerfileText != null && dockerfileText.contains(STAGE_DIR);
     }
 
     /** Dockerfile이 납품 스테이징 폴더를 쓰는지 — 레포 Dockerfile이 안 쓰면 DeployService가 경고한다. */
-    static boolean dockerfileUsesDeliveryStage(String dockerfileText) {
+    public static boolean dockerfileUsesDeliveryStage(String dockerfileText) {
         return dockerfileText != null && dockerfileText.contains(DELIVERY_STAGE_DIR);
     }
 
+    /** 출력 버퍼에 한 줄 보태기 — 상한(64000자)을 넘으면 앞을 버리고 꼬리 여유분(16000자)만 남긴다. */
+    public static void appendBounded(StringBuilder buf, String line) {
+        synchronized (buf) {
+            buf.append(line).append('\n');
+            if (buf.length() > BUFFER_MAX_CHARS) buf.delete(0, buf.length() - 2 * LOG_TAIL_CHARS);
+        }
+    }
+
     /** 출력 꼬리 — 잘렸으면 "…" + 끝 8000자(LocalDockerTarget.tail과 같은 규칙). */
-    static String tail(StringBuilder buf) {
+    public static String tail(StringBuilder buf) {
         synchronized (buf) {
             return buf.length() <= LOG_TAIL_CHARS ? buf.toString()
                     : "…" + buf.substring(buf.length() - LOG_TAIL_CHARS);
         }
+    }
+
+    /** 미리 빌드 시간 초과 배포실패 사유. */
+    public static String timeoutReason(Duration timeout) {
+        return "미리 빌드 시간 초과(" + describe(timeout) + ")";
     }
 
     /** 시간 상한 표기 — 분 단위면 "N분", 아니면 "N초"(시험용 짧은 상한). */

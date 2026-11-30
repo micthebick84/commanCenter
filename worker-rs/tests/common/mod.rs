@@ -34,5 +34,8 @@ impl Drop for TempDir {
     }
 }
 
+// Uses the `fake-docker` helper, which exists only with `--features test-bins`.
+#[cfg(feature = "test-bins")]
+pub mod deploy;
 pub mod git;
 pub mod http;

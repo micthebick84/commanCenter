@@ -156,7 +156,24 @@ impl GitCache {
     /// Clones or fast-forwards the cache for `r` and returns the folder and `HEAD` sha.
     /// Holds the repo lock for the duration of the call.
     pub fn ensure_fresh(&self, r: &RepoRef, branch: &str) -> Result<CheckedOut, String> {
-        let key = r.local_key();
+        self.with_repo_lock(&r.local_key(), || self.do_ensure_fresh(r, branch))
+    }
+
+    /// Fetches `branch` into `refs/remotes/origin/<branch>` without moving the checkout
+    /// (Java `fetchOnly`, used by deploys: the worktree is made from `origin/<branch>`).
+    /// Clones the branch when there is no cache yet. Holds the repo lock.
+    pub fn fetch_only(&self, r: &RepoRef, branch: &str) -> Result<CheckedOut, String> {
+        self.with_repo_lock(&r.local_key(), || self.do_fetch_only(r, branch))
+    }
+
+    /// Runs `f` while holding the cross-process lock `<repos_dir>/<key>.lock` (waits up to
+    /// `lock_wait`, then `repo lock timeout (<n>s): <key>`) and records `.last-used`.
+    /// Not re-entrant: `f` must not take the same lock again.
+    pub fn with_repo_lock<T>(
+        &self,
+        key: &str,
+        f: impl FnOnce() -> Result<T, String>,
+    ) -> Result<T, String> {
         let lock_path = self.repos_dir.join(format!("{key}.lock"));
         if let Some(parent) = lock_path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("{e}"))?;
@@ -168,12 +185,66 @@ impl GitCache {
             .truncate(false)
             .open(&lock_path)
             .map_err(|e| format!("{e}"))?;
-        self.acquire(&lock, &key)?;
-        self.touch_last_used(&key);
-        let result = self.do_ensure_fresh(r, branch);
+        self.acquire(&lock, key)?;
+        self.touch_last_used(key);
+        let result = f();
         let _ = lock.unlock();
         drop(lock);
         result
+    }
+
+    fn do_fetch_only(&self, r: &RepoRef, branch: &str) -> Result<CheckedOut, String> {
+        let key = r.local_key();
+        let target = self.repos_dir.join(&key);
+        let parent = target
+            .parent()
+            .ok_or_else(|| "repo cache path has no parent".to_string())?
+            .to_path_buf();
+        std::fs::create_dir_all(&parent).map_err(|e| format!("{e}"))?;
+        let dir_name = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| "repo cache path has no name".to_string())?
+            .to_string();
+        let auth = authenticated_url(r, self.github_pat.as_deref(), self.gitlab_token.as_deref());
+
+        if !target.join(".git").exists() {
+            // Deploys normally target an already cached repo; without one, clone the head branch.
+            self.git(
+                &parent,
+                &[
+                    "-c",
+                    "credential.helper=",
+                    "clone",
+                    "--depth=1",
+                    "--branch",
+                    branch,
+                    &auth,
+                    &dir_name,
+                ],
+            )?;
+            self.scrub_origin(&target, r)?;
+        } else {
+            self.scrub_origin(&target, r)?;
+            // Explicit tracking refspec: the cache is a single-branch shallow clone.
+            let refspec = format!("{branch}:refs/remotes/origin/{branch}");
+            self.git(
+                &target,
+                &[
+                    "-c",
+                    "credential.helper=",
+                    "fetch",
+                    "--force",
+                    &auth,
+                    &refspec,
+                ],
+            )?;
+        }
+        let commit_sha = self.rev_parse_head(&target)?;
+        Ok(CheckedOut {
+            dir: target,
+            commit_sha,
+        })
     }
 
     fn acquire(&self, lock: &File, key: &str) -> Result<(), String> {

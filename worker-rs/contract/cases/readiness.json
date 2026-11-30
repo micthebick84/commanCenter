@@ -1,0 +1,798 @@
+[
+  {
+    "name": "judgeReadiness/no-response-minus-one",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": -1,
+      "logs": "One or more listeners failed to start"
+    },
+    "expected": {
+      "verdict": "NOT_YET",
+      "logsRead": false
+    }
+  },
+  {
+    "name": "judgeReadiness/no-response-zero",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 0,
+      "logs": null
+    },
+    "expected": {
+      "verdict": "NOT_YET",
+      "logsRead": false
+    }
+  },
+  {
+    "name": "judgeReadiness/ok-200",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 200,
+      "logs": "APPLICATION FAILED TO START"
+    },
+    "expected": {
+      "verdict": "READY",
+      "logsRead": false
+    }
+  },
+  {
+    "name": "judgeReadiness/redirect-302",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 302,
+      "logs": null
+    },
+    "expected": {
+      "verdict": "READY",
+      "logsRead": false
+    }
+  },
+  {
+    "name": "judgeReadiness/unauthorized-401",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 401,
+      "logs": "Context initialization failed"
+    },
+    "expected": {
+      "verdict": "READY",
+      "logsRead": false
+    }
+  },
+  {
+    "name": "judgeReadiness/server-error-500",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 500,
+      "logs": "APPLICATION FAILED TO START"
+    },
+    "expected": {
+      "verdict": "READY",
+      "logsRead": false
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-clean-logs",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "Server startup in 1234 ms"
+    },
+    "expected": {
+      "verdict": "READY",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-empty-logs",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": ""
+    },
+    "expected": {
+      "verdict": "READY",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-null-logs",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": null
+    },
+    "expected": {
+      "verdict": "READY",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-marker-in-lowercase-is-not-a-match",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "application failed to start"
+    },
+    "expected": {
+      "verdict": "READY",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-with-marker/One or more listeners failed to start",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "INFO boot\nSEVERE: One or more listeners failed to start\nmore lines\n"
+    },
+    "expected": {
+      "verdict": "APP_FAILED",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-with-marker/One or more Filters failed to start",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "INFO boot\nSEVERE: One or more Filters failed to start\nmore lines\n"
+    },
+    "expected": {
+      "verdict": "APP_FAILED",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-with-marker/startup failed due to previous errors",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "INFO boot\nSEVERE: startup failed due to previous errors\nmore lines\n"
+    },
+    "expected": {
+      "verdict": "APP_FAILED",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-with-marker/Error deploying web application archive",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "INFO boot\nSEVERE: Error deploying web application archive\nmore lines\n"
+    },
+    "expected": {
+      "verdict": "APP_FAILED",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-with-marker/Context initialization failed",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "INFO boot\nSEVERE: Context initialization failed\nmore lines\n"
+    },
+    "expected": {
+      "verdict": "APP_FAILED",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-with-marker/APPLICATION FAILED TO START",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "INFO boot\nSEVERE: APPLICATION FAILED TO START\nmore lines\n"
+    },
+    "expected": {
+      "verdict": "APP_FAILED",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "judgeReadiness/not-found-marker-on-crlf-lines",
+    "input": {
+      "fn": "judgeReadiness",
+      "httpStatus": 404,
+      "logs": "a\r\nContext initialization failed\r\nb\r\n"
+    },
+    "expected": {
+      "verdict": "APP_FAILED",
+      "logsRead": true
+    }
+  },
+  {
+    "name": "startupFailureMarker/null",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": null
+    },
+    "expected": null
+  },
+  {
+    "name": "startupFailureMarker/empty",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "startupFailureMarker/clean",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "Server startup in 1234 ms\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "startupFailureMarker/only/One or more listeners failed to start",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "xx One or more listeners failed to start yy"
+    },
+    "expected": "One or more listeners failed to start"
+  },
+  {
+    "name": "startupFailureMarker/only/One or more Filters failed to start",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "xx One or more Filters failed to start yy"
+    },
+    "expected": "One or more Filters failed to start"
+  },
+  {
+    "name": "startupFailureMarker/only/startup failed due to previous errors",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "xx startup failed due to previous errors yy"
+    },
+    "expected": "startup failed due to previous errors"
+  },
+  {
+    "name": "startupFailureMarker/only/Error deploying web application archive",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "xx Error deploying web application archive yy"
+    },
+    "expected": "Error deploying web application archive"
+  },
+  {
+    "name": "startupFailureMarker/only/Context initialization failed",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "xx Context initialization failed yy"
+    },
+    "expected": "Context initialization failed"
+  },
+  {
+    "name": "startupFailureMarker/only/APPLICATION FAILED TO START",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "xx APPLICATION FAILED TO START yy"
+    },
+    "expected": "APPLICATION FAILED TO START"
+  },
+  {
+    "name": "startupFailureMarker/two-markers-list-order-wins-not-text-order",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "APPLICATION FAILED TO START\nOne or more Filters failed to start\nContext initialization failed\n"
+    },
+    "expected": "One or more Filters failed to start"
+  },
+  {
+    "name": "startupFailureMarker/partial-marker",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "One or more listeners failed"
+    },
+    "expected": null
+  },
+  {
+    "name": "startupFailureMarker/marker-split-across-lines",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "One or more listeners\nfailed to start"
+    },
+    "expected": null
+  },
+  {
+    "name": "startupFailureMarker/marker-in-lowercase",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "context initialization failed"
+    },
+    "expected": null
+  },
+  {
+    "name": "startupFailureMarker/marker-with-extra-spaces",
+    "input": {
+      "fn": "startupFailureMarker",
+      "logs": "Context  initialization failed"
+    },
+    "expected": null
+  },
+  {
+    "name": "classifyManifestInspect/exit-zero-is-present",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 0,
+      "output": "{\"schemaVersion\":2}"
+    },
+    "expected": "PRESENT"
+  },
+  {
+    "name": "classifyManifestInspect/exit-zero-with-no-such-manifest-text-is-present",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 0,
+      "output": "no such manifest"
+    },
+    "expected": "PRESENT"
+  },
+  {
+    "name": "classifyManifestInspect/missing-tag",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": "no such manifest: docker.io/library/tomcat:7.0.109-jre8"
+    },
+    "expected": "MISSING"
+  },
+  {
+    "name": "classifyManifestInspect/missing-tag-uppercase",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": "ERROR: No Such Manifest"
+    },
+    "expected": "MISSING"
+  },
+  {
+    "name": "classifyManifestInspect/missing-tag-mid-text",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": "Error response from daemon: manifest unknown\nno such manifest: x:1\n"
+    },
+    "expected": "MISSING"
+  },
+  {
+    "name": "classifyManifestInspect/access-denied-is-unknown",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": "denied: requested access to the resource is denied"
+    },
+    "expected": "UNKNOWN"
+  },
+  {
+    "name": "classifyManifestInspect/not-found-wording-is-unknown",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": "manifest unknown: manifest unknown"
+    },
+    "expected": "UNKNOWN"
+  },
+  {
+    "name": "classifyManifestInspect/network-error-is-unknown",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": "dial tcp: lookup registry.example.test: no such host"
+    },
+    "expected": "UNKNOWN"
+  },
+  {
+    "name": "classifyManifestInspect/empty-output-is-unknown",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": ""
+    },
+    "expected": "UNKNOWN"
+  },
+  {
+    "name": "classifyManifestInspect/null-output-is-unknown",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": null
+    },
+    "expected": "UNKNOWN"
+  },
+  {
+    "name": "classifyManifestInspect/negative-exit",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": -1,
+      "output": "no such manifest"
+    },
+    "expected": "MISSING"
+  },
+  {
+    "name": "classifyManifestInspect/large-exit",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 125,
+      "output": "no such manifest"
+    },
+    "expected": "MISSING"
+  },
+  {
+    "name": "classifyManifestInspect/no-such-manifest-with-extra-spaces-is-unknown",
+    "input": {
+      "fn": "classifyManifestInspect",
+      "exitCode": 1,
+      "output": "no such  manifest"
+    },
+    "expected": "UNKNOWN"
+  },
+  {
+    "name": "parseContainerState/running-exit-zero",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "true 0\n"
+    },
+    "expected": {
+      "running": true,
+      "exitCode": 0
+    }
+  },
+  {
+    "name": "parseContainerState/stopped-exit-137",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "false 137\n"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": 137
+    }
+  },
+  {
+    "name": "parseContainerState/stopped-exit-1-crlf",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "false 1\r\n"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": 1
+    }
+  },
+  {
+    "name": "parseContainerState/running-without-exit-code",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "true"
+    },
+    "expected": {
+      "running": true,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "parseContainerState/empty-stdout",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": ""
+    },
+    "expected": {
+      "running": false,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "parseContainerState/blank-stdout",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "  \n"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "parseContainerState/exit-code-not-a-number",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "false abc"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "parseContainerState/extra-tokens-ignored",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "true 0 extra tokens"
+    },
+    "expected": {
+      "running": true,
+      "exitCode": 0
+    }
+  },
+  {
+    "name": "parseContainerState/double-space-between",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "true   42"
+    },
+    "expected": {
+      "running": true,
+      "exitCode": 42
+    }
+  },
+  {
+    "name": "parseContainerState/tab-between",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "false\t2"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": 2
+    }
+  },
+  {
+    "name": "parseContainerState/leading-whitespace",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "  true 0"
+    },
+    "expected": {
+      "running": true,
+      "exitCode": 0
+    }
+  },
+  {
+    "name": "parseContainerState/uppercase-true-is-not-running",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "TRUE 0"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": 0
+    }
+  },
+  {
+    "name": "parseContainerState/plus-sign-exit",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "false +5"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": 5
+    }
+  },
+  {
+    "name": "parseContainerState/negative-exit",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "false -1"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "parseContainerState/fullwidth-digit-exit-is-accepted",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "false \uff19"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": 9
+    }
+  },
+  {
+    "name": "parseContainerState/exit-code-overflow",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "false 99999999999"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "parseContainerState/nbsp-is-not-a-separator",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 0,
+      "stdout": "true\u00a00"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "parseContainerState/docker-failed-exit-one",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 1,
+      "stdout": "true 0"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "parseContainerState/docker-failed-with-message",
+    "input": {
+      "fn": "parseContainerState",
+      "dockerExitCode": 125,
+      "stdout": "Error: No such object: netis-task-1"
+    },
+    "expected": {
+      "running": false,
+      "exitCode": -1
+    }
+  },
+  {
+    "name": "classifyStatus/running",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "true|false\n"
+    },
+    "expected": "RUNNING"
+  },
+  {
+    "name": "classifyStatus/restarting-counts-as-running",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "false|true\n"
+    },
+    "expected": "RUNNING"
+  },
+  {
+    "name": "classifyStatus/running-and-restarting",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "true|true"
+    },
+    "expected": "RUNNING"
+  },
+  {
+    "name": "classifyStatus/stopped",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "false|false\n"
+    },
+    "expected": "STOPPED"
+  },
+  {
+    "name": "classifyStatus/only-first-field",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "true"
+    },
+    "expected": "RUNNING"
+  },
+  {
+    "name": "classifyStatus/only-first-field-false",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "false"
+    },
+    "expected": "STOPPED"
+  },
+  {
+    "name": "classifyStatus/empty-stdout",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": ""
+    },
+    "expected": "STOPPED"
+  },
+  {
+    "name": "classifyStatus/space-separated-is-not-a-pair",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "true false"
+    },
+    "expected": "STOPPED"
+  },
+  {
+    "name": "classifyStatus/uppercase",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "TRUE|FALSE"
+    },
+    "expected": "STOPPED"
+  },
+  {
+    "name": "classifyStatus/trailing-pipe",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 0,
+      "stdout": "false|false|"
+    },
+    "expected": "STOPPED"
+  },
+  {
+    "name": "classifyStatus/daemon-down-is-unknown",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 1,
+      "stdout": "Cannot connect to the Docker daemon at unix:///var/run/docker.sock"
+    },
+    "expected": "UNKNOWN"
+  },
+  {
+    "name": "classifyStatus/no-such-object-is-stopped",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 1,
+      "stdout": "Error: No such object: netis-task-1"
+    },
+    "expected": "STOPPED"
+  },
+  {
+    "name": "classifyStatus/no-such-uppercase-is-stopped",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 1,
+      "stdout": "ERROR: NO SUCH CONTAINER"
+    },
+    "expected": "STOPPED"
+  },
+  {
+    "name": "classifyStatus/failure-with-empty-output-is-unknown",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 1,
+      "stdout": ""
+    },
+    "expected": "UNKNOWN"
+  },
+  {
+    "name": "classifyStatus/failure-with-null-output-is-unknown",
+    "input": {
+      "fn": "classifyStatus",
+      "dockerExitCode": 1,
+      "stdout": null
+    },
+    "expected": "UNKNOWN"
+  }
+]

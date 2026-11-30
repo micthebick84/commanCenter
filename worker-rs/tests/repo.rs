@@ -247,13 +247,17 @@ fn git_failure_message_is_masked() {
 #[test]
 fn timeout_message_masks_the_command() {
     let repos = TempDir::new("repos");
-    let r = RepoRef::from_snapshot(
-        "acme/widgets",
-        Some("https://oauth2:secret@127.0.0.1:1/x.git"),
-    );
+    // A listener that never answers: git connects (the kernel completes the handshake from the
+    // backlog), sends its request and waits, so the time limit is what ends it. A closed port
+    // would let a fast machine fail the connect before even a 1 ms limit fires.
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let url = format!("http://oauth2:secret@127.0.0.1:{port}/x.git");
+    let r = RepoRef::from_snapshot("acme/widgets", Some(&url));
     let mut c = cache(repos.path());
-    c.git_timeout = Duration::from_millis(1);
+    c.git_timeout = Duration::from_millis(500);
     let err = c.ensure_fresh(&r, "main").unwrap_err();
+    drop(silent);
     assert!(err.starts_with("process timeout ("), "{err}");
     assert!(!err.contains("secret"), "{err}");
     assert!(err.contains("***@"), "{err}");

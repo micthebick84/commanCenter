@@ -2,7 +2,7 @@
 name = "netis-worker-rs"
 version = "0.1.0"
 edition = "2024"
-description = "Rust pilot of the NetisMaker worker daemon (analysis tasks only)"
+description = "Rust pilot of the NetisMaker worker daemon (analysis, deploy and undeploy tasks)"
 publish = false
 
 [lib]
@@ -19,6 +19,12 @@ name = "fake-claude"
 path = "src/bin/fake_claude.rs"
 required-features = ["test-bins"]
 
+# Test-only stand-in for the docker CLI (see src/bin/fake_docker.rs). Built only with `--features test-bins`.
+[[bin]]
+name = "fake-docker"
+path = "src/bin/fake_docker.rs"
+required-features = ["test-bins"]
+
 [features]
 test-bins = []
 
@@ -27,7 +33,20 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset"] }
-ureq = { version = "3", default-features = false, features = ["json"] }
+
+# TLS (Cloudflare DNS over https) uses the OS TLS stack: SChannel on Windows, so no C compiler is needed.
+# The pins (native-tls here, schannel in the Windows table below) keep windows-sys at 0.59:
+# windows-sys 0.61 needs dlltool/as, which this PC's
+# x86_64-pc-windows-gnu toolchain lacks (no C compiler here), so it cannot build. Do not bump them
+# without checking `cargo tree -e normal` still shows no windows-sys 0.6x (same reason as the zip pin).
+ureq = { version = "3", default-features = false, features = ["json", "native-tls"] }
+native-tls = "=0.2.14"
+# zip stays on 2.x: 3.x pulls windows-sys 0.61 transitively (needs dlltool/as); deflate-miniz is pure-Rust deflate, no C.
+zip = { version = "2.4.2", default-features = false, features = ["deflate-miniz"] }
+
+# Windows-only; second half of the windows-sys 0.59 pin explained above (keep the two together).
+[target.'cfg(windows)'.dependencies]
+schannel = "=0.1.27"
 
 [dev-dependencies]
 tiny_http = "0.12"

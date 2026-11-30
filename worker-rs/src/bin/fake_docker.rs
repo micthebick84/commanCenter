@@ -1,0 +1,82 @@
+//! Test-only stand-in for the `docker` CLI (built only with `--features test-bins`).
+//!
+//! | variable             | effect                                                                 |
+//! |----------------------|------------------------------------------------------------------------|
+//! | `FAKE_DOCKER_SCRIPT` | JSON object: sub-command -> list of `{"exit","stdout","stderr","sleepMs"}` |
+//! | `FAKE_DOCKER_RECORD` | file that gets one JSON line `{"args","cwd","envKeys"}` per call       |
+//!
+//! The sub-command is the first argument (`build`, `run`, `create`, `cp`, `start`, `rm`, `ps`,
+//! `inspect`, `logs`, `update`, `stop`, `image`, `manifest`, ...). The Nth call of a sub-command
+//! gets the Nth response of its list; the last response repeats. A sub-command without an entry
+//! answers exit 0 with no output. The per-sub-command call counters live in
+//! `<FAKE_DOCKER_RECORD>.state`, so separate processes advance them (without a record file the
+//! counters do not persist and every call gets the first response).
+//!
+//! `sleepMs` delays the answer; `stdout` / `stderr` are printed as they are.
+
+use std::io::Write;
+use std::time::Duration;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let record = std::env::var("FAKE_DOCKER_RECORD")
+        .ok()
+        .filter(|v| !v.is_empty());
+    let sub = args.first().cloned().unwrap_or_default();
+
+    if let Some(path) = &record {
+        let mut keys: Vec<String> = std::env::vars_os()
+            .map(|(k, _)| k.to_string_lossy().into_owned())
+            .collect();
+        keys.sort();
+        let line = serde_json::json!({
+            "args": args,
+            "cwd": std::env::current_dir().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+            "envKeys": keys,
+        });
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .expect("open FAKE_DOCKER_RECORD");
+        writeln!(file, "{line}").expect("write record");
+    }
+
+    let script: serde_json::Value = match std::env::var("FAKE_DOCKER_SCRIPT") {
+        Ok(text) if !text.is_empty() => {
+            serde_json::from_str(&text).expect("FAKE_DOCKER_SCRIPT json")
+        }
+        _ => serde_json::Value::Null,
+    };
+
+    // Call counter for this sub-command.
+    let state_path = record.as_ref().map(|p| format!("{p}.state"));
+    let mut counters: serde_json::Map<String, serde_json::Value> = state_path
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let index = counters.get(&sub).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    counters.insert(sub.clone(), serde_json::Value::from(index as u64 + 1));
+    if let Some(p) = &state_path {
+        let _ = std::fs::write(p, serde_json::Value::Object(counters).to_string());
+    }
+
+    let response = script
+        .get(&sub)
+        .and_then(|list| list.as_array())
+        .filter(|list| !list.is_empty())
+        .map(|list| list[index.min(list.len() - 1)].clone())
+        .unwrap_or(serde_json::Value::Null);
+
+    if let Some(ms) = response["sleepMs"].as_u64() {
+        std::thread::sleep(Duration::from_millis(ms));
+    }
+    let mut out = std::io::stdout();
+    let _ = out.write_all(response["stdout"].as_str().unwrap_or("").as_bytes());
+    let _ = out.flush();
+    let mut err = std::io::stderr();
+    let _ = err.write_all(response["stderr"].as_str().unwrap_or("").as_bytes());
+    let _ = err.flush();
+    std::process::exit(response["exit"].as_i64().unwrap_or(0) as i32);
+}

@@ -45,7 +45,7 @@ public final class ProcessRunner {
      * 로그·예외 메시지에 실을 명령 문자열. git URL 자격증명과 docker `-e`/`--env` 값(배포 DB 비밀번호 등)을 항상 가린다 —
      * 키는 남기고 값만 {@code •••}로.
      */
-    static String describe(List<String> command) {
+    public static String describe(List<String> command) {
         List<String> shown = new java.util.ArrayList<>(command.size());
         boolean nextIsEnv = false;
         for (String arg : command) {
@@ -162,7 +162,7 @@ public final class ProcessRunner {
             if (!p.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
                 destroyTree(p);
                 drain.join(READER_WAIT_MILLIS);
-                throw new IOException("process timeout (" + timeoutSeconds + "s): " + describe(command));
+                throw new IOException(timeoutMessage(timeoutSeconds, command));
             }
             drain.awaitEof(deadline);
             return new Result(p.exitValue(), drain.close());
@@ -172,6 +172,11 @@ public final class ProcessRunner {
         } finally {
             drain.close();
         }
+    }
+
+    /** 시간 초과 예외 메시지 — DeployPrebuilder가 앞머리 "process timeout"으로 알아본다. */
+    public static String timeoutMessage(long timeoutSeconds, List<String> command) {
+        return "process timeout (" + timeoutSeconds + "s): " + describe(command);
     }
 
     /** 자식과 하위 프로세스를 강제 종료 — 하위 프로세스(docker의 ssh 헬퍼, git의 remote 헬퍼)가 파이프를 쥐고 있으면 읽기가 안 끝난다. */

@@ -1,0 +1,11 @@
+{
+  "workerId": "w-1",
+  "status": "DEPLOYED",
+  "durationMs": 123456,
+  "headSha": "0123456789abcdef0123456789abcdef01234567",
+  "deployUrl": "https://task-9000001.example.test",
+  "deployContainerId": "0123456789ab",
+  "deployHostPort": 19001,
+  "deployImage": "netis-task-9000001:0123456",
+  "deployLog": "[기존 Dockerfile 사용]\n[containerPort=8080]\n"
+}

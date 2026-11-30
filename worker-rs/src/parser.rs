@@ -103,7 +103,7 @@ fn java_trim(s: &str) -> &str {
 }
 
 /// Java `Character.isWhitespace` for a code point.
-fn java_is_whitespace(c: char) -> bool {
+pub(crate) fn java_is_whitespace(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n'

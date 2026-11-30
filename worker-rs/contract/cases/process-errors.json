@@ -1,0 +1,411 @@
+[
+  {
+    "name": "processException/null-output",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": 1,
+      "stdout": null
+    },
+    "expected": "process failed (1): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1"
+  },
+  {
+    "name": "processException/empty-output",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": 1,
+      "stdout": ""
+    },
+    "expected": "process failed (1): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1"
+  },
+  {
+    "name": "processException/blank-output",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": 2,
+      "stdout": "  \n\t"
+    },
+    "expected": "process failed (2): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1"
+  },
+  {
+    "name": "processException/short-output",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": 125,
+      "stdout": "docker: Error response from daemon: conflict.\n"
+    },
+    "expected": "process failed (125): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1\n--- output ---\ndocker: Error response from daemon: conflict.\n"
+  },
+  {
+    "name": "processException/negative-exit-code",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": -1,
+      "stdout": "killed"
+    },
+    "expected": "process failed (-1): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1\n--- output ---\nkilled"
+  },
+  {
+    "name": "processException/exit-137",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "git",
+        "fetch",
+        "https://oauth2:tok@host.example.test/acme/widgets.git"
+      ],
+      "exitCode": 137,
+      "stdout": "Killed\n"
+    },
+    "expected": "process failed (137): git fetch https://***@host.example.test/acme/widgets.git\n--- output ---\nKilled\n"
+  },
+  {
+    "name": "processException/empty-command-list",
+    "input": {
+      "fn": "processException",
+      "command": [ ],
+      "exitCode": 1,
+      "stdout": "boom"
+    },
+    "expected": "process failed (1): \n--- output ---\nboom"
+  },
+  {
+    "name": "processException/credentials-in-command-and-output",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "git",
+        "fetch",
+        "https://oauth2:tok@host.example.test/acme/widgets.git"
+      ],
+      "exitCode": 128,
+      "stdout": "fatal: unable to access 'https://oauth2:tok@host.example.test/acme/widgets.git/': Could not resolve host\n"
+    },
+    "expected": "process failed (128): git fetch https://***@host.example.test/acme/widgets.git\n--- output ---\nfatal: unable to access 'https://***@host.example.test/acme/widgets.git/': Could not resolve host\n"
+  },
+  {
+    "name": "processException/env-values-masked-in-command",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "--env=A=1",
+        "-eB=2",
+        "--env",
+        "C=3",
+        "img"
+      ],
+      "exitCode": 1,
+      "stdout": "x"
+    },
+    "expected": "process failed (1): docker run --env=A=••• -eB=••• --env C=••• img\n--- output ---\nx"
+  },
+  {
+    "name": "processException/korean-output",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": 1,
+      "stdout": "오류: 컨테이너를 만들 수 없습니다\n"
+    },
+    "expected": "process failed (1): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1\n--- output ---\n오류: 컨테이너를 만들 수 없습니다\n"
+  },
+  {
+    "name": "processException/output-exactly-2000-chars",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": 1,
+      "stdout": {
+        "repeat": [
+          {
+            "text": "0123456789",
+            "times": 200
+          }
+        ]
+      }
+    },
+    "expected": "process failed (1): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1\n--- output ---\n01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+  },
+  {
+    "name": "processException/output-2001-chars-is-cut-with-ellipsis",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": 1,
+      "stdout": {
+        "repeat": [
+          {
+            "text": "0123456789",
+            "times": 200
+          },
+          {
+            "text": "Z",
+            "times": 1
+          }
+        ]
+      }
+    },
+    "expected": "process failed (1): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1\n--- output ---\n…1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789Z"
+  },
+  {
+    "name": "processException/output-6000-chars-keeps-last-2000",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ],
+      "exitCode": 1,
+      "stdout": {
+        "repeat": [
+          {
+            "text": "line-0123\n",
+            "times": 600
+          }
+        ]
+      }
+    },
+    "expected": "process failed (1): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1\n--- output ---\n…line-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\nline-0123\n"
+  },
+  {
+    "name": "processException/credential-cut-in-half-by-the-tail-is-not-masked",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "git",
+        "fetch",
+        "https://oauth2:tok@host.example.test/acme/widgets.git"
+      ],
+      "exitCode": 1,
+      "stdout": {
+        "repeat": [
+          {
+            "text": "https://oauth2:abcdefghijklmnopqrstuvwxyz@host.example.test/x.git",
+            "times": 1
+          },
+          {
+            "text": "B",
+            "times": 1960
+          }
+        ]
+      }
+    },
+    "expected": "process failed (1): git fetch https://***@host.example.test/acme/widgets.git\n--- output ---\n…klmnopqrstuvwxyz@host.example.test/x.gitBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  },
+  {
+    "name": "processException/credential-inside-the-kept-tail-is-masked",
+    "input": {
+      "fn": "processException",
+      "command": [
+        "git",
+        "fetch",
+        "https://oauth2:tok@host.example.test/acme/widgets.git"
+      ],
+      "exitCode": 1,
+      "stdout": {
+        "repeat": [
+          {
+            "text": "A",
+            "times": 2500
+          },
+          {
+            "text": " https://oauth2:tok@host.example.test/x.git\n",
+            "times": 1
+          }
+        ]
+      }
+    },
+    "expected": "process failed (1): git fetch https://***@host.example.test/acme/widgets.git\n--- output ---\n…AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA https://***@host.example.test/x.git\n"
+  },
+  {
+    "name": "timeoutMessage/seconds-1",
+    "input": {
+      "fn": "timeoutMessage",
+      "seconds": 1,
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ]
+    },
+    "expected": "process timeout (1s): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1"
+  },
+  {
+    "name": "timeoutMessage/seconds-30",
+    "input": {
+      "fn": "timeoutMessage",
+      "seconds": 30,
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ]
+    },
+    "expected": "process timeout (30s): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1"
+  },
+  {
+    "name": "timeoutMessage/seconds-120",
+    "input": {
+      "fn": "timeoutMessage",
+      "seconds": 120,
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ]
+    },
+    "expected": "process timeout (120s): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1"
+  },
+  {
+    "name": "timeoutMessage/seconds-1200",
+    "input": {
+      "fn": "timeoutMessage",
+      "seconds": 1200,
+      "command": [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        "netis-task-1",
+        "-e",
+        "DB_PASSWORD=fake-password-123",
+        "img:1"
+      ]
+    },
+    "expected": "process timeout (1200s): docker run -d --name netis-task-1 -e DB_PASSWORD=••• img:1"
+  },
+  {
+    "name": "timeoutMessage/git-url-masked",
+    "input": {
+      "fn": "timeoutMessage",
+      "seconds": 60,
+      "command": [
+        "git",
+        "fetch",
+        "https://oauth2:tok@host.example.test/acme/widgets.git"
+      ]
+    },
+    "expected": "process timeout (60s): git fetch https://***@host.example.test/acme/widgets.git"
+  },
+  {
+    "name": "timeoutMessage/empty-command",
+    "input": {
+      "fn": "timeoutMessage",
+      "seconds": 60,
+      "command": [ ]
+    },
+    "expected": "process timeout (60s): "
+  },
+  {
+    "name": "timeoutMessage/shell-command-from-prebuild",
+    "input": {
+      "fn": "timeoutMessage",
+      "seconds": 1200,
+      "command": [
+        "sh",
+        "-c",
+        "mvn -B package -DskipTests"
+      ]
+    },
+    "expected": "process timeout (1200s): sh -c mvn -B package -DskipTests"
+  }
+]

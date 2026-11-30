@@ -1,0 +1,78 @@
+{
+  "id": 9000001,
+  "githubRepo": "acme/widgets",
+  "githubBranch": "main",
+  "title": "위젯 목록 검색 추가",
+  "description": "목록 화면에 검색 상자를 추가합니다.",
+  "kind": "DEPLOY",
+  "mcpsExtra": [ ],
+  "analysisMarkdown": null,
+  "subtasksJson": null,
+  "headBranch": "feature/x",
+  "headSha": "0123456789abcdef0123456789abcdef01234567",
+  "envVars": [
+    {
+      "key": "APP_MODE",
+      "value": "dev",
+      "secret": false
+    },
+    {
+      "key": "DB_PASSWORD",
+      "value": "fake-password-123",
+      "secret": true
+    }
+  ],
+  "model": null,
+  "effort": null,
+  "designMarkdown": null,
+  "mockupFilesJson": null,
+  "feedbackHistoryJson": null,
+  "designUrl": null,
+  "designSystemProjectId": null,
+  "designOutputProjectId": null,
+  "gitUrl": null,
+  "repoHost": "github",
+  "planMarkdown": null,
+  "prNumber": null,
+  "prUrl": null,
+  "closeProgress": null,
+  "closeContext": null,
+  "closeArtifact": null,
+  "dbMcp": null,
+  "implementation": null,
+  "refRepos": [ ],
+  "prebuild": {
+    "command": "mvn -o -q package",
+    "artifact": "target/*.war",
+    "toolchain": "jdk8-maven"
+  },
+  "interviewMockups": [ ],
+  "excludedMockupNumbers": [ ],
+  "closePatch": null,
+  "closeKeepBranch": null,
+  "deployOverrides": {
+    "env": [
+      {
+        "key": "SPRING_DATASOURCE_URL",
+        "value": "jdbc:mysql://db.example.test:3306/netis",
+        "secret": false
+      },
+      {
+        "key": "SPRING_DATASOURCE_PASSWORD",
+        "value": "fake-password-123",
+        "secret": true
+      }
+    ],
+    "files": [
+      {
+        "path": "WEB-INF/classes/app.properties",
+        "entries": {
+          "jdbc.username": "netis",
+          "jdbc.url": "jdbc:mysql://db.example.test:3306/netis"
+        }
+      }
+    ],
+    "summary": "netis@db.example.test:3306/netis",
+    "error": null
+  }
+}

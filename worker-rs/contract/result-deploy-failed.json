@@ -1,0 +1,6 @@
+{
+  "workerId": "w-1",
+  "status": "DEPLOY_FAILED",
+  "failureReason": "docker build 실패 (exit=1)",
+  "deployLog": "$ docker build -t netis-task-9000001:0123456 .\n"
+}

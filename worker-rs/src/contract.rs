@@ -5,10 +5,12 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 pub const ANALYSIS_PROMPT: &str = include_str!("../contract/analysis-prompt.txt");
+pub const DOCKERFILE_PROMPT: &str = include_str!("../contract/dockerfile-prompt.txt");
 const CONSTANTS_JSON: &str = include_str!("../contract/constants.json");
+const DEPLOY_TEXTS_JSON: &str = include_str!("../contract/deploy-texts.json");
 
-/// Task kinds this program can process (phase 1).
-pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS"];
+/// Task kinds this program can process.
+pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,12 +18,80 @@ struct Constants {
     secret_env_names: Vec<String>,
     task_statuses: BTreeMap<String, String>,
     kinds: Vec<String>,
+    deploy_defaults: DeployDefaults,
+    deploy_override_container_dir: String,
+    image_dir_artifact: String,
+}
+
+/// Defaults of the deploy settings (`WorkerProperties.Deploy`, `PrebuildProperties`).
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeployDefaults {
+    pub port_range: String,
+    pub default_port: u16,
+    pub build_timeout_minutes: u64,
+    pub dockerfile_timeout_minutes: u64,
+    pub prebuild_timeout_minutes: u64,
+    pub healthcheck_seconds: u64,
+    pub readiness_seconds: u64,
+    pub readiness_path: String,
+    pub public_network: String,
+}
+
+/// Fixed Korean texts the deploy flow sends to claude or appends to Dockerfiles. Some rules keep
+/// sentinel placeholders (`%s`, `{staged}`, `{artifact}`) the caller fills in.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeployTexts {
+    pub rules: DeployRules,
+    pub blocks: DeployBlocks,
+    pub startup_failure_markers: Vec<String>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeployRules {
+    pub no_build: String,
+    pub config_override: String,
+    pub regenerate: String,
+    pub prebuild_section: String,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeployBlocks {
+    pub java_locale: String,
+    pub artifact_copy: String,
+    pub config_override_tomcat7: String,
+    pub config_override_tomcat8: String,
+    pub dockerignore_prebuild: String,
 }
 
 fn constants() -> &'static Constants {
     static C: OnceLock<Constants> = OnceLock::new();
     C.get_or_init(|| {
         serde_json::from_str(CONSTANTS_JSON).expect("embedded constants.json is valid")
+    })
+}
+
+pub fn deploy_defaults() -> &'static DeployDefaults {
+    &constants().deploy_defaults
+}
+
+/// Container directory the override files are copied to (no trailing slash).
+pub fn deploy_override_container_dir() -> &'static str {
+    &constants().deploy_override_container_dir
+}
+
+/// Image directory the delivery artifact is copied to (no trailing slash).
+pub fn image_dir_artifact() -> &'static str {
+    &constants().image_dir_artifact
+}
+
+pub fn deploy_texts() -> &'static DeployTexts {
+    static T: OnceLock<DeployTexts> = OnceLock::new();
+    T.get_or_init(|| {
+        serde_json::from_str(DEPLOY_TEXTS_JSON).expect("embedded deploy-texts.json is valid")
     })
 }
 
@@ -79,6 +149,40 @@ mod tests {
     fn embedded_contract_text_has_no_carriage_return() {
         assert!(!ANALYSIS_PROMPT.contains('\r'));
         assert!(!CONSTANTS_JSON.contains('\r'));
+    }
+
+    #[test]
+    fn deploy_texts_are_complete() {
+        let t = deploy_texts();
+        assert!(t.rules.regenerate.contains("%s"));
+        assert!(t.rules.prebuild_section.contains("{staged}"));
+        assert!(t.rules.prebuild_section.contains("{artifact}"));
+        assert_eq!(t.startup_failure_markers.len(), 6);
+        assert!(!t.blocks.java_locale.is_empty());
+        assert!(!t.blocks.config_override_tomcat7.is_empty());
+        assert!(!t.blocks.config_override_tomcat8.is_empty());
+    }
+
+    #[test]
+    fn dockerfile_prompt_has_placeholders_and_no_cr() {
+        assert!(DOCKERFILE_PROMPT.contains("{github_repo}"));
+        assert!(DOCKERFILE_PROMPT.contains("{branch}"));
+        assert!(!DOCKERFILE_PROMPT.contains('\r'));
+        assert!(!DEPLOY_TEXTS_JSON.contains('\r'));
+    }
+
+    #[test]
+    fn deploy_defaults_and_dirs_load() {
+        let d = deploy_defaults();
+        assert_eq!(d.port_range, "19000-19099");
+        assert_eq!(d.default_port, 8080);
+        assert_eq!(deploy_override_container_dir(), "/opt/netis-override");
+        assert_eq!(image_dir_artifact(), "/opt/netis-artifact");
+    }
+
+    #[test]
+    fn implemented_kinds_are_analysis_deploy_and_undeploy() {
+        assert_eq!(IMPLEMENTED_KINDS, ["ANALYSIS", "DEPLOY", "UNDEPLOY"]);
     }
 
     #[test]

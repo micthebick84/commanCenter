@@ -18,8 +18,9 @@
 #                 On a Windows PC with a zip install: PG_BIN="$USERPROFILE/pgsql/bin".
 #   TEST_DB_ROOT  parent folder for the cluster (default: the system temp folder).
 #
-# The cluster is never the real database: it has its own data folder and port, and the script
-# refuses port 5432. Never point USAGE_RS_TEST_DATABASE_URL at a database you care about; the
+# The cluster is never the real database: it has its own data folder, and its port is picked
+# at random from 20000-49999 among ports nothing on 127.0.0.1 answers on (so never 5432 or any
+# other running server's port). Never point USAGE_RS_TEST_DATABASE_URL at a database you care about; the
 # tests create and drop databases named usage_rs_t_*.
 set -euo pipefail
 

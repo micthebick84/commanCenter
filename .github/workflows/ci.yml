@@ -173,7 +173,11 @@ jobs:
           out="$(scripts/test-db.sh start)"
           url="$(printf '%s\n' "$out" | sed -n 's/^USAGE_RS_TEST_DATABASE_URL=//p')"
           dir="$(printf '%s\n' "$out" | sed -n 's/^USAGE_RS_TEST_DATABASE_DIR=//p')"
-          test -n "$url" && test -n "$dir"
+          if [ -z "$url" ] || [ -z "$dir" ]; then
+            echo "test-db.sh start printed no USAGE_RS_TEST_DATABASE_URL/_DIR:" >&2
+            printf '%s\n' "$out" >&2
+            exit 1
+          fi
           echo "USAGE_RS_TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "USAGE_RS_TEST_DATABASE_DIR=$dir" >> "$GITHUB_ENV"
       - name: Test (with DB tests)

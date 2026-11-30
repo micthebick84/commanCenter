@@ -10,14 +10,26 @@ name = "netis_usage_rs"
 path = "src/lib.rs"
 
 [features]
-# Test-only helper programs (Task 6 adds fake-auth here). Kept even while empty so the
-# verification commands stay the same across tasks.
-test-bins = []
+# Test-only helpers: the fake-auth program and the in-process fake auth server (src/fake_auth.rs).
+test-bins = ["dep:rsa", "dep:rand", "dep:base64"]
 # Tests that need a throwaway PostgreSQL (env USAGE_RS_TEST_DATABASE_URL, see scripts/test-db.sh).
 # With the feature on and the variable missing they fail; they never skip.
-db-tests = []
+# The HTTP tests need the fake auth server too, so this feature brings test-bins along.
+db-tests = ["test-bins"]
+
+[[bin]]
+name = "netis-usage-rs"
+path = "src/main.rs"
+
+# Test-only stand-in for the auth server (see src/bin/fake_auth.rs). Built only with `--features test-bins`.
+[[bin]]
+name = "fake-auth"
+path = "src/bin/fake_auth.rs"
+required-features = ["test-bins"]
 
 [dependencies]
+# HTTP server; only what is used (no JSON/form extractors: bodies are read as bytes).
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 # "now" is only the system clock (std); no local time zone database is needed: all times are Seoul (+09:00).
 chrono = { version = "0.4", default-features = false, features = ["std", "now"] }
 num-bigint = "0.4"
@@ -27,7 +39,25 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 # No TLS feature: the database is reached over the LAN without TLS, like the Java service.
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "signal", "sync", "io-util"] }
+# The JWKS client: plain HTTP/1.1 on hyper, no TLS stack and no C code.
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+http-body-util = "0.1"
+# JWT checks with the pure-Rust crypto backend.
+jsonwebtoken = { version = "10", default-features = false, features = ["rust_crypto"] }
+# test-bins only
+rsa = { version = "0.9", optional = true }
+rand = { version = "0.8", optional = true }
+base64 = { version = "0.22", optional = true }
+
+# RSA key generation (fake-auth, tests) is very slow without optimisation; this only changes how
+# these crates are compiled in dev/test builds.
+[profile.dev.package.num-bigint-dig]
+opt-level = 3
+
+[profile.dev.package.rsa]
+opt-level = 3
 
 [profile.release]
 opt-level = "s"

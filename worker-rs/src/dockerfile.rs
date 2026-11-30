@@ -12,6 +12,8 @@ use crate::contract::{DOCKERFILE_PROMPT, deploy_texts};
 use crate::parser::java_is_whitespace;
 
 /// `DeployService.DEFAULT_DOCKERFILE_PROMPT` (used when the configured template is blank).
+/// Pinned by the golden cases `dockerfilePrompt/blank-template-uses-default`,
+/// `null-template-uses-default` and `empty-template-uses-default`.
 const DEFAULT_DOCKERFILE_PROMPT: &str = "현재 디렉토리 프로젝트를 컨테이너로 실행할 production용 Dockerfile을\n현재 디렉토리 루트에 생성하세요. 멀티스테이지 빌드, EXPOSE 포트 명시,\nDockerfile 외 파일 생성 금지. 완료 후 내용을 출력하세요.\n";
 
 /// The Dockerfile prompt template from `worker.yml` (golden copy), for callers that need the
@@ -446,14 +448,15 @@ mod tests {
     fn dockerfile_cases_from_contract() {
         let raw = include_str!("../contract/cases/dockerfile.json");
         let cases: Vec<Value> = serde_json::from_str(raw).unwrap();
-        let mut count = 0;
+        let mut counts: std::collections::BTreeMap<String, usize> =
+            std::collections::BTreeMap::new();
         for case in &cases {
             let name = case["name"].as_str().unwrap();
             let input = &case["input"];
             let exp = &case["expected"];
             let f = input["fn"].as_str().unwrap();
             let df = s(&input["dockerfile"]);
-            count += 1;
+            *counts.entry(f.to_string()).or_default() += 1;
             match f {
                 "parseExposedPort" => {
                     let got = df.and_then(parse_exposed_port);
@@ -517,12 +520,43 @@ mod tests {
                 other => panic!("{name}: unknown fn {other}"),
             }
         }
-        assert!(count >= 190, "only {count} cases");
+        let expected = [
+            ("parseExposedPort", 37),
+            ("appendJavaLocale", 13),
+            ("appendArtifactCopy", 5),
+            ("touchesTomcatContext", 11),
+            ("parseBaseImages", 25),
+            ("finalStageImage", 14),
+            ("tomcatMajor", 27),
+            ("appendConfigOverride", 42),
+            ("dockerfilePrompt", 18),
+            ("regenerateSection", 2),
+        ];
+        for (f, n) in expected {
+            assert_eq!(counts.get(f).copied().unwrap_or(0), n, "case count for {f}");
+        }
+        assert_eq!(cases.len(), 194, "total case count");
     }
 
     #[test]
     fn prompt_has_no_unreplaced_placeholders() {
         let section = prebuild_prompt_section("app.war", "target/*.war");
+        let expected = deploy_texts()
+            .rules
+            .prebuild_section
+            .replace("{staged}", "app.war")
+            .replace("{artifact}", "target/*.war");
+        assert_eq!(section, expected);
+        let raw = include_str!("../contract/cases/dockerfile.json");
+        let cases: Vec<Value> = serde_json::from_str(raw).unwrap();
+        let golden = cases
+            .iter()
+            .find(|c| c["name"] == "dockerfilePrompt/template-with-trailing-newline-and-section")
+            .unwrap();
+        assert_eq!(
+            Some(section.as_str()),
+            golden["input"]["prebuildSection"].as_str()
+        );
         assert!(section.contains(".netis-prebuild/app.war"));
         assert!(section.contains("`target/*.war`"));
         let missing = vec!["a:1".to_string(), "b:2".to_string()];

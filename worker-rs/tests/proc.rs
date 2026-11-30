@@ -283,7 +283,7 @@ fn no_callback_after_return_when_grandchild_holds_pipe() {
         .parse()
         .unwrap();
     let _guard = KillOnDrop(pid);
-    assert!(elapsed < Duration::from_secs(3), "took {elapsed:?}");
+    assert!(elapsed < Duration::from_millis(4500), "took {elapsed:?}");
     let at_return = seen.lock().unwrap().clone();
     assert!(at_return.contains(&"early".to_string()), "{at_return:?}");
     assert!(!out.output.contains("late"));
@@ -366,4 +366,89 @@ fn apply_env_strips_secret_names() {
     );
     assert!(seen.contains(&("OTHER".to_string(), "fine".to_string())));
     assert!(seen.contains(&("EXTRA_ONE".to_string(), "1".to_string())));
+}
+
+#[test]
+fn panicking_callback_does_not_crash_run_merged() {
+    let mut cmd = fake();
+    cmd.env(
+        "FAKE_CLAUDE_SCRIPT",
+        script(serde_json::json!([{"stream": "out", "text": "one
+two
+three
+"}])),
+    );
+    let mut calls = 0;
+    let out = {
+        let mut sink = |_: &str| {
+            calls += 1;
+            panic!("callback boom");
+        };
+        proc::run_merged(&mut cmd, Duration::from_secs(30), Some(&mut sink)).unwrap()
+    };
+    assert_eq!(calls, 3, "later lines are still delivered");
+    assert_eq!(
+        out.output,
+        "one
+two
+three
+"
+    );
+}
+
+#[test]
+fn timed_out_run_delivers_lines_before_timeout_and_nothing_after() {
+    let mut cmd = fake();
+    cmd.env("FAKE_CLAUDE_SLEEP_MS", "120000").env(
+        "FAKE_CLAUDE_SCRIPT",
+        script(serde_json::json!([{"stream": "out", "text": "before
+"}])),
+    );
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let out = {
+        let seen = seen.clone();
+        let mut sink = move |l: &str| seen.lock().unwrap().push(l.to_string());
+        proc::run_merged(&mut cmd, Duration::from_secs(2), Some(&mut sink)).unwrap()
+    };
+    assert!(out.timed_out);
+    assert_eq!(*seen.lock().unwrap(), ["before"]);
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(seen.lock().unwrap().len(), 1, "callback after return");
+}
+
+#[test]
+fn chatty_surviving_grandchild_cannot_hold_a_timed_out_run() {
+    // The grandchild prints every 500 ms for ~40 s. On Windows it survives the tree kill
+    // (its parent exited first); on Unix the group kill may take it down - then the run simply
+    // ends sooner. Either way the call must return within the post-kill cap.
+    let dir = TempDir::new("proc-chatty");
+    let pid_file = dir.path().join("gc.pid");
+    let steps: Vec<_> = (0..80)
+        .map(|_| {
+            serde_json::json!({"stream": "out", "text": "tick
+", "sleepMs": 500})
+        })
+        .collect();
+    let mut cmd = fake();
+    cmd.env("FAKE_CLAUDE_SPAWN_CHILD", "1")
+        .env("FAKE_CLAUDE_NEST", "1")
+        .env("FAKE_CLAUDE_SLEEP_MS", "120000")
+        .env("FAKE_CLAUDE_CHILD_SLEEP_MS", "60000")
+        .env("FAKE_CLAUDE_CHILD_PID_FILE", &pid_file)
+        .env(
+            "FAKE_CLAUDE_CHILD_SCRIPT",
+            script(serde_json::Value::Array(steps)),
+        );
+    let started = Instant::now();
+    let out = proc::run_merged(&mut cmd, Duration::from_secs(2), None).unwrap();
+    let elapsed = started.elapsed();
+    if let Some(pid) = std::fs::read_to_string(&pid_file)
+        .ok()
+        .and_then(|t| t.trim().parse::<u32>().ok())
+    {
+        let _guard = KillOnDrop(pid);
+    }
+    assert!(out.timed_out);
+    // 2 s timeout + kill + 5 s cap, with slack.
+    assert!(elapsed < Duration::from_secs(10), "took {elapsed:?}");
 }

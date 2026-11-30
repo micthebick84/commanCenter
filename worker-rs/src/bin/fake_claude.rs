@@ -19,6 +19,7 @@
 //! | `FAKE_CLAUDE_SCRIPT`          | JSON list of timed writes, run after the plain outputs above:  |
 //! |                               | `{"stream":"out" or "err","text":"..","hex":"ff fe 41","sleepMs":N}` |
 //! |                               | (sleep first, then write `text` or the raw bytes of `hex`, flush) |
+//! | `FAKE_CLAUDE_NEST=1`           | with SPAWN_CHILD: the child spawns the grandchild and exits at once |
 //! | `FAKE_CLAUDE_CHILD_SCRIPT`    | with SPAWN_CHILD: becomes the spawned child's SCRIPT           |
 //!
 //! Stdin is only read when `ECHO_STDIN` or `RECORD` is set, so a caller that never
@@ -123,27 +124,39 @@ fn main() {
     if var("FAKE_CLAUDE_SPAWN_CHILD").as_deref() == Some("1") {
         let exe = std::env::current_exe().expect("current exe");
         let child_sleep = var("FAKE_CLAUDE_CHILD_SLEEP_MS").unwrap_or_else(|| "60000".into());
-        let child = Command::new(exe)
-            .env_remove("FAKE_CLAUDE_SPAWN_CHILD")
+        // NEST=1: the spawned child exits at once after spawning a grandchild of its own
+        // (script/sleep/pid file are passed down), so the grandchild is orphaned - on Windows
+        // `taskkill /T` from the top process no longer reaches it.
+        let nest = var("FAKE_CLAUDE_NEST").as_deref() == Some("1");
+        let mut cmd = Command::new(exe);
+        if nest {
+            cmd.env("FAKE_CLAUDE_SPAWN_CHILD", "1")
+                .env("FAKE_CLAUDE_SLEEP_MS", "0")
+                .env_remove("FAKE_CLAUDE_NEST")
+                .env_remove("FAKE_CLAUDE_SCRIPT");
+        } else {
+            cmd.env_remove("FAKE_CLAUDE_SPAWN_CHILD")
+                .env_remove("FAKE_CLAUDE_SCRIPT")
+                .env_remove("FAKE_CLAUDE_CHILD_PID_FILE")
+                .env_remove("FAKE_CLAUDE_CHILD_SCRIPT")
+                .env("FAKE_CLAUDE_SLEEP_MS", &child_sleep)
+                .envs(var("FAKE_CLAUDE_CHILD_SCRIPT").map(|v| ("FAKE_CLAUDE_SCRIPT", v)));
+        }
+        let child = cmd
             .env_remove("FAKE_CLAUDE_STDOUT_FILE")
             .env_remove("FAKE_CLAUDE_STDERR")
             .env_remove("FAKE_CLAUDE_RECORD")
             .env_remove("FAKE_CLAUDE_ECHO_STDIN")
             .env_remove("FAKE_CLAUDE_EXIT")
-            .env_remove("FAKE_CLAUDE_CHILD_PID_FILE")
             .env_remove("FAKE_CLAUDE_AUTH_JSON")
             .env_remove("FAKE_CLAUDE_PRINT_ENV")
-            .env_remove("FAKE_CLAUDE_SCRIPT")
-            .env_remove("FAKE_CLAUDE_CHILD_SCRIPT")
-            .env("FAKE_CLAUDE_SLEEP_MS", child_sleep)
-            .envs(var("FAKE_CLAUDE_CHILD_SCRIPT").map(|v| ("FAKE_CLAUDE_SCRIPT", v)))
             .stdin(Stdio::null())
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
             .spawn()
             .expect("spawn child");
         let _ = writeln!(stdout, "child_pid={}", child.id());
-        if let Some(path) = var("FAKE_CLAUDE_CHILD_PID_FILE") {
+        if let Some(path) = var("FAKE_CLAUDE_CHILD_PID_FILE").filter(|_| !nest) {
             std::fs::write(path, child.id().to_string()).expect("write child pid file");
         }
     }

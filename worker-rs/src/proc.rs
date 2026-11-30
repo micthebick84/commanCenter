@@ -19,6 +19,8 @@ use std::time::{Duration, Instant};
 const READER_GRACE: Duration = Duration::from_secs(2);
 const EXIT_POLL: Duration = Duration::from_millis(15);
 /// Upper bound for the kill helper, and for the child's exit after the kill.
+/// After a timeout kill, how long output is still collected (Java `drain.join(5s)`).
+const POST_KILL_DRAIN: Duration = Duration::from_secs(5);
 const KILL_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone)]
@@ -306,7 +308,11 @@ fn pump_lines<R: Read + Send + 'static>(mut src: R, tx: mpsc::Sender<String>) ->
 /// callback exceptions). Like [`run`] the wait is for process EXIT, not EOF, up to `timeout`;
 /// on timeout the whole tree is killed and `timed_out` is set. After the exit the readers get
 /// at most [`READER_GRACE`] of silence (a grandchild may hold the pipe), and the callback is
-/// never called after this function returned.
+/// never called after this function returned. A timed-out run collects for at most
+/// [`POST_KILL_DRAIN`] after the kill, however chatty a surviving grandchild is.
+///
+/// The line channel is unbounded: a slow `on_line` makes memory grow, it never stalls the child.
+/// A panicking `on_line` is caught and ignored for that line.
 pub fn run_merged(
     cmd: &mut Command,
     timeout: Duration,
@@ -363,13 +369,20 @@ pub fn run_merged(
 
     // Lines still queued or in flight. Ends at EOF of both pipes, after READER_GRACE without a
     // new line (a grandchild holding the pipe), or - after a normal exit - at the time limit.
+    // A timed-out run gets its own absolute cap (Java: `drain.join(5s)` after the kill): a
+    // grandchild that survived the tree kill and keeps writing must not keep us here.
+    let hard_end = if timed_out {
+        Instant::now() + POST_KILL_DRAIN
+    } else {
+        deadline
+    };
     let mut last_progress = Instant::now();
     loop {
         match rx.try_recv() {
             Ok(line) => {
                 deliver(line);
                 last_progress = Instant::now();
-                if !timed_out && Instant::now() >= deadline {
+                if Instant::now() >= hard_end {
                     break;
                 }
                 continue;
@@ -378,13 +391,18 @@ pub fn run_merged(
             Err(mpsc::TryRecvError::Empty) => {}
         }
         let idle = last_progress.elapsed();
-        if idle >= READER_GRACE {
+        let wait = (READER_GRACE.saturating_sub(idle))
+            .min(hard_end.saturating_duration_since(Instant::now()));
+        if wait.is_zero() {
             break;
         }
-        match rx.recv_timeout(READER_GRACE - idle) {
+        match rx.recv_timeout(wait) {
             Ok(line) => {
                 deliver(line);
                 last_progress = Instant::now();
+                if Instant::now() >= hard_end {
+                    break;
+                }
             }
             Err(_) => break,
         }
@@ -402,7 +420,8 @@ pub fn run_merged(
 /// Java `ProcessRunner.applyEnv` on a fresh environment: start from `parent`, drop every name
 /// in `remove` AND every name that equals an `extra` name, both case-insensitively (Windows
 /// env names ignore case; Java upper-cases with `Locale.ROOT`), then add `extra`. Applied with
-/// `env_clear` + `envs`, so the child sees exactly that set. `parent` is `OsString` pairs
+/// `env_clear` + `envs`, so the child sees exactly that set. It calls `env_clear()`, so it
+/// must run BEFORE any other `cmd.env(..)` (those would be wiped). `parent` is `OsString` pairs
 /// (`std::env::vars_os()`, see [`parent_env`]) because a parent value need not be Unicode;
 /// names are compared via their lossy text, values are passed through untouched.
 pub fn apply_env(

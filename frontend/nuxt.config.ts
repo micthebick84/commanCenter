@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { usageProxyRules } from './config/usageProxyRules'
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-05-01',
   devtools: { enabled: true },
@@ -75,6 +77,8 @@ export default defineNuxtConfig({
     // dev에선 devProxy가 먼저 가로채고, prod에선 이 규칙이 사용된다. 타깃은 항상 같은 호스트의
     // origin 서비스(localhost). 공개 Origin은 백엔드/auth CORS 허용목록에 이미 포함되어 재작성 불필요.
     routeRules: {
+      // 사용량 리포트 세 경로(빌드 때 NUXT_USAGE_PROXY_TARGET이 있을 때만) — 더 구체적인 규칙이라 아래 /api/**보다 우선
+      ...usageProxyRules(process.env.NUXT_USAGE_PROXY_TARGET),
       '/api/**': {
         proxy: (process.env.NUXT_API_PROXY_TARGET || 'http://localhost:8090') + '/api/**',
       },

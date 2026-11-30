@@ -6,6 +6,7 @@ pub mod auth_probe;
 pub mod claude;
 pub mod config;
 pub mod contract;
+pub mod docker;
 pub mod dockerfile;
 pub mod dto;
 pub mod log;

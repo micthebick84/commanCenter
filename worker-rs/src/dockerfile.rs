@@ -124,7 +124,7 @@ fn java_digit(c: char) -> Option<u32> {
 }
 
 /// Java `Integer.parseInt(s)` (radix 10).
-fn java_parse_int(s: &str) -> Option<i32> {
+pub(crate) fn java_parse_int(s: &str) -> Option<i32> {
     let mut chars = s.chars().peekable();
     let negative = match chars.peek() {
         Some('-') => {

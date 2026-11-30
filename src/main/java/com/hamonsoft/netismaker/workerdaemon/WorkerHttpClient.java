@@ -28,6 +28,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -91,8 +92,25 @@ public class WorkerHttpClient {
                 .baseUrl(usageBase)
                 .defaultHeader("X-Worker-API-Key", props.apiKey())
                 .build();
-        log.info("사용량 전송 주소: {}", usageBase.isEmpty() ? props.apiBaseUrl() + " (API_BASE_URL)" : usageBase);
+        log.info("사용량 전송 주소: {}", usageBase.isEmpty()
+                ? addressForLog(props.apiBaseUrl()) + " (API_BASE_URL)" : addressForLog(usageBase));
         if (!this.kinds.isEmpty()) log.info("받는 작업 종류: {} (WORKER_KINDS)", this.kinds);
+    }
+
+    static final String UNPARSABLE_ADDRESS = "(주소를 해석할 수 없음)";
+
+    /**
+     * 기동 로그용 주소 — {@code scheme://host[:port]}만 남긴다(사용자 정보·경로·쿼리·조각은 버린다).
+     * 해석할 수 없으면 고정 문구. 워커 기동 때마다 돌므로 절대 던지지 않는다(검증이 아니라 표시용).
+     */
+    static String addressForLog(String url) {
+        try {
+            URI u = new URI(url);
+            if (u.getScheme() == null || u.getHost() == null) return UNPARSABLE_ADDRESS;
+            return u.getScheme() + "://" + u.getHost() + (u.getPort() >= 0 ? ":" + u.getPort() : "");
+        } catch (URISyntaxException | RuntimeException e) {
+            return UNPARSABLE_ADDRESS;
+        }
     }
 
     /**

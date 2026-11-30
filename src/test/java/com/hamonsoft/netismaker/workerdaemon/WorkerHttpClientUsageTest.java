@@ -13,6 +13,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
@@ -214,5 +215,72 @@ class WorkerHttpClientUsageTest {
         assertThat(lines).contains("사용량 전송 주소: http://usage.example.test:8091",
                 "사용량 전송 주소: http://api.example.test (API_BASE_URL)");
         assertThat(String.join(" | ", lines)).doesNotContain("k1");
+    }
+
+    /** 생성자를 돌리며 '사용량 전송 주소' 줄만 모은다. */
+    private static List<String> usageAddressLines(Runnable construct) {
+        Logger logger = (Logger) LoggerFactory.getLogger(WorkerHttpClient.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            construct.run();
+        } finally {
+            logger.detachAppender(appender);
+        }
+        return appender.list.stream().map(ILoggingEvent::getFormattedMessage)
+                .filter(m -> m.startsWith("사용량 전송 주소:")).toList();
+    }
+
+    @Test
+    void startup_log_of_the_override_keeps_only_scheme_host_port() {
+        List<String> lines = usageAddressLines(() -> clientWith("http://api.example.test",
+                "http://usr:fake-password-123@usage.example.test:8091/base/?token=tok-xyz#frag"));
+
+        assertThat(lines).containsExactly("사용량 전송 주소: http://usage.example.test:8091");
+        String all = String.join(" | ", lines);
+        assertThat(all).doesNotContain("usr", "fake-password-123", "@", "token", "tok-xyz", "frag", "/base", "?");
+    }
+
+    @Test
+    void startup_log_of_the_api_base_keeps_only_scheme_host() {
+        List<String> lines = usageAddressLines(() -> clientWith(
+                "https://usr:fake-password-123@api.example.test/ctx?key=tok-xyz#frag", ""));
+
+        assertThat(lines).containsExactly("사용량 전송 주소: https://api.example.test (API_BASE_URL)");
+        String all = String.join(" | ", lines);
+        assertThat(all).doesNotContain("usr", "fake-password-123", "@", "key=", "tok-xyz", "frag", "/ctx", "?");
+    }
+
+    @Test
+    void address_for_log_never_throws_on_unparsable_values() {
+        for (String bad : new String[] {null, "", "http://exa mple.test:8095", "localhost:8095", "::::",
+                "http://[bad", "not a url", "http://"}) {
+            assertThat(WorkerHttpClient.addressForLog(bad)).as("value=%s", bad)
+                    .isEqualTo(WorkerHttpClient.UNPARSABLE_ADDRESS);
+        }
+    }
+
+    // "http://exa mple.test:8095"(공백)은 여기 없다 — 그 값은 이 변경 전부터 RestClient 생성(baseUrl)이 거부해 기동이 실패한다.
+    @Test
+    void unparsable_override_does_not_throw_and_logs_a_placeholder() {
+        for (String bad : new String[] {"localhost:8095", "::::", "http://[bad", "not a url", "http://"}) {
+            List<String> lines = usageAddressLines(() -> clientWith("http://api.example.test", bad));
+
+            assertThat(lines).as("override=%s", bad).containsExactly("사용량 전송 주소: (주소를 해석할 수 없음)");
+        }
+    }
+
+    @Test
+    void blank_override_reuses_the_same_client() {
+        for (String blank : new String[] {null, "", "   "}) {
+            WorkerHttpClient client = clientWith("http://api.example.test", blank);
+
+            assertThat(ReflectionTestUtils.getField(client, "usageHttp")).as("override=%s", blank)
+                    .isSameAs(ReflectionTestUtils.getField(client, "http"));
+        }
+        WorkerHttpClient separate = clientWith("http://api.example.test", "http://usage.example.test:8095");
+        assertThat(ReflectionTestUtils.getField(separate, "usageHttp"))
+                .isNotSameAs(ReflectionTestUtils.getField(separate, "http"));
     }
 }

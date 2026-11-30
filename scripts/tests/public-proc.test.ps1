@@ -387,6 +387,27 @@ try {
     Remove-Item (Join-Path $qdir 'worker-rs.pid')
     Set-Content -Path (Join-Path $qdir 'worker-rs.json') -Value '{}' -Encoding ascii
     Assert-True (-not (Test-QuietSkip $qdir 'worker-rs' $false)) 'Test-QuietSkip: json record present -> stopped normally'
+    Remove-Item (Join-Path $qdir 'worker-rs.json')
+    Assert-True (Test-QuietSkip $qdir 'usage-rs' $false) 'Test-QuietSkip: usage-rs never started -> silent'
+    Assert-True (-not (Test-QuietSkip $qdir 'usage-rs' $true)) 'Test-QuietSkip: -Only usage-rs -> normal message'
+    Set-Content -Path (Join-Path $qdir 'usage-rs.pid') -Value '1' -Encoding ascii
+    Assert-True (-not (Test-QuietSkip $qdir 'usage-rs' $false)) 'Test-QuietSkip: usage-rs pid file present -> stopped normally'
+    Remove-Item (Join-Path $qdir 'usage-rs.pid')
+    Set-Content -Path (Join-Path $qdir 'usage-rs.json') -Value '{}' -Encoding ascii
+    Assert-True (-not (Test-QuietSkip $qdir 'usage-rs' $false)) 'Test-QuietSkip: usage-rs json record present -> stopped normally'
+    Assert-True (-not (Test-QuietSkip $qdir 'api' $false)) 'Test-QuietSkip: api is never skipped silently'
+
+    # ---- Get-UsageRsBlocker ----------------------------------------------------------
+    $pwMsg = Get-UsageRsBlocker $null
+    Assert-True (($pwMsg -is [string]) -and ($pwMsg -match 'SPRING_DATASOURCE_PASSWORD')) 'Get-UsageRsBlocker: unset password -> message naming the variable' "$pwMsg"
+    Assert-True ((Get-UsageRsBlocker '') -match 'SPRING_DATASOURCE_PASSWORD') 'Get-UsageRsBlocker: empty password -> blocked'
+    Assert-True ((Get-UsageRsBlocker "  `t") -match 'SPRING_DATASOURCE_PASSWORD') 'Get-UsageRsBlocker: blank password -> blocked (the service treats blank as missing)'
+    Assert-True ($null -eq (Get-UsageRsBlocker 'fake-password-123')) 'Get-UsageRsBlocker: password set -> null'
+    Assert-True ($null -eq (Get-UsageRsBlocker ' fake-password-123 ')) 'Get-UsageRsBlocker: password with spaces around -> null'
+    Assert-Equal 'netis-usage-rs-1a2b3c4.exe' (Get-ExeName 'netis-usage-rs' '1a2b3c4d5e6f' '' $now) 'Get-ExeName: usage-rs copy name'
+    $usageFiles = $efiles + @([pscustomobject]@{ Name = 'netis-usage-rs-aaaaaaa.exe'; FullName = "$binDir\netis-usage-rs-aaaaaaa.exe"; LastWriteTime = $b0.AddDays(-60) })
+    Assert-True (-not (@(Select-FilesToPrune $usageFiles 'netis-worker-rs' '.exe' 5 @()) -like '*netis-usage-rs*')) 'Select-FilesToPrune: worker-rs pruning leaves usage-rs copies alone'
+    Assert-Equal 0 (@(Select-FilesToPrune $usageFiles 'netis-usage-rs' '.exe' 5 @())).Count 'Select-FilesToPrune: one usage-rs copy is kept'
 
     # ---- Select-OrphanClaude -----------------------------------------------
     $claude = 'C:\Users\x\.local\bin\claude.exe'

@@ -1,20 +1,35 @@
 # usage-rs
 
-Async Rust service (package `netis-usage-rs`) that takes over the Claude usage ingest endpoint and the admin usage-report endpoints from the Java API, producing the same numbers down to the last digit. Design: `docs/superpowers/specs/2026-11-30-rust-usage-service-design.md`.
+Async Rust service (package `netis-usage-rs`) that takes over the Claude usage ingest endpoint and the admin usage-report endpoints from the Java API, producing the same numbers down to the last digit. Design: `docs/superpowers/specs/2026-11-30-rust-usage-service-design.md`. Switches, cutover order, rollback and what breaks when it is down: `docs/rust-pilot/README.md` (section "3단계").
 
-So far the crate holds the pure foundations: settings (`config`), the values shared with Java (`contract`), exact decimals with Java `BigDecimal` semantics (`dec`), Seoul-time periods and windows (`period`), Java string rules (`jstr`) and log lines (`log`).
+Routes: `POST /worker/usage/claude-code-events` (worker key), `GET /api/usage/summary`, `GET /api/usage/summary.csv`, `GET`/`POST /api/usage/subscription-fees` (JWT, admin), and `GET /health`; everything else is 404. The tables belong to the Java Flyway migrations (`V42__claude_usage.sql`); at start the service only checks that they exist. Modules: settings (`config`), values shared with Java (`contract`), exact decimals with Java `BigDecimal` semantics (`dec`), Seoul-time periods and windows (`period`), Java string rules (`jstr`), ingest clean-up (`sanitize`), cost and fee share (`cost`, `fee`), report assembly (`assemble`, `summary`), database (`db`), JWT and worker key checks (`auth`), HTTP (`http`), log lines (`log`).
 
-## Build and test
+## Build
 
-The async stack needs GNU `as`/`dlltool` on this PC; see `docs/rust-pilot/build-tools.md`.
+The async stack needs GNU `as`/`dlltool` on this PC; see `docs/rust-pilot/build-tools.md`. Put the tool folder in front of `PATH` for the cargo call only:
 
 ```bash
 export PATH="$HOME/.cargo/bin:$USERPROFILE/netis-maker/tools/binutils-2.47-winlibs-r2:$PATH"   # Git Bash
 cd usage-rs
-cargo fmt --check && cargo clippy --all-targets --features test-bins -- -D warnings && cargo clippy --all-targets -- -D warnings && cargo test --locked --features test-bins --no-fail-fast
+cargo build --release --locked      # target/release/netis-usage-rs.exe
 ```
 
-`contract/` holds golden files written and guarded by the Java tests `UsageRsContractTest` and `UsageRsCasesTest`; do not edit them by hand. Regenerate with `./gradlew test --tests '*UsageRs*' -Dcontract.update=true --no-daemon` and rerun the Rust tests.
+The GitHub runners already have binutils. `scripts/start-public.ps1` does the same: with `USAGE_RS_ENABLED=true` it builds with that folder in front of `PATH` (a missing folder fails the service with a pointer to the build-tools doc), copies the result to `%USERPROFILE%\netis-maker\run\bin\netis-usage-rs-<sha7>.exe` and runs the copy, so a running exe is never overwritten.
+
+## Run
+
+On the live PC only through the start script (`USAGE_RS_ENABLED=true` in `public.env`, then `scripts\stop-public.ps1 -Only usage-rs` and the scheduled task). The script passes `WORKER_API_KEY` (the value the API sees), `USAGE_RS_JWKS_URL=http://localhost:9000/oauth2/jwks` and `USAGE_RS_ISSUER=<public auth origin>`; the `SPRING_DATASOURCE_*` values, `USAGE_RS_PORT` and `USAGE_COUNT_FROM` are inherited from `public.env` like the API's. It refuses to start the service when `SPRING_DATASOURCE_PASSWORD` is empty. Log: `.run\usage-rs.log`.
+
+Start-up: settings → JWKS URL check → database pool (5) → schema check → listen on `0.0.0.0:<port>` (remote workers post to it) → the ready line `usage-rs started: port=<p>`. A start-up failure logs one `usage-rs fatal: <reason>` line and exits with 1. Both lines follow a time and level prefix. Ctrl-C / terminate lets running requests finish for at most 10 seconds.
+
+For a hand run elsewhere, use a throwaway database and fake values (never the live database):
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:<port>/<db> SPRING_DATASOURCE_USERNAME=postgres \
+SPRING_DATASOURCE_PASSWORD=fake-password-123 WORKER_API_KEY=fake-worker-key \
+USAGE_RS_JWKS_URL=http://127.0.0.1:9000/oauth2/jwks USAGE_RS_ISSUER=https://auth.example.test \
+target/release/netis-usage-rs.exe
+```
 
 ## Environment
 
@@ -31,9 +46,20 @@ Errors name the variable, never its value; any problem stops the start.
 | `USAGE_RS_ISSUER` | yes | the `iss` value tokens must carry |
 | `USAGE_COUNT_FROM` | no | `countFromDefault` (`YYYY-MM-DD`, Seoul midnight); blank = default |
 
-## Database tests
+A non-empty `PGOPTIONS` refuses to connect; the other `PG*` variables are overridden by the settings above.
 
-The tests that need PostgreSQL are behind the Cargo feature `db-tests` and read `USAGE_RS_TEST_DATABASE_URL`. With the feature on and the variable missing they **fail** (they never skip). Each test creates its own database `usage_rs_t_*` and applies the real `V42__claude_usage.sql` of the repository.
+## Test
+
+Without a database (the full check every change runs; `--features test-bins` builds the fake auth server, without it some tests are left out):
+
+```bash
+cd usage-rs
+cargo fmt --check && cargo clippy --all-targets --features test-bins -- -D warnings && cargo clippy --all-targets -- -D warnings && cargo test --locked --features test-bins --no-fail-fast
+```
+
+### With the database
+
+The tests that need PostgreSQL are behind the Cargo feature `db-tests` and read `USAGE_RS_TEST_DATABASE_URL`. With the feature on and the variable missing they **fail** (they never skip). Each test creates its own database `usage_rs_t_*` (and drops it with `DROP DATABASE … WITH (FORCE)`, PostgreSQL 13 or newer), creates the schema `com` and applies the real `V42__claude_usage.sql` of the repository. The code under test connects with an empty password, so the server must use trust authentication for that user.
 
 The throwaway database is started with `scripts/test-db.sh` from Git Bash (the supported route on Windows; there is no PowerShell twin). It creates a cluster with `initdb` in a new temp folder (parent: `TEST_DB_ROOT`, default the system temp folder) on a free local port, bound to 127.0.0.1 with trust authentication, and `stop` deletes it. `PG_BIN` is the folder with `initdb` and `pg_ctl` (PostgreSQL 13 or newer); unset, they are taken from `PATH`. It is never the live database: own data folder, own port.
 
@@ -44,3 +70,18 @@ export USAGE_RS_TEST_DATABASE_URL="<the printed URL>"
 cargo test --locked --features test-bins,db-tests --no-fail-fast
 scripts/test-db.sh stop "<the printed DIR>"    # stops the server and deletes the folder
 ```
+
+CI (`Usage RS (cargo test)`, Windows and Ubuntu) runs the same with the DB tests: Ubuntu against a `postgres:16` container with trust authentication, Windows through `scripts/test-db.sh` with the runner's PostgreSQL (`$PGBIN`).
+
+## Contract files
+
+`contract/` holds golden files written and guarded by the Java tests `UsageRsContractTest` (`values.json` — the price book bound from `application.yml`, the count-from default, length limits, category names, datasource defaults — and the body shapes) and `UsageRsCasesTest` (`contract/cases/*.json` — inputs with the output Java produced). Do not edit them by hand. `values.json` is compiled into the binary (`include_str!` in `src/contract.rs`), so a change only reaches the running service after a rebuild.
+
+Regenerate after a Java change (a price change in `application.yml` included) and rerun the Rust tests:
+
+```bash
+./gradlew test --tests '*UsageRsContractTest' --tests '*UsageRsCasesTest' -Dcontract.update=true --no-daemon   # repository root
+cd usage-rs && cargo test --locked --features test-bins --no-fail-fast
+```
+
+After such a change is merged, restart both the API and usage-rs (`scripts\stop-public.ps1 -Only api,usage-rs`, then the scheduled task); the start script rebuilds usage-rs for the new commit.

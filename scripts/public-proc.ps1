@@ -316,19 +316,30 @@ function Find-WorkerIdCollision([string]$RsId, [string]$JavaId) {
 }
 
 # Pure (reads two file names). True when stop-public should skip $Name without a line: only for
-# worker-rs, only when it was not asked for by name (-Only), and only when neither .run\worker-rs.pid
-# nor .run\worker-rs.json exists - so a stack that never enabled worker-rs prints nothing new.
+# the opt-in native services (worker-rs, usage-rs), only when it was not asked for by name (-Only),
+# and only when neither .run\<name>.pid nor .run\<name>.json exists - so a stack that never enabled
+# them prints nothing new.
 function Test-QuietSkip([string]$RunDir, [string]$Name, [bool]$Explicit) {
     try {
-        if ($Name -ne 'worker-rs' -or $Explicit) { return $false }
+        if (@('worker-rs', 'usage-rs') -notcontains $Name -or $Explicit) { return $false }
         if (Test-Path -LiteralPath (Join-Path $RunDir "$Name.pid")) { return $false }
         if (Test-Path -LiteralPath (Join-Path $RunDir "$Name.json")) { return $false }
         return $true
     } catch { return $false }
 }
 
+# Pure. Why start-public must not start usage-rs, or $null. usage-rs has no compiled default DB
+# password (unlike the API, which falls back to application.yml), so a missing or blank
+# SPRING_DATASOURCE_PASSWORD stops it here with a message that names the variable, never a value.
+function Get-UsageRsBlocker([string]$DbPassword) {
+    if ([string]::IsNullOrWhiteSpace($DbPassword)) {
+        return 'SPRING_DATASOURCE_PASSWORD is not set - usage-rs has no default DB password (set it in public.env)'
+    }
+    return $null
+}
+
 # Spec 5.2: the process that really does the work, or $null.
-# $Root: the app's folder; for 'worker' it is the jar path, for 'worker-rs' the exe path that start-public ran.
+# $Root: the app's folder; for 'worker' it is the jar path, for 'worker-rs' / 'usage-rs' the exe path that start-public ran.
 function Find-AppPid([string]$Name, [int]$WrapperPid, [string]$Root) {
     try {
         switch ($Name) {
@@ -343,7 +354,7 @@ function Find-AppPid([string]$Name, [int]$WrapperPid, [string]$Root) {
                 $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$WrapperPid" -ErrorAction SilentlyContinue
                 return (Select-WorkerJvm $kids $WrapperPid $Root)
             }
-            'worker-rs' {
+            { $_ -in @('worker-rs', 'usage-rs') } {
                 $kids = Get-CimInstance Win32_Process -Filter "ParentProcessId=$WrapperPid" -ErrorAction SilentlyContinue
                 return (Select-NativeApp $kids $WrapperPid $Root)
             }

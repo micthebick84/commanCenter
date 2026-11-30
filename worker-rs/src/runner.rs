@@ -1,9 +1,11 @@
 //! The run loop: three threads (polling, heartbeat, admin) around one shared API client,
 //! dead-letter store and login state (Java `WorkerMainLoop` heartbeat / startup / poll).
+//! The polling thread processes one claim at a time: `ANALYSIS`, `DEPLOY` (with the build-log
+//! relay) or `UNDEPLOY`.
 //!
 //! A panic in a thread's own loop code ends the whole process (`worker-rs fatal: ...`,
 //! exit code 1) so a half-dead daemon never keeps heartbeating while it no longer polls.
-//! A claim of a kind this worker does not implement is fatal too (fail-stop): [`run_with`]
+//! A claim of a kind this worker is not configured for is fatal too (fail-stop): [`run_with`]
 //! stops every thread and returns the reason, and `main` ends the process with exit code 1 -
 //! the server's dead-worker recovery then requeues what was captured.
 
@@ -11,21 +13,31 @@ use crate::analysis::{self, Deps};
 use crate::api::ApiClient;
 use crate::auth_probe::{self, AuthState};
 use crate::claude::ClaudeExec;
-use crate::config::Config;
-use crate::contract::IMPLEMENTED_KINDS;
-use crate::dto::Heartbeat;
+use crate::config::{Config, DeployConfig, remote_config_warning};
+use crate::deploy::{self, DeployDeps};
+use crate::dns::Cloudflare;
+use crate::docker::Docker;
+use crate::dto::{Heartbeat, ResultRequest, TaskClaim};
 use crate::log;
+use crate::mask::SecretMasker;
 use crate::mcp::McpSupport;
+use crate::overrides;
 use crate::proc;
 use crate::repo::GitCache;
 use crate::report::{self, DEFAULT_BACKOFF, DeadLetter};
+use crate::worktree::Worktrees;
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+/// Capability sent with every claim by a worker that takes `DEPLOY` (Java
+/// `WorkerHttpClient.SUPPORTS` minus the tokens of kinds this program does not implement).
+const DEPLOY_SUPPORTS: &[&str] = &["deployOverrides"];
 
 const REPLAY_MAX_ATTEMPTS: u32 = 3;
 const HOSTNAME_MAX_UNITS: usize = 100;
@@ -55,12 +67,19 @@ impl Default for Timings {
     }
 }
 
+/// Changes the docker runner deploys use (tests: the fake docker's script, a readiness probe
+/// without a server behind the port).
+pub type DockerSetup = Arc<dyn Fn(Docker) -> Docker + Send + Sync>;
+
 /// Pieces tests replace so they never touch the real environment.
 /// No `Default`: an empty environment would start claude without `PATH`/`SystemRoot`.
 #[derive(Clone)]
 pub struct RunOptions {
-    /// The environment the claude child starts from and the login probe decides on.
+    /// The environment the claude and prebuild children start from and the login probe
+    /// decides on.
     pub env: HashMap<String, String>,
+    /// `None` (production): `Docker::new` as it is.
+    pub docker: Option<DockerSetup>,
 }
 
 /// Hand-written: the environment holds every secret of the process. Only the count is printed.
@@ -68,6 +87,7 @@ impl std::fmt::Debug for RunOptions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RunOptions")
             .field("env_vars", &self.env.len())
+            .field("docker_setup", &self.docker.is_some())
             .finish()
     }
 }
@@ -84,6 +104,7 @@ impl RunOptions {
                     )
                 })
                 .collect(),
+            docker: None,
         }
     }
 }
@@ -133,14 +154,14 @@ fn sleep_unless_stopped(stop: &AtomicBool, total: Duration) {
 }
 
 /// Runs a thread body; a panic in it ends the process instead of leaving a half-dead daemon.
-/// (`panic_message` masks credentials in the message.)
+/// The message is not repeated here: the panic hook already logged it, masked with the secrets
+/// of the claim in progress, which have been dropped by the time the panic arrives here.
 fn guarded<T>(name: &str, f: impl FnOnce() -> T) -> T {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(v) => v,
-        Err(payload) => {
+        Err(_) => {
             log::error(&format!(
-                "worker-rs fatal: {name} thread panicked: {}",
-                analysis::panic_message(payload.as_ref())
+                "worker-rs fatal: {name} thread panicked (see the panic line above)"
             ));
             std::process::exit(1);
         }
@@ -171,19 +192,38 @@ pub fn run_with(
     stop: Arc<AtomicBool>,
     opts: RunOptions,
 ) -> Result<(), String> {
+    // `Config::from_env` reads the deploy settings for these kinds; a hand-built config may not
+    if (takes(&config, "DEPLOY") || takes(&config, "UNDEPLOY")) && config.deploy.is_none() {
+        return Err("DEPLOY/UNDEPLOY configured without deploy settings".to_string());
+    }
     let mcp = McpSupport::init(&config.home.join(".claude.json"), &mcp_out_file(&config));
     log::info(&format!(
         "worker-rs started: id={} kinds={}",
         config.worker_id,
         config.kinds.join(",")
     ));
+    if let Some(d) = &config.deploy {
+        let (info, warning) = docker_daemon_lines(d.remote_daemon, &d.public_host);
+        if let Some(line) = info {
+            log::info(&line);
+        }
+        if let Some(line) = warning {
+            log::warn(&line);
+        }
+    }
 
+    let supports: &[&str] = if takes(&config, "DEPLOY") {
+        DEPLOY_SUPPORTS
+    } else {
+        &[]
+    };
     let api = ApiClient::new(
         &config.api_base_url,
         &config.api_key,
         &config.worker_id,
         &config.kinds,
-    );
+    )
+    .with_supports(supports);
     let dead_letter = DeadLetter::new(&config.dead_letter_dir, &config.worker_id);
     let cache = GitCache {
         repos_dir: config.repos_dir.clone(),
@@ -204,6 +244,10 @@ pub fn run_with(
         .iter()
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
+    let parent_env_os: Vec<(OsString, OsString)> = parent_env
+        .iter()
+        .map(|(k, v)| (OsString::from(k), OsString::from(v)))
+        .collect();
 
     let shared = Shared {
         config: &config,
@@ -217,6 +261,8 @@ pub fn run_with(
         hostname: &hostname,
         env: &opts.env,
         parent_env: &parent_env,
+        parent_env_os: &parent_env_os,
+        docker_setup: opts.docker.as_ref(),
     };
     std::thread::scope(|s| {
         let polling = s.spawn(|| guarded("polling", || shared.poll_loop()));
@@ -244,6 +290,44 @@ struct Shared<'a> {
     hostname: &'a str,
     env: &'a HashMap<String, String>,
     parent_env: &'a [(String, String)],
+    /// The same environment for the deploy's claude and prebuild children.
+    parent_env_os: &'a [(OsString, OsString)],
+    docker_setup: Option<&'a DockerSetup>,
+}
+
+/// The deploy pieces, built once on the polling thread (the only thread that deploys).
+struct DeployRuntime {
+    docker: Docker,
+    dns: Option<Cloudflare>,
+    worktrees: Worktrees,
+}
+
+impl DeployRuntime {
+    fn new(cfg: &DeployConfig, setup: Option<&DockerSetup>) -> DeployRuntime {
+        let docker = Docker::new(cfg);
+        DeployRuntime {
+            docker: match setup {
+                Some(change) => change(docker),
+                None => docker,
+            },
+            dns: cfg.dns.as_ref().map(Cloudflare::new),
+            worktrees: Worktrees {
+                root: cfg.worktree_root.clone(),
+            },
+        }
+    }
+}
+
+fn takes(config: &Config, kind: &str) -> bool {
+    config.kinds.iter().any(|k| k == kind)
+}
+
+/// Java `LocalDockerTarget`'s startup lines: (info) a remote daemon is used, (warning) it is
+/// paired with a loopback public host.
+fn docker_daemon_lines(remote_daemon: bool, public_host: &str) -> (Option<String>, Option<String>) {
+    let info = remote_daemon
+        .then(|| format!("배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost={public_host}"));
+    (info, remote_config_warning(remote_daemon, public_host))
 }
 
 impl Shared<'_> {
@@ -309,28 +393,52 @@ impl Shared<'_> {
         false
     }
 
-    /// `Err` = fatal (a claim of a kind this worker does not implement); `Ok` when stopped.
+    /// `Err` = fatal (a claim of a kind this worker is not configured for); `Ok` when stopped.
     fn poll_loop(&self) -> Result<(), String> {
         if !self.report_startup() {
             return Ok(());
         }
-        let deps = Deps {
+        let analysis_deps = Deps {
             worker_id: &self.config.worker_id,
             cache: self.cache,
             claude: self.claude,
             analysis_timeout: self.timings.analysis_timeout,
             parent_env: Some(self.parent_env),
         };
+        let runtime = self
+            .config
+            .deploy
+            .as_ref()
+            .map(|cfg| (cfg, DeployRuntime::new(cfg, self.docker_setup)));
+        let deploy_deps = runtime.as_ref().map(|(cfg, rt)| DeployDeps {
+            worker_id: &self.config.worker_id,
+            cache: self.cache,
+            worktrees: &rt.worktrees,
+            claude: self.claude,
+            docker: &rt.docker,
+            dns: rt.dns.as_ref(),
+            cfg,
+            repos_dir: &self.config.repos_dir,
+            parent_env: self.parent_env_os,
+        });
+        let override_root = overrides::override_root(&self.config.repos_dir);
+        let mut overrides_swept = false;
         while !self.stopped() {
+            // Java `cleanStaleDeployOverrides`: after the startup notice (which has turned this
+            // worker's interrupted deploys into failures, so they are off the active list), once
+            // per poll until a sweep succeeds. A failed sweep never holds back the claim.
+            if !overrides_swept {
+                overrides_swept = overrides::startup_sweep(&override_root, self.api);
+            }
             match self.api.next_task() {
-                Err(e) => log::warn(&format!("next-task poll failed: {e}")),
+                Err(e) => log::warn(&format!("next-task 폴링 실패: {e}")),
                 Ok(None) => {}
                 Ok(Some(task)) => {
                     log::info(&format!(
-                        "task claimed: id={} kind={} repo={}/{}",
+                        "작업 claim: id={} kind={} repo={}/{}",
                         task.id, task.kind, task.github_repo, task.github_branch
                     ));
-                    if !IMPLEMENTED_KINDS.contains(&task.kind.as_str()) {
+                    if !takes(self.config, &task.kind) {
                         // Fail-stop: a server that ignored `kinds` would otherwise hand this
                         // worker one foreign task per poll. Not processed, not reported.
                         log::error(&format!(
@@ -338,25 +446,54 @@ impl Shared<'_> {
                             task.id, task.kind
                         ));
                         return Err(fatal_wrong_kind(&task.kind, task.id));
-                    } else {
-                        let result = analysis::process(&task, &deps);
-                        let delivered = report::report_terminal(
-                            self.api,
-                            self.dead_letter,
-                            task.id,
-                            result,
-                            &self.timings.backoff,
-                        );
-                        log::info(&format!(
-                            "task {} reported (delivered={delivered})",
-                            task.id
-                        ));
                     }
+                    self.process(&task, &analysis_deps, deploy_deps.as_ref())?;
                 }
             }
             sleep_unless_stopped(self.stop, self.timings.poll);
         }
         Ok(())
+    }
+
+    /// Processes one claim and reports it. While it runs, the panic hook also masks the claim's
+    /// secret env values (a panic message can quote them, and the hook runs before any catch).
+    /// `Err` only for a kind without its pieces (`run_with` refuses that configuration).
+    fn process(
+        &self,
+        task: &TaskClaim,
+        analysis_deps: &Deps,
+        deploy_deps: Option<&DeployDeps>,
+    ) -> Result<(), String> {
+        let _secrets = log::task_secrets(SecretMasker::from_claim(task));
+        let result = match (task.kind.as_str(), deploy_deps) {
+            ("ANALYSIS", _) => analysis::process(task, analysis_deps),
+            ("DEPLOY", Some(deps)) => self.deploy(task, deps),
+            ("UNDEPLOY", Some(deps)) => deploy::process_undeploy(task, deps),
+            _ => return Err(fatal_wrong_kind(&task.kind, task.id)),
+        };
+        let delivered = report::report_terminal(
+            self.api,
+            self.dead_letter,
+            task.id,
+            result,
+            &self.timings.backoff,
+        );
+        log::info(&format!(
+            "task {} reported (delivered={delivered})",
+            task.id
+        ));
+        Ok(())
+    }
+
+    /// Java `processDeploy`: the build log goes out live, line by line, as chunks numbered from
+    /// 0 for the task, each with its line break.
+    fn deploy(&self, task: &TaskClaim, deps: &DeployDeps) -> ResultRequest {
+        let mut seq: i32 = 0;
+        let mut relay = |line: &str| {
+            self.api.post_deploy_log(task.id, seq, &format!("{line}\n"));
+            seq = seq.wrapping_add(1);
+        };
+        deploy::process_deploy(task, deps, &mut relay)
     }
 }
 
@@ -372,6 +509,7 @@ mod tests {
     #[test]
     fn run_options_debug_prints_no_env_values() {
         let opts = RunOptions {
+            docker: None,
             env: HashMap::from([(
                 "WORKER_API_KEY".to_string(),
                 "run-options-secret".to_string(),
@@ -418,5 +556,26 @@ mod tests {
         assert_eq!(t.auth_check, Duration::from_secs(300));
         assert_eq!(t.analysis_timeout, Duration::from_secs(600));
         assert_eq!(t.backoff.len(), 5);
+    }
+
+    #[test]
+    fn docker_daemon_lines_follow_local_docker_target() {
+        assert_eq!(docker_daemon_lines(false, "localhost"), (None, None));
+        assert_eq!(
+            docker_daemon_lines(true, "build.example.test"),
+            (
+                Some(
+                    "배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost=build.example.test".into()
+                ),
+                None
+            )
+        );
+        let (info, warning) = docker_daemon_lines(true, "localhost");
+        assert_eq!(
+            info.as_deref(),
+            Some("배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost=localhost")
+        );
+        assert_eq!(warning, remote_config_warning(true, "localhost"));
+        assert!(warning.is_some());
     }
 }

@@ -1,4 +1,4 @@
-//! NetisMaker worker daemon, Rust pilot (analysis tasks only).
+//! NetisMaker worker daemon, Rust pilot (analysis, deploy and undeploy tasks).
 
 pub mod analysis;
 pub mod api;

@@ -9,8 +9,8 @@ pub const DOCKERFILE_PROMPT: &str = include_str!("../contract/dockerfile-prompt.
 const CONSTANTS_JSON: &str = include_str!("../contract/constants.json");
 const DEPLOY_TEXTS_JSON: &str = include_str!("../contract/deploy-texts.json");
 
-/// Task kinds this program can process (phase 1).
-pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS"];
+/// Task kinds this program can process.
+pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -181,8 +181,8 @@ mod tests {
     }
 
     #[test]
-    fn implemented_kinds_stay_analysis_only_until_the_last_task() {
-        assert_eq!(IMPLEMENTED_KINDS, ["ANALYSIS"]);
+    fn implemented_kinds_are_analysis_deploy_and_undeploy() {
+        assert_eq!(IMPLEMENTED_KINDS, ["ANALYSIS", "DEPLOY", "UNDEPLOY"]);
     }
 
     #[test]

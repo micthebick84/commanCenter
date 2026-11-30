@@ -2,7 +2,7 @@
 name = "netis-worker-rs"
 version = "0.1.0"
 edition = "2024"
-description = "Rust pilot of the NetisMaker worker daemon (analysis tasks only)"
+description = "Rust pilot of the NetisMaker worker daemon (analysis, deploy and undeploy tasks)"
 publish = false
 
 [lib]

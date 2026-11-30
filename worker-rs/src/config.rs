@@ -8,6 +8,8 @@ use std::time::Duration;
 
 const MAX_ID_LEN: usize = 50;
 const DEFAULT_VERSION: &str = "0.1.0";
+/// Kinds taken when `WORKER_KINDS` names none: deploying has to be configured explicitly.
+const DEFAULT_KINDS: &[&str] = &["ANALYSIS"];
 
 #[derive(Clone, PartialEq)]
 pub struct Config {
@@ -85,7 +87,7 @@ fn parse_kinds(env: &HashMap<String, String>, implemented: &[&str]) -> Result<Ve
         }
     }
     if kinds.is_empty() {
-        kinds = implemented.iter().map(|k| k.to_string()).collect();
+        kinds = DEFAULT_KINDS.iter().map(|k| k.to_string()).collect();
     }
     Ok(kinds)
 }
@@ -517,13 +519,13 @@ fn deploy_from_env(
 }
 
 impl Config {
-    /// Settings for the kinds this program implements today (`contract::IMPLEMENTED_KINDS`).
+    /// Settings for the kinds this program implements (`contract::IMPLEMENTED_KINDS`). No
+    /// `WORKER_KINDS` means `ANALYSIS` only.
     pub fn from_env(env: &HashMap<String, String>, home: &Path) -> Result<Config, String> {
         Config::from_env_with(env, home, IMPLEMENTED_KINDS)
     }
 
-    /// Like `from_env`, with the set of implemented kinds passed in (tests, and the later task
-    /// that widens the set).
+    /// Like `from_env`, with the set of implemented kinds passed in (tests).
     pub fn from_env_with(
         env: &HashMap<String, String>,
         home: &Path,
@@ -641,9 +643,14 @@ mod tests {
     }
 
     #[test]
-    fn empty_kinds_default_to_implemented_set() {
+    fn empty_kinds_default_to_analysis_only() {
+        // deploying must be configured explicitly, so no kind list means analysis only
         let f = Fixture::new("kinds-default");
         let mut env = f.env();
+        let cfg = f.load(&env).unwrap();
+        assert_eq!(cfg.kinds, ["ANALYSIS"]);
+        assert_eq!(cfg.deploy, None);
+        env.insert("WORKER_KINDS".into(), " , ".into());
         assert_eq!(f.load(&env).unwrap().kinds, ["ANALYSIS"]);
         env.insert("WORKER_KINDS".into(), "".into());
         assert_eq!(f.load(&env).unwrap().kinds, ["ANALYSIS"]);
@@ -661,8 +668,11 @@ mod tests {
     fn unimplemented_kind_is_fatal() {
         let f = Fixture::new("kinds-unimpl");
         let mut env = f.env();
-        env.insert("WORKER_KINDS".into(), "DEPLOY".into());
-        assert!(f.load(&env).unwrap_err().contains("DEPLOY"));
+        env.insert("WORKER_KINDS".into(), "ANALYSIS,DESIGN".into());
+        assert_eq!(
+            f.load(&env).unwrap_err(),
+            "WORKER_KINDS has a kind this worker does not implement: DESIGN"
+        );
     }
 
     #[test]
@@ -811,13 +821,15 @@ mod tests {
     }
 
     #[test]
-    fn unimplemented_kind_still_fatal_with_default_set() {
+    fn default_set_takes_the_deploy_kinds() {
         let f = Fixture::new("deploy-kind-gate");
         let env = f.deploy_env();
-        assert!(f.load(&env).unwrap_err().contains("DEPLOY"));
-        assert!(Config::from_env_with(&env, &f.home, ALL_KINDS).is_ok());
-        // the analysis-only default set is unchanged
-        assert_eq!(crate::contract::IMPLEMENTED_KINDS, ["ANALYSIS"]);
+        let cfg = f.load(&env).unwrap();
+        assert_eq!(cfg.kinds, ALL_KINDS);
+        assert!(cfg.deploy.is_some());
+        // an injected narrower set still refuses them
+        let err = Config::from_env_with(&env, &f.home, &["ANALYSIS"]).unwrap_err();
+        assert!(err.contains("DEPLOY"), "{err}");
     }
 
     #[test]

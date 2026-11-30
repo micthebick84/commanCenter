@@ -1,24 +1,32 @@
-//! `runner::run` against an in-process fake API (127.0.0.1, OS-assigned port) and `fake-claude`.
-//! Conditions are awaited with a bounded deadline; the runner is always stopped and joined.
+//! `runner::run` against an in-process fake API (127.0.0.1, OS-assigned port), `fake-claude` and
+//! `fake-docker`. Conditions are awaited with a bounded deadline; the runner is always stopped
+//! and joined.
 #![cfg(feature = "test-bins")]
 
 mod common;
 
 use common::TempDir;
-use common::git::Remote;
+use common::git::{Remote, git};
 use common::http::{FakeServer, Recorded};
-use netis_worker_rs::config::Config;
+use netis_worker_rs::config::{Config, DeployConfig};
+use netis_worker_rs::docker::Docker;
 use netis_worker_rs::dto::ResultRequest;
 use netis_worker_rs::report::DeadLetter;
 use netis_worker_rs::runner::{self, RunOptions, Timings};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 const WORKER_ID: &str = "w-test";
+/// The deploy claims' head branch (pushed with a Dockerfile by [`remote_with_dockerfile`]).
+const BRANCH: &str = "feature/x";
+/// A secret env value of the deploy claims; it must never reach a log chunk or a result.
+const SECRET: &str = "fake-password-zqxv";
+const ALL_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY"];
 const MARKDOWN: &str = "## 1. 요구사항 요약\n요약\n\n## 2. 영향 범위\n- a\n\n## 3. 접근 방법\n방법\n\n## 4. Subtask 분해\n- **제목**: 첫째\n  - 대상 파일: `a.rs`\n  - 예상 LoC: 약 1줄\n  - 위험도: L\n  - 설명: x\n";
 
 fn timings() -> Timings {
@@ -56,12 +64,20 @@ struct Harness {
 }
 
 type Prepare = Box<dyn Fn(&TempDir)>;
+type Adjust = Box<dyn FnOnce(Config) -> Config>;
 
 struct Setup {
     timings: Timings,
     env: Vec<(&'static str, String)>,
     claude_json: Option<Value>,
     prepare: Option<Prepare>,
+    kinds: Vec<&'static str>,
+    /// Deploy settings aimed at `fake-docker` (needed for the DEPLOY / UNDEPLOY kinds).
+    deploy: bool,
+    /// The fake docker's script (`FAKE_DOCKER_SCRIPT`).
+    docker_script: Value,
+    /// Last change to the config before the runner starts.
+    adjust: Option<Adjust>,
 }
 
 impl Setup {
@@ -71,17 +87,88 @@ impl Setup {
             env: Vec::new(),
             claude_json: None,
             prepare: None,
+            kinds: vec!["ANALYSIS"],
+            deploy: false,
+            docker_script: healthy_docker(),
+            adjust: None,
+        }
+    }
+
+    /// A worker that takes every implemented kind, deploys included.
+    fn deploy() -> Setup {
+        Setup {
+            kinds: ALL_KINDS.to_vec(),
+            deploy: true,
+            ..Setup::new()
         }
     }
 }
 
-fn claim_json(remote_url: &str, kind: &str) -> String {
+fn docker_ok(stdout: &str) -> Value {
+    json!({"exit": 0, "stdout": stdout})
+}
+
+/// Every docker call succeeds and the container stays up.
+fn healthy_docker() -> Value {
     json!({
+        "build": [docker_ok("Step 1/2 : FROM base\nSuccessfully built abc\n")],
+        "run": [docker_ok("c0ffee123456\n")],
+        "inspect": [docker_ok("true 0\n")],
+        "logs": [docker_ok("Server startup in 1200 ms\n")],
+        "update": [docker_ok("netis-task-1\n")],
+    })
+}
+
+fn deploy_config(root: &Path) -> DeployConfig {
+    DeployConfig {
+        docker_bin: PathBuf::from(env!("CARGO_BIN_EXE_fake-docker")),
+        worktree_root: root.join("worktrees"),
+        public_host: "deploy-host.example.test".to_string(),
+        port_from: 19000,
+        port_to: 19099,
+        default_port: 8080,
+        build_timeout: Duration::from_secs(60),
+        dockerfile_timeout: Duration::from_secs(120),
+        prebuild_timeout: Duration::from_secs(60),
+        healthcheck_seconds: 3,
+        readiness_seconds: 3,
+        readiness_path: "/".to_string(),
+        public_access: false,
+        base_domain: "apps.example.test".to_string(),
+        slug_suffix: String::new(),
+        network: "netis-deploy".to_string(),
+        dns: None,
+        toolchains: BTreeMap::new(),
+        // no local bind test: ports must not depend on what runs on the test machine
+        remote_daemon: true,
+    }
+}
+
+/// A remote whose branch [`BRANCH`] carries a Dockerfile (the repo-Dockerfile deploy path: no
+/// claude call).
+fn remote_with_dockerfile() -> Remote {
+    let remote = Remote::new();
+    let work = &remote.work;
+    git(work, &["checkout", "-b", BRANCH, "main"]);
+    std::fs::write(work.join("Dockerfile"), "FROM base\nEXPOSE 8080\n").unwrap();
+    git(work, &["add", "-A"]);
+    git(work, &["commit", "-m", "dockerfile"]);
+    git(work, &["push", "origin", BRANCH]);
+    git(work, &["checkout", "main"]);
+    remote
+}
+
+fn claim_json(remote_url: &str, kind: &str) -> String {
+    let mut claim = json!({
         "id": 1, "githubRepo": "acme/widgets", "githubBranch": "main",
         "title": "제목", "description": "상세", "kind": kind,
         "gitUrl": remote_url
-    })
-    .to_string()
+    });
+    if kind == "DEPLOY" {
+        claim["headBranch"] = json!(BRANCH);
+        claim["envVars"] = json!([{"key": "DB_PASSWORD", "value": SECRET, "secret": true}]);
+    }
+    claim.to_string()
 }
 
 fn start(
@@ -100,11 +187,11 @@ fn start(
     }
     let remote_url = remote.url();
     let server = FakeServer::start(move |r| handler(r, &remote_url));
-    let config = Config {
+    let mut config = Config {
         worker_id: WORKER_ID.to_string(),
         api_base_url: server.base_url.clone(),
         api_key: "k".to_string(),
-        kinds: vec!["ANALYSIS".to_string()],
+        kinds: setup.kinds.iter().map(|k| k.to_string()).collect(),
         version: "t1".to_string(),
         repos_dir: root.path().join("repos"),
         dead_letter_dir: root.path().join("dead"),
@@ -113,8 +200,11 @@ fn start(
         gitlab_token: None,
         auth_check_interval: Duration::from_secs(3600),
         home,
-        deploy: None,
+        deploy: setup.deploy.then(|| deploy_config(root.path())),
     };
+    if let Some(adjust) = setup.adjust {
+        config = adjust(config);
+    }
     let mut env: HashMap<String, String> = HashMap::new();
     for key in ["SystemRoot", "PATH"] {
         if let Ok(v) = std::env::var(key) {
@@ -125,11 +215,26 @@ fn start(
     for (k, v) in &setup.env {
         env.insert(k.to_string(), v.clone());
     }
+    // the fake docker reads its script and record file from its environment; there is no server
+    // behind the deployed port, so the readiness probe answers 200 itself
+    let script = setup.docker_script.to_string();
+    let record = docker_record(&root).to_string_lossy().into_owned();
+    let docker: runner::DockerSetup = Arc::new(move |d: Docker| {
+        d.with_env(vec![
+            ("FAKE_DOCKER_SCRIPT".to_string(), script.clone()),
+            ("FAKE_DOCKER_RECORD".to_string(), record.clone()),
+        ])
+        .with_probe(Box::new(|_url| 200))
+        .with_poll_interval(Duration::from_millis(1))
+    });
+    let opts = RunOptions {
+        env,
+        docker: Some(docker),
+    };
     let stop = Arc::new(AtomicBool::new(false));
     let stop2 = stop.clone();
     let timings = setup.timings;
-    let handle =
-        std::thread::spawn(move || runner::run_with(config, timings, stop2, RunOptions { env }));
+    let handle = std::thread::spawn(move || runner::run_with(config, timings, stop2, opts));
     Harness {
         _runner: RunGuard {
             stop,
@@ -186,6 +291,40 @@ impl Harness {
     fn dead_dir(&self) -> std::path::PathBuf {
         self.root.path().join("dead")
     }
+
+    /// The fake docker's calls so far (arguments only).
+    fn docker_calls(&self) -> Vec<Vec<String>> {
+        std::fs::read_to_string(docker_record(&self.root))
+            .unwrap_or_default()
+            .lines()
+            .map(|l| {
+                let v: Value = serde_json::from_str(l).unwrap();
+                v["args"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|a| a.as_str().unwrap().to_string())
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+fn docker_record(root: &TempDir) -> PathBuf {
+    root.path().join("docker.jsonl")
+}
+
+/// The override copies' folder: the sibling `deploy-override` of the harness's `repos`.
+fn override_root(root: &TempDir) -> PathBuf {
+    root.path().join("deploy-override")
+}
+
+/// A leftover override folder of task `id` with a plaintext secret inside.
+fn leftover_override(root: &TempDir, id: i64) -> PathBuf {
+    let dir = override_root(root).join(format!("task-{id}"));
+    std::fs::create_dir_all(dir.join("WEB-INF")).unwrap();
+    std::fs::write(dir.join("WEB-INF").join("db.properties"), "db.password=x\n").unwrap();
+    dir
 }
 
 fn envelope_file(root: &TempDir) -> String {
@@ -340,13 +479,15 @@ fn claims_processes_and_reports_completed() {
     assert_eq!(res.header("X-Worker-API-Key"), Some("k"));
 }
 
-#[test]
-fn non_analysis_claim_stops_the_worker() {
-    let mut h = start(Remote::new(), Setup::new(), claim_once("DEPLOY"));
+/// A claim of `kind` stops the worker without processing or reporting it.
+fn assert_fail_stop(setup: Setup, kind: &'static str) {
+    let mut h = start(Remote::new(), setup, claim_once(kind));
     let outcome = h.runner_outcome();
     assert_eq!(
         outcome,
-        Err("claimed a task of a kind this worker does not implement: DEPLOY (task 1)".into())
+        Err(format!(
+            "claimed a task of a kind this worker does not implement: {kind} (task 1)"
+        ))
     );
     // let any request still in flight land before counting (the runner already returned)
     std::thread::sleep(Duration::from_millis(200));
@@ -361,6 +502,22 @@ fn non_analysis_claim_stops_the_worker() {
         !h.dead_dir().join(format!("{WORKER_ID}.jsonl")).exists(),
         "the foreign task must not be reported or dead-lettered"
     );
+    assert!(
+        h.docker_calls().is_empty(),
+        "docker ran for a foreign claim"
+    );
+}
+
+#[test]
+fn design_claim_still_stops_the_worker() {
+    // every implemented kind configured: DESIGN is still not one of them
+    assert_fail_stop(Setup::deploy(), "DESIGN");
+}
+
+#[test]
+fn deploy_claim_stops_an_analysis_only_worker() {
+    // implemented, but not configured: the worker has no deploy settings to run it with
+    assert_fail_stop(Setup::new(), "DEPLOY");
 }
 
 #[test]
@@ -434,4 +591,297 @@ fn no_polling_while_processing() {
         polls_before_result, 1,
         "next-task was polled while the task was being processed"
     );
+}
+
+// ---- deploy and undeploy -------------------------------------------------------------------
+
+fn is_deploy_log(r: &Recorded) -> bool {
+    r.url == "/worker/tasks/1/deploy-log"
+}
+
+fn is_active_list(r: &Recorded) -> bool {
+    r.url == "/worker/active-worktree-tasks"
+}
+
+fn positions(reqs: &[Recorded], pred: impl Fn(&Recorded) -> bool) -> Vec<usize> {
+    reqs.iter()
+        .enumerate()
+        .filter(|(_, r)| pred(r))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+#[test]
+fn deploy_claim_is_processed_and_reported() {
+    let h = start(
+        remote_with_dockerfile(),
+        Setup::deploy(),
+        claim_once("DEPLOY"),
+    );
+    h.wait("the result report", |reqs| reqs.iter().any(is_result));
+    let reqs = h.requests();
+    let result_at = reqs.iter().position(is_result).unwrap();
+    assert_eq!(reqs[result_at].url, "/worker/tasks/1/result");
+    let res = body(&reqs[result_at]);
+    assert_eq!(res["status"], "DEPLOYED", "{res}");
+    assert_eq!(res["workerId"], WORKER_ID);
+    assert_eq!(res["deployUrl"], "http://deploy-host.example.test:19000");
+    assert!(!reqs[result_at].body.contains(SECRET));
+
+    // the build-log relay: chunks numbered from 0 in the order sent, each ending in a line
+    // break (Java `line + "\n"`), all before the result
+    let chunks = positions(&reqs, is_deploy_log);
+    assert!(chunks.len() >= 3, "{} chunks", chunks.len());
+    let mut relayed = String::new();
+    for (n, at) in chunks.iter().enumerate() {
+        let chunk = body(&reqs[*at]);
+        assert_eq!(chunk["seq"], n, "{chunk}");
+        let content = chunk["content"].as_str().unwrap();
+        assert!(content.ends_with('\n'), "{content:?}");
+        assert!(*at < result_at, "a log chunk after the result");
+        relayed.push_str(content);
+    }
+    assert!(relayed.contains("Successfully built abc"), "{relayed}");
+    assert!(relayed.contains("DB_PASSWORD=•••"), "{relayed}");
+    assert!(!relayed.contains(SECRET), "{relayed}");
+
+    let subs: Vec<String> = h.docker_calls().into_iter().map(|c| c[0].clone()).collect();
+    for sub in ["build", "run", "update"] {
+        assert!(subs.iter().any(|s| s == sub), "no docker {sub}: {subs:?}");
+    }
+}
+
+#[test]
+fn undeploy_claim_is_processed_and_reported() {
+    let h = start(Remote::new(), Setup::deploy(), claim_once("UNDEPLOY"));
+    h.wait("the result report", |reqs| reqs.iter().any(is_result));
+    let reqs = h.requests();
+    let res = body(reqs.iter().find(|r| is_result(r)).unwrap());
+    assert_eq!(res["status"], "PR_CREATED", "{res}");
+    assert_eq!(res["workerId"], WORKER_ID);
+    assert_eq!(res["deployLog"], "container netis-task-1 중지/제거");
+    assert_eq!(h.docker_calls(), vec![vec!["rm", "-f", "netis-task-1"]]);
+    assert_eq!(reqs.iter().filter(|r| is_deploy_log(r)).count(), 0);
+}
+
+#[test]
+fn heartbeat_continues_during_long_deploy() {
+    let mut setup = Setup::deploy();
+    setup.docker_script["build"] =
+        json!([{"exit": 0, "stdout": "Successfully built abc\n", "sleepMs": 1500}]);
+    let h = start(remote_with_dockerfile(), setup, claim_once("DEPLOY"));
+    h.wait("the result report", |reqs| reqs.iter().any(is_result));
+    let reqs = h.requests();
+    let claim_at = reqs.iter().position(is_next_task).unwrap();
+    let result_at = reqs.iter().position(is_result).unwrap();
+    assert_eq!(body(&reqs[result_at])["status"], "DEPLOYED");
+    let during = &reqs[claim_at..result_at];
+    // a heartbeat every 50 ms over a deploy of at least 1.5 s
+    let beats = during
+        .iter()
+        .filter(|r| r.url == "/worker/heartbeat")
+        .count();
+    assert!(beats >= 10, "only {beats} heartbeats during the deploy");
+    assert_eq!(
+        during.iter().filter(|r| is_next_task(r)).count(),
+        1,
+        "next-task was polled while the deploy ran"
+    );
+}
+
+// ---- kinds and supports ----------------------------------------------------------------------
+
+/// The first claim request of a worker set up by `setup` (nothing to claim).
+fn first_poll_url(setup: Setup) -> String {
+    let h = start(Remote::new(), setup, |r, _| {
+        if is_next_task(r) {
+            return (204, String::new());
+        }
+        (200, "{}".into())
+    });
+    h.wait("a next-task poll", |reqs| reqs.iter().any(is_next_task));
+    h.requests().into_iter().find(is_next_task).unwrap().url
+}
+
+#[test]
+fn supports_sent_only_when_deploy_is_configured() {
+    let url = first_poll_url(Setup::deploy());
+    assert!(
+        url.ends_with("&kinds=ANALYSIS,DEPLOY,UNDEPLOY&supports=deployOverrides"),
+        "{url}"
+    );
+    // UNDEPLOY alone claims nothing that carries deploy overrides
+    let undeploy_only = Setup {
+        kinds: vec!["ANALYSIS", "UNDEPLOY"],
+        ..Setup::deploy()
+    };
+    let url = first_poll_url(undeploy_only);
+    assert!(url.ends_with("&kinds=ANALYSIS,UNDEPLOY"), "{url}");
+    let url = first_poll_url(Setup::new());
+    assert!(url.ends_with("&kinds=ANALYSIS"), "{url}");
+}
+
+/// A full worker environment whose deploy settings are all broken: no docker anywhere, a bad
+/// port range, a bad time value and a Cloudflare provider without its token.
+fn broken_deploy_env(kinds: &str, c: &Config) -> HashMap<String, String> {
+    let root = c.home.parent().unwrap();
+    let path = |p: &Path| p.to_string_lossy().into_owned();
+    [
+        ("WORKER_ID", WORKER_ID.to_string()),
+        ("API_BASE_URL", c.api_base_url.clone()),
+        ("WORKER_API_KEY", "k".to_string()),
+        ("WORKER_VERSION", "t1".to_string()),
+        ("WORKER_KINDS", kinds.to_string()),
+        ("CLAUDE_CLI", path(&c.claude_cli)),
+        ("REPOS_DIR", path(&c.repos_dir)),
+        ("DEAD_LETTER_DIR", path(&c.dead_letter_dir)),
+        ("DOCKER_BIN", path(&root.join("no-such-docker"))),
+        ("PATH", path(&root.join("no-such-bin"))),
+        ("DEPLOY_PORT_RANGE", "19000-oops".to_string()),
+        ("DEPLOY_BUILD_TIMEOUT", "soon".to_string()),
+        ("DEPLOY_PUBLIC_DNS_PROVIDER", "cloudflare".to_string()),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect()
+}
+
+#[test]
+fn analysis_only_config_ignores_broken_deploy_env() {
+    let mut setup = Setup::new();
+    setup.adjust = Some(Box::new(|c: Config| {
+        // the same environment with the deploy kinds refuses to start
+        let err = Config::from_env(&broken_deploy_env("ANALYSIS,DEPLOY,UNDEPLOY", &c), &c.home)
+            .unwrap_err();
+        assert!(err.contains("docker"), "{err}");
+        let cfg = Config::from_env(&broken_deploy_env("ANALYSIS", &c), &c.home)
+            .expect("an analysis-only worker starts");
+        assert_eq!(cfg.kinds, ["ANALYSIS"]);
+        assert_eq!(cfg.deploy, None);
+        cfg
+    }));
+    let h = start(Remote::new(), setup, claim_once("ANALYSIS"));
+    h.wait("the result report", |reqs| reqs.iter().any(is_result));
+    let reqs = h.requests();
+    let poll = reqs.iter().find(|r| is_next_task(r)).unwrap();
+    assert!(poll.url.ends_with("&kinds=ANALYSIS"), "{}", poll.url);
+    let res = body(reqs.iter().find(|r| is_result(r)).unwrap());
+    assert_eq!(res["status"], "COMPLETED", "{res}");
+}
+
+// ---- leftover override copies ----------------------------------------------------------------
+
+#[test]
+fn stale_override_dirs_cleaned_once_after_startup() {
+    let mut setup = Setup::deploy();
+    setup.prepare = Some(Box::new(|root| {
+        leftover_override(root, 5);
+        leftover_override(root, 6);
+    }));
+    let startups = AtomicUsize::new(0);
+    let h = start(Remote::new(), setup, move |r, _| {
+        if r.url.starts_with("/worker/startup") {
+            return if startups.fetch_add(1, Ordering::SeqCst) == 0 {
+                (500, "boom".into())
+            } else {
+                (200, "{}".into())
+            };
+        }
+        if is_active_list(r) {
+            return (200, json!([{"id": 5, "status": "DEPLOYING"}]).to_string());
+        }
+        if is_next_task(r) {
+            return (204, String::new());
+        }
+        (200, "{}".into())
+    });
+    let stale = override_root(&h.root).join("task-6");
+    h.wait("the stale copy to go, then five more polls", |reqs| {
+        let Some(at) = reqs.iter().position(is_active_list) else {
+            return false;
+        };
+        !stale.exists() && reqs[at..].iter().filter(|r| is_next_task(r)).count() >= 5
+    });
+    let reqs = h.requests();
+    let lists = positions(&reqs, is_active_list);
+    assert_eq!(lists.len(), 1, "the sweep ran again after it succeeded");
+    let last_startup = reqs
+        .iter()
+        .rposition(|r| r.url.starts_with("/worker/startup"))
+        .unwrap();
+    let first_poll = reqs.iter().position(is_next_task).unwrap();
+    assert!(
+        last_startup < lists[0] && lists[0] < first_poll,
+        "the sweep must follow the startup notice and come before the first claim request"
+    );
+    let kept = override_root(&h.root).join("task-5");
+    assert!(
+        kept.join("WEB-INF").join("db.properties").exists(),
+        "the copy of an active task was removed"
+    );
+}
+
+#[test]
+fn stale_cleanup_retries_until_api_ok_and_claims_meanwhile() {
+    // an analysis-only worker sweeps too: Java does it in every worker, whatever it takes
+    let mut setup = Setup::new();
+    setup.prepare = Some(Box::new(|root| {
+        leftover_override(root, 7);
+    }));
+    let lists = AtomicUsize::new(0);
+    let claims = AtomicUsize::new(0);
+    let h = start(Remote::new(), setup, move |r, remote| {
+        if is_active_list(r) {
+            return if lists.fetch_add(1, Ordering::SeqCst) < 2 {
+                (500, "down".into())
+            } else {
+                (200, "[]".into())
+            };
+        }
+        if is_next_task(r) {
+            return if claims.fetch_add(1, Ordering::SeqCst) == 0 {
+                (200, claim_json(remote, "ANALYSIS"))
+            } else {
+                (204, String::new())
+            };
+        }
+        (200, "{}".into())
+    });
+    h.wait("the third sweep, then three more polls", |reqs| {
+        let lists = positions(reqs, is_active_list);
+        lists.len() >= 3 && reqs[lists[2]..].iter().filter(|r| is_next_task(r)).count() >= 3
+    });
+    let reqs = h.requests();
+    let lists = positions(&reqs, is_active_list);
+    assert_eq!(lists.len(), 3, "the sweep ran again after it succeeded");
+    assert!(
+        !override_root(&h.root).join("task-7").exists(),
+        "the leftover copy survived the successful sweep"
+    );
+    let first_poll = reqs.iter().position(is_next_task).unwrap();
+    let result_at = reqs.iter().position(is_result).unwrap();
+    assert!(
+        lists[0] < first_poll && first_poll < lists[1],
+        "no claim request after the first failed sweep"
+    );
+    assert!(
+        result_at < lists[1],
+        "the claim was not processed while the sweep kept failing"
+    );
+    assert_eq!(body(&reqs[result_at])["status"], "COMPLETED");
+}
+
+#[test]
+fn deploy_kinds_without_deploy_settings_refuse_to_start() {
+    // a hand-built config; `Config::from_env` always reads the settings for these kinds
+    let setup = Setup {
+        kinds: ALL_KINDS.to_vec(),
+        ..Setup::new()
+    };
+    let mut h = start(Remote::new(), setup, |_, _| (200, "{}".into()));
+    assert_eq!(
+        h.runner_outcome(),
+        Err("DEPLOY/UNDEPLOY configured without deploy settings".into())
+    );
+    assert!(h.requests().is_empty(), "the worker talked to the API");
 }

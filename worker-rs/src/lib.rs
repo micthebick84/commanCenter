@@ -16,6 +16,7 @@ pub mod dto;
 pub mod log;
 pub mod mask;
 pub mod mcp;
+pub mod note;
 pub mod overrides;
 pub mod parser;
 pub mod prebuild;

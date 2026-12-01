@@ -84,11 +84,17 @@ fn plain_close_claim_parses_every_field() {
     assert_eq!(ctx.history[1].reason, None);
     assert_eq!(ctx.usage.len(), 2);
     assert_eq!(ctx.usage[0].stage.as_deref(), Some("interview"));
-    assert_eq!(ctx.usage[0].cost_usd, 0.42);
+    assert_eq!(
+        ctx.usage[0].cost_usd.as_ref().map(|c| c.as_str()),
+        Some("0.42")
+    );
     assert_eq!(ctx.usage[0].input_tokens, 1200);
     assert_eq!(ctx.usage[0].output_tokens, 800);
     assert_eq!(ctx.usage[1].stage.as_deref(), Some("implementation"));
-    assert_eq!(ctx.usage[1].cost_usd, 1.5);
+    assert_eq!(
+        ctx.usage[1].cost_usd.as_ref().map(|c| c.as_str()),
+        Some("1.5")
+    );
     assert_eq!(ctx.usage[1].input_tokens, 90000);
     assert_eq!(ctx.usage[1].output_tokens, 40000);
     assert_eq!(ctx.artifact_name, None);

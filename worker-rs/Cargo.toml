@@ -37,7 +37,9 @@ test-bins = []
 [dependencies]
 regex = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# raw_value keeps a close usage cost as its JSON number text (scale intact, see dto::DecimalText); pure Rust, and unlike
+# arbitrary_precision it does not change how serde_json::Value holds numbers.
+serde_json = { version = "1", features = ["raw_value"] }
 time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset"] }
 
 # TLS (Cloudflare DNS over https) uses the OS TLS stack: SChannel on Windows, so no C compiler is needed.

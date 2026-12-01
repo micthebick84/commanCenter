@@ -5,6 +5,7 @@
 use crate::mask::mask;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::value::RawValue;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -208,14 +209,81 @@ pub struct CloseHistoryLine {
     pub reason: Option<String>,
 }
 
+/// A JSON number kept as its text, so the scale the API sent (`0.4200`, `2`, `3.00`) survives:
+/// the closing note prints a cost the way Java prints a `BigDecimal` (`$0.4200`), which an `f64`
+/// cannot do. Held as written; only a JSON number is accepted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecimalText(String);
+
+impl DecimalText {
+    /// The number text as the API wrote it.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Java `BigDecimal.toString()` of the number (what Jackson would have read from this text):
+    /// plain digits with the original scale; scientific form (`1E+3`, `1E-7`) where Java uses it.
+    pub fn java_string(&self) -> String {
+        let t = self.0.as_str();
+        let (negative, t) = match t.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, t),
+        };
+        let (mantissa, exp) = match t.find(['e', 'E']) {
+            Some(i) => (&t[..i], t[i + 1..].parse::<i64>().unwrap_or(0)),
+            None => (t, 0),
+        };
+        let (int_part, frac_part) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+        let digits = format!("{int_part}{frac_part}");
+        let coeff = digits.trim_start_matches('0');
+        let coeff = if coeff.is_empty() { "0" } else { coeff };
+        let scale = frac_part.len() as i64 - exp;
+        let sign = if negative && coeff != "0" { "-" } else { "" };
+        let adjusted = coeff.len() as i64 - 1 - scale;
+        let body = if scale == 0 {
+            coeff.to_string()
+        } else if scale > 0 && adjusted >= -6 {
+            let scale = scale as usize;
+            if coeff.len() > scale {
+                let (whole, frac) = coeff.split_at(coeff.len() - scale);
+                format!("{whole}.{frac}")
+            } else {
+                format!("0.{}{coeff}", "0".repeat(scale - coeff.len()))
+            }
+        } else {
+            let (first, rest) = coeff.split_at(1);
+            let point = if rest.is_empty() {
+                String::new()
+            } else {
+                format!(".{rest}")
+            };
+            let plus = if adjusted >= 0 { "+" } else { "" };
+            format!("{first}{point}E{plus}{adjusted}")
+        };
+        format!("{sign}{body}")
+    }
+}
+
+impl<'de> Deserialize<'de> for DecimalText {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        // RawValue hands over the number text untouched (a plain number visit would parse it to f64)
+        let raw = Box::<RawValue>::deserialize(d)?;
+        let text = raw.get().trim();
+        text.parse::<serde_json::Number>()
+            .map_err(|_| serde::de::Error::custom("expected a JSON number"))?;
+        Ok(DecimalText(text.to_string()))
+    }
+}
+
 /// One stage of the usage table in a [`CloseContext`].
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CloseUsageLine {
     #[serde(default)]
     pub stage: Option<String>,
-    #[serde(default, deserialize_with = "null_as_default")]
-    pub cost_usd: f64,
+    /// `None` = null or absent (Java prints `null`).
+    #[serde(default)]
+    pub cost_usd: Option<DecimalText>,
     #[serde(default, deserialize_with = "null_as_default")]
     pub input_tokens: i64,
     #[serde(default, deserialize_with = "null_as_default")]

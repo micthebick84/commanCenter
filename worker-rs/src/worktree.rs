@@ -74,7 +74,52 @@ impl Worktrees {
     /// that never follows links, then `git worktree prune`. Skipped when the worktree is
     /// `git worktree lock`ed. Failures are only logged.
     pub fn discard_deploy(&self, cache: &GitCache, repo_dir: &Path, local_key: &str, task_id: i64) {
-        let dir = self.deploy_dir(local_key, task_id);
+        self.discard_kind(cache, repo_dir, local_key, "deploy-", task_id, None);
+    }
+
+    /// Java `TaskCloser.cleanupLocal`: [`Worktrees::discard_kind`] for every Java `WorktreeKind`
+    /// of the task, one repo lock each. Only the exact folders `<prefix><task_id>` are touched
+    /// (`task-12` never matches `task-123`), and the local branches of an implementation worktree
+    /// are deleted with the `BRANCH_PREFIX` of the worker's environment (Java default
+    /// `netismaker/`).
+    pub fn discard_all(&self, cache: &GitCache, repo_dir: &Path, local_key: &str, task_id: i64) {
+        let prefix = std::env::var("BRANCH_PREFIX")
+            .ok()
+            .filter(|p| !p.trim().is_empty())
+            .unwrap_or_else(|| "netismaker/".to_string());
+        self.discard_all_with_branch_prefix(cache, repo_dir, local_key, task_id, &prefix);
+    }
+
+    /// [`Worktrees::discard_all`] with an explicit local branch prefix.
+    pub fn discard_all_with_branch_prefix(
+        &self,
+        cache: &GitCache,
+        repo_dir: &Path,
+        local_key: &str,
+        task_id: i64,
+        branch_prefix: &str,
+    ) {
+        for dir_prefix in KIND_PREFIXES {
+            let branches = (dir_prefix == "task-").then_some(branch_prefix);
+            self.discard_kind(cache, repo_dir, local_key, dir_prefix, task_id, branches);
+        }
+    }
+
+    /// Java `WorktreeService.discard` for one kind. `branch_prefix` is set for the implementation
+    /// kind only: its local `<prefix>task-<id>` and `<prefix>task-<id>-*` branches go too.
+    fn discard_kind(
+        &self,
+        cache: &GitCache,
+        repo_dir: &Path,
+        local_key: &str,
+        dir_prefix: &str,
+        task_id: i64,
+        branch_prefix: Option<&str>,
+    ) {
+        let dir = self
+            .root
+            .join(local_key)
+            .join(format!("{dir_prefix}{task_id}"));
         let result = cache.with_repo_lock(local_key, || {
             let has_cache = std::fs::symlink_metadata(repo_dir.join(".git"))
                 .map(|m| m.is_dir())
@@ -84,6 +129,9 @@ impl Worktrees {
                 return Ok(false);
             }
             remove_worktree(cache, has_cache.then_some(repo_dir), &dir, true)?;
+            if let (true, Some(branch_prefix)) = (has_cache, branch_prefix) {
+                delete_task_branches(cache, repo_dir, branch_prefix, task_id)?;
+            }
             if present {
                 log::info(&format!("worktree 정리: {}", dir.display()));
             }
@@ -101,6 +149,62 @@ impl Worktrees {
             )),
         }
     }
+}
+
+/// Folder prefixes of the Java `WorktreeKind` values, in its order.
+const KIND_PREFIXES: [&str; 5] = [
+    "task-",
+    "deploy-",
+    "design-",
+    "patch-before-",
+    "patch-after-",
+];
+
+/// Java `deleteTaskBranches`: the cache's local `<prefix>task-<id>` and `<prefix>task-<id>-*`
+/// branches (already pushed). A failed delete is only a warning; failing to list is an error.
+fn delete_task_branches(
+    cache: &GitCache,
+    cache_dir: &Path,
+    branch_prefix: &str,
+    task_id: i64,
+) -> Result<(), String> {
+    let exact = format!("{branch_prefix}task-{task_id}");
+    let base = format!("refs/heads/{exact}");
+    let args: Vec<String> = [
+        "git",
+        "for-each-ref",
+        "--format=%(refname:short)",
+        &base,
+        &format!("{base}-*"),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let mut cmd = Command::new(&args[0]);
+    cmd.current_dir(cache_dir).args(&args[1..]);
+    let out = proc::run_merged(&mut cmd, cache.git_timeout, None)
+        .map_err(|e| proc::ProcError::from(e).to_string())?;
+    if out.timed_out {
+        return Err(proc::ProcError::timeout(cache.git_timeout.as_secs(), &args).to_string());
+    }
+    proc::require_success(&args, &out).map_err(|e| e.to_string())?;
+    let dash = format!("{exact}-");
+    for branch in out.output.lines().map(str::trim).filter(|s| !s.is_empty()) {
+        if branch != exact && !branch.starts_with(&dash) {
+            continue;
+        }
+        let mut cmd = Command::new("git");
+        cmd.current_dir(cache_dir).args(["branch", "-D", branch]);
+        match proc::run_merged(&mut cmd, cache.git_timeout, None) {
+            Ok(o) if o.exit_code == 0 => {}
+            Ok(o) => log::warn(&format!(
+                "로컬 브랜치 삭제 실패: {branch} ({})",
+                o.output.trim()
+            )),
+            Err(e) => log::warn(&format!("로컬 브랜치 삭제 실패: {branch} ({e})")),
+        }
+    }
+    Ok(())
 }
 
 /// Java `removeWorktree`: detach from the cache (failure ignored), delete what is left, and for

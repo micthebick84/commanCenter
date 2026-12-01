@@ -154,6 +154,140 @@ fn discard_removes_worktree_and_prunes() {
     assert!(!git(&checked.dir, &["worktree", "list"]).contains("deploy-9"));
 }
 
+/// Adds a detached worktree `<key>/<dir_name>` of origin/main and returns its folder.
+fn add_kind(f: &Fixture, cache_dir: &Path, key: &str, dir_name: &str) -> std::path::PathBuf {
+    let dir = f.wt_root.path().join(key).join(dir_name);
+    std::fs::create_dir_all(dir.parent().unwrap()).unwrap();
+    git(
+        cache_dir,
+        &[
+            "worktree",
+            "add",
+            "--force",
+            "--detach",
+            &dir.to_string_lossy(),
+            "origin/main",
+        ],
+    );
+    dir
+}
+
+#[test]
+fn discard_all_removes_every_kind_and_keeps_others() {
+    let f = fixture();
+    let checked = f.c.fetch_only(&f.r, "main").unwrap();
+    let key = f.r.local_key();
+    let c = &checked.dir;
+    let mine = [
+        "task-7",
+        "deploy-7",
+        "design-7",
+        "patch-before-7",
+        "patch-after-7",
+    ];
+    let others = [
+        "task-70",
+        "task-17",
+        "deploy-70",
+        "design-8",
+        "patch-after-77",
+        "notes-7",
+    ];
+    let mine_dirs: Vec<_> = mine.iter().map(|n| add_kind(&f, c, &key, n)).collect();
+    let other_dirs: Vec<_> = others.iter().map(|n| add_kind(&f, c, &key, n)).collect();
+    // the same folder name under another repo key is never looked at
+    let foreign = add_kind(&f, c, "_gitlab/other+repo", "task-7");
+
+    for b in [
+        "netismaker/task-7",
+        "netismaker/task-7-fix-login",
+        "netismaker/task-7-fix-login-r2",
+        "netismaker/task-70",
+        "netismaker/task-70-x",
+        "netismaker/task-17",
+        "netismaker/task-7x",
+        "other/task-7",
+        "task-7",
+    ] {
+        git(c, &["branch", b, "origin/main"]);
+    }
+
+    f.wt.discard_all_with_branch_prefix(&f.c, c, &key, 7, "netismaker/");
+
+    for d in &mine_dirs {
+        assert!(!d.exists(), "{} must be gone", d.display());
+    }
+    for d in other_dirs.iter().chain([&foreign]) {
+        assert!(d.exists(), "{} must stay", d.display());
+    }
+    let branches = git(c, &["branch", "--format=%(refname:short)"]);
+    let branches: Vec<&str> = branches.lines().collect();
+    for gone in [
+        "netismaker/task-7",
+        "netismaker/task-7-fix-login",
+        "netismaker/task-7-fix-login-r2",
+    ] {
+        assert!(!branches.contains(&gone), "{gone} must go: {branches:?}");
+    }
+    for kept in [
+        "netismaker/task-70",
+        "netismaker/task-70-x",
+        "netismaker/task-17",
+        "netismaker/task-7x",
+        "other/task-7",
+        "task-7",
+    ] {
+        assert!(branches.contains(&kept), "{kept} must stay: {branches:?}");
+    }
+}
+
+#[test]
+fn discard_all_skips_a_locked_worktree_and_still_does_the_rest() {
+    let f = fixture();
+    let checked = f.c.fetch_only(&f.r, "main").unwrap();
+    let key = f.r.local_key();
+    let design = add_kind(&f, &checked.dir, &key, "design-3");
+    let patch = add_kind(&f, &checked.dir, &key, "patch-before-3");
+    git(
+        &checked.dir,
+        &["worktree", "lock", &design.to_string_lossy()],
+    );
+    f.wt.discard_all_with_branch_prefix(&f.c, &checked.dir, &key, 3, "netismaker/");
+    assert!(design.exists(), "a git worktree lock means hands off");
+    assert!(!patch.exists());
+}
+
+#[test]
+fn discard_all_is_quiet_without_cache_and_still_removes_folders() {
+    let f = fixture();
+    f.wt.discard_all(&f.c, &f.repos.path().join("missing"), "acme/none", 2);
+    let dir = f.wt_root.path().join("acme+none").join("task-2");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), "x").unwrap();
+    f.wt.discard_all(&f.c, &f.repos.path().join("missing"), "acme+none", 2);
+    assert!(!dir.exists());
+}
+
+#[test]
+fn discard_all_gives_up_while_the_repo_lock_is_held() {
+    let mut f = fixture();
+    let checked = f.c.fetch_only(&f.r, "main").unwrap();
+    let key = f.r.local_key();
+    let dir = add_kind(&f, &checked.dir, &key, "task-4");
+    let lock_path = f.repos.path().join("_gitlab").join("acme+widgets.lock");
+    let holder = File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)
+        .unwrap();
+    holder.try_lock().unwrap();
+    f.c.lock_wait = Duration::from_millis(300);
+    f.wt.discard_all(&f.c, &checked.dir, &key, 4);
+    assert!(dir.exists());
+    drop(holder);
+}
+
 #[test]
 fn discard_is_quiet_when_already_gone() {
     let f = fixture();

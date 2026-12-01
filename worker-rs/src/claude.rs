@@ -77,6 +77,17 @@ pub fn skip_permissions_args(mcp_args: &[String]) -> Vec<String> {
     args
 }
 
+/// Java `ClaudeExecAdapter.NO_TOOLS_ARGS`: no tools and no MCP servers, text only.
+pub const NO_TOOLS_ARGS: [&str; 3] = ["--strict-mcp-config", "--tools", ""];
+
+/// Command-line arguments of the tool-less run, Java `buildCommand(path, false, model, null,
+/// NO_TOOLS_ARGS)`: the fixed five, `--model` when the model is not blank, then
+/// [`NO_TOOLS_ARGS`]. No effort, no MCP arguments, never the permission-bypass flag.
+pub fn no_tools_command_args(model: &str) -> Vec<String> {
+    let extra: Vec<String> = NO_TOOLS_ARGS.iter().map(|s| s.to_string()).collect();
+    build_args(Some(model), None, &extra)
+}
+
 /// Parent env minus the stack secrets (names compared case-insensitively).
 pub fn child_env(parent: impl Iterator<Item = (String, String)>) -> Vec<(String, String)> {
     parent
@@ -288,6 +299,42 @@ impl ClaudeExec {
         cmd.args(skip_permissions_args(&self.mcp.base_args()))
             .current_dir(dir);
         self.run_command(cmd, prompt, timeout, mask)
+    }
+
+    /// Text only, no tools and no MCP servers (Java `execWithoutTools`, the close note). Runs with
+    /// the worker's own environment (secrets stripped). `Err` = could not run, or the limit was
+    /// hit (`claude timeout after PT2M`).
+    pub fn exec_without_tools(
+        &self,
+        prompt: &str,
+        dir: &Path,
+        timeout: Duration,
+        model: &str,
+    ) -> Result<ExecResult, String> {
+        let parent = std::env::vars_os().map(|(k, v)| {
+            (
+                k.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
+        });
+        self.exec_without_tools_with_env(prompt, dir, timeout, model, parent)
+    }
+
+    /// [`ClaudeExec::exec_without_tools`] with an explicit parent environment (tests inject their own).
+    pub fn exec_without_tools_with_env(
+        &self,
+        prompt: &str,
+        dir: &Path,
+        timeout: Duration,
+        model: &str,
+        parent_env: impl Iterator<Item = (String, String)>,
+    ) -> Result<ExecResult, String> {
+        let mut cmd = Command::new(&self.cli);
+        cmd.args(no_tools_command_args(model))
+            .current_dir(dir)
+            .env_clear()
+            .envs(child_env(parent_env));
+        self.run_command(cmd, prompt, timeout, None)
     }
 
     /// Runs claude with the worker's own environment (secrets stripped).

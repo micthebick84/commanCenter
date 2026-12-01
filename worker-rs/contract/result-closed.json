@@ -1,0 +1,11 @@
+{
+  "workerId": "w-1",
+  "status": "CLOSED",
+  "usage": {
+    "costUsd": 0.12,
+    "inputTokens": 100,
+    "outputTokens": 50,
+    "cacheCreationTokens": 20,
+    "cacheReadTokens": 10
+  }
+}

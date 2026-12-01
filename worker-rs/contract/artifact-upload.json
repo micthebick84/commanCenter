@@ -1,0 +1,47 @@
+{
+  "upload": {
+    "method": "PUT",
+    "path": "/worker/tasks/9000001/artifact",
+    "query": {
+      "workerId": "w-1",
+      "name": "widgets-task-9000001-0123456.zip",
+      "source": "netis-task-9000001:0123456:/opt/netis-artifact/widgets-bundle.zip"
+    },
+    "headers": {
+      "X-Artifact-Sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "bodyBytes": 12,
+    "bodyDescription": "원시 파일 본문(application/octet-stream) — 계약에는 길이만 기록한다",
+    "response": {
+      "name": "widgets-task-9000001-0123456.zip",
+      "sizeBytes": 12,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "uploadWithoutSource": {
+    "method": "PUT",
+    "path": "/worker/tasks/9000001/artifact",
+    "query": {
+      "workerId": "w-1",
+      "name": "widgets-task-9000001-0123456.zip"
+    },
+    "headers": {
+      "X-Artifact-Sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "bodyBytes": 12
+  },
+  "lookup": {
+    "method": "GET",
+    "path": "/worker/tasks/9000001/artifact",
+    "query": { },
+    "headers": { },
+    "bodyBytes": 0,
+    "response": {
+      "name": "widgets-task-9000001-0123456.zip",
+      "sizeBytes": 12,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "notFoundStatus": 404,
+    "notFoundMeans": "보관된 산출물 없음"
+  }
+}

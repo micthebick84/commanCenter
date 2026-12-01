@@ -1,0 +1,12 @@
+{
+  "workerId": "w-1",
+  "status": "CLOSE_FAILED",
+  "failureReason": "노트: 볼트 폴더가 없습니다: /fake/vault",
+  "usage": {
+    "costUsd": 0.12,
+    "inputTokens": 100,
+    "outputTokens": 50,
+    "cacheCreationTokens": 20,
+    "cacheReadTokens": 10
+  }
+}

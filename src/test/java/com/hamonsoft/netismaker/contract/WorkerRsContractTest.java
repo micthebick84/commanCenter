@@ -165,7 +165,7 @@ class WorkerRsContractTest {
         requestBody("startup-request.json", startup, WorkerStartupRequest.class);
     }
 
-    private <T> void requestBody(String file, T expected, Class<T> type) throws IOException {
+    <T> void requestBody(String file, T expected, Class<T> type) throws IOException {
         // 기대 DTO를 null 제외로 쓴 것이 파일이다. usage.empty는 isEmpty()가 만드는 속성이라 Rust가 보내지 않는다 — 뺀다.
         checkJson(file, withoutUsageEmpty(nonNull.valueToTree(expected)));
 
@@ -639,7 +639,7 @@ class WorkerRsContractTest {
         return found;
     }
 
-    private void checkText(String file, String expected) throws IOException {
+    void checkText(String file, String expected) throws IOException {
         Path p = DIR.resolve(file);
         if (UPDATE) write(p, expected);
         assertThat(p).as(file + " 없음 — " + HINT).exists();

@@ -1,0 +1,404 @@
+{
+  "stepLabels": [
+    "병합",
+    "배포 중지",
+    "브랜치 삭제",
+    "브랜치 삭제 전 target 옮기기",
+    "노트 생성",
+    "노트 저장"
+  ],
+  "fragments": [
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": " 중단됨"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": " 실패: "
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "PR 번호가 없어 병합할 수 없습니다"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "이 레포 호스트의 병합을 지원하지 않습니다: "
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "브랜치 유지: 작업 브랜치 "
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "를 원격에서 찾지 못했습니다 — 브랜치가 남아 있는지 확인하세요"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "노트: CLOSE_OBSIDIAN_VAULT_DIR 미설정 — 워커 public.env에 볼트 경로를 넣고 재시도하세요"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "노트: 볼트 폴더가 없습니다: "
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "노트 생성 실패(exit="
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "노트 폴더 고르기 중단됨"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "산출물 중단됨"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "산출물: 워커에 산출물 업로더가 없습니다"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "없음(관리자 건너뜀)"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "산출물: 없음(관리자가 산출물 없이 마무리)"
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "산출물: "
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": "배포 커밋 "
+    },
+    {
+      "file": "workerdaemon/TaskCloser.java",
+      "text": " — Symphony 작업 화면에서 로그인 후 내려받기: "
+    },
+    {
+      "file": "workerdaemon/MergeRequestCloser.java",
+      "text": " — '종료 취소' 뒤 재배포(또는 '기준 브랜치 반영')로 새 커밋을 확인하고 다시 종료하세요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "병합 가능 여부 확인 중 — 잠시 뒤 재시도하세요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "head 불일치: 병합 요청 직전 브랜치가 바뀌었습니다 (HTTP 409)"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "head 불일치: 확인한 커밋 "
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": " 이후 브랜치가 "
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "(으)로 바뀌었습니다"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "이 병합 없이 닫혀 있습니다("
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": ") — 다시 열거나 직접 처리한 뒤 재시도하세요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "target 브랜치 없음: "
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "이(가) 삭제됐습니다 — MR의 target 브랜치를 바꾼 뒤 재시도하세요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "병합 진행 중 — 잠시 뒤 재시도하세요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "draft 해제 실패("
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "): "
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "draft 해제 실패 — 제목의 Draft 접두어를 확인하세요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": " (draft 원복 실패 — 수동으로 draft 전환 필요)"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "CI 대기 중"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "CI 실패 또는 미통과"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "충돌 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "리베이스 필요 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "승인 필요"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "미해결 토론"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "병합 거부("
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "사유 미상"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "GitLab MR 조회 실패("
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "GITLAB_TOKEN 미설정 — GitLab MR을 다룰 수 없습니다"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "GitLab 인증 실패("
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": ") — 토큰 scope(api) 확인"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "브랜치 삭제 실패("
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "인 MR 조회 실패("
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": " target 변경 실패("
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": " 이미 병합됨 — 성공 처리"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": " 대기 중 병합됨 — 성공 처리"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": " 해제 뒤 대기 중 병합됨 — 성공 처리"
+    },
+    {
+      "file": "workerdaemon/GitLabMrCloser.java",
+      "text": "브랜치 이미 없음: {}"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": " 이미 병합됨 — 성공 처리"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "브랜치 이미 없음: {}"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "이 병합 없이 닫혀 있습니다 — 다시 열거나 직접 처리한 뒤 재시도하세요"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "head 불일치: 확인한 커밋 "
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "(으)로 바뀌었습니다"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "draft 해제 실패: "
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "병합 대기열/진행 중 — 병합이 끝난 뒤 재시도하세요"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "브랜치 삭제 실패: "
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "인 PR 조회 실패: "
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": " base 변경 실패: "
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "gh pr view 실패: "
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "head 불일치"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "base보다 뒤처짐 — 브랜치 업데이트 필요"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "CI 대기 중·실패 또는 필수 리뷰 미충족"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "권한·보호 규칙"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": "병합 거부"
+    },
+    {
+      "file": "workerdaemon/GitHubPrCloser.java",
+      "text": " (draft 원복 실패 — 수동으로 draft 전환 필요)"
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: 보관 여부 조회 실패: "
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: 임시 파일 처리 실패 — "
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: 업로드 실패 — "
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "API 서버 연결 시간 초과"
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "시간 초과("
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "초)"
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: 이미지 없음("
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": ") — 재시도하거나 '산출물 없이 마무리'"
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: docker 이미지 확인 실패("
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": " — 데몬 상태를 확인하고 재시도"
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: 납품 폴더 확인 실패"
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "/에 파일이 여러 개입니다 — 하나만 두거나 "
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "카탈로그에 경로를 지정하세요(후보: "
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "만 보관합니다: "
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: 경로를 정할 수 없습니다 — 레포 카탈로그에 이미지 안 산출물 경로를 지정하세요(후보: "
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: 임시 컨테이너 생성 실패: "
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: 이미지에서 꺼내기 실패("
+    },
+    {
+      "file": "workerdaemon/ArtifactPublisher.java",
+      "text": "산출물: docker "
+    },
+    {
+      "file": "workerdaemon/CloseNoteFolderResolver.java",
+      "text": "노트: 카탈로그 노트 폴더 값이 잘못됐습니다: "
+    },
+    {
+      "file": "workerdaemon/CloseNoteFolderResolver.java",
+      "text": " — 레포 카탈로그에서 고친 뒤 재시도하세요"
+    },
+    {
+      "file": "workerdaemon/CloseNoteFolderResolver.java",
+      "text": "노트 폴더 고르기 실패: "
+    },
+    {
+      "file": "workerdaemon/CloseNoteFolderResolver.java",
+      "text": "노트 폴더 고르기 실패(exit="
+    },
+    {
+      "file": "workerdaemon/CloseNoteWriter.java",
+      "text": "노트 폴더가 볼트 밖입니다: "
+    },
+    {
+      "file": "workerdaemon/CloseNoteWriter.java",
+      "text": "netisMaker-진행상황-"
+    },
+    {
+      "file": "workerdaemon/CloseNoteWriter.java",
+      "text": "# netisMaker 진행상황 "
+    },
+    {
+      "file": "workerdaemon/CloseNoteWriter.java",
+      "text": "-작업"
+    },
+    {
+      "file": "workerdaemon/CloseNoteWriter.java",
+      "text": "netismaker/작업종료"
+    },
+    {
+      "file": "workerdaemon/CloseNoteWriter.java",
+      "text": "(병합 안 함 · 브랜치 유지)"
+    },
+    {
+      "file": "workerdaemon/CloseNoteWriter.java",
+      "text": "(병합 "
+    },
+    {
+      "file": "workerdaemon/CloseNoteWriter.java",
+      "text": " 종료"
+    }
+  ]
+}

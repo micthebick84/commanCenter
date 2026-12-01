@@ -235,6 +235,10 @@ struct Env {
     docker_bin: Option<PathBuf>,
     /// `None` = one GitLab closer with [`TOKEN`].
     closers: Option<Vec<Box<dyn Closer>>>,
+    /// The close flow's clock (the note date).
+    today: fn() -> time::Date,
+    /// More environment for the fake claude (e.g. `FAKE_CLAUDE_SLEEPS_MS`).
+    claude_extra_env: Vec<(&'static str, String)>,
 }
 
 impl Env {
@@ -270,6 +274,8 @@ impl Env {
             docker_script: json!({"cp": [{"cpText": "bundle bytes"}]}),
             docker_bin: None,
             closers: None,
+            today,
+            claude_extra_env: Vec::new(),
         }
     }
 
@@ -324,6 +330,9 @@ impl Env {
             "FAKE_CLAUDE_EXIT".into(),
             self.claude.exit.to_string().into(),
         ));
+        for (k, v) in &self.claude_extra_env {
+            env.push((k.into(), v.into()));
+        }
         env
     }
 
@@ -395,7 +404,7 @@ impl Env {
             closers,
             cfg: &cfg,
             repos_dir: &repos,
-            today,
+            today: self.today,
         };
         close::process_close(task, &deps)
     }
@@ -689,6 +698,18 @@ fn patch_claim_refused_before_anything() {
         assert_eq!(result.usage, None);
         env.assert_untouched("patch claim");
     }
+
+    // a keep-branch close carrying a patch order is refused too, before the remote branch
+    // check and the undeploy
+    let mut env = Env::new(Script::default());
+    env.vault = None;
+    let mut task = golden_claim("claim-close-keep-branch.json");
+    task.close_patch = golden_claim("claim-close-patch.json").close_patch;
+    assert!(task.close_patch.is_some() && task.close_keep_branch == Some(true));
+    let result = env.run(&task);
+    assert_eq!(failed(&result), PATCH_TEXT);
+    assert_eq!(result.usage, None);
+    env.assert_untouched("keep-branch patch claim");
 
     // a patch already built (by a Java worker) is not in the way
     let env = Env::new(Script::default());
@@ -1028,6 +1049,79 @@ fn note_failure_reports_usage() {
 }
 
 #[test]
+fn note_generation_failure_carries_the_folder_usage() {
+    // the folder pick answers, the note run overruns its time limit (Java step 노트 생성: the
+    // folder pick's usage rides on the failure)
+    let mut env = Env::new(Script::default());
+    env.cfg.note_timeout = Duration::from_secs(1);
+    env.claude_extra_env
+        .push(("FAKE_CLAUDE_SLEEPS_MS", "[0, 20000]".to_string()));
+    let result = env.run(&env.claim("claim-close.json"));
+    assert_eq!(failed(&result), "노트 생성 실패: claude timeout after PT1S");
+    assert_eq!(result.usage, Some(call_usage()));
+    assert_eq!(env.claude_calls(), 2);
+    assert_eq!(
+        env.labels(),
+        strings(&[MR, MERGE, &progress("MERGED"), &progress("UNDEPLOYED")])
+    );
+    assert!(!env.work_dir().exists());
+}
+
+/// A failed NOTE_WRITTEN report stops the close: no retarget, no branch delete, no local
+/// cleanup, and the note's usage is reported.
+#[test]
+fn note_written_report_failure_stops_with_the_usage() {
+    let remote = Remote::new();
+    let env = Env::new(Script {
+        progress_fails_at: Some("NOTE_WRITTEN"),
+        ..Script::default()
+    });
+    let (cache, mine, _) = local_worktrees(&env, &remote);
+    let result = env.run(&env.claim("claim-close.json"));
+    assert_eq!(
+        failed(&result),
+        "진행 보고(NOTE_WRITTEN) 실패: HTTP 500 (server error): boom"
+    );
+    assert_eq!(result.usage, Some(twice(&call_usage())));
+    assert_eq!(
+        env.labels(),
+        strings(&[
+            MR,
+            MERGE,
+            &progress("MERGED"),
+            &progress("UNDEPLOYED"),
+            &progress("NOTE_WRITTEN"),
+        ])
+    );
+    assert!(mine.iter().all(|d| d.exists()), "local cleanup ran");
+    assert!(branches(&cache).contains(&format!("netismaker/task-{TASK}-x")));
+}
+
+/// A failed BRANCH_DELETED report stops the close before the local cleanup, with the usage.
+#[test]
+fn branch_deleted_report_failure_stops_with_the_usage() {
+    let remote = Remote::new();
+    let env = Env::new(Script {
+        progress_fails_at: Some("BRANCH_DELETED"),
+        ..Script::default()
+    });
+    let (cache, mine, _) = local_worktrees(&env, &remote);
+    let result = env.run(&env.claim("claim-close.json"));
+    assert_eq!(
+        failed(&result),
+        "진행 보고(BRANCH_DELETED) 실패: HTTP 500 (server error): boom"
+    );
+    assert_eq!(result.usage, Some(twice(&call_usage())));
+    let labels = env.labels();
+    assert_eq!(
+        labels[labels.len() - 3..],
+        strings(&[DEPENDENTS, DELETE, &progress("BRANCH_DELETED")])
+    );
+    assert!(mine.iter().all(|d| d.exists()), "local cleanup ran");
+    assert!(branches(&cache).contains(&format!("netismaker/task-{TASK}-x")));
+}
+
+#[test]
 fn unexpected_error_reason_format() {
     // a GitLab error during the merge: "<단계> 실패: <원인>"
     let env = Env::new(Script {
@@ -1086,9 +1180,17 @@ fn unexpected_error_reason_format() {
     assert_eq!(env.progress_steps(), ["MERGED", "UNDEPLOYED"]);
 }
 
-/// A closer whose merge panics (with a token in the message) or returns no commit.
+/// Where [`StubCloser`] panics.
+#[derive(Clone, Copy, PartialEq)]
+enum PanicIn {
+    Nowhere,
+    Merge,
+    DeleteBranch,
+}
+
+/// A closer that panics (with a token in the message) in one call, or merges without a commit.
 struct StubCloser {
-    panic: bool,
+    panic: PanicIn,
     merges: Rc<RefCell<usize>>,
 }
 
@@ -1105,13 +1207,16 @@ impl Closer for StubCloser {
         _method: &str,
     ) -> Result<Option<String>, CloseError> {
         *self.merges.borrow_mut() += 1;
-        if self.panic {
+        if self.panic == PanicIn::Merge {
             panic!("closer exploded near {BARE_TOKEN}");
         }
         Ok(None)
     }
 
     fn delete_branch(&self, _r: &RepoRef, _branch: &str) -> Result<(), CloseError> {
+        if self.panic == PanicIn::DeleteBranch {
+            panic!("closer exploded near {BARE_TOKEN}");
+        }
         Ok(())
     }
 
@@ -1130,7 +1235,7 @@ fn panic_becomes_masked_close_failure() {
     let mut env = Env::new(Script::default());
     let merges = Rc::new(RefCell::new(0));
     env.closers = Some(vec![Box::new(StubCloser {
-        panic: true,
+        panic: PanicIn::Merge,
         merges: merges.clone(),
     })]);
     let result = env.run(&env.claim("claim-close.json"));
@@ -1138,8 +1243,45 @@ fn panic_becomes_masked_close_failure() {
         failed(&result),
         "처리 중 예외: panic: closer exploded near ***"
     );
+    assert_eq!(result.usage, None, "claude has not run yet");
     assert_eq!(*merges.borrow(), 1);
     assert!(env.requests().is_empty());
+}
+
+fn exploding_clock() -> time::Date {
+    panic!("clock exploded")
+}
+
+/// Java turns an unexpected exception inside a step into the step's failure with the usage
+/// known by then: a panic keeps the claude runs' usage once they have run.
+#[test]
+fn panic_after_the_claude_runs_reports_their_usage() {
+    // after the note: the branch delete panics
+    let mut env = Env::new(Script::default());
+    env.closers = Some(vec![Box::new(StubCloser {
+        panic: PanicIn::DeleteBranch,
+        merges: Rc::new(RefCell::new(0)),
+    })]);
+    let result = env.run(&env.claim("claim-close.json"));
+    assert_eq!(
+        failed(&result),
+        "처리 중 예외: panic: closer exploded near ***"
+    );
+    assert_eq!(result.usage, Some(twice(&call_usage())));
+    assert_eq!(
+        env.progress_steps(),
+        ["MERGED", "UNDEPLOYED", "NOTE_WRITTEN"]
+    );
+
+    // while the note is saved (Java step 노트 저장): both claude runs are already billed
+    let mut env = Env::new(Script::default());
+    env.today = exploding_clock;
+    let result = env.run(&env.claim("claim-close.json"));
+    assert_eq!(failed(&result), "처리 중 예외: panic: clock exploded");
+    assert_eq!(result.usage, Some(twice(&call_usage())));
+    assert_eq!(env.claude_calls(), 2);
+    assert_eq!(env.progress_steps(), ["MERGED", "UNDEPLOYED"]);
+    assert!(!env.work_dir().exists());
 }
 
 #[test]
@@ -1153,7 +1295,7 @@ fn merge_without_commit_keeps_the_context_commit() {
     ] {
         let mut env = Env::new(Script::default());
         env.closers = Some(vec![Box::new(StubCloser {
-            panic: false,
+            panic: PanicIn::Nowhere,
             merges: Rc::new(RefCell::new(0)),
         })]);
         let mut task = env.claim("claim-close.json");

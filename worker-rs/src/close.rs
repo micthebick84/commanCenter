@@ -19,7 +19,8 @@
 //!
 //! The usage of the two claude runs (folder pick and note) is summed like Java `TaskCloser.sum`
 //! and goes with `CLOSED`, and with `CLOSE_FAILED` once claude has run. A panic never escapes: it
-//! becomes `처리 중 예외: panic: <message>` (Java's main loop: `처리 중 예외: <SimpleName>: …`).
+//! becomes `처리 중 예외: panic: <message>` (Java's main loop: `처리 중 예외: <SimpleName>: …`),
+//! with the claude usage known by then (Java's steps keep it for an unexpected exception).
 
 use crate::analysis::panic_payload_text;
 use crate::api::ApiClient;
@@ -254,14 +255,16 @@ pub fn process_close(task: &TaskClaim, deps: &CloseDeps) -> ResultRequest {
         Err(payload) => {
             let message = mask_reason(&panic_payload_text(payload.as_ref()), deps);
             log::error(&format!("작업 처리 중 예외 task={}: {message}", task.id));
-            // Java's main loop reports an unexpected exception without usage
-            ResultRequest::close_failed(id, &format!("처리 중 예외: panic: {message}"), None)
+            // Java's step() turns an unexpected exception into the step's failure with the usage
+            // known by then: the claude runs' usage once they have run
+            ResultRequest::close_failed(id, &format!("처리 중 예외: panic: {message}"), usage)
         }
     }
 }
 
-/// Java `TaskCloser.process` between its `try` and its `catch`. `usage` is set once the note is
-/// written (a later failure still reports it).
+/// Java `TaskCloser.process` between its `try` and its `catch`. `usage` follows the claude runs
+/// of the note step as they finish (the folder pick, then both), so every later failure reports
+/// it, a panic included.
 fn close(task: &TaskClaim, deps: &CloseDeps, usage: &mut Option<Usage>) -> Result<(), Failed> {
     let done = CloseStep::parse(task.close_progress.as_deref().unwrap_or(""));
     if task.close_patch.is_some() && !done.contains(&CloseStep::PatchBuilt) {
@@ -345,9 +348,8 @@ fn close(task: &TaskClaim, deps: &CloseDeps, usage: &mut Option<Usage>) -> Resul
         step_done(task, deps, CloseStep::ArtifactUploaded)?;
     }
     if !done.contains(&CloseStep::NoteWritten) {
-        let note = write_note(task, deps, merge_sha.as_deref(), uploaded.as_ref())?;
-        // from here on a failure reports this usage too (Java: `e.usage() ?? usage`)
-        *usage = note.usage;
+        // from here on a failure reports the note's usage too (Java: `e.usage() ?? usage`)
+        let note = write_note(task, deps, merge_sha.as_deref(), uploaded.as_ref(), usage)?;
         progress(
             task,
             deps,
@@ -490,11 +492,10 @@ fn step_done(task: &TaskClaim, deps: &CloseDeps, step: CloseStep) -> Result<(), 
 }
 
 /// Where the note went; `record_folder` = the folder to remember in the catalog (decided this
-/// time), `usage` = both claude runs.
+/// time).
 struct NoteOutcome {
     relative_path: String,
     record_folder: Option<String>,
-    usage: Option<Usage>,
 }
 
 /// Deletes the close work folder when dropped (Java `finally deleteTree`): after the folder pick
@@ -526,11 +527,14 @@ fn claude_env(deps: &CloseDeps) -> impl Iterator<Item = (String, String)> {
 }
 
 /// Java `writeNote`: folder, claude's note text, then the vault file and the progress line.
+/// `usage` is set to the claude runs' usage as each finishes (the folder pick, then the sum), so
+/// a panic after them still reports it (Java: the `노트 생성` / `노트 저장` steps carry it).
 fn write_note(
     task: &TaskClaim,
     deps: &CloseDeps,
     merge_sha: Option<&str>,
     uploaded: Option<&ArtifactInfo>,
+    usage: &mut Option<Usage>,
 ) -> Result<NoteOutcome, Failed> {
     let vault = require_vault(deps.cfg)?;
     let work = work_dir(deps.repos_dir, task.id);
@@ -540,6 +544,7 @@ fn write_note(
             .map_err(|f| Failed::new(f.message).with_usage(f.usage))?
     };
     let folder_usage = folder.usage.clone();
+    *usage = folder_usage.clone();
     let generated = {
         let _cleanup = WorkDirCleanup(&work);
         let generate_failed = |cause: String| {
@@ -556,7 +561,8 @@ fn write_note(
             )
             .map_err(generate_failed)?
     };
-    let usage = sum_usage(folder_usage, generated.usage.clone());
+    let total = sum_usage(folder_usage, generated.usage.clone());
+    *usage = total.clone();
     // a reply that is only a code fence is empty after cleaning: the same as an empty note
     if generated.exit_code != 0 || note::clean(&generated.stdout).is_empty() {
         // F6/F7: masked before the cut (a cut inside a credential would leave a piece of it)
@@ -568,7 +574,7 @@ fn write_note(
             close_text("): "),
             cut_utf16(&masked, NOTE_FAILURE_UNITS)
         ))
-        .with_usage(usage));
+        .with_usage(total));
     }
     let meta = note::meta(task, merge_sha, uploaded);
     // the writer masks URL credentials and bare tokens; the configured tokens go first
@@ -581,11 +587,10 @@ fn write_note(
         &body,
         (deps.today)(),
     )
-    .map_err(|cause| labelled(StepLabel::NoteSave.text(), &cause).with_usage(usage.clone()))?;
+    .map_err(|cause| labelled(StepLabel::NoteSave.text(), &cause).with_usage(total))?;
     Ok(NoteOutcome {
         relative_path: written.relative_path,
         record_folder: folder.record.then_some(folder.folder),
-        usage,
     })
 }
 

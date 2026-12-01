@@ -497,6 +497,64 @@ fn writer_stays_inside_the_vault() {
     assert!(all_files(vault.path()).is_empty());
 }
 
+/// Every form of a folder outside the vault is refused, for the note folder and for the progress
+/// folder, before anything is written (Java `vault.resolve(folder).normalize()` + `startsWith`).
+/// Backslashes and drive letters are path syntax only on Windows: on Linux they are ordinary name
+/// characters, so such a folder is a folder inside the vault there (Java alike).
+#[test]
+fn writer_refuses_every_form_of_escape() {
+    let root = TempDir::new("note-escape-forms");
+    let vault = root.path().join("vault");
+    fs::create_dir_all(&vault).unwrap();
+    let outside = root.path().join("outside");
+    let absolute = outside.to_str().unwrap().to_string();
+    let slashed = absolute.replace('\\', "/");
+    // a leading `/` without a drive (Windows: on the drive of the current directory)
+    let rooted = match slashed.split_once(':') {
+        Some((_, rest)) if cfg!(windows) => rest.to_string(),
+        _ => slashed.clone(),
+    };
+    let mut escaping = vec![absolute, rooted, "../outside".to_string()];
+    let backslashed = ["..\\outside", "HamonSoft\\..\\..\\outside"].map(str::to_string);
+    let mut inside_on_linux = Vec::new();
+    if cfg!(windows) {
+        escaping.push(slashed); // `C:/…/outside`: a drive letter and forward slashes
+        escaping.extend(backslashed);
+    } else {
+        inside_on_linux.push("C:/outside".to_string());
+        inside_on_linux.extend(backslashed);
+    }
+    let m = meta(1, "x", None);
+    for folder in &escaping {
+        // as the note folder
+        let r = note::write(&vault, folder, "HamonSoft/p", &m, "b", date(2026, 12, 1));
+        assert_eq!(
+            r.unwrap_err(),
+            format!("노트 폴더가 볼트 밖입니다: {folder}"),
+            "note folder {folder:?}"
+        );
+        // as the progress folder (CLOSE_NOTE_FOLDER), next to a good note folder
+        let r = note::write(&vault, "HamonSoft/w", folder, &m, "b", date(2026, 12, 1));
+        assert_eq!(
+            r.unwrap_err(),
+            format!("노트 폴더가 볼트 밖입니다: {folder}"),
+            "progress folder {folder:?}"
+        );
+    }
+    assert!(all_files(&vault).is_empty(), "{:?}", all_files(&vault));
+    for folder in &inside_on_linux {
+        let r = note::write(&vault, folder, folder, &m, "b", date(2026, 12, 1));
+        assert!(r.is_ok(), "{folder:?}: {r:?}");
+    }
+    // nothing was made next to the vault
+    let beside: Vec<_> = fs::read_dir(root.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(beside, ["vault"]);
+    assert!(!outside.exists());
+}
+
 // ---- carry rule: fixed literals come from the contract ----
 
 #[test]
@@ -571,17 +629,36 @@ mod folder {
         files: &[String],
         claude: Option<(i32, Option<String>, Option<Value>)>,
     ) -> Run {
+        run_folder_prepared(
+            task,
+            note_folder,
+            model,
+            |_, vault| {
+                for d in dirs {
+                    fs::create_dir_all(vault.join(d)).unwrap();
+                }
+                for f in files {
+                    let p = vault.join(f);
+                    fs::create_dir_all(p.parent().unwrap()).unwrap();
+                    fs::write(p, "x").unwrap();
+                }
+            },
+            claude,
+        )
+    }
+
+    /// [`run_folder`] with the vault (`<dir>/vault`, empty) laid out by `prepare(dir, vault)`.
+    fn run_folder_prepared(
+        task: &TaskClaim,
+        note_folder: &str,
+        model: &str,
+        prepare: impl FnOnce(&Path, &Path),
+        claude: Option<(i32, Option<String>, Option<Value>)>,
+    ) -> Run {
         let dir = TempDir::new("note-folder");
         let vault = dir.path().join("vault");
         fs::create_dir_all(&vault).unwrap();
-        for d in dirs {
-            fs::create_dir_all(vault.join(d)).unwrap();
-        }
-        for f in files {
-            let p = vault.join(f);
-            fs::create_dir_all(p.parent().unwrap()).unwrap();
-            fs::write(p, "x").unwrap();
-        }
+        prepare(dir.path(), &vault);
         let record = dir.path().join("rec.json");
         let out_file = dir.path().join("stdout.bin");
         let mut env = vec![("FAKE_CLAUDE_RECORD", record.to_str().unwrap().to_string())];
@@ -834,6 +911,60 @@ mod folder {
                 "노트: 카탈로그 노트 폴더 값이 잘못됐습니다: {long} (노트 폴더가 너무 깁니다(500자)) — 레포 카탈로그에서 고친 뒤 재시도하세요"
             )
         );
+    }
+
+    /// A task whose alias folder is `HamonSoft/widgets`; claude answers `HamonSoft/alpha`, a
+    /// folder that is only reachable through the link at the candidate root.
+    fn link_root_run(make_link: impl FnOnce(&Path, &Path)) -> Run {
+        let task = claim(r#"{"id":1,"kind":"CLOSE","closeContext":{"repoAlias":"widgets"}}"#);
+        run_folder_prepared(
+            &task,
+            "HamonSoft/netisMaker",
+            "sonnet",
+            |dir, vault| {
+                let target = dir.join("elsewhere");
+                fs::create_dir_all(target.join("alpha")).unwrap();
+                make_link(&target, &vault.join("HamonSoft"));
+            },
+            Some((0, Some("HamonSoft/alpha".into()), None)),
+        )
+    }
+
+    /// Java lists the candidate root with `Files.isDirectory(dir, NOFOLLOW_LINKS)`, which is true
+    /// for a Windows junction (a folder to Java), so the folders behind it are candidates. Rust
+    /// std cannot tell a junction from a symbolic link on Windows, so a link at the root is
+    /// followed there.
+    #[cfg(windows)]
+    #[test]
+    fn junction_at_the_candidate_root_is_followed_like_java() {
+        let run = link_root_run(|target, link| {
+            let status = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert!(status.success(), "mklink /J failed");
+        });
+        assert!(run.called, "the folders behind the junction are candidates");
+        assert!(run.prompt.contains("- HamonSoft/alpha"), "{}", run.prompt);
+        let picked = run.result.unwrap();
+        assert_eq!(picked.folder, "HamonSoft/alpha");
+        assert!(picked.record);
+    }
+
+    /// A symbolic link at the candidate root is not followed (Java `NOFOLLOW_LINKS`): no
+    /// candidates, so claude is not asked and the alias folder is used.
+    #[cfg(unix)]
+    #[test]
+    fn symlink_at_the_candidate_root_gives_the_alias_folder_like_java() {
+        let run = link_root_run(|target, link| std::os::unix::fs::symlink(target, link).unwrap());
+        assert!(!run.called, "claude must not be asked: {}", run.prompt);
+        let picked = run.result.unwrap();
+        assert_eq!(picked.folder, "HamonSoft/widgets");
+        assert!(picked.record);
+        assert_eq!(picked.usage, None);
     }
 
     #[test]

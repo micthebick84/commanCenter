@@ -467,6 +467,224 @@ fn mergeability_wait_never_sleeps_more_than_ten_times() {
     );
 }
 
+// ---- draft restore after a transport failure ----
+
+/// One request as the cutting server read it.
+#[derive(Debug, Clone, PartialEq)]
+struct RawRequest {
+    method: String,
+    path: String,
+    body: Option<Value>,
+}
+
+/// A fake GitLab on a raw socket (tiny_http would answer a dropped request with a 500, which is
+/// a status, not a transport failure). It answers the scripted `(status, body)` pairs in order,
+/// but request number `cut_at` (1-based) is read in full and then the connection is closed with
+/// no response at all. Every answer closes its connection, so no request is retried on a pooled
+/// one.
+struct CuttingServer {
+    base_url: String,
+    requests: Arc<Mutex<Vec<RawRequest>>>,
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl CuttingServer {
+    fn start(cut_at: usize, answers: Vec<(u16, String)>) -> CuttingServer {
+        use std::io::Write;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (reqs, stop2) = (requests.clone(), stop.clone());
+        let thread = std::thread::spawn(move || {
+            let mut answers = VecDeque::from(answers);
+            let mut seen = 0;
+            while !stop2.load(Ordering::Relaxed) {
+                let mut stream = match listener.accept() {
+                    Ok((stream, _)) => stream,
+                    Err(_) => {
+                        std::thread::sleep(Duration::from_millis(10));
+                        continue;
+                    }
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let Some(request) = read_request(&mut stream) else {
+                    continue;
+                };
+                reqs.lock().unwrap().push(request);
+                seen += 1;
+                if seen == cut_at {
+                    // the request went through, the answer never comes
+                    let _ = stream.shutdown(std::net::Shutdown::Both);
+                    continue;
+                }
+                let (status, body) = answers
+                    .pop_front()
+                    .unwrap_or((NO_MORE, "{\"message\":\"no more\"}".to_string()));
+                let reply = format!(
+                    "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(reply.as_bytes());
+                let _ = stream.flush();
+                let _ = stream.shutdown(std::net::Shutdown::Write);
+            }
+        });
+        CuttingServer {
+            base_url: format!("http://127.0.0.1:{port}"),
+            requests,
+            stop,
+            thread: Some(thread),
+        }
+    }
+
+    fn repo(&self) -> RepoRef {
+        let url = format!("{}/acme/widgets.git", self.base_url);
+        RepoRef::from_snapshot("acme/widgets", Some(&url))
+    }
+
+    fn requests(&self) -> Vec<RawRequest> {
+        self.requests.lock().unwrap().clone()
+    }
+}
+
+impl Drop for CuttingServer {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// Reads one HTTP/1.1 request (headers, then a `Content-Length` or chunked body).
+fn read_request(stream: &mut std::net::TcpStream) -> Option<RawRequest> {
+    use std::io::{BufRead, BufReader, Read};
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).ok()?;
+    let mut parts = line.split_whitespace();
+    let method = parts.next()?.to_string();
+    let path = parts.next()?.to_string();
+    let (mut length, mut chunked) = (0usize, false);
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header).ok()?;
+        let header = header.trim_end();
+        if header.is_empty() {
+            break;
+        }
+        let (name, value) = header.split_once(':')?;
+        if name.eq_ignore_ascii_case("Content-Length") {
+            length = value.trim().parse().ok()?;
+        }
+        if name.eq_ignore_ascii_case("Transfer-Encoding") && value.contains("chunked") {
+            chunked = true;
+        }
+    }
+    let mut body = Vec::new();
+    if chunked {
+        loop {
+            let mut size = String::new();
+            reader.read_line(&mut size).ok()?;
+            let size = usize::from_str_radix(size.trim(), 16).ok()?;
+            let mut chunk = vec![0u8; size + 2];
+            reader.read_exact(&mut chunk).ok()?;
+            if size == 0 {
+                break;
+            }
+            body.extend_from_slice(&chunk[..size]);
+        }
+    } else {
+        body.resize(length, 0);
+        reader.read_exact(&mut body).ok()?;
+    }
+    let body = (!body.is_empty()).then(|| serde_json::from_slice(&body).expect("JSON body"));
+    Some(RawRequest { method, path, body })
+}
+
+const MR_PATH: &str = "/api/v4/projects/acme%2Fwidgets/merge_requests/7";
+
+fn draft_mr(draft: bool) -> String {
+    json!({
+        "iid": 7, "state": "opened", "sha": "abc", "draft": draft,
+        "title": if draft { "Draft: 위젯 검색" } else { "위젯 검색" },
+        "detailed_merge_status": "mergeable", "merge_status": "can_be_merged",
+        "has_conflicts": false, "target_branch": "main"
+    })
+    .to_string()
+}
+
+fn raw(method: &str, path: &str, body: Option<Value>) -> RawRequest {
+    RawRequest {
+        method: method.to_string(),
+        path: path.to_string(),
+        body,
+    }
+}
+
+#[test]
+fn draft_is_restored_when_the_release_put_gets_no_answer() {
+    // GET the draft MR, PUT the released title (connection closed, no answer), PUT it back
+    let srv = CuttingServer::start(2, vec![(200, draft_mr(true)), (200, "{}".to_string())]);
+    let closer = GitLabCloser::new(Some(TOKEN.to_string()), recording_sleeper().1);
+    let err = closer.merge(&srv.repo(), 7, "abc", "merge").unwrap_err();
+    assert!(matches!(err, CloseError::Other(_)), "{err:?}");
+    assert_eq!(
+        srv.requests(),
+        vec![
+            raw("GET", MR_PATH, None),
+            raw("PUT", MR_PATH, Some(json!({"title": "위젯 검색"}))),
+            raw("PUT", MR_PATH, Some(json!({"title": "Draft: 위젯 검색"}))),
+        ],
+        "the release may have gone through: the original title is put back, no merge"
+    );
+}
+
+#[test]
+fn draft_is_restored_when_the_merge_put_gets_no_answer() {
+    // released, then the merge PUT is cut: the draft title goes back
+    let srv = CuttingServer::start(
+        3,
+        vec![
+            (200, draft_mr(true)),
+            (200, draft_mr(false)),
+            (200, "{}".to_string()),
+        ],
+    );
+    let closer = GitLabCloser::new(Some(TOKEN.to_string()), recording_sleeper().1);
+    let err = closer.merge(&srv.repo(), 7, "abc", "merge").unwrap_err();
+    assert!(matches!(err, CloseError::Other(_)), "{err:?}");
+    let merge_body = json!({"sha": "abc", "should_remove_source_branch": false});
+    assert_eq!(
+        srv.requests(),
+        vec![
+            raw("GET", MR_PATH, None),
+            raw("PUT", MR_PATH, Some(json!({"title": "위젯 검색"}))),
+            raw("PUT", &format!("{MR_PATH}/merge"), Some(merge_body.clone())),
+            raw("PUT", MR_PATH, Some(json!({"title": "Draft: 위젯 검색"}))),
+        ]
+    );
+
+    // an MR that was never a draft keeps its title: nothing to put back
+    let srv = CuttingServer::start(2, vec![(200, draft_mr(false))]);
+    let err = closer.merge(&srv.repo(), 7, "abc", "merge").unwrap_err();
+    assert!(matches!(err, CloseError::Other(_)), "{err:?}");
+    assert_eq!(
+        srv.requests(),
+        vec![
+            raw("GET", MR_PATH, None),
+            raw("PUT", &format!("{MR_PATH}/merge"), Some(merge_body)),
+        ]
+    );
+}
+
 // ---- errors that are not HTTP statuses ----
 
 #[test]

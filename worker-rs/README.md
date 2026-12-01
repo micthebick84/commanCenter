@@ -87,5 +87,6 @@ Intended deviations from Java (each is a decision recorded while porting; the go
 - A partial-patch order that is not built yet (`closePatch` in the claim) is refused before the merge with `부분 패치는 이 워커가 처리하지 않습니다 — 종료를 Java 워커로 되돌리고 재시도하세요`, for keep-branch closes too. `baseSha`, `patchEmpty` and `patchFileCount` in progress reports stay empty.
 - The close usage cost is kept as its JSON number text (the `raw_value` feature of `serde_json`), so the scale Java prints survives.
 - A completion log line is written before the result report; `docker rm -f` exiting non-zero counts as success, as in Java.
+- Note folder candidates on Windows: Rust std cannot tell a junction from a symbolic link, so a link at the candidate root is followed and links below it are skipped. Java treats a junction as a folder (followed at every level) and refuses a symbolic link at every level; elsewhere Rust refuses links at every level, like Java.
 
 Same as Java, although it can look like a gap: an MR or PR that is already merged is a success without comparing its head sha with the claim's (`GitLabMrCloser`, `GitHubPrCloser`). The worker never merges a commit it has not checked; a merge done outside Symphony is only recorded as `MERGED`.

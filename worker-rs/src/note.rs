@@ -9,7 +9,11 @@
 //! - failure reasons carry no Java exception class name;
 //! - the usage cost is printed from its JSON number text ([`DecimalText`]) like `BigDecimal`;
 //! - NFC folding of claude's folder answer composes Hangul only (no Unicode normalization crate
-//!   is available); folders synced from macOS in NFD form with Latin accents would not match.
+//!   is available); folders synced from macOS in NFD form with Latin accents would not match;
+//! - folder candidates on Windows: a link at the candidate root is followed and links below it
+//!   are skipped, because std cannot tell a junction from a symbolic link there; Java follows a
+//!   junction and refuses a symbolic link at every level (elsewhere Rust refuses links at every
+//!   level, like Java).
 
 use crate::claude::ClaudeExec;
 use crate::config::CloseConfig;
@@ -354,6 +358,11 @@ fn root_of(note_folder: &str) -> &str {
 
 /// Folders under `{vault}/{root}` down to two levels (vault-relative, `/`, sorted in UTF-16
 /// order); dot folders, files and links are left out; a missing root gives an empty list.
+///
+/// Java checks every level with `Files.isDirectory(dir, NOFOLLOW_LINKS)`, the root included: a
+/// symbolic link there gives no candidates. A Windows junction is a folder to Java (followed) but
+/// a link to Rust std, which cannot tell the two apart on Windows; so on Windows the root is
+/// followed whatever it is, and links below it are skipped (Java would list a junction there).
 fn candidates(vault: &Path, root: &str) -> Vec<String> {
     fn collect(dir: &Path, rel: &str, depth: usize, out: &mut Vec<String>) {
         if depth == 0 {
@@ -375,7 +384,12 @@ fn candidates(vault: &Path, root: &str) -> Vec<String> {
         }
     }
     let mut out = Vec::new();
-    collect(&vault.join(root), root, CANDIDATE_DEPTH, &mut out);
+    let root_dir = vault.join(root);
+    let root_is_link = fs::symlink_metadata(&root_dir).is_ok_and(|m| m.file_type().is_symlink());
+    if root_is_link && !cfg!(windows) {
+        return out;
+    }
+    collect(&root_dir, root, CANDIDATE_DEPTH, &mut out);
     out.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
     out
 }

@@ -1744,7 +1744,7 @@
     "expected": "v1_2-(수정)-{중괄호}-@골뱅이-%퍼센트-&-앰퍼샌드"
   },
   {
-    "name": "write/slug-ideographic-space-is-whitespace",
+    "name": "write/slug-ideographic-space-is-not-whitespace-for-java-regex",
     "input": {
       "fn": "write",
       "seed": [ ],
@@ -1783,7 +1783,7 @@
     }
   },
   {
-    "name": "slug/ideographic-space-is-whitespace",
+    "name": "slug/ideographic-space-is-not-whitespace-for-java-regex",
     "input": {
       "fn": "slug",
       "title": "전각\u3000공백"

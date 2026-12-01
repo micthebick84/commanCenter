@@ -64,7 +64,7 @@ class WorkerRsContractTest {
     /** 계약 파일을 만드는 시험 클래스 이름이 파일마다 다르다 — 다시 쓰기 명령은 그 파일을 만드는 클래스를 가리켜야 한다. */
     private static String hintFor(String file) {
         String cls;
-        if (file.startsWith("cases/close-")) cls = "WorkerRsCloseCasesTest";
+        if (file.startsWith("cases/close-") || file.equals("cases/artifact-pick.json") || file.equals("cases/bare-token-mask.json")) cls = "WorkerRsCloseCasesTest";
         else if (file.startsWith("cases/")) cls = "WorkerRsDeployCasesTest";
         else if (file.contains("close") || file.equals("artifact-upload.json")) cls = "WorkerRsCloseContractTest";
         else cls = "WorkerRsContractTest";

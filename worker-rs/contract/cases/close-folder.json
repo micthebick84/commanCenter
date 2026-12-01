@@ -4,6 +4,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -110,6 +112,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -216,6 +220,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -318,6 +324,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -423,6 +431,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -528,6 +538,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -633,6 +645,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -738,6 +752,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -843,6 +859,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -945,6 +963,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1037,7 +1057,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/alpha/sub\n",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -1061,6 +1087,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1153,7 +1181,7 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/beta",
-        "usage": false
+        "usage": null
       }
     },
     "expected": {
@@ -1171,6 +1199,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1263,7 +1293,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "`HamonSoft/beta`",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -1287,6 +1323,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1379,7 +1417,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "\"HamonSoft/beta\"",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -1403,6 +1447,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1495,7 +1541,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "- HamonSoft/beta",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -1519,6 +1571,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1611,7 +1665,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "* HamonSoft/beta",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -1635,6 +1695,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1727,7 +1789,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "• HamonSoft/beta",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -1751,6 +1819,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1843,7 +1913,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "1. HamonSoft/beta",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -1867,6 +1943,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -1959,7 +2037,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "2) HamonSoft/beta",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -1983,6 +2067,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -2075,7 +2161,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/beta/",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -2099,6 +2191,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -2191,7 +2285,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/beta.",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -2215,6 +2315,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -2307,7 +2409,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/beta ;,:。",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -2331,6 +2439,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -2423,7 +2533,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft\\alpha\\sub",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -2447,6 +2563,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -2539,7 +2657,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "hamonsoft/ALPHA/Sub",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -2563,6 +2687,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -2655,7 +2781,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "   HamonSoft/alpha   \n",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -2679,6 +2811,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -2771,7 +2905,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "```\nHamonSoft/alpha\n```",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -2795,6 +2935,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -2887,7 +3029,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "가장 관련 있는 폴더는 아래입니다.\nHamonSoft/beta\n",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -2911,6 +3059,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3003,7 +3153,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "설명\r\nHamonSoft/beta\r\n",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3027,6 +3183,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3119,7 +3277,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/beta\n- HamonSoft/beta/\n",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3143,6 +3307,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3235,7 +3401,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/alpha\nHamonSoft/beta\n",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3259,6 +3431,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3351,7 +3525,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/gamma",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3375,6 +3555,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3467,7 +3649,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "NONE",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3491,6 +3679,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3583,7 +3773,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "none.",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3607,6 +3803,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3699,7 +3897,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3723,6 +3927,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3815,7 +4021,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "\n  \n",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3839,6 +4051,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -3931,7 +4145,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": null,
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -3955,6 +4175,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -4047,7 +4269,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/alp",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -4071,6 +4299,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/한글폴더"
       ],
@@ -4161,7 +4391,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/한글폴더",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -4185,6 +4421,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/한글폴더"
       ],
@@ -4275,7 +4513,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/한글폴더",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -4299,6 +4543,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -4391,7 +4637,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -4415,6 +4667,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -4507,7 +4761,13 @@
       "claude": {
         "exitCode": 1,
         "stdout": "rate limited",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -4530,6 +4790,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -4622,7 +4884,7 @@
       "claude": {
         "exitCode": 2,
         "stdout": "fatal: https://oauth2:glpat-FAKEFAKEFAKEFAKEFAKE@gitlab.example.test/x denied",
-        "usage": false
+        "usage": null
       }
     },
     "expected": {
@@ -4639,6 +4901,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -4731,7 +4995,13 @@
       "claude": {
         "exitCode": 3,
         "stdout": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -4754,6 +5024,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -4846,7 +5118,7 @@
       "claude": {
         "exitCode": 4,
         "stdout": null,
-        "usage": false
+        "usage": null
       }
     },
     "expected": {
@@ -4863,6 +5135,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -4955,7 +5229,7 @@
       "claude": {
         "exitCode": 5,
         "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahttps://user:secret@host",
-        "usage": false
+        "usage": null
       }
     },
     "expected": {
@@ -4972,6 +5246,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/Zeta",
         "HamonSoft/alpha",
@@ -5074,7 +5350,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "HamonSoft/alpha/deep",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -5098,6 +5380,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "Other/beta",
@@ -5190,7 +5474,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "Other/beta",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -5214,6 +5504,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "Notes/projects/main",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "Notes/x",
         "Notes/x/y",
@@ -5306,7 +5598,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "Notes/x/y",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -5330,6 +5628,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "Vault",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "Vault/one"
       ],
@@ -5420,7 +5720,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "Vault/one",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -5444,6 +5750,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -5546,6 +5854,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft"
       ],
@@ -5650,6 +5960,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/.git"
       ],
@@ -5756,6 +6068,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -5858,6 +6172,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -5960,6 +6276,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -6062,6 +6380,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -6164,6 +6484,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -6270,6 +6592,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -6376,6 +6700,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "Notes/projects/main",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "Notes/x"
       ],
@@ -6480,6 +6806,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "Notes/projects/main",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -6582,6 +6910,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "Notes/projects/main",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "Notes/x"
       ],
@@ -6672,7 +7002,13 @@
       "claude": {
         "exitCode": 0,
         "stdout": "NONE",
-        "usage": true
+        "usage": {
+          "costUsd": "0.05",
+          "inputTokens": 1200,
+          "outputTokens": 30,
+          "cacheCreationTokens": 400,
+          "cacheReadTokens": 800
+        }
       }
     },
     "expected": {
@@ -6696,6 +7032,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [ ],
       "files": [ ],
       "task": {
@@ -6798,6 +7136,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -6860,6 +7200,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -6952,7 +7294,7 @@
       "claude": {
         "exitCode": 0,
         "stdout": "NONE",
-        "usage": false
+        "usage": null
       }
     },
     "expected": {
@@ -6970,6 +7312,8 @@
     "input": {
       "fn": "resolve",
       "closeNoteFolder": "HamonSoft/netisMaker",
+      "closeNoteModel": "sonnet",
+      "pickTimeoutSeconds": 120,
       "dirs": [
         "HamonSoft/alpha",
         "HamonSoft/alpha/sub",
@@ -7062,7 +7406,7 @@
       "claude": {
         "exitCode": 0,
         "stdout": "NONE",
-        "usage": false
+        "usage": null
       }
     },
     "expected": {

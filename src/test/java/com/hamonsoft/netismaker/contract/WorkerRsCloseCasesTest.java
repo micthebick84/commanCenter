@@ -3,6 +3,7 @@ package com.hamonsoft.netismaker.contract;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hamonsoft.netismaker.dto.ArtifactInfo;
 import com.hamonsoft.netismaker.dto.CloseArtifactSpec;
@@ -60,9 +61,12 @@ import static org.mockito.Mockito.when;
  * 파일 모양은 배포 사례와 같다: [{ "name": "함수/사례", "input": {"fn": 함수 이름, ...}, "expected": ... }].
  * 규칙:
  *  - 작업은 claim 본문 그대로("task": claim-close.json과 같은 모양)로 싣는다.
- *  - 금액(costUsd)은 소수 자릿수까지 보이도록 문자열(BigDecimal.toPlainString)로 적는다.
+ *  - claim 안의 금액(costUsd)은 소수 자릿수를 지킨 JSON 숫자다(0.4200은 0.4200, 2는 2 — exact BigDecimal 노드).
+ *    claim 밖 입력·출력의 금액(sum·usageOf·claude 사용량)은 소수 자릿수까지 보이도록 문자열(BigDecimal.toPlainString)로 적는다.
  *  - 긴 문자열 입력은 {"repeat": [{"text","times"}, ...]}(조각을 차례로 이어 붙임). 아주 긴 결과는
- *    {"length","first","last","sha256"}(앞뒤 30자 + UTF-8 SHA-256)로 줄여 적는다.
+ *    {"lengthUtf16","firstUtf16Max30","lastUtf16Max30","sha256Utf8"}로 줄여 적는다: 길이는 UTF-16 단위, 앞·뒤는 최대 30 UTF-16 단위이고
+ *    서로게이트 쌍이 경계에 걸리면 그 반쪽을 버린다(쌍을 쪼개지 않는다), 해시는 전체 문자열 UTF-8의 SHA-256 소문자 hex.
+ *  - 볼트 안 파일 목록("files")은 [경로, 내용] 쌍 배열이고 경로를 UTF-16 문자열 순서로 정렬한 것이다.
  *  - 오류는 {"error": 메시지[, "exception": 예외 클래스 단순 이름]}.
  *  - 볼트·이미지 안 파일 시스템은 임시 폴더에 입력대로 만든 것이고, 경로는 볼트 기준 상대 경로('/' 구분)로만 적는다.
  *  - 시험은 어느 OS에서나 같은 결과여야 하므로 OS마다 달라지는 입력(역슬래시 폴더, 대소문자만 다른 폴더)은 쓰지 않는다.
@@ -72,11 +76,15 @@ class WorkerRsCloseCasesTest {
     private static final String FAKE_SHA = "0123456789abcdef0123456789abcdef01234567";
     private static final String FAKE_MERGE_SHA = "89abcdef0123456789abcdef0123456789abcdef";
     private static final long TASK_ID = 9000001L;
+    /** 배포 이미지 이름 — DeployService.imageName(작업 번호, head sha 앞 7자). */
+    private static final String IMAGE = "netis-task-9000001:0123456";
     private static final LocalDate DATE = LocalDate.of(2026, 12, 1);
     private static final String WD = "com.hamonsoft.netismaker.workerdaemon.";
 
     private final WorkerRsContractTest contract = new WorkerRsContractTest();
     private final ObjectMapper api = contract.api;
+    /** claim 트리용 — BigDecimal의 소수 자릿수(0.4200)를 지킨다(기본 노드 팩토리는 뒤의 0을 지운다). */
+    private final ObjectMapper exact = api.copy().setNodeFactory(JsonNodeFactory.withExactBigDecimals(true));
 
     @TempDir
     Path tmp;
@@ -188,10 +196,7 @@ class WorkerRsCloseCasesTest {
 
     private ObjectNode summary(String s) throws Exception {
         ObjectNode o = obj();
-        o.put("length", s.length());
-        o.put("first", s.substring(0, Math.min(30, s.length())));
-        o.put("last", s.substring(Math.max(0, s.length() - 30)));
-        o.put("sha256", HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8))));
+int end = Math.min(30, s.length());        if (end < s.length() && Character.isHighSurrogate(s.charAt(end - 1))) end--;        int start = Math.max(0, s.length() - 30);        if (start > 0 && Character.isLowSurrogate(s.charAt(start))) start++;        o.put("lengthUtf16", s.length());        o.put("firstUtf16Max30", s.substring(0, end));        o.put("lastUtf16Max30", s.substring(start));        o.put("sha256Utf8", HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8))));
         return o;
     }
 
@@ -250,7 +255,7 @@ class WorkerRsCloseCasesTest {
     }
 
     private JsonNode claim(Consumer<Task> taskTweak, CloseContext ctx) {
-        return api.valueToTree(WorkerTaskResponse.forClose(closeTask(taskTweak), ctx));
+        return exact.valueToTree(WorkerTaskResponse.forClose(closeTask(taskTweak), ctx));
     }
 
     private WorkerTaskResponse response(Consumer<Task> taskTweak, CloseContext ctx) {
@@ -426,7 +431,7 @@ class WorkerRsCloseCasesTest {
         titles.add(new String[]{"surrogate-pair-then-text", "작업 😀 이모지 포함 제목"});
         titles.add(new String[]{"trailing-dot-is-kept", "끝에 점."});
         titles.add(new String[]{"underscore-and-parentheses-kept", "v1_2 (수정) {중괄호} @골뱅이 %퍼센트 & 앰퍼샌드"});
-        titles.add(new String[]{"ideographic-space-is-whitespace", "전각\u3000공백"});
+        titles.add(new String[]{"ideographic-space-is-not-whitespace-for-java-regex", "전각\u3000공백"});
         titles.add(new String[]{"nbsp-is-not-whitespace-for-trim-but-for-regex-s", "앞\u00a0뒤"});
         for (String[] t : titles) {
             writerCase(c, "slug-" + t[0], List.of(), one(new WriteCall(vaultNote, progress, meta(TASK_ID, t[1], pr, FAKE_MERGE_SHA), body, DATE)));
@@ -596,11 +601,12 @@ class WorkerRsCloseCasesTest {
                 new CloseContext.UsageLine("design", new BigDecimal("12"), 0L, 0L),
                 new CloseContext.UsageLine("close", new BigDecimal("0.000123"), 3000000000L, 4L),
                 new CloseContext.UsageLine("x", null, 5L, 6L)))), null);
-        render(c, "history-time-keeps-offset-and-fraction", null, claim(t -> { }, context(b -> b.history = List.of(
+render(c, "usage-cost-api-scale-0.4200-and-integer-2", null, claim(t -> { }, context(b -> b.usage = List.of(                new CloseContext.UsageLine("interview", new BigDecimal("0.4200"), 1200L, 800L),                new CloseContext.UsageLine("implementation", new BigDecimal("2"), 1L, 2L),                new CloseContext.UsageLine("design", new BigDecimal("3.00"), 1L, 2L)))), null);
+        render(c, "history-time-is-printed-as-utc-instant", null, claim(t -> { }, context(b -> b.history = List.of(
                 new CloseContext.HistoryLine(OffsetDateTime.of(2026, 12, 1, 9, 5, 7, 123_000_000, ZoneOffset.ofHours(9)), "a", "b", "u", "사유"),
                 new CloseContext.HistoryLine(OffsetDateTime.of(2026, 12, 1, 0, 0, 0, 0, ZoneOffset.UTC), "b", "c", "u", ""),
                 new CloseContext.HistoryLine(OffsetDateTime.of(2026, 12, 1, 0, 0, 30, 0, ZoneOffset.UTC), "c", "d", "u", "x")))), null);
-        render(c, "deployed-at-with-fraction-and-offset", null, claim(t -> { }, context(b ->
+        render(c, "deployed-at-is-printed-as-utc-instant", null, claim(t -> { }, context(b ->
                 b.deployedAt = OffsetDateTime.of(2026, 12, 1, 12, 0, 0, 500_000_000, ZoneOffset.ofHours(-5)))), null);
 
         String tpl = "{id}|{title}|{repo}|{branch}|{pr_url}|{merge_sha}|{deploy_url}|{deployed_at}|{description}|{plan}|{analysis}|{implementation}|{history}|{usage}";
@@ -644,6 +650,9 @@ class WorkerRsCloseCasesTest {
         assertThat(def).startsWith("다음은 사내 코드 작업 큐(Symphony)에서 방금 종료된 작업의 기록입니다.")
                 .contains("- 번호: 9000001 / 제목: 위젯 목록 검색 추가\n").contains("첫 줄은 \"# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\".")
                 .contains("승인대기 → 인터뷰중 (admin-1) 승인").contains("- interview: $0.42 (입력 1200 / 출력 800)");
+        assertThat(c.expected("render/usage-cost-api-scale-0.4200-and-integer-2").asText())
+                .contains("- interview: $0.4200 (입력").contains("- implementation: $2 (입력").contains("- design: $3.00 (입력");
+        assertThat(c.expected("render/usage-cost-scale-is-kept").asText()).contains("- analysis: $0.10 (").contains("- close: $0.000123 (");
         assertThat(c.expected("render/substituted-text-is-not-substituted-again").asText())
                 .isEqualTo("T:설명에 {title} 과 {id} 가 있다 / 위젯 목록 검색 추가");
     }
@@ -673,6 +682,10 @@ class WorkerRsCloseCasesTest {
         return o;
     }
 
+    private static final String NOTE_MODEL = "sonnet";
+    /** 폴더 고르기 claude의 시간 상한(CloseNoteFolderResolver.PICK_TIMEOUT) — 입력에 적고 실제 값과 같은지 단언한다. */
+    private static final long PICK_TIMEOUT_SECONDS =
+            ((Duration) ReflectionTestUtils.getField(CloseNoteFolderResolver.class, "PICK_TIMEOUT")).toSeconds();
     private static final ClaudeExecAdapter.Usage PICK_USAGE =
             new ClaudeExecAdapter.Usage(new BigDecimal("0.05"), 1200L, 30L, 400L, 800L);
 
@@ -682,14 +695,14 @@ class WorkerRsCloseCasesTest {
      */
     private void folderCase(Cases c, String name, String noteFolderProp, List<String> dirs, List<String> files,
                             JsonNode claim, Integer exit, String stdout, boolean withUsage) throws Exception {
-        Case k = c.add("resolve", name).str("closeNoteFolder", noteFolderProp).list("dirs", dirs).list("files", files).node("task", claim);
+        Case k = c.add("resolve", name).str("closeNoteFolder", noteFolderProp).str("closeNoteModel", NOTE_MODEL).num(PICK_TIMEOUT_SECONDS, "pickTimeoutSeconds").list("dirs", dirs).list("files", files).node("task", claim);
         if (exit == null) {
             k.in.putNull("claude");
         } else {
             ObjectNode cl = k.in.putObject("claude");
             cl.put("exitCode", exit);
             cl.put("stdout", stdout);
-            cl.put("usage", withUsage);
+            cl.set("usage", withUsage ? usageJson(PICK_USAGE) : api.nullNode());
         }
         Path vault = newDir("fvault");
         for (String d : dirs) Files.createDirectories(vault.resolve(d));
@@ -708,7 +721,7 @@ class WorkerRsCloseCasesTest {
             return new ClaudeExecAdapter.ExecResult(exit, stdout, 1L, withUsage ? PICK_USAGE : null);
         });
         CloseNoteFolderResolver resolver = new CloseNoteFolderResolver(claude,
-                new CloseProperties(null, noteFolderProp, null, null, null, null));
+                new CloseProperties(null, noteFolderProp, null, NOTE_MODEL, null, null));
         WorkerTaskResponse task = api.treeToValue(claim, WorkerTaskResponse.class);
 
         ObjectNode expected = obj();
@@ -836,7 +849,7 @@ class WorkerRsCloseCasesTest {
         assertThat(picked.get("folder").asText()).isEqualTo("HamonSoft/alpha/sub");
         assertThat(picked.get("record").asBoolean()).isTrue();
         assertThat(picked.get("model").asText()).isEqualTo("sonnet");
-        assertThat(picked.get("timeoutSeconds").asLong()).isEqualTo(120L);
+        assertThat(picked.get("timeoutSeconds").asLong()).isEqualTo(120L).isEqualTo(PICK_TIMEOUT_SECONDS);
         assertThat(c.expected("resolve/catalog-folder-used-as-is").get("claudeCalled").asBoolean()).isFalse();
         assertThat(c.expected("resolve/no-candidates-alias-folder").get("folder").asText()).isEqualTo("HamonSoft/widgets");
         assertThat(c.expected("resolve/alias-null-means-no-alias").get("folder").asText()).isEqualTo(dflt);
@@ -999,7 +1012,7 @@ class WorkerRsCloseCasesTest {
     }
 
     private void pickCase(Cases c, String name, JsonNode claim, List<String> searchDirs, Probe bundle, Probe search) throws Exception {
-        Case k = c.add("resolvePath", name).node("task", claim);
+        Case k = c.add("resolvePath", name).str("image", IMAGE).node("task", claim);
         k.in.set("searchDirs", searchDirs == null ? api.nullNode() : api.valueToTree(searchDirs));
         k.in.set("bundleProbe", bundle == null ? api.nullNode() : probeJson(bundle));
         k.in.set("searchProbe", search == null ? api.nullNode() : probeJson(search));
@@ -1010,7 +1023,7 @@ class WorkerRsCloseCasesTest {
         WorkerTaskResponse task = api.treeToValue(claim, WorkerTaskResponse.class);
         ObjectNode expected = obj();
         try {
-            expected.put("path", (String) callPrivate(pub, "resolvePath", task, "netis-task-9000001:0123456"));
+            expected.put("path", (String) callPrivate(pub, "resolvePath", task, IMAGE));
         } catch (Exception e) {
             assertThat(e.getClass().getSimpleName()).isEqualTo("ArtifactException");
             expected.put("error", e.getMessage());
@@ -1021,7 +1034,7 @@ class WorkerRsCloseCasesTest {
     }
 
     private JsonNode artifactClaim(String path, Consumer<Task> tweak) {
-        return api.valueToTree(WorkerTaskResponse.forClose(closeTask(tweak), context(b -> { }), path == null ? null : new CloseArtifactSpec(path)));
+        return exact.valueToTree(WorkerTaskResponse.forClose(closeTask(tweak), context(b -> { }), path == null ? null : new CloseArtifactSpec(path)));
     }
 
     @Test
@@ -1105,7 +1118,7 @@ class WorkerRsCloseCasesTest {
                 {"inspect-failure-masks-credentials", 1, "ssh://user:secretpw@host denied"},
                 {"inspect-exit-zero-ignores-output", 0, "No such image"},
         }) {
-            Case k = c.add("inspect", (String) r[0]).str("image", "netis-task-9000001:0123456");
+            Case k = c.add("inspect", (String) r[0]).str("image", IMAGE);
             ObjectNode pj = k.in.putObject("probe");
             pj.put("exit", (Integer) r[1]);
             pj.put("stdout", (String) r[2]);
@@ -1113,7 +1126,7 @@ class WorkerRsCloseCasesTest {
             docker.inspect = new Probe((Integer) r[1], (String) r[2]);
             ObjectNode expected = obj();
             try {
-                callPrivate(publisher(docker, new ArtifactProperties(null, null, null)), "inspect", "netis-task-9000001:0123456");
+                callPrivate(publisher(docker, new ArtifactProperties(null, null, null)), "inspect", IMAGE);
                 expected.put("ok", true);
             } catch (Exception e) {
                 assertThat(e.getClass().getSimpleName()).isEqualTo("ArtifactException");

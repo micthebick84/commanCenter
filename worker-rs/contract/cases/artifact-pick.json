@@ -3,6 +3,7 @@
     "name": "resolvePath/catalog-path",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -101,6 +102,7 @@
     "name": "resolvePath/catalog-path-trimmed",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -199,6 +201,7 @@
     "name": "resolvePath/catalog-path-uppercase-extension",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -297,6 +300,7 @@
     "name": "resolvePath/catalog-path-tar-gz",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -395,6 +399,7 @@
     "name": "resolvePath/catalog-path-tgz",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -493,6 +498,7 @@
     "name": "resolvePath/catalog-path-zip",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -591,6 +597,7 @@
     "name": "resolvePath/catalog-path-extension-not-allowed",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -689,6 +696,7 @@
     "name": "resolvePath/catalog-path-no-extension",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -787,6 +795,7 @@
     "name": "resolvePath/catalog-path-gz-alone-is-not-allowed",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -885,6 +894,7 @@
     "name": "resolvePath/catalog-path-extension-must-follow-a-dot",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -983,6 +993,7 @@
     "name": "resolvePath/catalog-path-blank-falls-through-to-folder-probe",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -1099,6 +1110,7 @@
     "name": "resolvePath/bundle-folder-one-file",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -1213,6 +1225,7 @@
     "name": "resolvePath/bundle-folder-one-file-extra-whitespace-and-blank-lines",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -1327,6 +1340,7 @@
     "name": "resolvePath/bundle-folder-two-files",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -1441,6 +1455,7 @@
     "name": "resolvePath/bundle-folder-duplicate-lines-count-once",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -1555,6 +1570,7 @@
     "name": "resolvePath/bundle-folder-wins-over-war-search",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -1672,6 +1688,7 @@
     "name": "resolvePath/bundle-folder-file-with-disallowed-extension",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -1786,6 +1803,7 @@
     "name": "resolvePath/bundle-folder-lines-outside-the-folder-are-ignored",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -1900,6 +1918,7 @@
     "name": "resolvePath/bundle-folder-error-noise-line-is-ignored",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -2014,6 +2033,7 @@
     "name": "resolvePath/bundle-folder-nonzero-exit-with-a-file-still-counts",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -2128,6 +2148,7 @@
     "name": "resolvePath/bundle-folder-path-with-spaces",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -2242,6 +2263,7 @@
     "name": "resolvePath/no-bundle-folder-then-one-war",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -2379,6 +2401,7 @@
     "name": "resolvePath/empty-bundle-folder-then-one-jar",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -2516,6 +2539,7 @@
     "name": "resolvePath/find-missing-in-image-then-one-war",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -2653,6 +2677,7 @@
     "name": "resolvePath/no-such-file-message-is-case-insensitive",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -2790,6 +2815,7 @@
     "name": "resolvePath/search-two-candidates",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -2927,6 +2953,7 @@
     "name": "resolvePath/search-no-candidates",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -3064,6 +3091,7 @@
     "name": "resolvePath/search-candidates-with-other-extensions-and-noise-ignored",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -3201,6 +3229,7 @@
     "name": "resolvePath/search-duplicate-lines-count-once",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -3338,6 +3367,7 @@
     "name": "resolvePath/search-nonzero-exit-is-ignored",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -3475,6 +3505,7 @@
     "name": "resolvePath/search-null-stdout",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -3612,6 +3643,7 @@
     "name": "resolvePath/search-custom-dirs",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -3753,6 +3785,7 @@
     "name": "resolvePath/search-custom-dirs-blank-means-defaults",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -3893,6 +3926,7 @@
     "name": "resolvePath/bundle-probe-daemon-error",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -4007,6 +4041,7 @@
     "name": "resolvePath/bundle-probe-error-with-credentials-masked",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -4121,6 +4156,7 @@
     "name": "resolvePath/bundle-probe-error-output-cut-to-last-300",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -4235,6 +4271,7 @@
     "name": "resolvePath/bundle-probe-error-without-output",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -4349,6 +4386,7 @@
     "name": "resolvePath/bundle-probe-error-null-output",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",
@@ -4463,6 +4501,7 @@
     "name": "resolvePath/bundle-probe-error-whitespace-collapsed",
     "input": {
       "fn": "resolvePath",
+      "image": "netis-task-9000001:0123456",
       "task": {
         "id": 9000001,
         "githubRepo": "acme/widgets",

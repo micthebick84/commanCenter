@@ -47,6 +47,9 @@ time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-
 # without checking `cargo tree -e normal` still shows no windows-sys 0.6x (same reason as the zip pin).
 ureq = { version = "3", default-features = false, features = ["json", "native-tls"] }
 native-tls = "=0.2.14"
+# SHA-256 of the close artifact (read in buffers). sha2 0.10 is pure Rust and pulls no windows-sys; do not move to 0.11
+# without checking `cargo tree -e normal` still shows no windows-sys 0.6x (same reason as the zip pin).
+sha2 = "0.10"
 # zip stays on 2.x: 3.x pulls windows-sys 0.61 transitively (needs dlltool/as); deflate-miniz is pure-Rust deflate, no C.
 zip = { version = "2.4.2", default-features = false, features = ["deflate-miniz"] }
 

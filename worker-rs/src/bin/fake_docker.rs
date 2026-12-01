@@ -13,6 +13,10 @@
 //! counters do not persist and every call gets the first response).
 //!
 //! `sleepMs` delays the answer; `stdout` / `stderr` are printed as they are.
+//!
+//! A `cp` response may also carry `cpText` (file content) or `cpBytes` (that many bytes of a
+//! fixed pattern, byte i = `(i ^ (i >> 8)) & 0xff`): the file is written to the destination
+//! (the 3rd argument) before the answer, like a successful `docker cp <container>:<path> <file>`.
 
 use std::io::Write;
 use std::time::Duration;
@@ -72,6 +76,9 @@ fn main() {
     if let Some(ms) = response["sleepMs"].as_u64() {
         std::thread::sleep(Duration::from_millis(ms));
     }
+    if sub == "cp" && args.len() >= 3 {
+        write_cp_file(&args[2], &response);
+    }
     let mut out = std::io::stdout();
     let _ = out.write_all(response["stdout"].as_str().unwrap_or("").as_bytes());
     let _ = out.flush();
@@ -79,4 +86,26 @@ fn main() {
     let _ = err.write_all(response["stderr"].as_str().unwrap_or("").as_bytes());
     let _ = err.flush();
     std::process::exit(response["exit"].as_i64().unwrap_or(0) as i32);
+}
+
+/// Materialises the file a scripted `cp` hands out (nothing when the response has neither field).
+fn write_cp_file(dest: &str, response: &serde_json::Value) {
+    if let Some(text) = response["cpText"].as_str() {
+        std::fs::write(dest, text).expect("write cp text");
+    } else if let Some(n) = response["cpBytes"].as_u64() {
+        let mut file =
+            std::io::BufWriter::new(std::fs::File::create(dest).expect("create cp file"));
+        let mut chunk = vec![0u8; 64 * 1024];
+        let mut done = 0u64;
+        while done < n {
+            let len = (n - done).min(chunk.len() as u64) as usize;
+            for (j, b) in chunk[..len].iter_mut().enumerate() {
+                let i = done + j as u64;
+                *b = ((i ^ (i >> 8)) & 0xff) as u8;
+            }
+            file.write_all(&chunk[..len]).expect("write cp bytes");
+            done += len as u64;
+        }
+        file.flush().expect("flush cp file");
+    }
 }

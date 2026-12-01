@@ -74,6 +74,13 @@ impl RepoRef {
         }
     }
 
+    /// REST API base: the `scheme://host[:port]` of `git_url` (Java `RepoRef.apiBase()`, user
+    /// info dropped). `None` where Java throws because the URL has no host.
+    pub fn api_base(&self) -> Option<String> {
+        let caps = origin_pattern().captures(&self.git_url)?;
+        Some(format!("{}{}", &caps[1], &caps[2]))
+    }
+
     /// Local folder key: GitHub `owner/repo`, GitLab `_gitlab/<path with / -> +>`.
     pub fn local_key(&self) -> String {
         match self.host {

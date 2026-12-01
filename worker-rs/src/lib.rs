@@ -4,6 +4,7 @@ pub mod analysis;
 pub mod api;
 pub mod auth_probe;
 pub mod claude;
+pub mod closer;
 pub mod config;
 pub mod contract;
 pub mod deploy;

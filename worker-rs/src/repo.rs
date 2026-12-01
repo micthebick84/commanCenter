@@ -38,6 +38,11 @@ fn origin_pattern() -> &'static Regex {
     })
 }
 
+/// Java `GitRepoCache.isFullSha`: 40 or 64 hex digits.
+fn is_full_sha(s: &str) -> bool {
+    matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 fn is_blank(s: &str) -> bool {
     // Java `String.isBlank` treats Unicode white space as blank.
     s.chars().all(char::is_whitespace)
@@ -358,6 +363,85 @@ impl GitCache {
         Ok(sha)
     }
 
+    /// The tip sha of `refs/heads/<branch>` on the remote (Java `GitOpsService.remoteBranchTip`):
+    /// `git ls-remote <authenticated url> refs/heads/<branch>`, run like the other reference
+    /// git calls (no credential helper, no askpass, no terminal prompt; the token only travels in
+    /// the transport URL). `None` when the branch is missing and for every failure (access,
+    /// time out, start); the reason only goes to a masked log line.
+    pub fn remote_branch_tip(&self, r: &RepoRef, branch: &str) -> Option<String> {
+        if is_blank(branch) {
+            return None;
+        }
+        let ref_name = format!("refs/heads/{branch}");
+        let auth = authenticated_url(r, self.github_pat.as_deref(), self.gitlab_token.as_deref());
+        let mut cmd = Command::new("git");
+        cmd.current_dir(std::env::temp_dir())
+            .args([
+                "-c",
+                "credential.helper=",
+                "-c",
+                "core.askPass=",
+                "ls-remote",
+            ])
+            .arg(&auth)
+            .arg(&ref_name)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GCM_INTERACTIVE", "never")
+            .env_remove("GIT_ASKPASS")
+            .env_remove("SSH_ASKPASS");
+        let out = match proc::run(&mut cmd, None, self.git_timeout) {
+            Ok(out) => out,
+            Err(e) => {
+                log::warn(&self.tip_failure_line(branch, &format!("{e}")));
+                return None;
+            }
+        };
+        if out.timed_out || out.exit_code != 0 {
+            let why = if out.timed_out {
+                "time out".to_string()
+            } else {
+                format!("exit={}) {}{}", out.exit_code, out.stdout, out.stderr)
+            };
+            log::warn(&self.tip_failure_line(branch, &why));
+            return None;
+        }
+        out.stdout.lines().find_map(|line| {
+            let mut cols = line.split_whitespace();
+            match (cols.next(), cols.next(), cols.next()) {
+                (Some(sha), Some(name), None) if name == ref_name && is_full_sha(sha) => {
+                    Some(sha.to_string())
+                }
+                _ => None,
+            }
+        })
+    }
+
+    /// The warning for a remote tip that could not be read: URL credentials, bare tokens and the
+    /// configured tokens themselves are hidden, and the text is cut to 300 UTF-16 units.
+    fn tip_failure_line(&self, branch: &str, why: &str) -> String {
+        let mut text = why.to_string();
+        for token in [self.github_pat.as_deref(), self.gitlab_token.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            if token.encode_utf16().count() >= 8 {
+                text = text.replace(token, "***");
+            }
+        }
+        let text = mask::mask_note(text.trim());
+        let mut cut = String::new();
+        let mut units = 0;
+        for ch in text.chars() {
+            units += ch.len_utf16();
+            if units > 300 {
+                cut.push('…');
+                break;
+            }
+            cut.push(ch);
+        }
+        format!("원격 브랜치 끝을 읽지 못함: {branch} ({cut}")
+    }
+
     /// Runs `git <args>` in `dir`; returns stdout. Errors are masked strings:
     /// `process timeout (<n>s): <command>` or `git failed (<code>): <output>`.
     fn git(&self, dir: &Path, args: &[&str]) -> Result<String, String> {
@@ -402,6 +486,29 @@ mod tests {
         assert!(msg.starts_with("git failed (128): "), "{msg}");
         assert!(msg.contains("https://***@h/x.git/"), "{msg}");
         assert!(!msg.contains("secret"), "{msg}");
+    }
+
+    #[test]
+    fn tip_failure_line_hides_every_form_of_token() {
+        let cache = GitCache {
+            repos_dir: PathBuf::from("repos"),
+            github_pat: Some("FakeGhPat-AbCdEfGh12".into()),
+            gitlab_token: Some("FakeLabTok-12345678".into()),
+            lock_wait: Duration::from_secs(1),
+            lock_poll: Duration::from_millis(1),
+            git_timeout: Duration::from_secs(1),
+        };
+        let why = "exit=128) fatal: https://oauth2:FakeGhPat-AbCdEfGh12@h/x.git FakeLabTok-12345678 glpat-FAKEBAREBAREBARE1";
+        let line = cache.tip_failure_line("main", why);
+        assert!(
+            line.starts_with("원격 브랜치 끝을 읽지 못함: main (exit=128) fatal: "),
+            "{line}"
+        );
+        for secret in ["FakeGhPat", "FakeLabTok", "glpat-FAKE"] {
+            assert!(!line.contains(secret), "{line}");
+        }
+        let long = cache.tip_failure_line("main", &"x".repeat(400));
+        assert!(long.ends_with(&format!("{}…", "x".repeat(300))), "{long}");
     }
 
     #[test]

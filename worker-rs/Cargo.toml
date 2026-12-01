@@ -25,6 +25,12 @@ name = "fake-docker"
 path = "src/bin/fake_docker.rs"
 required-features = ["test-bins"]
 
+# Test-only stand-in for the GitHub CLI (see src/bin/fake_gh.rs). Built only with `--features test-bins`.
+[[bin]]
+name = "fake-gh"
+path = "src/bin/fake_gh.rs"
+required-features = ["test-bins"]
+
 [features]
 test-bins = []
 

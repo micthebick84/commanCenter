@@ -10,8 +10,10 @@
 //! Every message a closer produces has URL credentials, bare tokens and the closer's own token
 //! masked (rulings F6/F7), before any cutting.
 
+pub mod github;
 pub mod gitlab;
 
+pub use github::GitHubCloser;
 pub use gitlab::GitLabCloser;
 
 use std::fmt;

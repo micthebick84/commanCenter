@@ -693,7 +693,7 @@ fn commit_of(mr: &Value) -> Option<String> {
 
 /// Java `ObjectMapper.readTree`: no content is a missing node (here `Null`, which has no
 /// fields and no elements); only the first value is read.
-fn read_tree(body: &str) -> Result<Value, CloseError> {
+pub(super) fn read_tree(body: &str) -> Result<Value, CloseError> {
     if body.trim_matches([' ', '\t', '\n', '\r']).is_empty() {
         return Ok(Value::Null);
     }
@@ -705,7 +705,7 @@ fn read_tree(body: &str) -> Result<Value, CloseError> {
 }
 
 /// `asText` of a node: `None` for missing or null (the caller's default), `""` for containers.
-fn text_of(v: Option<&Value>) -> Option<String> {
+pub(super) fn text_of(v: Option<&Value>) -> Option<String> {
     match v? {
         Value::Null => None,
         Value::String(s) => Some(s.clone()),
@@ -716,12 +716,12 @@ fn text_of(v: Option<&Value>) -> Option<String> {
 }
 
 /// `node.path(field).asText("")`.
-fn text(node: &Value, field: &str) -> String {
+pub(super) fn text(node: &Value, field: &str) -> String {
     text_of(node.get(field)).unwrap_or_default()
 }
 
 /// `node.path(field).asBoolean(false)`: booleans, non-zero integers, the text `true`.
-fn boolean(node: &Value, field: &str) -> bool {
+pub(super) fn boolean(node: &Value, field: &str) -> bool {
     match node.get(field) {
         Some(Value::Bool(b)) => *b,
         Some(Value::Number(n)) => n
@@ -766,7 +766,7 @@ fn int(node: &Value, field: &str) -> i32 {
 }
 
 /// Iterating a node: array items, object values (serde order), nothing for anything else.
-fn elements(node: &Value) -> Vec<&Value> {
+pub(super) fn elements(node: &Value) -> Vec<&Value> {
     match node {
         Value::Array(items) => items.iter().collect(),
         Value::Object(fields) => fields.values().collect(),
@@ -777,7 +777,7 @@ fn elements(node: &Value) -> Vec<&Value> {
 // ---- Java string rules ----
 
 /// Java `String.isBlank`.
-fn is_blank(s: &str) -> bool {
+pub(super) fn is_blank(s: &str) -> bool {
     s.chars().all(java_is_whitespace)
 }
 
@@ -797,7 +797,7 @@ fn form_encode(s: &str) -> String {
 }
 
 /// The first `max` UTF-16 units of `s` when it is longer (a split surrogate pair is dropped).
-fn cut_utf16(s: &str, max: usize) -> Option<&str> {
+pub(super) fn cut_utf16(s: &str, max: usize) -> Option<&str> {
     let mut units = 0;
     for (idx, ch) in s.char_indices() {
         let n = ch.len_utf16();
@@ -818,7 +818,7 @@ fn short_sha(sha: &str) -> &str {
 }
 
 /// Java `String.equalsIgnoreCase`: unit by unit, equal or equal after simple upper/lower casing.
-fn java_equals_ignore_case(a: &str, b: &str) -> bool {
+pub(super) fn java_equals_ignore_case(a: &str, b: &str) -> bool {
     let (a, b): (Vec<u16>, Vec<u16>) = (a.encode_utf16().collect(), b.encode_utf16().collect());
     a.len() == b.len()
         && a.iter().zip(&b).all(|(&x, &y)| {

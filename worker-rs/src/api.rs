@@ -8,7 +8,7 @@ use crate::dto::{
     StartupRequest, TaskClaim,
 };
 use crate::log;
-use crate::mask::mask;
+use crate::mask::{mask, mask_note};
 use std::fmt;
 use std::io::Read;
 use std::sync::Mutex;
@@ -157,8 +157,10 @@ impl ApiClient {
     }
 
     fn classify(status: u16, body: String) -> ApiError {
-        // Masked here so no log line or dead-letter reason built from it can carry credentials.
-        let body = truncate_chars(&mask(&body), MAX_ERROR_BODY_CHARS);
+        // Masked here (URL credentials, then bare tokens) and only then cut: a token cut in half
+        // would be too short for any later mask to recognise. So no log line or dead-letter
+        // reason built from it can carry credentials.
+        let body = truncate_chars(&mask_note(&body), MAX_ERROR_BODY_CHARS);
         if (400..500).contains(&status) {
             ApiError::Client { status, body }
         } else {
@@ -313,15 +315,15 @@ impl ApiClient {
 
     /// Uploads the artifact (`PUT /worker/tasks/{id}/artifact`): the raw bytes of `body` are
     /// streamed (chunked, never collected in memory) as `application/octet-stream`, with the
-    /// file's SHA-256 in `X-Artifact-Sha256`. `source` says where the file came from (empty =
-    /// not sent). `timeout` bounds the whole request instead of the usual 60 seconds. A non-2xx
+    /// file's SHA-256 in `X-Artifact-Sha256`. `source` says where the file came from (`None` =
+    /// not sent; Java omits it only for null). `timeout` bounds the whole request instead of the usual 60 seconds. A non-2xx
     /// answer is an [`ApiError`] with the (masked, cut) body; an answer sent before the body was
     /// read completely may instead surface as [`ApiError::Transport`] (broken connection).
     pub fn put_artifact(
         &self,
         task_id: i64,
         name: &str,
-        source: &str,
+        source: Option<&str>,
         sha256: &str,
         body: &mut dyn Read,
         timeout: Duration,
@@ -331,7 +333,7 @@ impl ApiClient {
             encode_component(&self.worker_id),
             encode_component(name)
         );
-        if !source.is_empty() {
+        if let Some(source) = source {
             path.push_str(&format!("&source={}", encode_component(source)));
         }
         let resp = self

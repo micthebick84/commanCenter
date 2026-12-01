@@ -147,16 +147,21 @@ impl StepLabel {
     }
 }
 
-/// The contract's copy of a close text (exact text, as the Java side writes it). Panics when the
-/// text is not in `close-texts.json`: a literal the Java worker does not have must not be added
-/// silently.
-pub fn close_text(text: &str) -> &'static str {
+/// Whether `text` is a close text of the contract (exact match).
+pub fn has_close_text(text: &str) -> bool {
+    close_texts().fragments.iter().any(|f| f.text == text)
+}
+
+/// The contract's copy of a close text. Never panics: a text the contract does not have comes
+/// back unchanged, so a typo on a rare failure branch cannot lose the real reason. Tests check
+/// the literals the code uses with [`has_close_text`].
+pub fn close_text(text: &str) -> &str {
     close_texts()
         .fragments
         .iter()
         .find(|f| f.text == text)
         .map(|f| f.text.as_str())
-        .unwrap_or_else(|| panic!("not a close text of the contract: {text:?}"))
+        .unwrap_or(text)
 }
 
 /// Env names removed from child processes and never logged.

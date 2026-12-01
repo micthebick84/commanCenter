@@ -7,7 +7,7 @@ use common::TempDir;
 use common::http::FakeServer;
 use netis_worker_rs::api::{ApiClient, ApiError};
 use netis_worker_rs::config::{CloseConfig, Config};
-use netis_worker_rs::contract::{StepLabel, close_text, close_texts};
+use netis_worker_rs::contract::{StepLabel, close_text, close_texts, has_close_text};
 use netis_worker_rs::dto::{
     ArtifactInfo, CloseProgressRequest, CloseStep, ResultRequest, TaskClaim, Usage,
 };
@@ -636,7 +636,7 @@ fn artifact_upload_sends_query_and_headers_in_golden_order() {
         .put_artifact(
             9000001,
             up["query"]["name"].as_str().unwrap(),
-            up["query"]["source"].as_str().unwrap(),
+            up["query"]["source"].as_str(),
             up["headers"]["X-Artifact-Sha256"].as_str().unwrap(),
             &mut body,
             Duration::from_secs(30),
@@ -686,7 +686,7 @@ fn artifact_upload_without_source_leaves_the_parameter_out() {
         .put_artifact(
             9000001,
             up["query"]["name"].as_str().unwrap(),
-            "",
+            None,
             up["headers"]["X-Artifact-Sha256"].as_str().unwrap(),
             &mut body,
             Duration::from_secs(30),
@@ -711,7 +711,7 @@ fn artifact_upload_streams_the_body() {
         .put_artifact(
             9,
             "n.zip",
-            "",
+            None,
             &"b".repeat(64),
             &mut body,
             Duration::from_secs(60),
@@ -749,7 +749,7 @@ fn artifact_upload_refusal_is_an_error_with_a_masked_body() {
     match api(&srv.base_url).put_artifact(
         1,
         "n.zip",
-        "",
+        None,
         &"c".repeat(64),
         &mut body,
         Duration::from_secs(10),
@@ -773,7 +773,7 @@ fn artifact_upload_timeout_bounds_the_whole_request() {
     let r = api(&base).put_artifact(
         1,
         "n.zip",
-        "",
+        None,
         &"c".repeat(64),
         &mut body,
         Duration::from_millis(400),
@@ -842,6 +842,7 @@ fn every_close_text_name_is_found() {
     );
     assert!(texts.fragments.len() > 100);
     for f in &texts.fragments {
+        assert!(has_close_text(&f.text));
         assert_eq!(close_text(&f.text), f.text);
         assert!(f.count >= 1 && !f.file.is_empty());
     }
@@ -852,7 +853,86 @@ fn every_close_text_name_is_found() {
 }
 
 #[test]
-#[should_panic(expected = "not a close text")]
-fn a_text_the_contract_does_not_have_is_refused() {
-    close_text("계약에 없는 문구");
+fn a_text_the_contract_does_not_have_comes_back_unchanged_without_panicking() {
+    assert!(!has_close_text("계약에 없는 문구"));
+    assert_eq!(close_text("계약에 없는 문구"), "계약에 없는 문구");
+}
+
+// ---- fix round 1 ----
+
+#[test]
+fn bare_token_straddling_the_cut_is_masked_before_the_cut() {
+    use netis_worker_rs::mask::mask_note;
+    let token = "glpat-FAKEFAKEFAKEFAKEFAKE";
+    // the token starts 10 characters before the 500 limit, so a cut first would leave a
+    // 10-character fragment ("glpat-FAKE") that no mask can recognise
+    let body = format!("{}{token} tail", "x".repeat(490));
+    let srv = FakeServer::start(move |_| (500, body.clone()));
+    let err = api(&srv.base_url)
+        .post_close_progress(1, &CloseProgressRequest::step("w-1", CloseStep::Merged));
+    let Err(ApiError::Server { body, .. }) = err else {
+        panic!("{err:?}")
+    };
+    assert!(!body.contains("glpat"), "{body}");
+    assert!(!body.contains("FAKE"), "{body}");
+    assert!(body.starts_with(&"x".repeat(490)));
+    assert_eq!(
+        mask_note(&body),
+        body,
+        "nothing left for a later mask to find"
+    );
+}
+
+#[test]
+fn bare_token_in_any_api_error_body_is_hidden() {
+    let srv = FakeServer::start(|_| {
+        (
+            403,
+            "denied for ghp_FAKEFAKEFAKEFAKEFAKE and sk-ant-FAKEFAKEFAKEFAKE".into(),
+        )
+    });
+    let err = api(&srv.base_url).get_artifact(1).unwrap_err();
+    let text = err.to_string();
+    assert!(
+        !text.contains("ghp_") && !text.contains("sk-ant-"),
+        "{text}"
+    );
+    assert!(text.contains("denied for"), "{text}");
+}
+
+/// Delivers some bytes, then fails.
+struct Breaks {
+    sent: bool,
+}
+
+impl Read for Breaks {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.sent {
+            return Err(std::io::Error::other("disk went away"));
+        }
+        self.sent = true;
+        buf[..4].copy_from_slice(b"abcd");
+        Ok(4)
+    }
+}
+
+#[test]
+fn artifact_upload_reader_error_is_an_error_without_secrets() {
+    let srv = FakeServer::start(|_| (200, "{}".into()));
+    let mut body = Breaks { sent: false };
+    let r = api(&srv.base_url).put_artifact(
+        1,
+        "n.zip",
+        Some("src"),
+        &"d".repeat(64),
+        &mut body,
+        Duration::from_secs(10),
+    );
+    let Err(e) = r else {
+        panic!("a broken body must not count as an upload: {r:?}")
+    };
+    let text = e.to_string();
+    assert!(!text.contains(KEY), "{text}");
+    assert!(!text.contains("glpat") && !text.contains("ghp_"), "{text}");
+    assert!(matches!(e, ApiError::Transport(_)), "{text}");
 }

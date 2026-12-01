@@ -60,7 +60,8 @@
     "mockups",
     "baseSync",
     "closeKeepBranch",
-    "deployOverrides"
+    "deployOverrides",
+    "closePatch"
   ],
   "deployDefaults": {
     "portRange": "19000-19099",

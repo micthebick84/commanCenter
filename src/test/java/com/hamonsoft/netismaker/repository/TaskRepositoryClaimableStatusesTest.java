@@ -41,7 +41,7 @@ class TaskRepositoryClaimableStatusesTest {
         String sql = TaskRepository.class
                 .getMethod("findClaimableAmong", java.util.Collection.class, String.class, String.class,
                         String.class, String.class, boolean.class, boolean.class, boolean.class, boolean.class, boolean.class,
-                        boolean.class)
+                        boolean.class, boolean.class)
                 .getAnnotation(Query.class).value();
 
         assertThat(sql)
@@ -57,6 +57,8 @@ class TaskRepositoryClaimableStatusesTest {
                 .contains(":includeBaseSync")
                 .contains(":includeCloseKeepBranch")
                 .contains(":includeDeployOverrides")
+                .contains(":includeClosePatch")
+                .contains("t.close_patch_mode = 'REQUIRED'")
                 .contains("t.status = :deployPending")
                 .contains("t.deploy_db_selection <> CAST('[]' AS jsonb)")
                 .contains("rc.git_url = t.git_url")

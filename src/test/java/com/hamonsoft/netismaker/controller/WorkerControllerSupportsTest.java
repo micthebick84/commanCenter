@@ -70,12 +70,12 @@ class WorkerControllerSupportsTest {
         assertThat(WorkerController.SUPPORTS_BASE_SYNC).isEqualTo("baseSync");
         when(workerService.claimNextTask(anyString(), any(WorkerCapabilities.class), any())).thenReturn(Optional.empty());
 
-        controller.nextTask("new", "refRepos,fixRounds,dbWrite,mockups,baseSync,closeKeepBranch,deployOverrides", null);
+        controller.nextTask("new", "refRepos,fixRounds,dbWrite,mockups,baseSync,closeKeepBranch,deployOverrides,closePatch", null);
         controller.nextTask("old", "refRepos,fixRounds,dbWrite,mockups", null);
         controller.nextTask("none", null, null);
 
         verify(workerService).claimNextTask("new", WorkerCapabilities.ALL, null);
-        verify(workerService).claimNextTask("new", new WorkerCapabilities(true, true, true, true, true, true, true), null);
+        verify(workerService).claimNextTask("new", new WorkerCapabilities(true, true, true, true, true, true, true, true), null);
         verify(workerService).claimNextTask("old", new WorkerCapabilities(true, true, true, true, false, false), null);
         verify(workerService).claimNextTask("none", new WorkerCapabilities(false, false, false, false, false, false), null);
     }
@@ -106,7 +106,7 @@ class WorkerControllerSupportsTest {
         when(workerService.claimNextTask(anyString(), any(WorkerCapabilities.class), any())).thenReturn(Optional.empty());
 
         controller.nextTask("prev", "refRepos,fixRounds,dbWrite,mockups,baseSync,closeKeepBranch", null);
-        controller.nextTask("new", "refRepos,fixRounds,dbWrite,mockups,baseSync,closeKeepBranch,deployOverrides", null);
+        controller.nextTask("new", "refRepos,fixRounds,dbWrite,mockups,baseSync,closeKeepBranch,deployOverrides,closePatch", null);
 
         verify(workerService).claimNextTask("prev", new WorkerCapabilities(true, true, true, true, true, true, false), null);
         verify(workerService).claimNextTask("new", WorkerCapabilities.ALL, null);
@@ -140,5 +140,19 @@ class WorkerControllerSupportsTest {
         var o = controller.nextTask("w", "deployOverrides", null).getBody().deployOverrides();
 
         assertThat(o.error()).isEqualTo("배포 덮어쓰기 준비 실패: IllegalStateException");
+    }
+
+    @Test
+    void capabilities_parse_closePatch_token() {
+        assertThat(WorkerController.SUPPORTS_CLOSE_PATCH).isEqualTo("closePatch");
+        when(workerService.claimNextTask(anyString(), any(WorkerCapabilities.class), any())).thenReturn(Optional.empty());
+
+        controller.nextTask("rust", "refRepos,fixRounds,dbWrite,mockups,baseSync,closeKeepBranch,deployOverrides", null);
+        controller.nextTask("java", "refRepos,fixRounds,dbWrite,mockups,baseSync,closeKeepBranch,deployOverrides,closePatch", null);
+        controller.nextTask("only", "closePatch", null);
+
+        verify(workerService).claimNextTask("rust", new WorkerCapabilities(true, true, true, true, true, true, true, false), null);
+        verify(workerService).claimNextTask("java", WorkerCapabilities.ALL, null);
+        verify(workerService).claimNextTask("only", new WorkerCapabilities(false, false, false, false, false, false, false, true), null);
     }
 }

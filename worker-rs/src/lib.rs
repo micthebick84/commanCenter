@@ -5,6 +5,7 @@ pub mod api;
 pub mod artifact;
 pub mod auth_probe;
 pub mod claude;
+pub mod close;
 pub mod closer;
 pub mod config;
 pub mod contract;

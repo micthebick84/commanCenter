@@ -48,6 +48,10 @@ class WorkerRsCloseRequestCasesTest {
     private static final String WD = "com.hamonsoft.netismaker.workerdaemon.";
     private static final String TOKEN = "glpat-FAKEFAKEFAKEFAKE1";
     private static final String ECHO_URL = "https://oauth2:glpat-ECHOECHOECHOECHO1@gitlab.example.test/acme/widgets.git";
+    /** 재생용 저장소 주소 모양 — {port}는 가짜 서버의 포트, {repo}는 call.repo. RepoRef.fromSnapshot(repo, 이 주소)로 만든다(GitHub 사례는 gitUrl 없음 = github). */
+    private static final String GITLAB_URL_TEMPLATE = "http://127.0.0.1:{port}/{repo}.git";
+    private static final String OUTCOME_RULES = "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"";
+    private static final String BARE = "glpat-FAKEBAREBAREBARE1";
     private static final String SHA = "0123456789abcdef0123456789abcdef01234567";
     private static final String OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98";
     private static final String MERGE_SHA = "89abcdef0123456789abcdef0123456789abcdef";
@@ -206,6 +210,8 @@ class WorkerRsCloseRequestCasesTest {
         String repo = args.has("repo") ? args.get("repo").asText() : REPO;
         call.put("repo", repo);
         call.put("tokenSet", tokenSet);
+        call.put("gitUrlTemplate", GITLAB_URL_TEMPLATE);
+        node.put("outcomeRules", OUTCOME_RULES);
         args.fieldNames().forEachRemaining(k -> {
             if (!k.equals("op") && !k.equals("repo")) call.set(k, args.get(k));
         });
@@ -276,6 +282,7 @@ class WorkerRsCloseRequestCasesTest {
         merge(c, "get-error-body-with-url-credentials-is-masked", r(401, "{\"message\":\"bad " + ECHO_URL + "\"}"));
         merge(c, "get-error-body-longer-than-300-is-cut", r(502, "x".repeat(400)));
         merge(c, "get-error-body-is-stripped", r(500, "  \n boom \n "));
+        merge(c, "get-error-body-with-bare-token-is-not-masked-by-java", r(401, "{\"message\":\"token " + BARE + " rejected\"}"));
 
         // 병합 PUT이 200인데 아직 merged가 아닌 경우 — 2초씩 최대 5번 다시 조회
         merge(c, "async-merge-completes-after-polling", r(200, mr("opened", false, SHA, "mergeable")), r(200, nonMerged200),
@@ -408,6 +415,7 @@ class WorkerRsCloseRequestCasesTest {
         gitlab(c, "409-is-failure-with-masked-body", del, true, List.of(r(409, "conflict at " + ECHO_URL)));
         gitlab(c, "failure-body-longer-than-300-is-cut", del, true, List.of(r(500, "y".repeat(350))));
         gitlab(c, "token-not-set", del, false, List.of());
+        gitlab(c, "failure-body-with-bare-token-is-not-masked-by-java", del, true, List.of(r(500, "oops " + BARE)));
         gitlab(c, "branch-name-encoding-uses-form-encoding", obj().put("op", "deleteBranch").put("branch", "feature/a b#c&d"), true, List.of(r(204, "")));
         gitlab(c, "non-ascii-branch-name", obj().put("op", "deleteBranch").put("branch", "작업/검색"), true, List.of(r(204, "")));
         gitlab(c, "nested-group-path", obj().put("op", "deleteBranch").put("branch", BRANCH).put("repo", "acme/team/widgets"), true,
@@ -427,6 +435,7 @@ class WorkerRsCloseRequestCasesTest {
         gitlab(c, "one", ret, true, List.of(r(200, "[{\"iid\":8}]"), r(200, "{}")));
         gitlab(c, "two-in-listed-order", ret, true, List.of(r(200, "[{\"iid\":9},{\"iid\":8}]"), r(200, "{}"), r(200, "{}")));
         gitlab(c, "list-500", ret, true, List.of(r(500, "{\"message\":\"boom\"}")));
+        gitlab(c, "list-failure-body-with-bare-token-is-not-masked-by-java", ret, true, List.of(r(500, "oops " + BARE)));
         gitlab(c, "list-403", ret, true, List.of(r(403, "{}")));
         gitlab(c, "update-fails-after-first-moved", ret, true,
                 List.of(r(200, "[{\"iid\":8},{\"iid\":9},{\"iid\":10}]"), r(200, "{}"), r(409, "{\"message\":\"locked\"}")));
@@ -466,6 +475,8 @@ class WorkerRsCloseRequestCasesTest {
     private void gh(Cases c, String name, ObjectNode args, GhReply... script) throws Exception {
         ObjectNode node = c.add(name);
         node.set("call", args);
+        args.put("host", "github").putNull("gitUrl");
+        node.put("outcomeRules", OUTCOME_RULES);
         ArrayNode replies = node.putArray("replies");
         for (GhReply s : script) replies.addObject().put("exitCode", s.exitCode()).put("stdout", s.stdout());
         List<List<String>> calls = new ArrayList<>();
@@ -492,7 +503,7 @@ class WorkerRsCloseRequestCasesTest {
         Constructor<GitHubPrCloser> ctor = GitHubPrCloser.class.getDeclaredConstructor(ghType, sleeperType);
         ctor.setAccessible(true);
         MergeRequestCloser closer = ctor.newInstance(ghSeam, sleeper);
-        RepoRef ref = RepoRef.fromSnapshot(REPO, null);
+        RepoRef ref = RepoRef.fromSnapshot(args.get("repo").asText(), null);
         ObjectNode out = outcome(() -> switch (args.get("op").asText()) {
             case "merge" -> closer.merge(ref, args.get("number").asInt(), args.get("headSha").asText(), args.get("method").asText());
             case "deleteBranch" -> {
@@ -567,7 +578,7 @@ class WorkerRsCloseRequestCasesTest {
                 view("OPEN", false, SHA, "CLEAN", null), view("OPEN", false, SHA, "CLEAN", null), view("OPEN", false, SHA, "CLEAN", null),
                 view("OPEN", false, SHA, "CLEAN", null), view("OPEN", false, SHA, "CLEAN", null));
         gh(c, "merge-recheck-view-fails", m, open, ok, g(1, "gh: network"));
-        gh(c, "merge-nested-repo-path", ghMerge("merge", SHA).put("repo", "acme/widgets"), open, ok, done);
+        gh(c, "merge-nested-repo-path", ghMerge("merge", SHA).put("repo", "acme/team/widgets"), open, ok, done);
 
         ObjectNode del = obj().put("op", "deleteBranch").put("repo", REPO).put("branch", BRANCH);
         gh(c, "delete-ok", del, ok);
@@ -575,6 +586,8 @@ class WorkerRsCloseRequestCasesTest {
         gh(c, "delete-other-failure", del, g(1, "HTTP 403: Resource not accessible"));
         gh(c, "delete-failure-empty-output", del, g(1, ""));
         gh(c, "delete-failure-masks-url-credentials", del, g(1, ECHO_URL));
+        gh(c, "delete-failure-with-bare-token-is-not-masked-by-java", del, g(1, "HTTP 500 " + BARE));
+        gh(c, "merge-rejected-output-with-bare-token-is-not-masked-by-java", m, open, g(1, "denied " + BARE));
         gh(c, "delete-branch-name-is-not-encoded", obj().put("op", "deleteBranch").put("repo", REPO).put("branch", "feature/a b#c"), ok);
 
         ObjectNode ret = obj().put("op", "retarget").put("repo", REPO).put("branch", BRANCH).put("newTarget", "main");

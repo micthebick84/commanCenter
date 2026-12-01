@@ -6,8 +6,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -64,8 +67,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "squash"
+      "method": "squash",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -122,8 +128,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "rebase"
+      "method": "rebase",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -180,8 +189,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "ff"
+      "method": "ff",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [ ],
     "calls": [ ],
     "sleeps": [ ],
@@ -196,8 +208,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -265,8 +280,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -296,8 +314,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -327,8 +348,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -358,8 +382,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -389,8 +416,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -447,8 +477,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -478,8 +511,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -509,8 +545,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 1,
@@ -540,8 +579,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 1,
@@ -571,8 +613,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -613,8 +658,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -658,8 +706,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -703,8 +754,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -748,8 +802,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -793,8 +850,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -838,8 +898,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -883,8 +946,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -928,8 +994,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -973,8 +1042,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1018,8 +1090,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1063,8 +1138,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1108,8 +1186,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1153,8 +1234,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1198,8 +1282,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1266,8 +1353,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1334,8 +1424,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1421,8 +1514,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1550,8 +1646,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1690,8 +1789,11 @@
       "repo": "acme/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1745,11 +1847,14 @@
     "name": "merge-nested-repo-path",
     "call": {
       "op": "merge",
-      "repo": "acme/widgets",
+      "repo": "acme/team/widgets",
       "number": 5,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
-      "method": "merge"
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1770,7 +1875,7 @@
         "view",
         "5",
         "--repo",
-        "acme/widgets",
+        "acme/team/widgets",
         "--json",
         "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
       ],
@@ -1779,7 +1884,7 @@
         "merge",
         "5",
         "--repo",
-        "acme/widgets",
+        "acme/team/widgets",
         "--merge",
         "--match-head-commit",
         "0123456789abcdef0123456789abcdef01234567"
@@ -1789,7 +1894,7 @@
         "view",
         "5",
         "--repo",
-        "acme/widgets",
+        "acme/team/widgets",
         "--json",
         "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
       ]
@@ -1804,8 +1909,11 @@
     "call": {
       "op": "deleteBranch",
       "repo": "acme/widgets",
-      "branch": "netismaker/task-9000001-x"
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1830,8 +1938,11 @@
     "call": {
       "op": "deleteBranch",
       "repo": "acme/widgets",
-      "branch": "netismaker/task-9000001-x"
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 1,
@@ -1856,8 +1967,11 @@
     "call": {
       "op": "deleteBranch",
       "repo": "acme/widgets",
-      "branch": "netismaker/task-9000001-x"
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 1,
@@ -1882,8 +1996,11 @@
     "call": {
       "op": "deleteBranch",
       "repo": "acme/widgets",
-      "branch": "netismaker/task-9000001-x"
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 1,
@@ -1908,8 +2025,11 @@
     "call": {
       "op": "deleteBranch",
       "repo": "acme/widgets",
-      "branch": "netismaker/task-9000001-x"
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 1,
@@ -1930,12 +2050,92 @@
     }
   },
   {
+    "name": "delete-failure-with-bare-token-is-not-masked-by-java",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": "HTTP 500 glpat-FAKEBAREBAREBARE1"
+      }
+    ],
+    "calls": [
+      [
+        "api",
+        "-X",
+        "DELETE",
+        "repos/acme/widgets/git/refs/heads/netismaker/task-9000001-x"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패: HTTP 500 glpat-FAKEBAREBAREBARE1"
+    }
+  },
+  {
+    "name": "merge-rejected-output-with-bare-token-is-not-masked-by-java",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "denied glpat-FAKEBAREBAREBARE1"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부: denied glpat-FAKEBAREBAREBARE1"
+    }
+  },
+  {
     "name": "delete-branch-name-is-not-encoded",
     "call": {
       "op": "deleteBranch",
       "repo": "acme/widgets",
-      "branch": "feature/a b#c"
+      "branch": "feature/a b#c",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1961,8 +2161,11 @@
       "op": "retarget",
       "repo": "acme/widgets",
       "branch": "netismaker/task-9000001-x",
-      "newTarget": "main"
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -1996,8 +2199,11 @@
       "op": "retarget",
       "repo": "acme/widgets",
       "branch": "netismaker/task-9000001-x",
-      "newTarget": "main"
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -2046,8 +2252,11 @@
       "op": "retarget",
       "repo": "acme/widgets",
       "branch": "netismaker/task-9000001-x",
-      "newTarget": "main"
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -2110,8 +2319,11 @@
       "op": "retarget",
       "repo": "acme/widgets",
       "branch": "netismaker/task-9000001-x",
-      "newTarget": "main"
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 1,
@@ -2145,8 +2357,11 @@
       "op": "retarget",
       "repo": "acme/widgets",
       "branch": "netismaker/task-9000001-x",
-      "newTarget": "main"
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,
@@ -2206,8 +2421,11 @@
       "op": "retarget",
       "repo": "acme/widgets",
       "branch": "netismaker/task-9000001-x",
-      "newTarget": "main"
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "replies": [
       {
         "exitCode": 0,

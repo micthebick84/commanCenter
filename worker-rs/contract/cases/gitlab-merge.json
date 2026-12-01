@@ -5,10 +5,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -48,10 +50,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "squash"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -92,10 +96,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "rebase"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -135,10 +141,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -178,10 +186,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -208,10 +218,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -238,10 +250,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -268,10 +282,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -311,10 +327,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -341,10 +359,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -371,10 +391,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "fast-forward"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [ ],
     "tokenHeader": "PRIVATE-TOKEN",
     "requests": [ ],
@@ -389,10 +411,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": false,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [ ],
     "tokenHeader": "PRIVATE-TOKEN",
     "requests": [ ],
@@ -407,10 +431,12 @@
       "op": "merge",
       "repo": "acme/team/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 1234,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -450,10 +476,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 404,
@@ -480,10 +508,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 500,
@@ -510,10 +540,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 401,
@@ -540,10 +572,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 502,
@@ -570,10 +604,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 500,
@@ -595,15 +631,49 @@
     }
   },
   {
+    "name": "get-error-body-with-bare-token-is-not-masked-by-java",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "responses": [
+      {
+        "status": 401,
+        "body": "{\"message\":\"token glpat-FAKEBAREBAREBARE1 rejected\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(401): {\"message\":\"token glpat-FAKEBAREBAREBARE1 rejected\"}"
+    }
+  },
+  {
     "name": "async-merge-completes-after-polling",
     "call": {
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -666,10 +736,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -765,10 +837,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -820,10 +894,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -873,10 +949,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -926,10 +1004,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -979,10 +1059,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1032,10 +1114,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1085,10 +1169,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1138,10 +1224,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1191,10 +1279,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1244,10 +1334,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1297,10 +1389,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1350,10 +1444,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1403,10 +1499,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1456,10 +1554,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1499,10 +1599,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "squash"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1543,10 +1645,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1598,10 +1702,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "squash"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1654,10 +1760,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1709,10 +1817,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1764,10 +1874,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1819,10 +1931,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1874,10 +1988,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1929,10 +2045,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -1984,10 +2102,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2026,10 +2146,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2068,10 +2190,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2132,10 +2256,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2196,10 +2322,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2260,10 +2388,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2337,10 +2467,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2414,10 +2546,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2481,10 +2615,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2548,10 +2684,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2713,10 +2851,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2779,10 +2919,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2833,10 +2975,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2899,10 +3043,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -2966,10 +3112,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3032,10 +3180,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3098,10 +3248,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3239,10 +3391,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3380,10 +3534,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3435,10 +3591,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3478,10 +3636,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3530,10 +3690,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3572,10 +3734,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3614,10 +3778,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3656,10 +3822,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3698,10 +3866,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3738,10 +3908,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3778,10 +3950,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3818,10 +3992,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3858,10 +4034,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3898,10 +4076,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -3928,10 +4108,12 @@
       "op": "merge",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "iid": 7,
       "headSha": "0123456789abcdef0123456789abcdef01234567",
       "method": "merge"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,

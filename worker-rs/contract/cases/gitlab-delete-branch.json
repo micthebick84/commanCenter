@@ -5,8 +5,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 204,
@@ -33,8 +35,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 200,
@@ -61,8 +65,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 404,
@@ -89,8 +95,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 404,
@@ -117,8 +125,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 404,
@@ -145,8 +155,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 500,
@@ -173,8 +185,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 401,
@@ -201,8 +215,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 403,
@@ -229,8 +245,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 409,
@@ -257,8 +275,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 500,
@@ -285,8 +305,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": false,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [ ],
     "tokenHeader": "PRIVATE-TOKEN",
     "requests": [ ],
@@ -296,13 +318,45 @@
     }
   },
   {
+    "name": "failure-body-with-bare-token-is-not-masked-by-java",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
+      "branch": "netismaker/task-9000001-x"
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "responses": [
+      {
+        "status": 500,
+        "body": "oops glpat-FAKEBAREBAREBARE1"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패(500): oops glpat-FAKEBAREBAREBARE1"
+    }
+  },
+  {
     "name": "branch-name-encoding-uses-form-encoding",
     "call": {
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "feature/a b#c&d"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 204,
@@ -329,8 +383,10 @@
       "op": "deleteBranch",
       "repo": "acme/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "작업/검색"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 204,
@@ -357,8 +413,10 @@
       "op": "deleteBranch",
       "repo": "acme/team/widgets",
       "tokenSet": true,
+      "gitUrlTemplate": "http://127.0.0.1:{port}/{repo}.git",
       "branch": "netismaker/task-9000001-x"
     },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
     "responses": [
       {
         "status": 204,

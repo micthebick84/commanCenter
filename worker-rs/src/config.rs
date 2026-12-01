@@ -25,8 +25,11 @@ pub struct Config {
     pub gitlab_token: Option<String>,
     pub auth_check_interval: Duration,
     pub home: PathBuf,
-    /// `Some` only when the configured kinds contain `DEPLOY` or `UNDEPLOY`.
+    /// `Some` when the configured kinds contain `DEPLOY`, `UNDEPLOY` or `CLOSE` (closing needs
+    /// docker to stop the deployment and to read the artifact).
     pub deploy: Option<DeployConfig>,
+    /// `Some` only when the configured kinds contain `CLOSE`.
+    pub close: Option<CloseConfig>,
 }
 
 /// Hand-written so the API key and repo tokens are never printed (`***` when set).
@@ -47,6 +50,7 @@ impl std::fmt::Debug for Config {
             .field("auth_check_interval", &self.auth_check_interval)
             .field("home", &self.home)
             .field("deploy", &self.deploy)
+            .field("close", &self.close)
             .finish()
     }
 }
@@ -149,6 +153,98 @@ pub struct DeployConfig {
     pub toolchains: BTreeMap<String, Toolchain>,
     /// `DOCKER_HOST` points at a remote daemon (`ssh://`, `tcp://`, ...).
     pub remote_daemon: bool,
+}
+
+/// Close settings (kind CLOSE). Names and defaults follow `CloseProperties`,
+/// `ArtifactProperties` and `application-worker.yml`.
+#[derive(Clone, PartialEq)]
+pub struct CloseConfig {
+    /// `CLOSE_OBSIDIAN_VAULT_DIR`; unset = the note step fails before anything irreversible.
+    pub vault_dir: Option<PathBuf>,
+    pub note_folder: String,
+    /// `merge`, `squash` or `rebase` (lower case).
+    pub merge_method: String,
+    pub note_model: String,
+    pub note_timeout: Duration,
+    pub artifact_search_dirs: Vec<String>,
+    pub artifact_copy_timeout: Duration,
+    pub artifact_upload_timeout: Duration,
+    pub gitlab_token: Option<String>,
+    pub github_pat: Option<String>,
+    /// `CLOSE_TEST_ONLY_PROJECT`: isolated end-to-end runs only, empty in production. When set,
+    /// a claim whose repo path differs from it is failed before anything is done.
+    pub test_only_project: Option<String>,
+}
+
+// Hand-written: the tokens are never printed.
+impl std::fmt::Debug for CloseConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let hidden = |v: &Option<String>| v.as_ref().map(|_| "***");
+        f.debug_struct("CloseConfig")
+            .field("vault_dir", &self.vault_dir)
+            .field("note_folder", &self.note_folder)
+            .field("merge_method", &self.merge_method)
+            .field("note_model", &self.note_model)
+            .field("note_timeout", &self.note_timeout)
+            .field("artifact_search_dirs", &self.artifact_search_dirs)
+            .field("artifact_copy_timeout", &self.artifact_copy_timeout)
+            .field("artifact_upload_timeout", &self.artifact_upload_timeout)
+            .field("gitlab_token", &hidden(&self.gitlab_token))
+            .field("github_pat", &hidden(&self.github_pat))
+            .field("test_only_project", &self.test_only_project)
+            .finish()
+    }
+}
+
+const DEFAULT_CLOSE_NOTE_FOLDER: &str = "HamonSoft/netisMaker";
+const DEFAULT_ARTIFACT_SEARCH_DIRS: &[&str] = &["/usr/local/tomcat/webapps", "/app"];
+
+fn close_from_env(env: &HashMap<String, String>) -> Result<CloseConfig, String> {
+    let merge_method = get(env, "CLOSE_MERGE_METHOD")
+        .unwrap_or("merge")
+        .to_lowercase();
+    if !matches!(merge_method.as_str(), "merge" | "squash" | "rebase") {
+        return Err(format!(
+            "CLOSE_MERGE_METHOD는 merge|squash|rebase 중 하나여야 한다: '{merge_method}'"
+        ));
+    }
+    let ten_minutes = Duration::from_secs(600);
+    let mut dirs: Vec<String> = get(env, "CLOSE_ARTIFACT_SEARCH_DIRS")
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    if dirs.is_empty() {
+        dirs = DEFAULT_ARTIFACT_SEARCH_DIRS
+            .iter()
+            .map(|d| d.to_string())
+            .collect();
+    }
+    Ok(CloseConfig {
+        vault_dir: get(env, "CLOSE_OBSIDIAN_VAULT_DIR").map(PathBuf::from),
+        note_folder: get(env, "CLOSE_NOTE_FOLDER")
+            .unwrap_or(DEFAULT_CLOSE_NOTE_FOLDER)
+            .to_string(),
+        merge_method,
+        note_model: get(env, "CLOSE_NOTE_MODEL").unwrap_or("sonnet").to_string(),
+        note_timeout: duration_or_default(env, "CLOSE_NOTE_TIMEOUT", ten_minutes)?,
+        artifact_search_dirs: dirs,
+        artifact_copy_timeout: duration_or_default(
+            env,
+            "CLOSE_ARTIFACT_COPY_TIMEOUT",
+            ten_minutes,
+        )?,
+        artifact_upload_timeout: duration_or_default(
+            env,
+            "CLOSE_ARTIFACT_UPLOAD_TIMEOUT",
+            ten_minutes,
+        )?,
+        gitlab_token: get(env, "GITLAB_TOKEN").map(str::to_string),
+        github_pat: get(env, "GITHUB_PAT").map(str::to_string),
+        test_only_project: get(env, "CLOSE_TEST_ONLY_PROJECT").map(str::to_string),
+    })
 }
 
 /// Cloudflare DNS registration settings.
@@ -584,8 +680,16 @@ impl Config {
         }
         let kinds = parse_kinds(env, implemented)?;
         let claude_cli = find_claude(env, home)?;
-        let deploy = if kinds.iter().any(|k| k == "DEPLOY" || k == "UNDEPLOY") {
+        let deploy = if kinds
+            .iter()
+            .any(|k| k == "DEPLOY" || k == "UNDEPLOY" || k == "CLOSE")
+        {
             Some(deploy_from_env(env, home, &worker_id)?)
+        } else {
+            None
+        };
+        let close = if kinds.iter().any(|k| k == "CLOSE") {
+            Some(close_from_env(env)?)
         } else {
             None
         };
@@ -609,6 +713,7 @@ impl Config {
             auth_check_interval: Duration::from_secs(300),
             home: home.to_path_buf(),
             deploy,
+            close,
         })
     }
 }

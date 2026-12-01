@@ -8,6 +8,7 @@ pub const ANALYSIS_PROMPT: &str = include_str!("../contract/analysis-prompt.txt"
 pub const DOCKERFILE_PROMPT: &str = include_str!("../contract/dockerfile-prompt.txt");
 const CONSTANTS_JSON: &str = include_str!("../contract/constants.json");
 const DEPLOY_TEXTS_JSON: &str = include_str!("../contract/deploy-texts.json");
+const CLOSE_TEXTS_JSON: &str = include_str!("../contract/close-texts.json");
 
 /// Task kinds this program can process.
 pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY"];
@@ -93,6 +94,69 @@ pub fn deploy_texts() -> &'static DeployTexts {
     T.get_or_init(|| {
         serde_json::from_str(DEPLOY_TEXTS_JSON).expect("embedded deploy-texts.json is valid")
     })
+}
+
+/// Fixed Korean texts of the close flow (`close-texts.json`): the step labels in failure reasons
+/// and every literal fragment of the Java closers, each with its source file and how often it
+/// occurs there.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseTexts {
+    pub step_labels: Vec<String>,
+    pub fragments: Vec<CloseFragment>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub struct CloseFragment {
+    pub file: String,
+    pub text: String,
+    pub count: u32,
+}
+
+pub fn close_texts() -> &'static CloseTexts {
+    static T: OnceLock<CloseTexts> = OnceLock::new();
+    T.get_or_init(|| {
+        serde_json::from_str(CLOSE_TEXTS_JSON).expect("embedded close-texts.json is valid")
+    })
+}
+
+/// The steps a close failure reason is labelled with, in the order of `close-texts.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepLabel {
+    Merge,
+    Undeploy,
+    BranchDelete,
+    RetargetBeforeDelete,
+    NoteGenerate,
+    NoteSave,
+}
+
+impl StepLabel {
+    pub const ALL: [StepLabel; 6] = [
+        StepLabel::Merge,
+        StepLabel::Undeploy,
+        StepLabel::BranchDelete,
+        StepLabel::RetargetBeforeDelete,
+        StepLabel::NoteGenerate,
+        StepLabel::NoteSave,
+    ];
+
+    /// The label text (`병합`, `배포 중지`, ...) from the contract file.
+    pub fn text(self) -> &'static str {
+        &close_texts().step_labels[self as usize]
+    }
+}
+
+/// The contract's copy of a close text (exact text, as the Java side writes it). Panics when the
+/// text is not in `close-texts.json`: a literal the Java worker does not have must not be added
+/// silently.
+pub fn close_text(text: &str) -> &'static str {
+    close_texts()
+        .fragments
+        .iter()
+        .find(|f| f.text == text)
+        .map(|f| f.text.as_str())
+        .unwrap_or_else(|| panic!("not a close text of the contract: {text:?}"))
 }
 
 /// Env names removed from child processes and never logged.

@@ -83,6 +83,7 @@ fn panic_while_processing_a_claim_is_logged_with_its_secrets_masked() {
         auth_check_interval: Duration::from_secs(3600),
         home,
         deploy: Some(fake_deploy_config(root.path())),
+        close: None,
     };
     let script: Value = json!({
         "run": [{"exit": 0, "stdout": "c0ffee123456\n"}],

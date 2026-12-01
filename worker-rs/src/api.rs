@@ -3,10 +3,14 @@
 //! HTTP status codes are classified here (4xx / 5xx) rather than turned into transport errors.
 //! No error value or log line ever contains the API key.
 
-use crate::dto::{ActiveTask, DeployLogChunk, Heartbeat, ResultRequest, StartupRequest, TaskClaim};
+use crate::dto::{
+    ActiveTask, ArtifactInfo, CloseProgressRequest, DeployLogChunk, Heartbeat, ResultRequest,
+    StartupRequest, TaskClaim,
+};
 use crate::log;
 use crate::mask::mask;
 use std::fmt;
+use std::io::Read;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -279,6 +283,76 @@ impl ApiClient {
             ))
         })
     }
+}
+
+impl ApiClient {
+    /// Reports a finished close step (`POST /worker/tasks/{id}/close-progress`). A failure is the
+    /// caller's to turn into a failed close: the step is repeated on the retry.
+    pub fn post_close_progress(
+        &self,
+        task_id: i64,
+        req: &CloseProgressRequest,
+    ) -> Result<(), ApiError> {
+        let path = format!("/worker/tasks/{task_id}/close-progress");
+        Self::require_success(self.post_json(&path, req)?).map(|_| ())
+    }
+
+    /// The stored delivery artifact of the task; `None` for 404 (nothing stored) or an empty
+    /// body (Java `Optional.ofNullable`).
+    pub fn get_artifact(&self, task_id: i64) -> Result<Option<ArtifactInfo>, ApiError> {
+        let reply = self.get(&format!("/worker/tasks/{task_id}/artifact"))?;
+        if reply.status == 404 {
+            return Ok(None);
+        }
+        let reply = Self::require_success(reply)?;
+        if reply.body.trim().is_empty() {
+            return Ok(None);
+        }
+        parse_artifact(&reply.body).map(Some)
+    }
+
+    /// Uploads the artifact (`PUT /worker/tasks/{id}/artifact`): the raw bytes of `body` are
+    /// streamed (chunked, never collected in memory) as `application/octet-stream`, with the
+    /// file's SHA-256 in `X-Artifact-Sha256`. `source` says where the file came from (empty =
+    /// not sent). `timeout` bounds the whole request instead of the usual 60 seconds. A non-2xx
+    /// answer is an [`ApiError`] with the (masked, cut) body; an answer sent before the body was
+    /// read completely may instead surface as [`ApiError::Transport`] (broken connection).
+    pub fn put_artifact(
+        &self,
+        task_id: i64,
+        name: &str,
+        source: &str,
+        sha256: &str,
+        body: &mut dyn Read,
+        timeout: Duration,
+    ) -> Result<ArtifactInfo, ApiError> {
+        let mut path = format!(
+            "/worker/tasks/{task_id}/artifact?workerId={}&name={}",
+            encode_component(&self.worker_id),
+            encode_component(name)
+        );
+        if !source.is_empty() {
+            path.push_str(&format!("&source={}", encode_component(source)));
+        }
+        let resp = self
+            .agent
+            .put(self.url(&path))
+            .config()
+            .timeout_global(Some(timeout))
+            .build()
+            .header("X-Worker-API-Key", &self.api_key)
+            .header("X-Artifact-Sha256", sha256)
+            .header("Content-Type", "application/octet-stream")
+            .send(ureq::SendBody::from_reader(body))
+            .map_err(|e| ApiError::Transport(e.to_string()))?;
+        let reply = Self::require_success(Self::read_reply(resp)?)?;
+        parse_artifact(&reply.body)
+    }
+}
+
+fn parse_artifact(body: &str) -> Result<ArtifactInfo, ApiError> {
+    serde_json::from_str::<ArtifactInfo>(body)
+        .map_err(|e| ApiError::Transport(format!("invalid artifact body: {}", parse_failure(&e))))
 }
 
 /// Where and what kind of JSON problem, never the offending value: serde_json's own message for

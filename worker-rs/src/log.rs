@@ -53,8 +53,8 @@ pub fn panic_line(message: &str, location: Option<&str>) -> String {
     }
 }
 
-/// Configured tokens (`GITLAB_TOKEN`, `GITHUB_PAT`, the API key), hidden in panic lines whatever
-/// their shape. Added once at startup; a poisoned lock is still readable.
+/// Configured tokens (`GITLAB_TOKEN`, `GITHUB_PAT`, the API key, `CLOUDFLARE_API_TOKEN`), hidden
+/// in panic lines whatever their shape. Added once at startup; a poisoned lock is still readable.
 static CONFIGURED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Values shorter than this (UTF-16 units) are not replaced literally: they would hide ordinary

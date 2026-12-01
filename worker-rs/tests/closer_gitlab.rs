@@ -776,7 +776,9 @@ fn every_close_text_literal_in_the_closer_is_in_the_contract() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/closer");
     // rustfmt puts a trailing comma after a lone argument that does not fit on one line
     let call = Regex::new(r#"close_text\(\s*"((?:[^"\\]|\\.)*)"\s*,?\s*\)"#).unwrap();
-    let mut seen = 0;
+    // every call, whatever its argument (`has_close_text(` is another function: no word boundary)
+    let any_call = Regex::new(r"\bclose_text\(").unwrap();
+    let (mut seen, mut calls) = (0, 0);
     let mut missing = Vec::new();
     for entry in fs::read_dir(&dir).expect("src/closer exists") {
         let path = entry.unwrap().path();
@@ -784,6 +786,7 @@ fn every_close_text_literal_in_the_closer_is_in_the_contract() {
             continue;
         }
         let src = fs::read_to_string(&path).unwrap();
+        calls += any_call.find_iter(&src).count();
         for cap in call.captures_iter(&src) {
             let literal = cap[1].replace("\\\"", "\"").replace("\\\\", "\\");
             seen += 1;
@@ -792,7 +795,11 @@ fn every_close_text_literal_in_the_closer_is_in_the_contract() {
             }
         }
     }
-    assert!(seen > 20, "only {seen} close_text literals found");
+    assert!(seen > 0, "no close_text literal found in src/closer");
+    assert_eq!(
+        seen, calls,
+        "every close_text call in src/closer must take a string literal"
+    );
     assert!(
         missing.is_empty(),
         "not in close-texts.json:\n{}",

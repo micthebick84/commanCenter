@@ -93,14 +93,30 @@ fn every_contract_fragment_appears_in_rust_sources() {
     }
 }
 
-/// Fixed texts the close flow takes from `close-texts.json` through `close_text("...")`. A text
-/// the contract does not have comes back unchanged at run time, so a typo would hide behind that
-/// fallback: every literal in `src/` must be in the contract. The one exception is the fragment
-/// Java builds from a response (Ruling F13): it is not in the generated list yet.
-const CLOSE_TEXT_NOT_IN_CONTRACT: &[&str] = &["서버 응답 "];
+/// Close texts of `close-texts.json` the Rust worker never emits. Each entry claims that no
+/// `close_text("...")` call uses it, with the reason.
+const CLOSE_TEXTS_NOT_EMITTED_BY_RUST: &[(&str, &str)] = &[
+    (
+        " 중단됨",
+        "Java: `<step> 중단됨` after a thread interrupt; the Rust worker has no interruptible wait",
+    ),
+    (
+        "노트 폴더 고르기 중단됨",
+        "Java: thread interrupt during the folder pick; no interrupt in Rust",
+    ),
+    (
+        "산출물 중단됨",
+        "Java: thread interrupt during the artifact step; no interrupt in Rust",
+    ),
+];
 
+/// Fixed texts the close flow takes from `close-texts.json` through `close_text("...")`, checked
+/// both ways. A text the contract does not have comes back unchanged at run time, so a typo would
+/// hide behind that fallback: every call in `src/` takes a literal and every literal is in the
+/// contract. And every contract text is used by Rust or listed in
+/// [`CLOSE_TEXTS_NOT_EMITTED_BY_RUST`], so a Java text added to the contract is not left unported.
 #[test]
-fn every_close_text_literal_is_in_the_contract() {
+fn close_texts_match_the_contract_both_ways() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let json: serde_json::Value = serde_json::from_str(
         &fs::read_to_string(root.join("contract/close-texts.json")).expect("read json"),
@@ -117,25 +133,60 @@ fn every_close_text_literal_is_in_the_contract() {
     let mut sources = String::new();
     collect_sources(&root.join("src"), &mut sources);
     // `close_text("...")`, also with the literal on the next line and a trailing comma
-    let call = regex::Regex::new(r#"close_text\(\s*"((?:[^"\\]|\\.)*)"\s*,?\s*\)"#).unwrap();
-    let mut seen = 0;
+    let literal_call =
+        regex::Regex::new(r#"close_text\(\s*"((?:[^"\\]|\\.)*)"\s*,?\s*\)"#).unwrap();
+    // every call, whatever its argument (`has_close_text(` is another function: no word boundary)
+    let any_call = regex::Regex::new(r"\bclose_text\(").unwrap();
+    let definition = regex::Regex::new(r"\bfn\s+close_text\(").unwrap();
+
+    let mut used = Vec::new();
     let mut missing = Vec::new();
-    for c in call.captures_iter(&sources) {
-        seen += 1;
+    for c in literal_call.captures_iter(&sources) {
         // the literal as the compiler reads it (escapes of the sources are quotes and backslashes)
         let text = c[1].replace("\\\"", "\"").replace("\\\\", "\\");
-        if !known.contains(&text.as_str()) && !CLOSE_TEXT_NOT_IN_CONTRACT.contains(&text.as_str()) {
-            missing.push(text);
+        if !known.contains(&text.as_str()) {
+            missing.push(text.clone());
         }
+        used.push(text);
     }
-    assert!(seen > 50, "only {seen} close_text literals found in src/");
+    let calls = any_call.find_iter(&sources).count() - definition.find_iter(&sources).count();
+    assert_eq!(
+        used.len(),
+        calls,
+        "every close_text call in src/ must take a string literal (the check cannot read others)"
+    );
     assert!(
         missing.is_empty(),
         "close_text literals missing from contract/close-texts.json:\n{}",
         missing.join("\n")
     );
-    // an exception that is in the contract after all is stale
-    for text in CLOSE_TEXT_NOT_IN_CONTRACT {
-        assert!(!known.contains(text), "stale exception: {text:?}");
+
+    let not_emitted = |text: &str| {
+        CLOSE_TEXTS_NOT_EMITTED_BY_RUST
+            .iter()
+            .any(|(t, _)| *t == text)
+    };
+    let unported: Vec<&str> = known
+        .iter()
+        .copied()
+        .filter(|k| !used.iter().any(|u| u == k) && !not_emitted(k))
+        .collect();
+    assert!(
+        unported.is_empty(),
+        "contract/close-texts.json texts no close_text call uses (port them, or list them in \
+         CLOSE_TEXTS_NOT_EMITTED_BY_RUST with the reason):\n{}",
+        unported.join("\n")
+    );
+    // an exclusion that Rust uses after all, or that left the contract, is stale
+    for (text, reason) in CLOSE_TEXTS_NOT_EMITTED_BY_RUST {
+        assert!(!reason.is_empty());
+        assert!(
+            known.contains(text),
+            "stale exclusion (not in the contract): {text:?}"
+        );
+        assert!(
+            !used.iter().any(|u| u == text),
+            "stale exclusion (Rust emits it): {text:?}"
+        );
     }
 }

@@ -758,6 +758,27 @@ fn upload_failure_texts() {
     );
 }
 
+/// Java `ArtifactPublisher.detail` strips the whole `서버 응답 <status>: <body>` text, so an empty
+/// or blank body leaves no trailing space and a body's trailing line break goes.
+#[test]
+fn upload_failure_is_stripped_like_java() {
+    let t = Duration::from_secs(600);
+    for (body, want) in [
+        ("", "서버 응답 413:"),
+        ("  \r\n", "서버 응답 413:"),
+        ("too big \n", "서버 응답 413: too big"),
+    ] {
+        let got = artifact::upload_failure(
+            &ApiError::Client {
+                status: 413,
+                body: body.into(),
+            },
+            t,
+        );
+        assert_eq!(got, want, "{body:?}");
+    }
+}
+
 #[test]
 fn publish_streams_large_file() {
     let env = Env::new();
@@ -806,7 +827,7 @@ fn publish_streams_large_file() {
 // ---- carry rule ------------------------------------------------------------------------------
 
 /// Every fixed literal of `src/artifact.rs` that goes through `close_text(...)` is a contract
-/// text; the only literal outside the contract is Java's `서버 응답 ` (WorkerHttpClient).
+/// text; the only Korean literals outside it are log lines.
 #[test]
 fn every_fixed_literal_is_a_contract_text() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/artifact.rs");
@@ -831,14 +852,11 @@ fn every_fixed_literal_is_a_contract_text() {
         .filter(|lit| !wrapped.contains(&lit.trim_matches('"').to_string()))
         .filter(|lit| !lit.trim_matches('"').is_empty())
         .collect();
-    let allowed = ["\"서버 응답 {status}: {}\""];
     for lit in &outside {
         // lines of code comments never reach here (the pattern needs quotes); strings in
-        // log lines and the allowed one are the only others
+        // log lines are the only others
         assert!(
-            allowed.contains(lit)
-                || lit.contains("산출물 작업 폴더 정리 실패")
-                || lit.contains("임시 컨테이너 정리 실패"),
+            lit.contains("산출물 작업 폴더 정리 실패") || lit.contains("임시 컨테이너 정리 실패"),
             "Korean literal outside close_text: {lit}"
         );
     }

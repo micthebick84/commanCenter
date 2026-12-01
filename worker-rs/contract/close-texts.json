@@ -519,6 +519,11 @@
       "count": 1
     },
     {
+      "file": "workerdaemon/WorkerHttpClient.java",
+      "text": "서버 응답 ",
+      "count": 2
+    },
+    {
       "file": "workerdaemon/CloseNoteFolderResolver.java",
       "text": "노트: 카탈로그 노트 폴더 값이 잘못됐습니다: ",
       "count": 1

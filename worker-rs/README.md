@@ -19,7 +19,7 @@ The close step has its own golden files (`claim-close*.json`, `close-*.json`, `r
 JAVA_HOME=<jdk 21> ./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' --tests '*WorkerRsCloseContractTest' --tests '*WorkerRsCloseCasesTest' --tests '*WorkerRsCloseRequestCasesTest' -Dcontract.update=true --no-daemon
 ```
 
-`tests/contract_texts.rs` also checks that every `close_text("...")` literal in `src/**/*.rs` is in `contract/close-texts.json`.
+`tests/contract_texts.rs` also checks that every `close_text(...)` call in `src/**/*.rs` takes a literal that is in `contract/close-texts.json`, and that every text of that file is used by such a call or listed as Java-only (the interrupt texts) with the reason.
 
 ## Environment
 

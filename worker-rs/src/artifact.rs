@@ -6,10 +6,11 @@
 //! copies the file to this PC). The picking rules take a docker-call closure, so the Java golden
 //! cases can replay them without a process.
 //!
-//! Failure texts are the Java ones (`산출물: ...`). Differences, by design: an API error is
-//! turned into `서버 응답 <status>: <body>` with the body masked first and cut to 300 UTF-16 units
-//! afterwards (rulings F6/F7), and docker output is masked with [`mask_note`] (URL credentials
-//! and bare tokens) where Java masks URL credentials only.
+//! Failure texts are the Java ones (`산출물: ...`; an API error is Java `WorkerHttpClient`'s
+//! `서버 응답 <status>: <body>`, stripped). Differences, by design: the API error body is masked
+//! with [`mask_note`] before it is cut to 300 UTF-16 units (rulings F6/F7), and docker output is
+//! masked with [`mask_note`] (URL credentials and bare tokens) where Java masks URL credentials
+//! only.
 
 use crate::api::{ApiClient, ApiError};
 use crate::config::CloseConfig;
@@ -196,7 +197,7 @@ fn upload(
 }
 
 /// Why an upload failed, after the Java text: connect and request timeouts, `서버 응답 <status>:
-/// <body>`, anything else its own message. Masked first, cut to 300 units afterwards.
+/// <body>` (stripped), anything else its own message. Masked first, cut to 300 units afterwards.
 pub fn upload_failure(e: &ApiError, timeout: Duration) -> String {
     match e {
         ApiError::Transport(msg) if msg.starts_with("timeout: connect") => {
@@ -209,12 +210,14 @@ pub fn upload_failure(e: &ApiError, timeout: Duration) -> String {
             close_text("초)")
         ),
         ApiError::Client { status, body } | ApiError::Server { status, body } => {
-            // Not a contract text: Java `WorkerHttpClient` builds it, the contract only has the
-            // ArtifactPublisher texts.
-            format!(
-                "서버 응답 {status}: {}",
+            // Java `WorkerHttpClient` builds `서버 응답 <status>: <body cut to 300>` and `detail`
+            // strips the whole text: a blank body leaves no trailing space.
+            let text = format!(
+                "{}{status}: {}",
+                close_text("서버 응답 "),
                 cut_utf16(&mask_note(body), ERROR_BODY_UNITS)
-            )
+            );
+            java_strip(&text).to_string()
         }
         ApiError::Transport(msg) => cut_utf16(&mask_note(msg.trim()), ERROR_BODY_UNITS),
     }

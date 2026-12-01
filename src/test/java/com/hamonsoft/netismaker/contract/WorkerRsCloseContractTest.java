@@ -413,6 +413,7 @@ class WorkerRsCloseContractTest {
     private static final String FOLDER = "workerdaemon/CloseNoteFolderResolver.java";
     private static final String WRITER = "workerdaemon/CloseNoteWriter.java";
     private static final String MR_CLOSER = "workerdaemon/MergeRequestCloser.java";
+    private static final String HTTP_CLIENT = "workerdaemon/WorkerHttpClient.java";
 
     /**
      * step(라벨, …)의 라벨 — 예기치 못한 오류 사유는 "<라벨> 실패: …", 인터럽트는 "<라벨> 중단됨"이고 진행 보고는
@@ -536,6 +537,8 @@ class WorkerRsCloseContractTest {
             {ARTIFACT, "산출물: docker "},
             {ARTIFACT, " 실패: "},
             {ARTIFACT, "…"},
+            // --- WorkerHttpClient: 산출물 업로드 거절 사유(ArtifactPublisher가 "산출물: 업로드 실패 — " 뒤에 붙인다) ---
+            {HTTP_CLIENT, "서버 응답 "},
             // --- CloseNoteFolderResolver ---
             {FOLDER, "노트: 카탈로그 노트 폴더 값이 잘못됐습니다: "},
             {FOLDER, " ("},

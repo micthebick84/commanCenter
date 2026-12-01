@@ -38,6 +38,11 @@ fn origin_pattern() -> &'static Regex {
     })
 }
 
+/// Java `GitRepoCache.isFullSha`: 40 or 64 hex digits.
+fn is_full_sha(s: &str) -> bool {
+    matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 fn is_blank(s: &str) -> bool {
     // Java `String.isBlank` treats Unicode white space as blank.
     s.chars().all(char::is_whitespace)
@@ -72,6 +77,13 @@ impl RepoRef {
             path: path.to_string(),
             git_url: url.to_string(),
         }
+    }
+
+    /// REST API base: the `scheme://host[:port]` of `git_url` (Java `RepoRef.apiBase()`, user
+    /// info dropped). `None` where Java throws because the URL has no host.
+    pub fn api_base(&self) -> Option<String> {
+        let caps = origin_pattern().captures(&self.git_url)?;
+        Some(format!("{}{}", &caps[1], &caps[2]))
     }
 
     /// Local folder key: GitHub `owner/repo`, GitLab `_gitlab/<path with / -> +>`.
@@ -351,6 +363,89 @@ impl GitCache {
         Ok(sha)
     }
 
+    /// The tip sha of `refs/heads/<branch>` on the remote (Java `GitOpsService.remoteBranchTip`):
+    /// `git ls-remote <authenticated url> refs/heads/<branch>`, run like the other reference
+    /// git calls (no credential helper, no askpass, no terminal prompt; the token only travels in
+    /// the transport URL). `None` when the branch is missing and for every failure (access,
+    /// time out, start); the reason only goes to a masked log line.
+    pub fn remote_branch_tip(&self, r: &RepoRef, branch: &str) -> Option<String> {
+        if is_blank(branch) {
+            return None;
+        }
+        let ref_name = format!("refs/heads/{branch}");
+        let auth = authenticated_url(r, self.github_pat.as_deref(), self.gitlab_token.as_deref());
+        let mut cmd = Command::new("git");
+        cmd.current_dir(std::env::temp_dir())
+            .args([
+                "-c",
+                "credential.helper=",
+                "-c",
+                "core.askPass=",
+                "ls-remote",
+            ])
+            .arg(&auth)
+            .arg(&ref_name)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GCM_INTERACTIVE", "never")
+            .env_remove("GIT_ASKPASS")
+            .env_remove("SSH_ASKPASS");
+        let out = match proc::run(&mut cmd, None, self.git_timeout) {
+            Ok(out) => out,
+            Err(e) => {
+                log::warn(&self.tip_failure_line(branch, None, &format!("{e}")));
+                return None;
+            }
+        };
+        if out.timed_out {
+            log::warn(&self.tip_failure_line(branch, None, "time out"));
+            return None;
+        }
+        if out.exit_code != 0 {
+            let output = format!("{}{}", out.stdout, out.stderr);
+            log::warn(&self.tip_failure_line(branch, Some(out.exit_code), &output));
+            return None;
+        }
+        out.stdout.lines().find_map(|line| {
+            let mut cols = line.split_whitespace();
+            match (cols.next(), cols.next(), cols.next()) {
+                (Some(sha), Some(name), None) if name == ref_name && is_full_sha(sha) => {
+                    Some(sha.to_string())
+                }
+                _ => None,
+            }
+        })
+    }
+
+    /// The warning for a remote tip that could not be read (Java: `<branch> (exit=<code>)
+    /// <output>` for a failed git, `<branch> (<cause>)` otherwise): URL credentials, bare tokens
+    /// and the configured tokens themselves are hidden, and the text is cut to 300 UTF-16 units.
+    fn tip_failure_line(&self, branch: &str, exit_code: Option<i32>, why: &str) -> String {
+        let mut text = why.to_string();
+        for token in [self.github_pat.as_deref(), self.gitlab_token.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            if token.encode_utf16().count() >= 8 {
+                text = text.replace(token, "***");
+            }
+        }
+        let text = mask::mask_note(text.trim());
+        let mut cut = String::new();
+        let mut units = 0;
+        for ch in text.chars() {
+            units += ch.len_utf16();
+            if units > 300 {
+                cut.push('…');
+                break;
+            }
+            cut.push(ch);
+        }
+        match exit_code {
+            Some(code) => format!("원격 브랜치 끝을 읽지 못함: {branch} (exit={code}) {cut}"),
+            None => format!("원격 브랜치 끝을 읽지 못함: {branch} ({cut})"),
+        }
+    }
+
     /// Runs `git <args>` in `dir`; returns stdout. Errors are masked strings:
     /// `process timeout (<n>s): <command>` or `git failed (<code>): <output>`.
     fn git(&self, dir: &Path, args: &[&str]) -> Result<String, String> {
@@ -395,6 +490,36 @@ mod tests {
         assert!(msg.starts_with("git failed (128): "), "{msg}");
         assert!(msg.contains("https://***@h/x.git/"), "{msg}");
         assert!(!msg.contains("secret"), "{msg}");
+    }
+
+    #[test]
+    fn tip_failure_line_hides_every_form_of_token() {
+        let cache = GitCache {
+            repos_dir: PathBuf::from("repos"),
+            github_pat: Some("FakeGhPat-AbCdEfGh12".into()),
+            gitlab_token: Some("FakeLabTok-12345678".into()),
+            lock_wait: Duration::from_secs(1),
+            lock_poll: Duration::from_millis(1),
+            git_timeout: Duration::from_secs(1),
+        };
+        let why = "fatal: https://oauth2:FakeGhPat-AbCdEfGh12@h/x.git FakeLabTok-12345678 glpat-FAKEBAREBAREBARE1";
+        let line = cache.tip_failure_line("main", Some(128), why);
+        assert!(
+            line.starts_with("원격 브랜치 끝을 읽지 못함: main (exit=128) fatal: "),
+            "{line}"
+        );
+        for secret in ["FakeGhPat", "FakeLabTok", "glpat-FAKE"] {
+            assert!(!line.contains(secret), "{line}");
+        }
+        let long = cache.tip_failure_line("main", Some(1), &"x".repeat(400));
+        assert!(long.ends_with(&format!("{}…", "x".repeat(300))), "{long}");
+        // a time-out or a git that could not start: `(<cause>)`, closed like Java's `({})`
+        assert_eq!(
+            cache.tip_failure_line("main", None, "time out"),
+            "원격 브랜치 끝을 읽지 못함: main (time out)"
+        );
+        let secret = cache.tip_failure_line("main", None, "spawn: FakeLabTok-12345678");
+        assert_eq!(secret, "원격 브랜치 끝을 읽지 못함: main (spawn: ***)");
     }
 
     #[test]

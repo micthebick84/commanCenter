@@ -25,13 +25,21 @@ name = "fake-docker"
 path = "src/bin/fake_docker.rs"
 required-features = ["test-bins"]
 
+# Test-only stand-in for the GitHub CLI (see src/bin/fake_gh.rs). Built only with `--features test-bins`.
+[[bin]]
+name = "fake-gh"
+path = "src/bin/fake_gh.rs"
+required-features = ["test-bins"]
+
 [features]
 test-bins = []
 
 [dependencies]
 regex = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# raw_value keeps a close usage cost as its JSON number text (scale intact, see dto::DecimalText); pure Rust, and unlike
+# arbitrary_precision it does not change how serde_json::Value holds numbers.
+serde_json = { version = "1", features = ["raw_value"] }
 time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset"] }
 
 # TLS (Cloudflare DNS over https) uses the OS TLS stack: SChannel on Windows, so no C compiler is needed.
@@ -41,6 +49,9 @@ time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-
 # without checking `cargo tree -e normal` still shows no windows-sys 0.6x (same reason as the zip pin).
 ureq = { version = "3", default-features = false, features = ["json", "native-tls"] }
 native-tls = "=0.2.14"
+# SHA-256 of the close artifact (read in buffers). sha2 0.10 is pure Rust and pulls no windows-sys; do not move to 0.11
+# without checking `cargo tree -e normal` still shows no windows-sys 0.6x (same reason as the zip pin).
+sha2 = "0.10"
 # zip stays on 2.x: 3.x pulls windows-sys 0.61 transitively (needs dlltool/as); deflate-miniz is pure-Rust deflate, no C.
 zip = { version = "2.4.2", default-features = false, features = ["deflate-miniz"] }
 

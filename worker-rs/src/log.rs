@@ -43,14 +43,45 @@ pub fn error(msg: &str) {
 /// The line the panic hook logs: `worker-rs fatal: panic: <masked message> at <location>`.
 /// The hook also runs for panics that are then caught (an analysis panic becomes a FAILED
 /// result and the worker keeps running); such a line is followed by the task's report.
-/// The message loses the secrets of every claim in progress ([`task_secrets`]) and URL
-/// credentials.
+/// The message loses the secrets of every claim in progress ([`task_secrets`]), the configured
+/// tokens ([`add_configured_secrets`]), URL credentials and bare tokens (`ghp_...`, `glpat-...`).
 pub fn panic_line(message: &str, location: Option<&str>) -> String {
-    let message = crate::mask::mask(&mask_task_secrets(message));
+    let message = crate::mask::mask_note(&mask_configured_secrets(&mask_task_secrets(message)));
     match location {
         Some(at) => format!("worker-rs fatal: panic: {message} at {at}"),
         None => format!("worker-rs fatal: panic: {message}"),
     }
+}
+
+/// Configured tokens (`GITLAB_TOKEN`, `GITHUB_PAT`, the API key, `CLOUDFLARE_API_TOKEN`), hidden
+/// in panic lines whatever their shape. Added once at startup; a poisoned lock is still readable.
+static CONFIGURED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Values shorter than this (UTF-16 units) are not replaced literally: they would hide ordinary
+/// words (same limit as the close flow's token masking).
+const CONFIGURED_MIN_UTF16: usize = 8;
+
+/// Registers tokens the panic hook must hide. Short values are ignored.
+pub fn add_configured_secrets<S: AsRef<str>>(values: &[S]) {
+    let mut known = CONFIGURED.lock().unwrap_or_else(PoisonError::into_inner);
+    for v in values {
+        let v = v.as_ref();
+        if v.encode_utf16().count() >= CONFIGURED_MIN_UTF16 && !known.iter().any(|k| k == v) {
+            known.push(v.to_string());
+        }
+    }
+    // longest first, so a token that contains another one is hidden as a whole
+    known.sort_by_key(|k| std::cmp::Reverse(k.len()));
+}
+
+fn mask_configured_secrets(text: &str) -> String {
+    let known: Vec<String> = CONFIGURED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    known.iter().fold(text.to_string(), |text, secret| {
+        text.replace(secret.as_str(), "***")
+    })
 }
 
 type Registered = Vec<(u64, Arc<SecretMasker>)>;
@@ -197,6 +228,22 @@ mod tests {
         assert!(caught.is_err());
         let line = panic_line("fake-secret-unwind-qzxd", None);
         assert!(line.contains("fake-secret-unwind-qzxd"), "{line}");
+    }
+
+    #[test]
+    fn panic_line_masks_bare_and_configured_tokens() {
+        // a bare token of a known shape needs no registration
+        let bare = "ghp_FAKEFAKEFAKEFAKEFAKE12345";
+        assert_eq!(
+            panic_line(&format!("auth failed with {bare}"), None),
+            "worker-rs fatal: panic: auth failed with ***"
+        );
+        // a token of any shape is hidden once configured; short values are not
+        add_configured_secrets(&["plain-config-token-qzxe", "short"]);
+        assert_eq!(
+            panic_line("x plain-config-token-qzxe y short", None),
+            "worker-rs fatal: panic: x *** y short"
+        );
     }
 
     #[test]

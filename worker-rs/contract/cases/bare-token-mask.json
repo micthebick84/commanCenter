@@ -1,0 +1,542 @@
+[
+  {
+    "name": "mask/gitlab-token",
+    "input": {
+      "fn": "mask",
+      "text": "token glpat-FAKEFAKEFAKEFAKE end"
+    },
+    "expected": {
+      "gitRemotesMask": "token glpat-FAKEFAKEFAKEFAKE end",
+      "bareTokensOnly": "token *** end",
+      "both": "token *** end"
+    }
+  },
+  {
+    "name": "mask/github-classic-token",
+    "input": {
+      "fn": "mask",
+      "text": "token ghp_FAKEFAKEFAKEFAKEFAKE end"
+    },
+    "expected": {
+      "gitRemotesMask": "token ghp_FAKEFAKEFAKEFAKEFAKE end",
+      "bareTokensOnly": "token *** end",
+      "both": "token *** end"
+    }
+  },
+  {
+    "name": "mask/github-fine-grained-token",
+    "input": {
+      "fn": "mask",
+      "text": "token github_pat_FAKEFAKEFAKEFAKEFAKE_1 end"
+    },
+    "expected": {
+      "gitRemotesMask": "token github_pat_FAKEFAKEFAKEFAKEFAKE_1 end",
+      "bareTokensOnly": "token *** end",
+      "both": "token *** end"
+    }
+  },
+  {
+    "name": "mask/anthropic-key",
+    "input": {
+      "fn": "mask",
+      "text": "key sk-ant-FAKEFAKEFAKEFAKE end"
+    },
+    "expected": {
+      "gitRemotesMask": "key sk-ant-FAKEFAKEFAKEFAKE end",
+      "bareTokensOnly": "key *** end",
+      "both": "key *** end"
+    }
+  },
+  {
+    "name": "mask/all-four-in-a-sentence",
+    "input": {
+      "fn": "mask",
+      "text": "a glpat-FAKEFAKEFAKEFAKE, b ghp_FAKEFAKEFAKEFAKEFAKE; c github_pat_FAKEFAKEFAKEFAKEFAKE_1. d sk-ant-FAKEFAKEFAKEFAKE!"
+    },
+    "expected": {
+      "gitRemotesMask": "a glpat-FAKEFAKEFAKEFAKE, b ghp_FAKEFAKEFAKEFAKEFAKE; c github_pat_FAKEFAKEFAKEFAKEFAKE_1. d sk-ant-FAKEFAKEFAKEFAKE!",
+      "bareTokensOnly": "a ***, b ***; c ***. d ***!",
+      "both": "a ***, b ***; c ***. d ***!"
+    }
+  },
+  {
+    "name": "mask/same-token-twice",
+    "input": {
+      "fn": "mask",
+      "text": "glpat-FAKEFAKEFAKEFAKE glpat-FAKEFAKEFAKEFAKE"
+    },
+    "expected": {
+      "gitRemotesMask": "glpat-FAKEFAKEFAKEFAKE glpat-FAKEFAKEFAKEFAKE",
+      "bareTokensOnly": "*** ***",
+      "both": "*** ***"
+    }
+  },
+  {
+    "name": "mask/token-alone",
+    "input": {
+      "fn": "mask",
+      "text": "glpat-FAKEFAKEFAKEFAKE"
+    },
+    "expected": {
+      "gitRemotesMask": "glpat-FAKEFAKEFAKEFAKE",
+      "bareTokensOnly": "***",
+      "both": "***"
+    }
+  },
+  {
+    "name": "mask/token-at-start-and-end",
+    "input": {
+      "fn": "mask",
+      "text": "ghp_FAKEFAKEFAKEFAKEFAKE middle ghp_FAKEFAKEFAKEFAKEFAKE"
+    },
+    "expected": {
+      "gitRemotesMask": "ghp_FAKEFAKEFAKEFAKEFAKE middle ghp_FAKEFAKEFAKEFAKEFAKE",
+      "bareTokensOnly": "*** middle ***",
+      "both": "*** middle ***"
+    }
+  },
+  {
+    "name": "mask/gitlab-token-shortest-16",
+    "input": {
+      "fn": "mask",
+      "text": "glpat-AAAAAAAAAAAAAAAA"
+    },
+    "expected": {
+      "gitRemotesMask": "glpat-AAAAAAAAAAAAAAAA",
+      "bareTokensOnly": "***",
+      "both": "***"
+    }
+  },
+  {
+    "name": "mask/gitlab-token-15-too-short",
+    "input": {
+      "fn": "mask",
+      "text": "glpat-AAAAAAAAAAAAAAA"
+    },
+    "expected": {
+      "gitRemotesMask": "glpat-AAAAAAAAAAAAAAA",
+      "bareTokensOnly": "glpat-AAAAAAAAAAAAAAA",
+      "both": "glpat-AAAAAAAAAAAAAAA"
+    }
+  },
+  {
+    "name": "mask/gitlab-token-with-dash-and-underscore",
+    "input": {
+      "fn": "mask",
+      "text": "glpat-ab_cd-ef_gh-ij_kl-mn"
+    },
+    "expected": {
+      "gitRemotesMask": "glpat-ab_cd-ef_gh-ij_kl-mn",
+      "bareTokensOnly": "***",
+      "both": "***"
+    }
+  },
+  {
+    "name": "mask/github-classic-shortest-20",
+    "input": {
+      "fn": "mask",
+      "text": "ghp_AAAAAAAAAAAAAAAAAAAA"
+    },
+    "expected": {
+      "gitRemotesMask": "ghp_AAAAAAAAAAAAAAAAAAAA",
+      "bareTokensOnly": "***",
+      "both": "***"
+    }
+  },
+  {
+    "name": "mask/github-classic-19-too-short",
+    "input": {
+      "fn": "mask",
+      "text": "ghp_AAAAAAAAAAAAAAAAAAA"
+    },
+    "expected": {
+      "gitRemotesMask": "ghp_AAAAAAAAAAAAAAAAAAA",
+      "bareTokensOnly": "ghp_AAAAAAAAAAAAAAAAAAA",
+      "both": "ghp_AAAAAAAAAAAAAAAAAAA"
+    }
+  },
+  {
+    "name": "mask/github-classic-underscore-is-not-a-token-char",
+    "input": {
+      "fn": "mask",
+      "text": "ghp_AAAAAAAAAA_BBBBBBBBBB"
+    },
+    "expected": {
+      "gitRemotesMask": "ghp_AAAAAAAAAA_BBBBBBBBBB",
+      "bareTokensOnly": "ghp_AAAAAAAAAA_BBBBBBBBBB",
+      "both": "ghp_AAAAAAAAAA_BBBBBBBBBB"
+    }
+  },
+  {
+    "name": "mask/github-fine-grained-shortest-20",
+    "input": {
+      "fn": "mask",
+      "text": "github_pat_AAAAAAAAAAAAAAAAAAAA"
+    },
+    "expected": {
+      "gitRemotesMask": "github_pat_AAAAAAAAAAAAAAAAAAAA",
+      "bareTokensOnly": "***",
+      "both": "***"
+    }
+  },
+  {
+    "name": "mask/github-fine-grained-19-too-short",
+    "input": {
+      "fn": "mask",
+      "text": "github_pat_AAAAAAAAAAAAAAAAAAA"
+    },
+    "expected": {
+      "gitRemotesMask": "github_pat_AAAAAAAAAAAAAAAAAAA",
+      "bareTokensOnly": "github_pat_AAAAAAAAAAAAAAAAAAA",
+      "both": "github_pat_AAAAAAAAAAAAAAAAAAA"
+    }
+  },
+  {
+    "name": "mask/anthropic-shortest-16",
+    "input": {
+      "fn": "mask",
+      "text": "sk-ant-AAAAAAAAAAAAAAAA"
+    },
+    "expected": {
+      "gitRemotesMask": "sk-ant-AAAAAAAAAAAAAAAA",
+      "bareTokensOnly": "***",
+      "both": "***"
+    }
+  },
+  {
+    "name": "mask/anthropic-15-too-short",
+    "input": {
+      "fn": "mask",
+      "text": "sk-ant-AAAAAAAAAAAAAAA"
+    },
+    "expected": {
+      "gitRemotesMask": "sk-ant-AAAAAAAAAAAAAAA",
+      "bareTokensOnly": "sk-ant-AAAAAAAAAAAAAAA",
+      "both": "sk-ant-AAAAAAAAAAAAAAA"
+    }
+  },
+  {
+    "name": "mask/anthropic-with-dash-and-underscore",
+    "input": {
+      "fn": "mask",
+      "text": "sk-ant-api03-AbC_dEf-GhI_jKl-123"
+    },
+    "expected": {
+      "gitRemotesMask": "sk-ant-api03-AbC_dEf-GhI_jKl-123",
+      "bareTokensOnly": "***",
+      "both": "***"
+    }
+  },
+  {
+    "name": "mask/token-glued-to-word-before",
+    "input": {
+      "fn": "mask",
+      "text": "xghp_FAKEFAKEFAKEFAKEFAKE"
+    },
+    "expected": {
+      "gitRemotesMask": "xghp_FAKEFAKEFAKEFAKEFAKE",
+      "bareTokensOnly": "x***",
+      "both": "x***"
+    }
+  },
+  {
+    "name": "mask/token-glued-to-word-after",
+    "input": {
+      "fn": "mask",
+      "text": "ghp_FAKEFAKEFAKEFAKEFAKExyz and more"
+    },
+    "expected": {
+      "gitRemotesMask": "ghp_FAKEFAKEFAKEFAKEFAKExyz and more",
+      "bareTokensOnly": "*** and more",
+      "both": "*** and more"
+    }
+  },
+  {
+    "name": "mask/token-followed-by-non-token-chars",
+    "input": {
+      "fn": "mask",
+      "text": "ghp_FAKEFAKEFAKEFAKEFAKE)]}\"'"
+    },
+    "expected": {
+      "gitRemotesMask": "ghp_FAKEFAKEFAKEFAKEFAKE)]}\"'",
+      "bareTokensOnly": "***)]}\"'",
+      "both": "***)]}\"'"
+    }
+  },
+  {
+    "name": "mask/token-prefix-case-matters",
+    "input": {
+      "fn": "mask",
+      "text": "GLPAT-FAKEFAKEFAKEFAKE GHP_FAKEFAKEFAKEFAKEFAKE SK-ANT-FAKEFAKEFAKEFAKE"
+    },
+    "expected": {
+      "gitRemotesMask": "GLPAT-FAKEFAKEFAKEFAKE GHP_FAKEFAKEFAKEFAKEFAKE SK-ANT-FAKEFAKEFAKEFAKE",
+      "bareTokensOnly": "GLPAT-FAKEFAKEFAKEFAKE GHP_FAKEFAKEFAKEFAKEFAKE SK-ANT-FAKEFAKEFAKEFAKE",
+      "both": "GLPAT-FAKEFAKEFAKEFAKE GHP_FAKEFAKEFAKEFAKEFAKE SK-ANT-FAKEFAKEFAKEFAKE"
+    }
+  },
+  {
+    "name": "mask/token-inside-json",
+    "input": {
+      "fn": "mask",
+      "text": "{\"token\":\"glpat-FAKEFAKEFAKEFAKE\",\"n\":1}"
+    },
+    "expected": {
+      "gitRemotesMask": "{\"token\":\"glpat-FAKEFAKEFAKEFAKE\",\"n\":1}",
+      "bareTokensOnly": "{\"token\":\"***\",\"n\":1}",
+      "both": "{\"token\":\"***\",\"n\":1}"
+    }
+  },
+  {
+    "name": "mask/token-inside-env-line",
+    "input": {
+      "fn": "mask",
+      "text": "GITLAB_TOKEN=glpat-FAKEFAKEFAKEFAKE\nANTHROPIC_API_KEY=sk-ant-FAKEFAKEFAKEFAKE"
+    },
+    "expected": {
+      "gitRemotesMask": "GITLAB_TOKEN=glpat-FAKEFAKEFAKEFAKE\nANTHROPIC_API_KEY=sk-ant-FAKEFAKEFAKEFAKE",
+      "bareTokensOnly": "GITLAB_TOKEN=***\nANTHROPIC_API_KEY=***",
+      "both": "GITLAB_TOKEN=***\nANTHROPIC_API_KEY=***"
+    }
+  },
+  {
+    "name": "mask/token-in-url-query",
+    "input": {
+      "fn": "mask",
+      "text": "https://gitlab.example.test/x?private_token=glpat-FAKEFAKEFAKEFAKE&a=1"
+    },
+    "expected": {
+      "gitRemotesMask": "https://gitlab.example.test/x?private_token=glpat-FAKEFAKEFAKEFAKE&a=1",
+      "bareTokensOnly": "https://gitlab.example.test/x?private_token=***&a=1",
+      "both": "https://gitlab.example.test/x?private_token=***&a=1"
+    }
+  },
+  {
+    "name": "mask/token-across-lines",
+    "input": {
+      "fn": "mask",
+      "text": "glpat-FAKEFAKEFAKEFAKE\nghp_FAKEFAKEFAKEFAKEFAKE\r\nsk-ant-FAKEFAKEFAKEFAKE"
+    },
+    "expected": {
+      "gitRemotesMask": "glpat-FAKEFAKEFAKEFAKE\nghp_FAKEFAKEFAKEFAKEFAKE\r\nsk-ant-FAKEFAKEFAKEFAKE",
+      "bareTokensOnly": "***\n***\r\n***",
+      "both": "***\n***\r\n***"
+    }
+  },
+  {
+    "name": "mask/url-credentials-user-password",
+    "input": {
+      "fn": "mask",
+      "text": "git clone https://user:secretpw@gitlab.example.test/acme/widgets.git"
+    },
+    "expected": {
+      "gitRemotesMask": "git clone https://***@gitlab.example.test/acme/widgets.git",
+      "bareTokensOnly": "git clone https://user:secretpw@gitlab.example.test/acme/widgets.git",
+      "both": "git clone https://***@gitlab.example.test/acme/widgets.git"
+    }
+  },
+  {
+    "name": "mask/url-credentials-oauth2-with-token",
+    "input": {
+      "fn": "mask",
+      "text": "https://oauth2:glpat-FAKEFAKEFAKEFAKE@gitlab.example.test/acme/widgets.git"
+    },
+    "expected": {
+      "gitRemotesMask": "https://***@gitlab.example.test/acme/widgets.git",
+      "bareTokensOnly": "https://oauth2:***@gitlab.example.test/acme/widgets.git",
+      "both": "https://***@gitlab.example.test/acme/widgets.git"
+    }
+  },
+  {
+    "name": "mask/url-credentials-oauth2-with-non-token-secret",
+    "input": {
+      "fn": "mask",
+      "text": "https://oauth2:abc123XYZ@gitlab.example.test/a.git"
+    },
+    "expected": {
+      "gitRemotesMask": "https://***@gitlab.example.test/a.git",
+      "bareTokensOnly": "https://oauth2:abc123XYZ@gitlab.example.test/a.git",
+      "both": "https://***@gitlab.example.test/a.git"
+    }
+  },
+  {
+    "name": "mask/url-credentials-http-and-ssh-schemes",
+    "input": {
+      "fn": "mask",
+      "text": "http://u:p@h/x ssh://git:pw@host/x.git"
+    },
+    "expected": {
+      "gitRemotesMask": "http://***@h/x ssh://***@host/x.git",
+      "bareTokensOnly": "http://u:p@h/x ssh://git:pw@host/x.git",
+      "both": "http://***@h/x ssh://***@host/x.git"
+    }
+  },
+  {
+    "name": "mask/url-user-only-is-not-credentials",
+    "input": {
+      "fn": "mask",
+      "text": "https://git@gitlab.example.test/acme/widgets.git"
+    },
+    "expected": {
+      "gitRemotesMask": "https://git@gitlab.example.test/acme/widgets.git",
+      "bareTokensOnly": "https://git@gitlab.example.test/acme/widgets.git",
+      "both": "https://git@gitlab.example.test/acme/widgets.git"
+    }
+  },
+  {
+    "name": "mask/url-without-scheme-is-not-masked",
+    "input": {
+      "fn": "mask",
+      "text": "user:secretpw@gitlab.example.test"
+    },
+    "expected": {
+      "gitRemotesMask": "user:secretpw@gitlab.example.test",
+      "bareTokensOnly": "user:secretpw@gitlab.example.test",
+      "both": "user:secretpw@gitlab.example.test"
+    }
+  },
+  {
+    "name": "mask/url-password-with-colon-stops-at-second-colon-group",
+    "input": {
+      "fn": "mask",
+      "text": "https://u:p:q@h/x"
+    },
+    "expected": {
+      "gitRemotesMask": "https://***@h/x",
+      "bareTokensOnly": "https://u:p:q@h/x",
+      "both": "https://***@h/x"
+    }
+  },
+  {
+    "name": "mask/url-password-ends-at-slash",
+    "input": {
+      "fn": "mask",
+      "text": "https://u:pw/ord@h/x"
+    },
+    "expected": {
+      "gitRemotesMask": "https://u:pw/ord@h/x",
+      "bareTokensOnly": "https://u:pw/ord@h/x",
+      "both": "https://u:pw/ord@h/x"
+    }
+  },
+  {
+    "name": "mask/url-empty-password",
+    "input": {
+      "fn": "mask",
+      "text": "https://u:@h/x"
+    },
+    "expected": {
+      "gitRemotesMask": "https://u:@h/x",
+      "bareTokensOnly": "https://u:@h/x",
+      "both": "https://u:@h/x"
+    }
+  },
+  {
+    "name": "mask/url-empty-user",
+    "input": {
+      "fn": "mask",
+      "text": "https://:pw@h/x"
+    },
+    "expected": {
+      "gitRemotesMask": "https://:pw@h/x",
+      "bareTokensOnly": "https://:pw@h/x",
+      "both": "https://:pw@h/x"
+    }
+  },
+  {
+    "name": "mask/url-credentials-two-urls",
+    "input": {
+      "fn": "mask",
+      "text": "https://a:b@h1/x and https://c:d@h2/y"
+    },
+    "expected": {
+      "gitRemotesMask": "https://***@h1/x and https://***@h2/y",
+      "bareTokensOnly": "https://a:b@h1/x and https://c:d@h2/y",
+      "both": "https://***@h1/x and https://***@h2/y"
+    }
+  },
+  {
+    "name": "mask/url-credentials-then-bare-token",
+    "input": {
+      "fn": "mask",
+      "text": "https://u:pw@h/x ghp_FAKEFAKEFAKEFAKEFAKE"
+    },
+    "expected": {
+      "gitRemotesMask": "https://***@h/x ghp_FAKEFAKEFAKEFAKEFAKE",
+      "bareTokensOnly": "https://u:pw@h/x ***",
+      "both": "https://***@h/x ***"
+    }
+  },
+  {
+    "name": "mask/bare-token-in-url-password-is-masked-by-url-rule-first",
+    "input": {
+      "fn": "mask",
+      "text": "https://u:ghp_FAKEFAKEFAKEFAKEFAKE@h/x"
+    },
+    "expected": {
+      "gitRemotesMask": "https://***@h/x",
+      "bareTokensOnly": "https://u:***@h/x",
+      "both": "https://***@h/x"
+    }
+  },
+  {
+    "name": "mask/mixed-sentence",
+    "input": {
+      "fn": "mask",
+      "text": "clone https://oauth2:glpat-FAKEFAKEFAKEFAKE@gitlab.example.test/a.git 후 토큰 ghp_FAKEFAKEFAKEFAKEFAKE 로 push, 키 sk-ant-FAKEFAKEFAKEFAKE 는 쓰지 않음."
+    },
+    "expected": {
+      "gitRemotesMask": "clone https://***@gitlab.example.test/a.git 후 토큰 ghp_FAKEFAKEFAKEFAKEFAKE 로 push, 키 sk-ant-FAKEFAKEFAKEFAKE 는 쓰지 않음.",
+      "bareTokensOnly": "clone https://oauth2:***@gitlab.example.test/a.git 후 토큰 *** 로 push, 키 *** 는 쓰지 않음.",
+      "both": "clone https://***@gitlab.example.test/a.git 후 토큰 *** 로 push, 키 *** 는 쓰지 않음."
+    }
+  },
+  {
+    "name": "mask/no-secrets",
+    "input": {
+      "fn": "mask",
+      "text": "아무 비밀도 없는 평범한 문장 glpat- ghp_ sk-ant- github_pat_ https://example.test/a"
+    },
+    "expected": {
+      "gitRemotesMask": "아무 비밀도 없는 평범한 문장 glpat- ghp_ sk-ant- github_pat_ https://example.test/a",
+      "bareTokensOnly": "아무 비밀도 없는 평범한 문장 glpat- ghp_ sk-ant- github_pat_ https://example.test/a",
+      "both": "아무 비밀도 없는 평범한 문장 glpat- ghp_ sk-ant- github_pat_ https://example.test/a"
+    }
+  },
+  {
+    "name": "mask/empty",
+    "input": {
+      "fn": "mask",
+      "text": ""
+    },
+    "expected": {
+      "gitRemotesMask": "",
+      "bareTokensOnly": "",
+      "both": ""
+    }
+  },
+  {
+    "name": "mask/korean-text-around-token",
+    "input": {
+      "fn": "mask",
+      "text": "토큰은ghp_FAKEFAKEFAKEFAKEFAKE입니다"
+    },
+    "expected": {
+      "gitRemotesMask": "토큰은ghp_FAKEFAKEFAKEFAKEFAKE입니다",
+      "bareTokensOnly": "토큰은***입니다",
+      "both": "토큰은***입니다"
+    }
+  },
+  {
+    "name": "mask/null",
+    "input": {
+      "fn": "mask",
+      "text": null
+    },
+    "expected": {
+      "gitRemotesMask": null,
+      "bareTokensOnly": null,
+      "both": null
+    }
+  }
+]

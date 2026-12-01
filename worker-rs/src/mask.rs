@@ -19,6 +19,30 @@ pub fn mask(text: &str) -> String {
     pattern().replace_all(text, "${1}***@").into_owned()
 }
 
+fn bare_tokens() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(
+            r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}",
+        )
+        .expect("valid bare token regex")
+    })
+}
+
+/// Hides tokens that appear outside a URL (GitHub classic and fine-grained PATs, GitLab PATs,
+/// Anthropic keys). Same behavior as Java `SecretMasks.maskBareTokens`.
+pub fn mask_bare_tokens(text: &str) -> String {
+    bare_tokens()
+        .replace_all(text, regex::NoExpand("***"))
+        .into_owned()
+}
+
+/// URL credentials first, then bare tokens: Java `SecretMasks.maskUrlAndTokens`, the mask of
+/// the closing note and of every close failure reason.
+pub fn mask_note(text: &str) -> String {
+    mask_bare_tokens(&mask(text))
+}
+
 /// Secret values shorter than this (UTF-16 units) are not masked: they would hide ordinary words.
 const SECRET_MIN_UTF16: usize = 6;
 const SECRET_REPLACEMENT: &str = "•••";

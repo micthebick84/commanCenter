@@ -1,0 +1,2469 @@
+[
+  {
+    "name": "merge-plain",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "merged"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":{\"oid\":\"89abcdef0123456789abcdef0123456789abcdef\"}}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "merge-squash",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "squash",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":{\"oid\":\"89abcdef0123456789abcdef0123456789abcdef\"}}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--squash",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "merge-rebase",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "rebase",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":{\"oid\":\"89abcdef0123456789abcdef0123456789abcdef\"}}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--rebase",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "merge-invalid-method",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "ff",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [ ],
+    "calls": [ ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IllegalArgumentException: method must be one of: merge, squash, rebase"
+    }
+  },
+  {
+    "name": "merge-draft-ready-then-merge",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":true,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":{\"oid\":\"89abcdef0123456789abcdef0123456789abcdef\"}}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "ready",
+        "5",
+        "--repo",
+        "acme/widgets"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "merge-already-merged",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":{\"oid\":\"89abcdef0123456789abcdef0123456789abcdef\"}}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "merge-already-merged-without-commit",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":null}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "merge-closed",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"CLOSED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":null}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "PR #5이 병합 없이 닫혀 있습니다 — 다시 열거나 직접 처리한 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "merge-head-mismatch",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"fedcba9876543210fedcba9876543210fedcba98\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "head 불일치: 확인한 커밋 0123456 이후 브랜치가 fedcba9(으)로 바뀌었습니다 — '종료 취소' 뒤 재배포(또는 '기준 브랜치 반영')로 새 커밋을 확인하고 다시 종료하세요"
+    }
+  },
+  {
+    "name": "merge-head-compare-ignores-case",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789ABCDEF0123456789ABCDEF01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":{\"oid\":\"89abcdef0123456789abcdef0123456789abcdef\"}}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "merge-conflict-dirty",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"DIRTY\",\"mergeCommit\":null}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "merge-draft-conflict-does-nothing",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":true,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"DIRTY\",\"mergeCommit\":null}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "merge-view-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": "gh: Could not resolve to a PullRequest"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: gh pr view 실패: gh: Could not resolve to a PullRequest"
+    }
+  },
+  {
+    "name": "merge-view-fails-masks-url-credentials",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": "fatal: https://oauth2:glpat-ECHOECHOECHOECHO1@gitlab.example.test/acme/widgets.git"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: gh pr view 실패: fatal: https://***@gitlab.example.test/acme/widgets.git"
+    }
+  },
+  {
+    "name": "merge-draft-ready-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":true,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "HTTP 403"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "ready",
+        "5",
+        "--repo",
+        "acme/widgets"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: draft 해제 실패: HTTP 403"
+    }
+  },
+  {
+    "name": "merge-rejected-head-modified",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "X Head branch was modified. Review and try the merge again."
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "head 불일치: X Head branch was modified. Review and try the merge again."
+    }
+  },
+  {
+    "name": "merge-rejected-head-commit",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "the head commit does not match"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "head 불일치: the head commit does not match"
+    }
+  },
+  {
+    "name": "merge-rejected-behind-status",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"BEHIND\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "nope"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "base보다 뒤처짐 — 브랜치 업데이트 필요: nope"
+    }
+  },
+  {
+    "name": "merge-rejected-not-up-to-date",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "Pull request is not up to date"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "base보다 뒤처짐 — 브랜치 업데이트 필요: Pull request is not up to date"
+    }
+  },
+  {
+    "name": "merge-rejected-blocked-status",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"BLOCKED\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "nope"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 대기 중·실패 또는 필수 리뷰 미충족: nope"
+    }
+  },
+  {
+    "name": "merge-rejected-status-check-text",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "required status check \"ci\" is expected"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 대기 중·실패 또는 필수 리뷰 미충족: required status check \"ci\" is expected"
+    }
+  },
+  {
+    "name": "merge-rejected-checks-text",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "Checks are pending"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 대기 중·실패 또는 필수 리뷰 미충족: Checks are pending"
+    }
+  },
+  {
+    "name": "merge-rejected-permission",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "GraphQL: Permission denied"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "권한·보호 규칙: GraphQL: Permission denied"
+    }
+  },
+  {
+    "name": "merge-rejected-protected",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "protected branch rules"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "권한·보호 규칙: protected branch rules"
+    }
+  },
+  {
+    "name": "merge-rejected-other",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "  something else \n"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부: something else"
+    }
+  },
+  {
+    "name": "merge-rejected-empty-output",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 2,
+        "stdout": ""
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부: "
+    }
+  },
+  {
+    "name": "merge-rejected-output-masks-url-credentials",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "remote: https://oauth2:glpat-ECHOECHOECHOECHO1@gitlab.example.test/acme/widgets.git"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부: remote: https://***@gitlab.example.test/acme/widgets.git"
+    }
+  },
+  {
+    "name": "merge-rejected-output-cut-at-300",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz…"
+    }
+  },
+  {
+    "name": "merge-rejected-draft-restored",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":true,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 1,
+        "stdout": "required status check \"ci\" is expected"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "ready",
+        "5",
+        "--repo",
+        "acme/widgets"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "ready",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--undo"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 대기 중·실패 또는 필수 리뷰 미충족: required status check \"ci\" is expected"
+    }
+  },
+  {
+    "name": "merge-rejected-draft-restore-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":true,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 1,
+        "stdout": "protected branch"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "HTTP 500"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "ready",
+        "5",
+        "--repo",
+        "acme/widgets"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "ready",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--undo"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "권한·보호 규칙: protected branch (draft 원복 실패 — 수동으로 draft 전환 필요)"
+    }
+  },
+  {
+    "name": "merge-accepted-but-queued-completes-after-polling",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":{\"oid\":\"89abcdef0123456789abcdef0123456789abcdef\"}}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [
+      2000,
+      2000
+    ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "merge-accepted-but-never-merged",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [
+      2000,
+      2000,
+      2000,
+      2000,
+      2000
+    ],
+    "outcome": {
+      "refused": "병합 대기열/진행 중 — 병합이 끝난 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "merge-accepted-draft-never-merged-does-not-restore",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":true,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "ready",
+        "5",
+        "--repo",
+        "acme/widgets"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [
+      2000,
+      2000,
+      2000,
+      2000,
+      2000
+    ],
+    "outcome": {
+      "refused": "병합 대기열/진행 중 — 병합이 끝난 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "merge-recheck-view-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 1,
+        "stdout": "gh: network"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: gh pr view 실패: gh: network"
+    }
+  },
+  {
+    "name": "merge-nested-repo-path",
+    "call": {
+      "op": "merge",
+      "repo": "acme/team/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"MERGED\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"UNKNOWN\",\"mergeCommit\":{\"oid\":\"89abcdef0123456789abcdef0123456789abcdef\"}}"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/team/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/team/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ],
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/team/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "delete-ok",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": ""
+      }
+    ],
+    "calls": [
+      [
+        "api",
+        "-X",
+        "DELETE",
+        "repos/acme/widgets/git/refs/heads/netismaker/task-9000001-x"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "delete-reference-does-not-exist-is-success",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": "gh: Reference does not exist (HTTP 422)"
+      }
+    ],
+    "calls": [
+      [
+        "api",
+        "-X",
+        "DELETE",
+        "repos/acme/widgets/git/refs/heads/netismaker/task-9000001-x"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "delete-other-failure",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": "HTTP 403: Resource not accessible"
+      }
+    ],
+    "calls": [
+      [
+        "api",
+        "-X",
+        "DELETE",
+        "repos/acme/widgets/git/refs/heads/netismaker/task-9000001-x"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패: HTTP 403: Resource not accessible"
+    }
+  },
+  {
+    "name": "delete-failure-empty-output",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": ""
+      }
+    ],
+    "calls": [
+      [
+        "api",
+        "-X",
+        "DELETE",
+        "repos/acme/widgets/git/refs/heads/netismaker/task-9000001-x"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패: "
+    }
+  },
+  {
+    "name": "delete-failure-masks-url-credentials",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": "https://oauth2:glpat-ECHOECHOECHOECHO1@gitlab.example.test/acme/widgets.git"
+      }
+    ],
+    "calls": [
+      [
+        "api",
+        "-X",
+        "DELETE",
+        "repos/acme/widgets/git/refs/heads/netismaker/task-9000001-x"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패: https://***@gitlab.example.test/acme/widgets.git"
+    }
+  },
+  {
+    "name": "delete-failure-with-bare-token-is-not-masked-by-java",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": "HTTP 500 glpat-FAKEBAREBAREBARE1"
+      }
+    ],
+    "calls": [
+      [
+        "api",
+        "-X",
+        "DELETE",
+        "repos/acme/widgets/git/refs/heads/netismaker/task-9000001-x"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패: HTTP 500 glpat-FAKEBAREBAREBARE1"
+    }
+  },
+  {
+    "name": "merge-rejected-output-with-bare-token-is-not-masked-by-java",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "number": 5,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "{\"state\":\"OPEN\",\"isDraft\":false,\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\",\"mergeStateStatus\":\"CLEAN\",\"mergeCommit\":null}"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "denied glpat-FAKEBAREBAREBARE1"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "view",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--json",
+        "state,isDraft,headRefOid,mergeStateStatus,mergeCommit"
+      ],
+      [
+        "pr",
+        "merge",
+        "5",
+        "--repo",
+        "acme/widgets",
+        "--merge",
+        "--match-head-commit",
+        "0123456789abcdef0123456789abcdef01234567"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부: denied glpat-FAKEBAREBAREBARE1"
+    }
+  },
+  {
+    "name": "delete-branch-name-is-not-encoded",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "branch": "feature/a b#c",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": ""
+      }
+    ],
+    "calls": [
+      [
+        "api",
+        "-X",
+        "DELETE",
+        "repos/acme/widgets/git/refs/heads/feature/a b#c"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "retarget-none",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "[]"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "list",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "netismaker/task-9000001-x",
+        "--state",
+        "open",
+        "--json",
+        "number",
+        "--limit",
+        "100"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": [ ]
+    }
+  },
+  {
+    "name": "retarget-one",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "[{\"number\":8}]"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "list",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "netismaker/task-9000001-x",
+        "--state",
+        "open",
+        "--json",
+        "number",
+        "--limit",
+        "100"
+      ],
+      [
+        "pr",
+        "edit",
+        "8",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "main"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": [
+        "#8"
+      ]
+    }
+  },
+  {
+    "name": "retarget-two-in-listed-order",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "[{\"number\":9},{\"number\":8}]"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "list",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "netismaker/task-9000001-x",
+        "--state",
+        "open",
+        "--json",
+        "number",
+        "--limit",
+        "100"
+      ],
+      [
+        "pr",
+        "edit",
+        "9",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "main"
+      ],
+      [
+        "pr",
+        "edit",
+        "8",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "main"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": [
+        "#9",
+        "#8"
+      ]
+    }
+  },
+  {
+    "name": "retarget-list-fails",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 1,
+        "stdout": "HTTP 500"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "list",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "netismaker/task-9000001-x",
+        "--state",
+        "open",
+        "--json",
+        "number",
+        "--limit",
+        "100"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: base가 netismaker/task-9000001-x인 PR 조회 실패: HTTP 500"
+    }
+  },
+  {
+    "name": "retarget-edit-fails-after-first-moved",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "[{\"number\":8},{\"number\":9}]"
+      },
+      {
+        "exitCode": 0,
+        "stdout": ""
+      },
+      {
+        "exitCode": 1,
+        "stdout": "HTTP 403"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "list",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "netismaker/task-9000001-x",
+        "--state",
+        "open",
+        "--json",
+        "number",
+        "--limit",
+        "100"
+      ],
+      [
+        "pr",
+        "edit",
+        "8",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "main"
+      ],
+      [
+        "pr",
+        "edit",
+        "9",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "main"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: PR #9 base 변경 실패: HTTP 403"
+    }
+  },
+  {
+    "name": "retarget-first-edit-fails",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main",
+      "host": "github",
+      "gitUrl": null
+    },
+    "outcomeRules": "ok = 돌려준 값 또는 null; refused = CloseRefusedException 메시지 그대로; error = \"<예외 단순 이름>: <메시지>\"",
+    "replies": [
+      {
+        "exitCode": 0,
+        "stdout": "[{\"number\":8}]"
+      },
+      {
+        "exitCode": 1,
+        "stdout": "HTTP 403"
+      }
+    ],
+    "calls": [
+      [
+        "pr",
+        "list",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "netismaker/task-9000001-x",
+        "--state",
+        "open",
+        "--json",
+        "number",
+        "--limit",
+        "100"
+      ],
+      [
+        "pr",
+        "edit",
+        "8",
+        "--repo",
+        "acme/widgets",
+        "--base",
+        "main"
+      ]
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: PR #8 base 변경 실패: HTTP 403"
+    }
+  }
+]

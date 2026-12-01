@@ -213,6 +213,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
      *       구버전 jar는 kind를 버리고 빈 수정 요청으로 Claude를 돌린다(스펙 2026-11-13). FIX 회차는 includeFixRounds만 본다.</li>
      *   <li>includeCloseKeepBranch=false(closeKeepBranch를 모르는 워커): 병합하지 않고 종료(close_keep_branch)하는 종료대기를 건너뛴다 —
      *       구버전 jar는 모드를 몰라 그냥 병합해 버린다(스펙 2026-11-23 §4.4). 일반 종료대기는 그대로 넘긴다.</li>
+     *   <li>includeClosePatch=false(closePatch를 모르는 워커): 부분 패치(close_patch_mode=REQUIRED)를 만드는 종료대기를 건너뛴다 —
+     *       패치 없이 병합해 버리기 때문이다. 부분 패치가 아닌 종료대기는 그대로 넘긴다.</li>
      * </ul>
      * JPQL로 jsonb를 비교하지 못하므로 네이티브 쿼리다(findRecentlyDeployedWithEnv와 같은 CAST 비교).
      * 상태 값은 DB 저장 값(한글)이라 {@link #findClaimableAmongForUpdateSkipLocked}가 채운다.
@@ -234,6 +236,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                    WHERE r.id = t.active_fix_request_id AND r.kind = 'BASE_SYNC')))
           AND (CAST(:includeCloseKeepBranch AS boolean)
                OR NOT (t.status = :closePending AND t.close_keep_branch))
+          AND (CAST(:includeClosePatch AS boolean)
+               OR NOT (t.status = :closePending AND COALESCE(t.close_patch_mode, '') = 'REQUIRED'))
           AND (CAST(:includeDeployOverrides AS boolean)
                OR NOT (t.status = :deployPending AND (t.deploy_db_selection <> CAST('[]' AS jsonb)
                     OR EXISTS (SELECT 1 FROM com.repo_catalog rc WHERE rc.deploy_config IS NOT NULL
@@ -253,7 +257,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                                   @Param("includeMockupWork") boolean includeMockupWork,
                                   @Param("includeBaseSync") boolean includeBaseSync,
                                   @Param("includeCloseKeepBranch") boolean includeCloseKeepBranch,
-                                  @Param("includeDeployOverrides") boolean includeDeployOverrides);
+                                  @Param("includeDeployOverrides") boolean includeDeployOverrides,
+                                  @Param("includeClosePatch") boolean includeClosePatch);
 
     /**
      * 위 네이티브 claim 1건 — 후보 상태는 {@link #CLAIMABLE_STATUSES} 중에서만 고른다(종류를 고르지 않은 워커는 그 전체를 넘긴다).
@@ -279,12 +284,22 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                                                              boolean supportsMockups, boolean supportsBaseSync,
                                                              boolean supportsCloseKeepBranch,
                                                              boolean supportsDeployOverrides) {
+        return findClaimableAmongForUpdateSkipLocked(statuses, supportsRefRepos, supportsFixRounds, supportsMockups,
+                supportsBaseSync, supportsCloseKeepBranch, supportsDeployOverrides, false);
+    }
+
+    default List<Task> findClaimableAmongForUpdateSkipLocked(Collection<TaskStatus> statuses,
+                                                             boolean supportsRefRepos, boolean supportsFixRounds,
+                                                             boolean supportsMockups, boolean supportsBaseSync,
+                                                             boolean supportsCloseKeepBranch,
+                                                             boolean supportsDeployOverrides,
+                                                             boolean supportsClosePatch) {
         List<String> claimable = statuses.stream().filter(CLAIMABLE_STATUSES::contains).map(TaskStatus::dbValue).toList();
         if (claimable.isEmpty()) return List.of();
         return findClaimableAmong(claimable, TaskStatus.APPROVED.dbValue(), TaskStatus.DESIGN_PENDING.dbValue(),
                 TaskStatus.CLOSE_PENDING.dbValue(), TaskStatus.DEPLOY_PENDING.dbValue(), supportsRefRepos,
                 supportsFixRounds, supportsMockups, supportsBaseSync, supportsCloseKeepBranch,
-                supportsDeployOverrides);
+                supportsDeployOverrides, supportsClosePatch);
     }
 
     /** 호환 alias. 기존 호출처 단계적 마이그레이션 위함. */

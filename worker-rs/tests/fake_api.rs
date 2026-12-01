@@ -165,6 +165,7 @@ fn start(
         auth_check_interval: Duration::from_secs(3600),
         home,
         deploy: setup.deploy.then(|| fake_deploy_config(root.path())),
+        close: None,
     };
     if let Some(adjust) = setup.adjust {
         config = adjust(config);

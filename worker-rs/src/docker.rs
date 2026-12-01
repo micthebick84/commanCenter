@@ -693,6 +693,20 @@ impl Docker {
         Ok(out)
     }
 
+    /// Runs `docker <args>` for the close artifact step (`args` without the word `docker`; a
+    /// timeout message still names it). A timeout and a spawn failure are errors; a non-zero exit
+    /// is not (the caller decides). Same environment handling as every other docker call.
+    pub fn run_plain(
+        &self,
+        args: &[String],
+        timeout: Duration,
+    ) -> Result<proc::StreamOutput, proc::ProcError> {
+        let full: Vec<String> = std::iter::once(DOCKER.to_string())
+            .chain(args.iter().cloned())
+            .collect();
+        self.exec(&full, None, timeout, None)
+    }
+
     fn args(rest: &[&str]) -> Vec<String> {
         std::iter::once(DOCKER)
             .chain(rest.iter().copied())

@@ -1,0 +1,12 @@
+{
+  "method": "POST",
+  "path": "/worker/tasks/9000001/close-progress",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "secretHeaderNames": [
+    "X-Worker-API-Key"
+  ],
+  "pathTemplate": "/worker/tasks/{id}/close-progress",
+  "bodyFiles": "close-progress-merged.json, close-progress-note.json, close-progress-step.json"
+}

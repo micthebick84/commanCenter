@@ -5,7 +5,8 @@
 use crate::mask::mask;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
-use std::collections::BTreeMap;
+use serde_json::value::RawValue;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 fn null_as_default<'de, D, T>(d: D) -> Result<T, D::Error>
@@ -173,6 +174,297 @@ pub struct TaskClaim {
     pub prebuild: Option<PrebuildSpec>,
     #[serde(default)]
     pub deploy_overrides: Option<DeployOverrides>,
+    /// CLOSE: number of the merge request / pull request.
+    #[serde(default)]
+    pub pr_number: Option<i32>,
+    #[serde(default)]
+    pub pr_url: Option<String>,
+    /// CLOSE: comma-separated names of the steps already done (see [`CloseStep::parse`]).
+    #[serde(default)]
+    pub close_progress: Option<String>,
+    #[serde(default)]
+    pub close_context: Option<CloseContext>,
+    #[serde(default)]
+    pub close_artifact: Option<CloseArtifactSpec>,
+    /// CLOSE: a partial-patch order. Only its presence matters here: this worker does not build
+    /// patches, so the content is kept as opaque JSON and never read.
+    #[serde(default)]
+    pub close_patch: Option<serde_json::Value>,
+    #[serde(default)]
+    pub close_keep_branch: Option<bool>,
+}
+
+/// One line of the status history in a [`CloseContext`] (`at` stays the API's timestamp text).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct CloseHistoryLine {
+    #[serde(default)]
+    pub at: Option<String>,
+    #[serde(default)]
+    pub from: Option<String>,
+    #[serde(default)]
+    pub to: Option<String>,
+    #[serde(default)]
+    pub actor: Option<String>,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// A JSON number kept as its text, so the scale the API sent (`0.4200`, `2`, `3.00`) survives:
+/// the closing note prints a cost the way Java prints a `BigDecimal` (`$0.4200`), which an `f64`
+/// cannot do. Held as written; only a JSON number is accepted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecimalText(String);
+
+impl DecimalText {
+    /// The number text as the API wrote it.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Java `BigDecimal.toString()` of the number (what Jackson would have read from this text):
+    /// plain digits with the original scale; scientific form (`1E+3`, `1E-7`) where Java uses it.
+    pub fn java_string(&self) -> String {
+        let t = self.0.as_str();
+        let (negative, t) = match t.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, t),
+        };
+        let (mantissa, exp) = match t.find(['e', 'E']) {
+            Some(i) => (&t[..i], t[i + 1..].parse::<i64>().unwrap_or(0)),
+            None => (t, 0),
+        };
+        let (int_part, frac_part) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+        let digits = format!("{int_part}{frac_part}");
+        let coeff = digits.trim_start_matches('0');
+        let coeff = if coeff.is_empty() { "0" } else { coeff };
+        let scale = frac_part.len() as i64 - exp;
+        let sign = if negative && coeff != "0" { "-" } else { "" };
+        let adjusted = coeff.len() as i64 - 1 - scale;
+        let body = if scale == 0 {
+            coeff.to_string()
+        } else if scale > 0 && adjusted >= -6 {
+            let scale = scale as usize;
+            if coeff.len() > scale {
+                let (whole, frac) = coeff.split_at(coeff.len() - scale);
+                format!("{whole}.{frac}")
+            } else {
+                format!("0.{}{coeff}", "0".repeat(scale - coeff.len()))
+            }
+        } else {
+            let (first, rest) = coeff.split_at(1);
+            let point = if rest.is_empty() {
+                String::new()
+            } else {
+                format!(".{rest}")
+            };
+            let plus = if adjusted >= 0 { "+" } else { "" };
+            format!("{first}{point}E{plus}{adjusted}")
+        };
+        format!("{sign}{body}")
+    }
+}
+
+impl<'de> Deserialize<'de> for DecimalText {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        // RawValue hands over the number text untouched (a plain number visit would parse it to f64)
+        let raw = Box::<RawValue>::deserialize(d)?;
+        let text = raw.get().trim();
+        text.parse::<serde_json::Number>()
+            .map_err(|_| serde::de::Error::custom("expected a JSON number"))?;
+        Ok(DecimalText(text.to_string()))
+    }
+}
+
+/// One stage of the usage table in a [`CloseContext`].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseUsageLine {
+    #[serde(default)]
+    pub stage: Option<String>,
+    /// `None` = null or absent (Java prints `null`).
+    #[serde(default)]
+    pub cost_usd: Option<DecimalText>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub input_tokens: i64,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub output_tokens: i64,
+}
+
+/// Material of the closing note (Java `CloseContext`): the worker builds the note prompt from
+/// it alone. Bodies are already cut by the API.
+#[derive(Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseContext {
+    #[serde(default)]
+    pub plan_markdown: Option<String>,
+    #[serde(default)]
+    pub analysis_markdown: Option<String>,
+    #[serde(default)]
+    pub implementation_tail: Option<String>,
+    #[serde(default)]
+    pub merge_commit_sha: Option<String>,
+    #[serde(default)]
+    pub deploy_url: Option<String>,
+    #[serde(default)]
+    pub deployed_at: Option<String>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub history: Vec<CloseHistoryLine>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub usage: Vec<CloseUsageLine>,
+    #[serde(default)]
+    pub artifact_name: Option<String>,
+    #[serde(default)]
+    pub artifact_size_bytes: Option<i64>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub artifact_skipped: bool,
+    #[serde(default)]
+    pub task_url: Option<String>,
+    #[serde(default)]
+    pub repo_alias: Option<String>,
+    #[serde(default)]
+    pub repo_description: Option<String>,
+    #[serde(default)]
+    pub note_folder: Option<String>,
+}
+
+// Hand-written: the bodies are long free text; only their sizes are printed.
+impl fmt::Debug for CloseContext {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let len = |t: &Option<String>| t.as_ref().map(|s| s.len());
+        f.debug_struct("CloseContext")
+            .field("plan_markdown", &len(&self.plan_markdown))
+            .field("analysis_markdown", &len(&self.analysis_markdown))
+            .field("implementation_tail", &len(&self.implementation_tail))
+            .field("merge_commit_sha", &self.merge_commit_sha)
+            .field("deploy_url", &self.deploy_url.as_deref().map(mask))
+            .field("deployed_at", &self.deployed_at)
+            .field("history", &self.history.len())
+            .field("usage", &self.usage.len())
+            .field("artifact_name", &self.artifact_name)
+            .field("artifact_size_bytes", &self.artifact_size_bytes)
+            .field("artifact_skipped", &self.artifact_skipped)
+            .field("task_url", &self.task_url.as_deref().map(mask))
+            .field("repo_alias", &self.repo_alias)
+            .field("repo_description", &len(&self.repo_description))
+            .field("note_folder", &self.note_folder)
+            .finish()
+    }
+}
+
+/// Delivery-artifact order of a CLOSE claim: `path` = path inside the image; `None` = the worker
+/// picks it when the candidate folder holds exactly one file.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct CloseArtifactSpec {
+    #[serde(default)]
+    pub path: Option<String>,
+}
+
+/// A step of the task close, in execution order (Java `CloseStep`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum CloseStep {
+    Merged,
+    PatchBuilt,
+    Undeployed,
+    ArtifactUploaded,
+    NoteWritten,
+    BranchDeleted,
+}
+
+impl CloseStep {
+    pub const ALL: [CloseStep; 6] = [
+        CloseStep::Merged,
+        CloseStep::PatchBuilt,
+        CloseStep::Undeployed,
+        CloseStep::ArtifactUploaded,
+        CloseStep::NoteWritten,
+        CloseStep::BranchDeleted,
+    ];
+
+    /// The name on the wire (the Java enum constant).
+    pub fn name(self) -> &'static str {
+        match self {
+            CloseStep::Merged => "MERGED",
+            CloseStep::PatchBuilt => "PATCH_BUILT",
+            CloseStep::Undeployed => "UNDEPLOYED",
+            CloseStep::ArtifactUploaded => "ARTIFACT_UPLOADED",
+            CloseStep::NoteWritten => "NOTE_WRITTEN",
+            CloseStep::BranchDeleted => "BRANCH_DELETED",
+        }
+    }
+
+    /// Like Java `CloseStep.parse`: comma-separated, each name trimmed (Java `trim`: characters up
+    /// to U+0020 only) and matched exactly (case-sensitive); unknown names and empty parts are
+    /// ignored.
+    pub fn parse(csv: &str) -> BTreeSet<CloseStep> {
+        csv.split(',')
+            .map(|part| part.trim_matches(|c: char| c <= ' '))
+            .filter_map(|name| CloseStep::ALL.into_iter().find(|s| s.name() == name))
+            .collect()
+    }
+}
+
+impl fmt::Display for CloseStep {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Step-finished report (`POST /worker/tasks/{id}/close-progress`). The partial-patch fields of
+/// the Java record (`baseSha`, `patchEmpty`, `patchFileCount`) are never sent by this worker.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseProgressRequest {
+    pub worker_id: String,
+    pub step: CloseStep,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merge_commit_sha: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note_folder: Option<String>,
+}
+
+impl CloseProgressRequest {
+    /// A step that carries nothing else.
+    pub fn step(worker_id: &str, step: CloseStep) -> CloseProgressRequest {
+        CloseProgressRequest {
+            worker_id: worker_id.to_string(),
+            step,
+            merge_commit_sha: None,
+            note_path: None,
+            note_folder: None,
+        }
+    }
+
+    pub fn merged(worker_id: &str, merge_commit_sha: Option<&str>) -> CloseProgressRequest {
+        CloseProgressRequest {
+            merge_commit_sha: merge_commit_sha.map(str::to_string),
+            ..CloseProgressRequest::step(worker_id, CloseStep::Merged)
+        }
+    }
+
+    /// `note_folder` only when the worker chose it this time (the API records it in the catalog).
+    pub fn note_written(
+        worker_id: &str,
+        note_path: &str,
+        note_folder: Option<&str>,
+    ) -> CloseProgressRequest {
+        CloseProgressRequest {
+            note_path: Some(note_path.to_string()),
+            note_folder: note_folder.map(str::to_string),
+            ..CloseProgressRequest::step(worker_id, CloseStep::NoteWritten)
+        }
+    }
+}
+
+/// A stored delivery artifact (upload response and lookup; same JSON as Java `ArtifactInfo`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtifactInfo {
+    pub name: String,
+    pub size_bytes: u64,
+    pub sha256: String,
 }
 
 // Hand-written: the per-task MCP headers (via `McpSpec`) and `git_url` must not be printed raw.
@@ -194,6 +486,13 @@ impl fmt::Debug for TaskClaim {
             .field("env_vars", &self.env_vars)
             .field("prebuild", &self.prebuild)
             .field("deploy_overrides", &self.deploy_overrides)
+            .field("pr_number", &self.pr_number)
+            .field("pr_url", &self.pr_url.as_deref().map(mask))
+            .field("close_progress", &self.close_progress)
+            .field("close_context", &self.close_context)
+            .field("close_artifact", &self.close_artifact)
+            .field("close_patch", &self.close_patch.is_some())
+            .field("close_keep_branch", &self.close_keep_branch)
             .finish()
     }
 }
@@ -282,6 +581,26 @@ impl ResultRequest {
             worker_id: worker_id.to_string(),
             status: "PR_CREATED".to_string(),
             deploy_log: Some(log.to_string()),
+            ..ResultRequest::default()
+        }
+    }
+
+    /// A finished close; `usage` is the sum over the claude calls of this attempt, if any.
+    pub fn closed(worker_id: &str, usage: Option<Usage>) -> ResultRequest {
+        ResultRequest {
+            worker_id: worker_id.to_string(),
+            status: "CLOSED".to_string(),
+            usage,
+            ..ResultRequest::default()
+        }
+    }
+
+    pub fn close_failed(worker_id: &str, reason: &str, usage: Option<Usage>) -> ResultRequest {
+        ResultRequest {
+            worker_id: worker_id.to_string(),
+            status: "CLOSE_FAILED".to_string(),
+            failure_reason: Some(reason.to_string()),
+            usage,
             ..ResultRequest::default()
         }
     }

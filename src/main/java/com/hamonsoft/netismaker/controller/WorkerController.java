@@ -75,6 +75,9 @@ public class WorkerController {
     /** 없으면(구버전 워커) 배포 설정이 있는 레포·고른 배포 DB가 있는 배포대기를 넘기지 않는다 — 구버전은 덮어쓰기를 버린다 (스펙 2026-11-24). */
     static final String SUPPORTS_DEPLOY_OVERRIDES = "deployOverrides";
 
+    /** 없으면(Rust 워커 등) 부분 패치(close_patch_mode=REQUIRED)를 만드는 종료대기를 넘기지 않는다 — 패치 없이 병합해 버린다. */
+    static final String SUPPORTS_CLOSE_PATCH = "closePatch";
+
     private final WorkerService workerService;
     private final DbMcpGrantService dbMcpGrantService;
     private final DbWriteService dbWriteService;
@@ -112,7 +115,8 @@ public class WorkerController {
         WorkerCapabilities caps = new WorkerCapabilities(supports(supports, SUPPORTS_REF_REPOS),
                 supports(supports, SUPPORTS_FIX_ROUNDS), supports(supports, SUPPORTS_DB_WRITE),
                 supports(supports, SUPPORTS_MOCKUPS), supports(supports, SUPPORTS_BASE_SYNC),
-                supports(supports, SUPPORTS_CLOSE_KEEP_BRANCH), supports(supports, SUPPORTS_DEPLOY_OVERRIDES));
+                supports(supports, SUPPORTS_CLOSE_KEEP_BRANCH), supports(supports, SUPPORTS_DEPLOY_OVERRIDES),
+                supports(supports, SUPPORTS_CLOSE_PATCH));
         Optional<WorkerTaskResponse> claimed = workerService.claimNextTask(workerId, caps, parseKinds(kinds))
                 .map(r -> withDbMcp(r, caps))
                 .map(this::withDeployOverrides);

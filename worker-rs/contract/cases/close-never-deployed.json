@@ -1,0 +1,270 @@
+[
+  {
+    "name": "neverDeployed/url-and-time-absent",
+    "input": {
+      "fn": "neverDeployed",
+      "closeContext": {
+        "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+        "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+        "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+        "mergeCommitSha": null,
+        "deployUrl": null,
+        "deployedAt": null,
+        "history": [
+          {
+            "at": "2026-12-01T09:00:00Z",
+            "from": "승인대기",
+            "to": "인터뷰중",
+            "actor": "admin-1",
+            "reason": "승인"
+          },
+          {
+            "at": "2026-12-01T12:00:00Z",
+            "from": "배포중",
+            "to": "배포완료",
+            "actor": "worker-1",
+            "reason": null
+          }
+        ],
+        "usage": [
+          {
+            "stage": "interview",
+            "costUsd": 0.42,
+            "inputTokens": 1200,
+            "outputTokens": 800
+          },
+          {
+            "stage": "implementation",
+            "costUsd": 1.5,
+            "inputTokens": 90000,
+            "outputTokens": 40000
+          }
+        ],
+        "artifactName": null,
+        "artifactSizeBytes": null,
+        "artifactSkipped": false,
+        "taskUrl": "https://symphony.example.test/tasks/9000001",
+        "repoAlias": "widgets",
+        "repoDescription": "위젯 목록 서비스",
+        "noteFolder": null
+      }
+    },
+    "expected": true
+  },
+  {
+    "name": "neverDeployed/url-present",
+    "input": {
+      "fn": "neverDeployed",
+      "closeContext": {
+        "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+        "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+        "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+        "mergeCommitSha": null,
+        "deployUrl": "https://task-9000001.example.test",
+        "deployedAt": null,
+        "history": [
+          {
+            "at": "2026-12-01T09:00:00Z",
+            "from": "승인대기",
+            "to": "인터뷰중",
+            "actor": "admin-1",
+            "reason": "승인"
+          },
+          {
+            "at": "2026-12-01T12:00:00Z",
+            "from": "배포중",
+            "to": "배포완료",
+            "actor": "worker-1",
+            "reason": null
+          }
+        ],
+        "usage": [
+          {
+            "stage": "interview",
+            "costUsd": 0.42,
+            "inputTokens": 1200,
+            "outputTokens": 800
+          },
+          {
+            "stage": "implementation",
+            "costUsd": 1.5,
+            "inputTokens": 90000,
+            "outputTokens": 40000
+          }
+        ],
+        "artifactName": null,
+        "artifactSizeBytes": null,
+        "artifactSkipped": false,
+        "taskUrl": "https://symphony.example.test/tasks/9000001",
+        "repoAlias": "widgets",
+        "repoDescription": "위젯 목록 서비스",
+        "noteFolder": null
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "neverDeployed/time-present",
+    "input": {
+      "fn": "neverDeployed",
+      "closeContext": {
+        "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+        "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+        "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+        "mergeCommitSha": null,
+        "deployUrl": null,
+        "deployedAt": "2026-12-01T12:00:00Z",
+        "history": [
+          {
+            "at": "2026-12-01T09:00:00Z",
+            "from": "승인대기",
+            "to": "인터뷰중",
+            "actor": "admin-1",
+            "reason": "승인"
+          },
+          {
+            "at": "2026-12-01T12:00:00Z",
+            "from": "배포중",
+            "to": "배포완료",
+            "actor": "worker-1",
+            "reason": null
+          }
+        ],
+        "usage": [
+          {
+            "stage": "interview",
+            "costUsd": 0.42,
+            "inputTokens": 1200,
+            "outputTokens": 800
+          },
+          {
+            "stage": "implementation",
+            "costUsd": 1.5,
+            "inputTokens": 90000,
+            "outputTokens": 40000
+          }
+        ],
+        "artifactName": null,
+        "artifactSizeBytes": null,
+        "artifactSkipped": false,
+        "taskUrl": "https://symphony.example.test/tasks/9000001",
+        "repoAlias": "widgets",
+        "repoDescription": "위젯 목록 서비스",
+        "noteFolder": null
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "neverDeployed/both-present",
+    "input": {
+      "fn": "neverDeployed",
+      "closeContext": {
+        "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+        "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+        "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+        "mergeCommitSha": null,
+        "deployUrl": "https://task-9000001.example.test",
+        "deployedAt": "2026-12-01T12:00:00Z",
+        "history": [
+          {
+            "at": "2026-12-01T09:00:00Z",
+            "from": "승인대기",
+            "to": "인터뷰중",
+            "actor": "admin-1",
+            "reason": "승인"
+          },
+          {
+            "at": "2026-12-01T12:00:00Z",
+            "from": "배포중",
+            "to": "배포완료",
+            "actor": "worker-1",
+            "reason": null
+          }
+        ],
+        "usage": [
+          {
+            "stage": "interview",
+            "costUsd": 0.42,
+            "inputTokens": 1200,
+            "outputTokens": 800
+          },
+          {
+            "stage": "implementation",
+            "costUsd": 1.5,
+            "inputTokens": 90000,
+            "outputTokens": 40000
+          }
+        ],
+        "artifactName": null,
+        "artifactSizeBytes": null,
+        "artifactSkipped": false,
+        "taskUrl": "https://symphony.example.test/tasks/9000001",
+        "repoAlias": "widgets",
+        "repoDescription": "위젯 목록 서비스",
+        "noteFolder": null
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "neverDeployed/blank-url-is-still-present",
+    "input": {
+      "fn": "neverDeployed",
+      "closeContext": {
+        "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+        "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+        "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+        "mergeCommitSha": null,
+        "deployUrl": "",
+        "deployedAt": null,
+        "history": [
+          {
+            "at": "2026-12-01T09:00:00Z",
+            "from": "승인대기",
+            "to": "인터뷰중",
+            "actor": "admin-1",
+            "reason": "승인"
+          },
+          {
+            "at": "2026-12-01T12:00:00Z",
+            "from": "배포중",
+            "to": "배포완료",
+            "actor": "worker-1",
+            "reason": null
+          }
+        ],
+        "usage": [
+          {
+            "stage": "interview",
+            "costUsd": 0.42,
+            "inputTokens": 1200,
+            "outputTokens": 800
+          },
+          {
+            "stage": "implementation",
+            "costUsd": 1.5,
+            "inputTokens": 90000,
+            "outputTokens": 40000
+          }
+        ],
+        "artifactName": null,
+        "artifactSizeBytes": null,
+        "artifactSkipped": false,
+        "taskUrl": "https://symphony.example.test/tasks/9000001",
+        "repoAlias": "widgets",
+        "repoDescription": "위젯 목록 서비스",
+        "noteFolder": null
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "neverDeployed/no-close-context",
+    "input": {
+      "fn": "neverDeployed",
+      "closeContext": null
+    },
+    "expected": false
+  }
+]

@@ -61,9 +61,17 @@ class WorkerRsContractTest {
 
     static final Path DIR = Path.of("worker-rs", "contract");
     private static final boolean UPDATE = Boolean.parseBoolean(System.getProperty("contract.update", "false"));
-    private static final String HINT =
-            "계약 파일이 Java와 다르다. 의도한 변경이면 Rust 쪽도 맞춘 뒤 다시 쓴다: "
-                    + "./gradlew test --tests '*WorkerRsContractTest' -Dcontract.update=true --no-daemon";
+    /** 계약 파일을 만드는 시험 클래스 이름이 파일마다 다르다 — 다시 쓰기 명령은 그 파일을 만드는 클래스를 가리켜야 한다. */
+    private static String hintFor(String file) {
+        String cls;
+        if (file.startsWith("cases/close-") || file.equals("cases/artifact-pick.json") || file.equals("cases/bare-token-mask.json")) cls = "WorkerRsCloseCasesTest";
+        else if (file.startsWith("cases/gitlab-") || file.equals("cases/gh-commands.json")) cls = "WorkerRsCloseRequestCasesTest";
+        else if (file.startsWith("cases/")) cls = "WorkerRsDeployCasesTest";
+        else if (file.contains("close") || file.equals("artifact-upload.json")) cls = "WorkerRsCloseContractTest";
+        else cls = "WorkerRsContractTest";
+        return "계약 파일이 Java와 다르다. 의도한 변경이면 Rust 쪽도 맞춘 뒤 다시 쓴다: "
+                + "./gradlew test --tests '*" + cls + "' -Dcontract.update=true --no-daemon";
+    }
 
     /** API와 같은 매퍼 — 이 API는 사용자 정의 ObjectMapper 설정이 없어 스프링 부트 기본이다(빌더 + JacksonAutoConfiguration이 끄는 날짜·기간 타임스탬프 쓰기). */
     final ObjectMapper api = Jackson2ObjectMapperBuilder.json()
@@ -165,7 +173,7 @@ class WorkerRsContractTest {
         requestBody("startup-request.json", startup, WorkerStartupRequest.class);
     }
 
-    private <T> void requestBody(String file, T expected, Class<T> type) throws IOException {
+    <T> void requestBody(String file, T expected, Class<T> type) throws IOException {
         // 기대 DTO를 null 제외로 쓴 것이 파일이다. usage.empty는 isEmpty()가 만드는 속성이라 Rust가 보내지 않는다 — 뺀다.
         checkJson(file, withoutUsageEmpty(nonNull.valueToTree(expected)));
 
@@ -639,12 +647,12 @@ class WorkerRsContractTest {
         return found;
     }
 
-    private void checkText(String file, String expected) throws IOException {
+    void checkText(String file, String expected) throws IOException {
         Path p = DIR.resolve(file);
         if (UPDATE) write(p, expected);
-        assertThat(p).as(file + " 없음 — " + HINT).exists();
+        assertThat(p).as(file + " 없음 — " + hintFor(file)).exists();
         String actual = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
-        assertThat(actual).as(file + " — " + HINT).isEqualTo(expected);
+        assertThat(actual).as(file + " — " + hintFor(file)).isEqualTo(expected);
         assertThat(actual).as(file + " 에 CR이 있다 — LF만 써야 한다").doesNotContain("\r");
     }
 
@@ -652,12 +660,12 @@ class WorkerRsContractTest {
     void checkJson(String file, JsonNode expected) throws IOException {
         Path p = DIR.resolve(file);
         if (UPDATE) write(p, render(expected));
-        assertThat(p).as(file + " 없음 — " + HINT).exists();
+        assertThat(p).as(file + " 없음 — " + hintFor(file)).exists();
         String actual = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
         // 문자열 안의 CR은 \r 이스케이프로만 있어야 한다 — 파일 자체는 LF
         assertThat(actual).as(file + " 에 CR이 있다 — LF만 써야 한다").doesNotContain("\r");
         // 숫자 노드 종류(Int/Long/Decimal)가 달라도 같은 JSON 값이면 같게 — 텍스트를 거쳐 다시 읽어 비교한다
-        assertThat(api.readTree(actual)).as(file + " — " + HINT).isEqualTo(api.readTree(api.writeValueAsString(expected)));
+        assertThat(api.readTree(actual)).as(file + " — " + hintFor(file)).isEqualTo(api.readTree(api.writeValueAsString(expected)));
     }
 
     private static void write(Path p, String content) throws IOException {

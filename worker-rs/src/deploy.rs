@@ -216,7 +216,7 @@ pub fn process_deploy(
 pub fn process_undeploy(task: &TaskClaim, deps: &DeployDeps) -> ResultRequest {
     let masker = SecretMasker::from_claim(task);
     let id = deps.worker_id;
-    match catch_unwind(AssertUnwindSafe(|| undeploy(task, deps))) {
+    match catch_unwind(AssertUnwindSafe(|| stop_container(task.id, deps))) {
         Ok(Ok(())) => {
             ResultRequest::undeployed(id, &format!("container netis-task-{} 중지/제거", task.id))
         }
@@ -226,13 +226,13 @@ pub fn process_undeploy(task: &TaskClaim, deps: &DeployDeps) -> ResultRequest {
 }
 
 /// `docker rm -f`, then the DNS delete (a failure there is only a warning: the Java GC collects
-/// the record later).
-fn undeploy(task: &TaskClaim, deps: &DeployDeps) -> Result<(), String> {
+/// the record later). The undeploy step of `process_undeploy`, also used by the close flow.
+pub fn stop_container(task_id: i64, deps: &DeployDeps) -> Result<(), String> {
     deps.docker
-        .stop(&docker::container_name(task.id))
+        .stop(&docker::container_name(task_id))
         .map_err(|e| format!("컨테이너 중지 실패: {e}"))?;
     if let Some(dns) = deps.dns {
-        let host = route::hostname(task.id, &deps.cfg.base_domain, &deps.cfg.slug_suffix);
+        let host = route::hostname(task_id, &deps.cfg.base_domain, &deps.cfg.slug_suffix);
         if let Err(e) = dns.delete(&host) {
             log::warn(&format!(
                 "공개 주소 DNS 삭제 실패 (다음 GC에서 재시도): {host} — {e}"

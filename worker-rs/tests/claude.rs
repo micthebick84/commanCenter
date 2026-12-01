@@ -327,6 +327,101 @@ mod integration {
     }
 
     #[test]
+    fn no_tools_args_match_java() {
+        // Java ClaudeExecAdapter.NO_TOOLS_ARGS, read from the source so a change there fails here
+        let java = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../src/main/java/com/hamonsoft/netismaker/workerdaemon/ClaudeExecAdapter.java"
+        ))
+        .unwrap();
+        let line = java
+            .lines()
+            .find(|l| l.contains("NO_TOOLS_ARGS = List.of("))
+            .expect("NO_TOOLS_ARGS in Java");
+        let inner = line
+            .split("List.of(")
+            .nth(1)
+            .and_then(|s| s.split(')').next())
+            .unwrap();
+        let java_args: Vec<String> = inner
+            .split(',')
+            .map(|p| p.trim().trim_matches('"').to_string())
+            .collect();
+        assert_eq!(java_args, ["--strict-mcp-config", "--tools", ""]);
+        assert_eq!(netis_worker_rs::claude::NO_TOOLS_ARGS.to_vec(), java_args);
+        assert_eq!(
+            netis_worker_rs::claude::no_tools_command_args("sonnet"),
+            [
+                "-p",
+                "--output-format",
+                "json",
+                "--setting-sources",
+                "project",
+                "--model",
+                "sonnet",
+                "--strict-mcp-config",
+                "--tools",
+                ""
+            ]
+            .map(String::from)
+            .to_vec()
+        );
+        // a blank model leaves the flag out, like Java
+        assert!(
+            !netis_worker_rs::claude::no_tools_command_args(" ").contains(&"--model".to_string())
+        );
+    }
+
+    #[test]
+    fn exec_without_tools_passes_args_prompt_and_strips_secrets() {
+        let dir = TempDir::new("claude-notools");
+        let work = dir.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        let record = dir.path().join("rec.json");
+        let cj = dir.path().join("claude.json");
+        std::fs::write(
+            &cj,
+            r#"{"mcpServers":{"srv":{"type":"http","url":"https://mcp.example.test/srv"}}}"#,
+        )
+        .unwrap();
+        let exec = ClaudeExec {
+            cli: env!("CARGO_BIN_EXE_fake-claude").into(),
+            mcp: McpSupport::init(&cj, &dir.path().join("worker-mcp.json")),
+        };
+        let secret = netis_worker_rs::contract::secret_env_names()[0].clone();
+        let mut parent = base_env(&[("FAKE_CLAUDE_RECORD", record.to_str().unwrap())]);
+        parent.push((secret.to_lowercase(), "fake-password-123".into()));
+        let res = exec
+            .exec_without_tools_with_env(
+                "노트 본문",
+                &work,
+                Duration::from_secs(30),
+                "sonnet",
+                parent.into_iter(),
+            )
+            .unwrap();
+        assert_eq!(res.exit_code, 0);
+        let rec = read_record(&record);
+        assert_eq!(rec["stdin"], "노트 본문");
+        assert_eq!(
+            strings(&rec["args"]),
+            netis_worker_rs::claude::no_tools_command_args("sonnet")
+        );
+        assert!(
+            !strings(&rec["args"])
+                .iter()
+                .any(|a| a.starts_with("--mcp-config")),
+            "no MCP configuration for the note run"
+        );
+        let keys = strings(&rec["envKeys"]);
+        assert!(
+            keys.iter().all(|k| !k.eq_ignore_ascii_case(&secret)),
+            "secret name reached the child: {keys:?}"
+        );
+        assert!(keys.iter().any(|k| k == "FAKE_CLAUDE_RECORD"));
+    }
+
+    #[test]
     fn skip_permissions_masked_masks_stderr_before_its_tail_is_cut() {
         const SECRET: &str = "fake-password-zqxv";
         let dir = TempDir::new("claude-skip-mask");

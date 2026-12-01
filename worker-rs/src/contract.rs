@@ -8,9 +8,10 @@ pub const ANALYSIS_PROMPT: &str = include_str!("../contract/analysis-prompt.txt"
 pub const DOCKERFILE_PROMPT: &str = include_str!("../contract/dockerfile-prompt.txt");
 const CONSTANTS_JSON: &str = include_str!("../contract/constants.json");
 const DEPLOY_TEXTS_JSON: &str = include_str!("../contract/deploy-texts.json");
+const CLOSE_TEXTS_JSON: &str = include_str!("../contract/close-texts.json");
 
 /// Task kinds this program can process.
-pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY"];
+pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY", "CLOSE"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -93,6 +94,74 @@ pub fn deploy_texts() -> &'static DeployTexts {
     T.get_or_init(|| {
         serde_json::from_str(DEPLOY_TEXTS_JSON).expect("embedded deploy-texts.json is valid")
     })
+}
+
+/// Fixed Korean texts of the close flow (`close-texts.json`): the step labels in failure reasons
+/// and every literal fragment of the Java closers, each with its source file and how often it
+/// occurs there.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseTexts {
+    pub step_labels: Vec<String>,
+    pub fragments: Vec<CloseFragment>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub struct CloseFragment {
+    pub file: String,
+    pub text: String,
+    pub count: u32,
+}
+
+pub fn close_texts() -> &'static CloseTexts {
+    static T: OnceLock<CloseTexts> = OnceLock::new();
+    T.get_or_init(|| {
+        serde_json::from_str(CLOSE_TEXTS_JSON).expect("embedded close-texts.json is valid")
+    })
+}
+
+/// The steps a close failure reason is labelled with, in the order of `close-texts.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepLabel {
+    Merge,
+    Undeploy,
+    BranchDelete,
+    RetargetBeforeDelete,
+    NoteGenerate,
+    NoteSave,
+}
+
+impl StepLabel {
+    pub const ALL: [StepLabel; 6] = [
+        StepLabel::Merge,
+        StepLabel::Undeploy,
+        StepLabel::BranchDelete,
+        StepLabel::RetargetBeforeDelete,
+        StepLabel::NoteGenerate,
+        StepLabel::NoteSave,
+    ];
+
+    /// The label text (`병합`, `배포 중지`, ...) from the contract file.
+    pub fn text(self) -> &'static str {
+        &close_texts().step_labels[self as usize]
+    }
+}
+
+/// Whether `text` is a close text of the contract (exact match).
+pub fn has_close_text(text: &str) -> bool {
+    close_texts().fragments.iter().any(|f| f.text == text)
+}
+
+/// The contract's copy of a close text. Never panics: a text the contract does not have comes
+/// back unchanged, so a typo on a rare failure branch cannot lose the real reason. Tests check
+/// the literals the code uses with [`has_close_text`].
+pub fn close_text(text: &str) -> &str {
+    close_texts()
+        .fragments
+        .iter()
+        .find(|f| f.text == text)
+        .map(|f| f.text.as_str())
+        .unwrap_or(text)
 }
 
 /// Env names removed from child processes and never logged.
@@ -181,8 +250,11 @@ mod tests {
     }
 
     #[test]
-    fn implemented_kinds_are_analysis_deploy_and_undeploy() {
-        assert_eq!(IMPLEMENTED_KINDS, ["ANALYSIS", "DEPLOY", "UNDEPLOY"]);
+    fn implemented_kinds_are_analysis_deploy_undeploy_and_close() {
+        assert_eq!(
+            IMPLEMENTED_KINDS,
+            ["ANALYSIS", "DEPLOY", "UNDEPLOY", "CLOSE"]
+        );
     }
 
     #[test]

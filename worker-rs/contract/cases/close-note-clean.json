@@ -1,0 +1,178 @@
+[
+  {
+    "name": "clean/plain",
+    "input": {
+      "fn": "clean",
+      "body": "# 제목\n\n본문"
+    },
+    "expected": "# 제목\n\n본문"
+  },
+  {
+    "name": "clean/surrounding-whitespace",
+    "input": {
+      "fn": "clean",
+      "body": "  \n\n# 제목\n\n본문 \n\n  "
+    },
+    "expected": "# 제목\n\n본문"
+  },
+  {
+    "name": "clean/markdown-fence",
+    "input": {
+      "fn": "clean",
+      "body": "```markdown\n# 제목\n\n본문\n```"
+    },
+    "expected": "# 제목\n\n본문"
+  },
+  {
+    "name": "clean/markdown-fence-with-trailing-newline",
+    "input": {
+      "fn": "clean",
+      "body": "```markdown\n# 제목\n```\n"
+    },
+    "expected": "# 제목"
+  },
+  {
+    "name": "clean/fence-without-language",
+    "input": {
+      "fn": "clean",
+      "body": "```\n# 제목\n```"
+    },
+    "expected": "# 제목"
+  },
+  {
+    "name": "clean/fence-with-text-after-the-opening-backticks",
+    "input": {
+      "fn": "clean",
+      "body": "```md title\n본문\n```"
+    },
+    "expected": "본문"
+  },
+  {
+    "name": "clean/fence-without-closing",
+    "input": {
+      "fn": "clean",
+      "body": "```markdown\n# 제목\n\n본문"
+    },
+    "expected": "# 제목\n\n본문"
+  },
+  {
+    "name": "clean/only-opening-fence-no-newline",
+    "input": {
+      "fn": "clean",
+      "body": "```"
+    },
+    "expected": ""
+  },
+  {
+    "name": "clean/only-opening-fence-with-language",
+    "input": {
+      "fn": "clean",
+      "body": "```markdown"
+    },
+    "expected": ""
+  },
+  {
+    "name": "clean/empty-fence",
+    "input": {
+      "fn": "clean",
+      "body": "```\n```"
+    },
+    "expected": ""
+  },
+  {
+    "name": "clean/closing-fence-needs-no-newline-before",
+    "input": {
+      "fn": "clean",
+      "body": "```\n본문```"
+    },
+    "expected": "본문"
+  },
+  {
+    "name": "clean/fence-in-the-middle-is-kept",
+    "input": {
+      "fn": "clean",
+      "body": "# 제목\n\n```java\nint a;\n```\n\n끝"
+    },
+    "expected": "# 제목\n\n```java\nint a;\n```\n\n끝"
+  },
+  {
+    "name": "clean/inner-code-block-and-outer-fence",
+    "input": {
+      "fn": "clean",
+      "body": "```markdown\n# 제목\n\n```java\nint a;\n```\n```"
+    },
+    "expected": "# 제목\n\n```java\nint a;\n```"
+  },
+  {
+    "name": "clean/leading-whitespace-before-fence",
+    "input": {
+      "fn": "clean",
+      "body": "\n\n  ```markdown\n본문\n```  \n"
+    },
+    "expected": "본문"
+  },
+  {
+    "name": "clean/crlf-fence",
+    "input": {
+      "fn": "clean",
+      "body": "```markdown\r\n# 제목\r\n\r\n본문\r\n```\r\n"
+    },
+    "expected": "# 제목\r\n\r\n본문"
+  },
+  {
+    "name": "clean/empty",
+    "input": {
+      "fn": "clean",
+      "body": ""
+    },
+    "expected": ""
+  },
+  {
+    "name": "clean/whitespace-only",
+    "input": {
+      "fn": "clean",
+      "body": " \n\t \n"
+    },
+    "expected": ""
+  },
+  {
+    "name": "clean/null",
+    "input": {
+      "fn": "clean",
+      "body": null
+    },
+    "expected": ""
+  },
+  {
+    "name": "clean/secrets-bare-and-url",
+    "input": {
+      "fn": "clean",
+      "body": "토큰 glpat-FAKEFAKEFAKEFAKE1 과 https://oauth2:pw123@gitlab.example.test/x 와 sk-ant-FAKEFAKEFAKEFAKE9"
+    },
+    "expected": "토큰 *** 과 https://***@gitlab.example.test/x 와 ***"
+  },
+  {
+    "name": "clean/secrets-inside-fence",
+    "input": {
+      "fn": "clean",
+      "body": "```markdown\nghp_FAKEFAKEFAKEFAKEFAKE\n```"
+    },
+    "expected": "***"
+  },
+  {
+    "name": "maskSecrets/url-credentials",
+    "input": {
+      "fn": "maskSecrets",
+      "text": "git clone https://oauth2:glpat-FAKEFAKEFAKEFAKE1@gitlab.example.test/a.git"
+    },
+    "expected": "git clone https://***@gitlab.example.test/a.git"
+  },
+  {
+    "name": "maskSecrets/null",
+    "input": {
+      "fn": "maskSecrets",
+      "text": null
+    },
+    "expected": null
+  }
+]

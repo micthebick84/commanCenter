@@ -11,6 +11,7 @@ import com.hamonsoft.netismaker.repository.TaskAnalysisRepository;
 import com.hamonsoft.netismaker.repository.TaskDesignRepository;
 import com.hamonsoft.netismaker.repository.TaskRepository;
 import com.hamonsoft.netismaker.repository.TaskStatusHistoryRepository;
+import com.hamonsoft.netismaker.workerdaemon.WorkerSupportsForTests;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -125,7 +126,8 @@ class ClosePatchFlowIntegrationTest {
     }
 
     private ResultActions claim() throws Exception {
-        return mvc.perform(get("/worker/next-task").param("workerId", "w1").header(WORKER_KEY, apiKey));
+        return mvc.perform(get("/worker/next-task").param("workerId", "w1")
+                .param("supports", WorkerSupportsForTests.SUPPORTS).header(WORKER_KEY, apiKey));
     }
 
     private ResultActions reportProgress(Long id, String body) throws Exception {

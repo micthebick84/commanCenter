@@ -241,6 +241,38 @@ fn discard_all_removes_every_kind_and_keeps_others() {
     }
 }
 
+/// The branch prefix is the one passed in (the close settings' `BRANCH_PREFIX`), not a default:
+/// with `custom/`, the `custom/task-<id>*` branches go and `netismaker/task-<id>` stays.
+#[test]
+fn discard_all_deletes_the_branches_of_the_given_prefix() {
+    let f = fixture();
+    let checked = f.c.fetch_only(&f.r, "main").unwrap();
+    let key = f.r.local_key();
+    let c = &checked.dir;
+    let dir = add_kind(&f, c, &key, "task-5");
+    for b in [
+        "custom/task-5",
+        "custom/task-5-x",
+        "custom/task-50",
+        "netismaker/task-5",
+        "netismaker/task-5-x",
+    ] {
+        git(c, &["branch", b, "origin/main"]);
+    }
+
+    f.wt.discard_all_with_branch_prefix(&f.c, c, &key, 5, "custom/");
+
+    assert!(!dir.exists());
+    let branches = git(c, &["branch", "--format=%(refname:short)"]);
+    let branches: Vec<&str> = branches.lines().collect();
+    for gone in ["custom/task-5", "custom/task-5-x"] {
+        assert!(!branches.contains(&gone), "{gone} must go: {branches:?}");
+    }
+    for kept in ["custom/task-50", "netismaker/task-5", "netismaker/task-5-x"] {
+        assert!(branches.contains(&kept), "{kept} must stay: {branches:?}");
+    }
+}
+
 #[test]
 fn discard_all_skips_a_locked_worktree_and_still_does_the_rest() {
     let f = fixture();
@@ -260,11 +292,23 @@ fn discard_all_skips_a_locked_worktree_and_still_does_the_rest() {
 #[test]
 fn discard_all_is_quiet_without_cache_and_still_removes_folders() {
     let f = fixture();
-    f.wt.discard_all(&f.c, &f.repos.path().join("missing"), "acme/none", 2);
+    f.wt.discard_all_with_branch_prefix(
+        &f.c,
+        &f.repos.path().join("missing"),
+        "acme/none",
+        2,
+        "netismaker/",
+    );
     let dir = f.wt_root.path().join("acme+none").join("task-2");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.txt"), "x").unwrap();
-    f.wt.discard_all(&f.c, &f.repos.path().join("missing"), "acme+none", 2);
+    f.wt.discard_all_with_branch_prefix(
+        &f.c,
+        &f.repos.path().join("missing"),
+        "acme+none",
+        2,
+        "netismaker/",
+    );
     assert!(!dir.exists());
 }
 
@@ -283,7 +327,7 @@ fn discard_all_gives_up_while_the_repo_lock_is_held() {
         .unwrap();
     holder.try_lock().unwrap();
     f.c.lock_wait = Duration::from_millis(300);
-    f.wt.discard_all(&f.c, &checked.dir, &key, 4);
+    f.wt.discard_all_with_branch_prefix(&f.c, &checked.dir, &key, 4, "netismaker/");
     assert!(dir.exists());
     drop(holder);
 }

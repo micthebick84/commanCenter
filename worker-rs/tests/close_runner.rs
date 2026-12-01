@@ -9,10 +9,10 @@ use common::TempDir;
 use common::deploy::fake_deploy_config;
 use common::http::{FakeServer, Recorded};
 use netis_worker_rs::close::PATCH_REFUSED;
-use netis_worker_rs::config::{CloseConfig, Config};
+use netis_worker_rs::config::{CloseConfig, Config, DnsConfig};
 use netis_worker_rs::runner::{
-    self, CLOSE_WITHOUT_VAULT_WARNING, Level, RunOptions, StartupLine, Timings, startup_lines,
-    supports_for,
+    self, CLOSE_WITHOUT_VAULT_WARNING, Level, RunOptions, StartupLine, Timings,
+    close_vault_not_a_folder_warning, startup_lines, supports_for,
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -98,10 +98,13 @@ struct Running {
 
 impl Running {
     fn start(config: Config) -> Running {
+        Running::start_with(config, options())
+    }
+
+    fn start_with(config: Config, opts: RunOptions) -> Running {
         let stop = Arc::new(AtomicBool::new(false));
         let stop2 = stop.clone();
-        let handle =
-            std::thread::spawn(move || runner::run_with(config, timings(), stop2, options()));
+        let handle = std::thread::spawn(move || runner::run_with(config, timings(), stop2, opts));
         Running { stop, handle }
     }
 
@@ -398,14 +401,364 @@ fn run_registers_the_configured_tokens_for_the_panic_hook() {
     let mut cfg = config(&root, &server, &["CLOSE"], true);
     cfg.gitlab_token = Some("plain-gitlab-token-qzxg".to_string());
     cfg.close.as_mut().unwrap().github_pat = Some("plain-github-token-qzxh".to_string());
+    cfg.deploy.as_mut().unwrap().dns = Some(DnsConfig {
+        api_base: server.base_url.clone(),
+        token: "plain-cloudflare-token-qzxi".to_string(),
+        zone_id: "zone1".to_string(),
+        tunnel_id: "tun-1".to_string(),
+        owner_id: "w-close".to_string(),
+    });
     let running = Running::start(cfg);
     wait_for(&server, "a poll", |reqs| {
         reqs.iter().any(|r| r.url.starts_with("/worker/next-task"))
     });
     assert_eq!(running.finish(), Ok(()));
     let line = netis_worker_rs::log::panic_line(
-        "boom plain-gitlab-token-qzxg and plain-github-token-qzxh",
+        "boom plain-gitlab-token-qzxg and plain-github-token-qzxh, dns plain-cloudflare-token-qzxi",
         None,
     );
-    assert_eq!(line, "worker-rs fatal: panic: boom *** and ***");
+    assert_eq!(line, "worker-rs fatal: panic: boom *** and ***, dns ***");
+}
+
+// ---- one normal close through the run loop ----
+
+const CLOSE_TASK: i64 = 9000001;
+/// `GITLAB_TOKEN` as the close settings hold it; the worker-level copy differs on purpose so the
+/// fake GitLab can tell which one the closers were built with.
+const CLOSE_GITLAB_TOKEN: &str = "close-gitlab-token-qzxa";
+const WORKER_GITLAB_TOKEN: &str = "worker-gitlab-token-qzxb";
+const CF_TOKEN: &str = "fake-cloudflare-token-qzxc";
+const CLOSE_PROJECT: &str = "/api/v4/projects/acme%2Fwidgets";
+const DNS_RECORDS: &str = "/zones/zone1/dns_records";
+const DNS_HOST: &str = "task-9000001.apps.example.test";
+const BUNDLE: &str = "/opt/netis-artifact/widgets-bundle.zip";
+const ARTIFACT: &str = "widgets-task-9000001-0123456.zip";
+const MERGE_COMMIT: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+/// The fake API, GitLab and Cloudflare of [`one_close_runs_through_the_run_loop`]: serves the
+/// claim put into the returned slot once (204 while it is empty), answers the close's requests
+/// like a happy server; GitLab answers 401 to any other token than [`CLOSE_GITLAB_TOKEN`].
+fn close_server() -> (FakeServer, Arc<Mutex<Option<Value>>>) {
+    let slot: Arc<Mutex<Option<Value>>> = Arc::new(Mutex::new(None));
+    let claim = slot.clone();
+    let server = FakeServer::start(move |r| {
+        let (method, url) = (r.method.as_str(), r.url.as_str());
+        if url.starts_with("/worker/next-task") {
+            return match claim.lock().unwrap().take() {
+                Some(c) => (200, c.to_string()),
+                None => (204, String::new()),
+            };
+        }
+        if url == format!("/worker/tasks/{CLOSE_TASK}/artifact") && method == "GET" {
+            return (404, String::new());
+        }
+        if url.starts_with(&format!("/worker/tasks/{CLOSE_TASK}/artifact?")) {
+            let info = json!({"name": ARTIFACT, "sizeBytes": r.body.len(), "sha256": "ab"});
+            return (200, info.to_string());
+        }
+        if let Some(rest) = url.strip_prefix(CLOSE_PROJECT) {
+            if r.header("PRIVATE-TOKEN") != Some(CLOSE_GITLAB_TOKEN) {
+                return (401, "{\"message\":\"401 Unauthorized\"}".into());
+            }
+            return match (method, rest) {
+                ("GET", "/merge_requests/7") => (
+                    200,
+                    json!({"iid": 7, "state": "opened", "sha": "0123456789abcdef0123456789abcdef01234567",
+                        "draft": false, "detailed_merge_status": "mergeable",
+                        "has_conflicts": false, "title": "t", "target_branch": "main"})
+                    .to_string(),
+                ),
+                ("PUT", "/merge_requests/7/merge") => (
+                    200,
+                    json!({"iid": 7, "state": "merged", "merge_commit_sha": MERGE_COMMIT})
+                        .to_string(),
+                ),
+                ("GET", _) if rest.starts_with("/merge_requests?") => (200, "[]".into()),
+                ("DELETE", _) if rest.starts_with("/repository/branches/") => (204, String::new()),
+                _ => (599, "unexpected GitLab request".into()),
+            };
+        }
+        if url.starts_with(DNS_RECORDS) {
+            return match method {
+                "GET" => (
+                    200,
+                    json!({"success": true, "result": [{"id": "rec-1", "name": DNS_HOST}]})
+                        .to_string(),
+                ),
+                "DELETE" => (200, json!({"success": true, "result": {}}).to_string()),
+                _ => (599, "unexpected Cloudflare request".into()),
+            };
+        }
+        (200, "{}".into())
+    });
+    (server, slot)
+}
+
+/// One normal CLOSE claim through `run_with`, the way production wires it: the claim URL, the
+/// close deps built by the run loop (one repos folder and one docker for the undeploy and the
+/// artifact, the closers' token from the close settings, the Seoul date, the DNS registrar of the
+/// deploy settings, the branch prefix of the close settings) and the result report.
+#[test]
+fn one_close_runs_through_the_run_loop() {
+    use common::git::{Remote, git};
+    use netis_worker_rs::close::seoul_today;
+    use netis_worker_rs::docker::Docker;
+    use std::fs;
+    use std::path::Path;
+
+    let root = TempDir::new("close-runner-normal");
+    let (server, claim_slot) = close_server();
+
+    // CLOSE only; the deploy settings carry the fake Cloudflare, the close settings their own
+    // GitLab token and a branch prefix that is not the default
+    let mut cfg = config(&root, &server, &["CLOSE"], true);
+    cfg.gitlab_token = Some(WORKER_GITLAB_TOKEN.to_string());
+    let deploy = cfg.deploy.as_mut().unwrap();
+    deploy.dns = Some(DnsConfig {
+        api_base: server.base_url.clone(),
+        token: CF_TOKEN.to_string(),
+        zone_id: "zone1".to_string(),
+        tunnel_id: "tun-1".to_string(),
+        owner_id: "java-worker-1".to_string(),
+    });
+    let worktree_root = deploy.worktree_root.clone();
+    let close = cfg.close.as_mut().unwrap();
+    close.gitlab_token = Some(CLOSE_GITLAB_TOKEN.to_string());
+    close.branch_prefix = "custom/".to_string();
+    let vault = close.vault_dir.clone().unwrap();
+    let repos = cfg.repos_dir.clone();
+
+    // the shared cache of acme/widgets on this host: the task's worktree, its local branches under
+    // the configured prefix, and a look-alike under the default prefix that must stay
+    let remote = Remote::new();
+    let key = Path::new("_gitlab").join("acme+widgets");
+    let cache = repos.join(&key);
+    fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    git(
+        root.path(),
+        &["clone", "-q", &remote.url(), cache.to_str().unwrap()],
+    );
+    let task_worktree = worktree_root.join(&key).join(format!("task-{CLOSE_TASK}"));
+    git(
+        &cache,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            task_worktree.to_str().unwrap(),
+        ],
+    );
+    for branch in [
+        "custom/task-9000001",
+        "custom/task-9000001-x",
+        "netismaker/task-9000001-x",
+    ] {
+        git(&cache, &["branch", branch]);
+    }
+
+    // the run loop's children: fake claude writes the note, fake docker records every call
+    let claude_out = root.path().join("claude-stdout.json");
+    let envelope = json!({
+        "type": "result", "result": "## 작업 요약\n검색 상자를 붙였다.\n", "total_cost_usd": 0.06,
+        "usage": {"input_tokens": 50, "output_tokens": 25,
+            "cache_creation_input_tokens": 10, "cache_read_input_tokens": 5}
+    });
+    fs::write(&claude_out, envelope.to_string()).unwrap();
+    let mut opts = options();
+    for (k, v) in [
+        // the login probe decides from this, so it never runs the fake claude itself
+        ("CLAUDE_CODE_OAUTH_TOKEN", "fake-oauth-token".to_string()),
+        (
+            "FAKE_CLAUDE_STDOUT_FILE",
+            claude_out.to_string_lossy().into_owned(),
+        ),
+        (
+            "FAKE_CLAUDE_CALLS",
+            root.path()
+                .join("claude-calls.txt")
+                .to_string_lossy()
+                .into_owned(),
+        ),
+    ] {
+        opts.env.insert(k.to_string(), v);
+    }
+    let record = root.path().join("docker.jsonl");
+    let docker_env = vec![
+        (
+            "FAKE_DOCKER_SCRIPT".to_string(),
+            json!({"cp": [{"cpText": "bundle bytes"}]}).to_string(),
+        ),
+        (
+            "FAKE_DOCKER_RECORD".to_string(),
+            record.to_string_lossy().into_owned(),
+        ),
+    ];
+    opts.docker = Some(Arc::new(move |d: Docker| d.with_env(docker_env.clone())));
+
+    // the golden close claim, aimed at the fake GitLab, with the artifact step
+    let mut claim: Value =
+        serde_json::from_str(include_str!("../contract/claim-close.json")).unwrap();
+    claim["gitUrl"] = json!(format!("{}/acme/widgets.git", server.base_url));
+    claim["closeArtifact"] = json!({"path": BUNDLE});
+    *claim_slot.lock().unwrap() = Some(claim);
+
+    let first_day = seoul_today();
+    let running = Running::start_with(cfg, opts);
+    let result_url = format!("/worker/tasks/{CLOSE_TASK}/result");
+    wait_for(&server, "the close result", |reqs| {
+        reqs.iter().any(|r| r.url == result_url)
+    });
+    assert_eq!(running.finish(), Ok(()));
+    let last_day = seoul_today();
+    let reqs = server.requests();
+
+    // claimed with the CLOSE capability, reported closed with the note's usage
+    let claim_url = reqs
+        .iter()
+        .find(|r| r.url.starts_with("/worker/next-task"))
+        .map(|r| r.url.clone())
+        .unwrap();
+    assert_eq!(
+        claim_url,
+        "/worker/next-task?workerId=w-close&kinds=CLOSE&supports=closeKeepBranch"
+    );
+    let result: Value =
+        serde_json::from_str(&reqs.iter().find(|r| r.url == result_url).unwrap().body).unwrap();
+    assert_eq!(result["status"], "CLOSED", "{result}");
+    assert_eq!(result["usage"]["inputTokens"], 50, "{result}");
+    let steps: Vec<String> = reqs
+        .iter()
+        .filter(|r| r.url.ends_with("/close-progress"))
+        .map(|r| serde_json::from_str::<Value>(&r.body).unwrap()["step"].to_string())
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "\"MERGED\"",
+            "\"UNDEPLOYED\"",
+            "\"ARTIFACT_UPLOADED\"",
+            "\"NOTE_WRITTEN\"",
+            "\"BRANCH_DELETED\""
+        ]
+    );
+
+    // the closers use the close settings' token
+    let gitlab: Vec<&Recorded> = reqs
+        .iter()
+        .filter(|r| r.url.starts_with(CLOSE_PROJECT))
+        .collect();
+    assert_eq!(gitlab.len(), 4, "MR read, merge, dependents, branch delete");
+    assert!(
+        gitlab
+            .iter()
+            .all(|r| r.header("PRIVATE-TOKEN") == Some(CLOSE_GITLAB_TOKEN))
+    );
+
+    // the undeploy removes the DNS record with the deploy settings' registrar
+    let dns: Vec<(String, String, Option<String>)> = reqs
+        .iter()
+        .filter(|r| r.url.starts_with(DNS_RECORDS))
+        .map(|r| {
+            (
+                r.method.clone(),
+                r.url.clone(),
+                r.header("Authorization").map(str::to_string),
+            )
+        })
+        .collect();
+    let bearer = Some(format!("Bearer {CF_TOKEN}"));
+    assert_eq!(
+        dns,
+        [
+            (
+                "GET".to_string(),
+                format!("{DNS_RECORDS}?type=CNAME&name.exact={DNS_HOST}"),
+                bearer.clone()
+            ),
+            ("DELETE".to_string(), format!("{DNS_RECORDS}/rec-1"), bearer),
+        ]
+    );
+
+    // one docker for the undeploy and the artifact, the artifact copied next to the repos folder
+    let calls: Vec<Vec<String>> = fs::read_to_string(&record)
+        .unwrap()
+        .lines()
+        .map(|l| {
+            serde_json::from_str::<Value>(l).unwrap()["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|a| a.as_str().unwrap().to_string())
+                .collect()
+        })
+        .collect();
+    let subcommands: Vec<&str> = calls.iter().map(|c| c[0].as_str()).collect();
+    assert_eq!(subcommands, ["rm", "image", "rm", "create", "cp", "rm"]);
+    assert_eq!(calls[0], ["rm", "-f", "netis-task-9000001"]);
+    let copied_to = repos
+        .parent()
+        .unwrap()
+        .join("close")
+        .join(format!("task-{CLOSE_TASK}"))
+        .join("artifact")
+        .join(ARTIFACT);
+    assert_eq!(calls[4][2], copied_to.to_string_lossy());
+
+    // the note carries the Seoul date (the day may turn while the test runs)
+    let day = |d: time::Date| format!("{:04}-{:02}-{:02}", d.year(), d.month() as u8, d.day());
+    let note_for = |d: time::Date| {
+        vault.join("HamonSoft").join("widgets").join(format!(
+            "위젯-목록-검색-추가-작업{CLOSE_TASK}-{}.md",
+            day(d)
+        ))
+    };
+    assert!(
+        note_for(first_day).exists() || note_for(last_day).exists(),
+        "no note named with the Seoul date {} under {}",
+        day(first_day),
+        vault.display()
+    );
+
+    // the local cleanup used the configured prefix on the shared cache
+    assert!(!task_worktree.exists(), "the task worktree is gone");
+    let left = git(&cache, &["branch", "--format=%(refname:short)"]);
+    let left: Vec<&str> = left.lines().collect();
+    assert!(!left.contains(&"custom/task-9000001"), "{left:?}");
+    assert!(!left.contains(&"custom/task-9000001-x"), "{left:?}");
+    assert!(left.contains(&"netismaker/task-9000001-x"), "{left:?}");
+}
+
+/// A vault setting that is not a folder (a file, or nothing there) fails every close at the vault
+/// check like an unset one, so it is warned about at startup too. Without CLOSE: no line.
+#[test]
+fn close_with_a_vault_that_is_not_a_folder_warns_at_startup() {
+    let server = FakeServer::start(|_| (200, "{}".into()));
+    let root = TempDir::new("close-runner-vault-file");
+    let file = root.path().join("vault-file.md");
+    std::fs::write(&file, "not a folder").unwrap();
+    let missing = root.path().join("no-such-vault");
+    for vault in [&file, &missing] {
+        let mut cfg = config(&root, &server, &["CLOSE"], true);
+        cfg.close.as_mut().unwrap().vault_dir = Some(vault.clone());
+        let warnings: Vec<StartupLine> = startup_lines(&cfg)
+            .into_iter()
+            .filter(|l| l.level == Level::Warn)
+            .collect();
+        assert_eq!(
+            warnings,
+            [lines(Level::Warn, &close_vault_not_a_folder_warning(vault))],
+            "{vault:?}"
+        );
+    }
+    let text = close_vault_not_a_folder_warning(&file);
+    assert!(text.contains("CLOSE_OBSIDIAN_VAULT_DIR"), "{text}");
+    assert!(text.contains(&file.display().to_string()), "{text}");
+    // a folder: no warning
+    let ok = config(&root, &server, &["CLOSE"], true);
+    assert!(
+        startup_lines(&ok).iter().all(|l| l.level == Level::Info),
+        "{:?}",
+        startup_lines(&ok)
+    );
 }

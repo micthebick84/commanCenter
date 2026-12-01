@@ -1,5 +1,7 @@
-//! Deploy worktrees (Java `WorktreeService.createForDeploy` / `discard` for the DEPLOY kind)
-//! and the link-safe recursive delete they use.
+//! Task worktrees: the deploy worktree (Java `WorktreeService.createForDeploy` / `discard` for
+//! the DEPLOY kind), the close's cleanup of every worktree kind of a task with its local
+//! implementation branches (Java `TaskCloser.cleanupLocal` → `WorktreeService.discard`), and the
+//! link-safe recursive delete they use.
 
 use crate::repo::GitCache;
 use crate::{log, proc};
@@ -80,17 +82,8 @@ impl Worktrees {
     /// Java `TaskCloser.cleanupLocal`: [`Worktrees::discard_kind`] for every Java `WorktreeKind`
     /// of the task, one repo lock each. Only the exact folders `<prefix><task_id>` are touched
     /// (`task-12` never matches `task-123`), and the local branches of an implementation worktree
-    /// are deleted with the `BRANCH_PREFIX` of the worker's environment (Java default
+    /// are deleted with `branch_prefix` (the close settings' `BRANCH_PREFIX`, Java default
     /// `netismaker/`).
-    pub fn discard_all(&self, cache: &GitCache, repo_dir: &Path, local_key: &str, task_id: i64) {
-        let prefix = std::env::var("BRANCH_PREFIX")
-            .ok()
-            .filter(|p| !p.trim().is_empty())
-            .unwrap_or_else(|| "netismaker/".to_string());
-        self.discard_all_with_branch_prefix(cache, repo_dir, local_key, task_id, &prefix);
-    }
-
-    /// [`Worktrees::discard_all`] with an explicit local branch prefix.
     pub fn discard_all_with_branch_prefix(
         &self,
         cache: &GitCache,

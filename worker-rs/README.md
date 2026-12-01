@@ -56,7 +56,7 @@ Close settings are read only when `WORKER_KINDS` has `CLOSE` (same names and def
 
 | Name | Default / meaning |
 |---|---|
-| `CLOSE_OBSIDIAN_VAULT_DIR` | unset; the note step needs it. Unset logs a startup warning and every close fails at the pre-check, before the merge |
+| `CLOSE_OBSIDIAN_VAULT_DIR` | unset; the note step needs it. Unset, or set to something that is not a folder, logs a startup warning and every close fails at the pre-check, before the merge |
 | `CLOSE_NOTE_FOLDER` | `HamonSoft/netisMaker` (the fallback when the folder pick fails) |
 | `CLOSE_MERGE_METHOD` | `merge`; `merge`, `squash` or `rebase` |
 | `CLOSE_NOTE_MODEL`, `CLOSE_NOTE_TIMEOUT` | `sonnet`, `10m` |

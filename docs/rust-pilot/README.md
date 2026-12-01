@@ -62,7 +62,7 @@ WORKER_RS_KINDS=ANALYSIS,DEPLOY,UNDEPLOY,CLOSE
 WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN
 ```
 
-- 종료 설정(`CLOSE_OBSIDIAN_VAULT_DIR`·`CLOSE_NOTE_FOLDER`·`CLOSE_MERGE_METHOD`·산출물 설정·`GITLAB_TOKEN` 등)은 Java 워커와 같은 `public.env` 값을 물려받는다(이름·기본값 동일, `worker-rs/README.md`의 표). 시작 스크립트는 바꾸지 않았다. `CLOSE_OBSIDIAN_VAULT_DIR`이 없으면 시작 때 경고가 나오고, 종료는 병합 전에 노트 단계 확인에서 실패한다.
+- 종료 설정(`CLOSE_OBSIDIAN_VAULT_DIR`·`CLOSE_NOTE_FOLDER`·`CLOSE_MERGE_METHOD`·산출물 설정·`GITLAB_TOKEN` 등)은 Java 워커와 같은 `public.env` 값을 물려받는다(이름·기본값 동일, `worker-rs/README.md`의 표). 시작 스크립트는 바꾸지 않았다. `CLOSE_OBSIDIAN_VAULT_DIR`이 없거나 폴더가 아니면 시작 때 경고가 나오고, 종료는 병합 전에 노트 단계 확인에서 실패한다.
 - **`CLOSE_TEST_ONLY_PROJECT`는 운영에서 반드시 비워 둔다.** 격리 끝-끝 시험 전용이라, 값이 있으면 그 프로젝트가 아닌 레포의 종료는 아무것도 하지 않고 실패한다.
 - Rust 워커는 claim의 `supports`에 `closePatch`를 보내지 않는다. 서버는 부분 패치 종료를 `closePatch`를 알린 워커(Java)에게만 준다.
 - Rust 워커가 죽으면 **종료대기가 쌓인다**. 알림은 없고 관리 화면의 워커 상태와 대기 건수로만 보인다. 전환 직후 며칠은 종료 건을 직접 확인한다. 재기동 전에는 자기 이름으로 진행 중인 종료가 없는지 본다.

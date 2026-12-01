@@ -392,17 +392,17 @@ impl GitCache {
         let out = match proc::run(&mut cmd, None, self.git_timeout) {
             Ok(out) => out,
             Err(e) => {
-                log::warn(&self.tip_failure_line(branch, &format!("{e}")));
+                log::warn(&self.tip_failure_line(branch, None, &format!("{e}")));
                 return None;
             }
         };
-        if out.timed_out || out.exit_code != 0 {
-            let why = if out.timed_out {
-                "time out".to_string()
-            } else {
-                format!("exit={}) {}{}", out.exit_code, out.stdout, out.stderr)
-            };
-            log::warn(&self.tip_failure_line(branch, &why));
+        if out.timed_out {
+            log::warn(&self.tip_failure_line(branch, None, "time out"));
+            return None;
+        }
+        if out.exit_code != 0 {
+            let output = format!("{}{}", out.stdout, out.stderr);
+            log::warn(&self.tip_failure_line(branch, Some(out.exit_code), &output));
             return None;
         }
         out.stdout.lines().find_map(|line| {
@@ -416,9 +416,10 @@ impl GitCache {
         })
     }
 
-    /// The warning for a remote tip that could not be read: URL credentials, bare tokens and the
-    /// configured tokens themselves are hidden, and the text is cut to 300 UTF-16 units.
-    fn tip_failure_line(&self, branch: &str, why: &str) -> String {
+    /// The warning for a remote tip that could not be read (Java: `<branch> (exit=<code>)
+    /// <output>` for a failed git, `<branch> (<cause>)` otherwise): URL credentials, bare tokens
+    /// and the configured tokens themselves are hidden, and the text is cut to 300 UTF-16 units.
+    fn tip_failure_line(&self, branch: &str, exit_code: Option<i32>, why: &str) -> String {
         let mut text = why.to_string();
         for token in [self.github_pat.as_deref(), self.gitlab_token.as_deref()]
             .into_iter()
@@ -439,7 +440,10 @@ impl GitCache {
             }
             cut.push(ch);
         }
-        format!("원격 브랜치 끝을 읽지 못함: {branch} ({cut}")
+        match exit_code {
+            Some(code) => format!("원격 브랜치 끝을 읽지 못함: {branch} (exit={code}) {cut}"),
+            None => format!("원격 브랜치 끝을 읽지 못함: {branch} ({cut})"),
+        }
     }
 
     /// Runs `git <args>` in `dir`; returns stdout. Errors are masked strings:
@@ -498,8 +502,8 @@ mod tests {
             lock_poll: Duration::from_millis(1),
             git_timeout: Duration::from_secs(1),
         };
-        let why = "exit=128) fatal: https://oauth2:FakeGhPat-AbCdEfGh12@h/x.git FakeLabTok-12345678 glpat-FAKEBAREBAREBARE1";
-        let line = cache.tip_failure_line("main", why);
+        let why = "fatal: https://oauth2:FakeGhPat-AbCdEfGh12@h/x.git FakeLabTok-12345678 glpat-FAKEBAREBAREBARE1";
+        let line = cache.tip_failure_line("main", Some(128), why);
         assert!(
             line.starts_with("원격 브랜치 끝을 읽지 못함: main (exit=128) fatal: "),
             "{line}"
@@ -507,8 +511,15 @@ mod tests {
         for secret in ["FakeGhPat", "FakeLabTok", "glpat-FAKE"] {
             assert!(!line.contains(secret), "{line}");
         }
-        let long = cache.tip_failure_line("main", &"x".repeat(400));
+        let long = cache.tip_failure_line("main", Some(1), &"x".repeat(400));
         assert!(long.ends_with(&format!("{}…", "x".repeat(300))), "{long}");
+        // a time-out or a git that could not start: `(<cause>)`, closed like Java's `({})`
+        assert_eq!(
+            cache.tip_failure_line("main", None, "time out"),
+            "원격 브랜치 끝을 읽지 못함: main (time out)"
+        );
+        let secret = cache.tip_failure_line("main", None, "spawn: FakeLabTok-12345678");
+        assert_eq!(secret, "원격 브랜치 끝을 읽지 못함: main (spawn: ***)");
     }
 
     #[test]

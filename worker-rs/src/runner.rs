@@ -371,6 +371,15 @@ fn startup_line(level: Level, text: impl Into<String>) -> StartupLine {
 /// check (before anything irreversible), so it is said once at startup.
 pub const CLOSE_WITHOUT_VAULT_WARNING: &str = "CLOSE 종류를 처리하지만 CLOSE_OBSIDIAN_VAULT_DIR이 설정되지 않았습니다 — 종료 작업은 노트 단계 확인에서 실패합니다";
 
+/// Warning of a worker that takes `CLOSE` with a vault setting that is not a folder (a file, or
+/// nothing there yet): every close fails at the same vault check (`노트: 볼트 폴더가 없습니다`).
+pub fn close_vault_not_a_folder_warning(vault: &std::path::Path) -> String {
+    format!(
+        "CLOSE 종류를 처리하지만 CLOSE_OBSIDIAN_VAULT_DIR이 폴더가 아닙니다({}) — 종료 작업은 노트 단계 확인에서 실패합니다",
+        vault.display()
+    )
+}
+
 /// The lines written at startup after the MCP preparation, in order.
 pub fn startup_lines(config: &Config) -> Vec<StartupLine> {
     let mut lines = vec![startup_line(
@@ -390,9 +399,15 @@ pub fn startup_lines(config: &Config) -> Vec<StartupLine> {
         lines.extend(info.map(|l| startup_line(Level::Info, l)));
         lines.extend(warning.map(|l| startup_line(Level::Warn, l)));
     }
-    let no_vault = config.close.as_ref().is_some_and(|c| c.vault_dir.is_none());
-    if takes(config, "CLOSE") && no_vault {
-        lines.push(startup_line(Level::Warn, CLOSE_WITHOUT_VAULT_WARNING));
+    if let Some(close) = config.close.as_ref().filter(|_| takes(config, "CLOSE")) {
+        match close.vault_dir.as_deref() {
+            None => lines.push(startup_line(Level::Warn, CLOSE_WITHOUT_VAULT_WARNING)),
+            Some(vault) if !vault.is_dir() => lines.push(startup_line(
+                Level::Warn,
+                close_vault_not_a_folder_warning(vault),
+            )),
+            Some(_) => {}
+        }
     }
     lines
 }
@@ -402,6 +417,9 @@ fn configured_tokens(config: &Config) -> Vec<String> {
     let mut tokens = vec![config.api_key.clone()];
     tokens.extend(config.github_pat.clone());
     tokens.extend(config.gitlab_token.clone());
+    if let Some(dns) = config.deploy.as_ref().and_then(|d| d.dns.as_ref()) {
+        tokens.push(dns.token.clone());
+    }
     if let Some(c) = &config.close {
         tokens.extend(c.github_pat.clone());
         tokens.extend(c.gitlab_token.clone());

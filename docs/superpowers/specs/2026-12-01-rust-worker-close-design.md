@@ -1,4 +1,4 @@
-# Rust 워커 — 종료(CLOSE) 이식 설계 (2026-12-01, 초안)
+# Rust 워커 — 종료(CLOSE) 이식 설계 (2026-12-01, 승인 대기)
 
 ## 의도
 
@@ -101,16 +101,18 @@ Rust 워커 시범의 다음 조각이다. 지금까지는 1단계 뼈대와 분
 8. **결과 보고**: `closed` 또는 `closeFailed`. 두 claude 호출(폴더 고르기·노트 생성)의 사용량을 더해 싣고, 실패여도 claude가 돈 뒤면 그 사용량을 싣는다.
 
 - 단계마다 claim의 `closeProgress`에 있으면 건너뛴다. 실패하면 그 뒤 단계는 하지 않는다.
-- **실패 사유의 Java와 다른 점**: Java는 예상 못 한 예외를 `<단계> 실패: <예외 클래스 이름>: <메시지>`로 적는다. Rust에는 같은 클래스 이름이 없으므로 `<단계> 실패: <원인>`으로 적는다. 사람이 읽는 고정 문구(병합 거부·충돌·head 불일치·볼트 없음 등)는 계약 목록으로 Java와 같게 둔다. 빌더는 API·화면이 종료 실패 사유의 **글자에 기대는 곳**이 없는지 확인하고, 있으면 그 문구는 계약 목록에 넣는다.
+- **실패 사유의 Java와 다른 점**: Java는 예상 못 한 예외를 `<단계> 실패: <예외 클래스 이름>: <메시지>`로 적는다. Rust에는 같은 클래스 이름이 없으므로 `<단계> 실패: <원인>`으로 적는다. 사람이 읽는 고정 문구(병합 거부·충돌·head 불일치·볼트 없음 등)는 계약 목록으로 Java와 같게 둔다. API·화면에는 종료 실패 사유의 글자를 비교하는 코드가 없다(점검 확인) — 사람이 읽는 데만 쓰인다.
 - 모든 실패 사유·로그는 토큰을 가린다(1단계 `mask.rs`, Java `GitRemotes.mask`와 같은 규칙).
 
 ### 3. GitLab 병합 (Java `GitLabMrCloser`와 같게)
+
+- 주소는 Java처럼 레포 URL에서 만든다(`RepoRef.apiBase()`) — 시험에서는 가짜 서버 `http://127.0.0.1:<포트>`를 쓸 수 있다.
 
 - 쓰는 호출: MR 조회(상태·draft·sha·`detailed_merge_status`), draft 해제(제목의 `Draft:` 접두어 제거, 실패하면 원복), 병합(sha 고정, 병합 방식에 따라 squash), 브랜치 삭제(`404 Branch Not Found`만 이미 없음으로 본다), 브랜치를 target으로 쓰는 열린 MR 목록과 target 바꾸기, target 브랜치 존재 확인.
 - **병합 가능 여부 계산 대기**: 2초 간격 최대 10회 다시 읽는다. 대기 뒤에는 상태와 고정 sha를 다시 확인한다. 계산 중이면 `병합 가능 여부 확인 중 — 잠시 뒤 재시도하세요`로 거부한다.
 - 충돌 문구는 `기준 브랜치 반영`을 안내한다. MR이 충돌로 보이는데 target 브랜치가 없으면 `target 브랜치 없음: …`. 이미 병합된 MR이면 그 병합 커밋을 쓴다.
 - 토큰은 `GITLAB_TOKEN`이고 요청 헤더로만 보낸다.
-- **TLS**: 라이브 GitLab은 https다. Java는 자체 인증서 저장소를, Rust(OS TLS)는 Windows 인증서 저장소를 쓴다. 인증서가 사내 발급이면 Rust만 실패할 수 있다. **격리 끝-끝의 첫 단계로 Rust가 GitLab API를 한 번 부르는 것을 확인한다.** 실패하면 멈추고 보고한다(예비안은 그때 정한다).
+- **TLS**: 라이브 GitLab은 https다. Java는 자체 인증서 저장소를, Rust(OS TLS)는 Windows 인증서 저장소를 쓴다. 인증서가 사내 발급이면 Rust만 실패할 수 있다. **격리 끝-끝의 첫 단계로 Rust가 GitLab API를 한 번 부르는 것을 확인한다.** 실패하면 멈추고 보고한다(예비안은 그때 정한다). 이 PC의 git은 Windows 인증서 저장소(`http.sslBackend=schannel`)로 이미 라이브 GitLab에 붙으므로 통할 가능성이 높다.
 
 ### 4. GitHub 병합 (Java `GitHubPrCloser`와 같게)
 
@@ -125,16 +127,16 @@ Rust 워커 시범의 다음 조각이다. 지금까지는 1단계 뼈대와 분
   - 없으면 `/opt/netis-artifact/` 바로 아래 파일 하나(2개 이상이면 실패).
   - 그것도 없으면 `CLOSE_ARTIFACT_SEARCH_DIRS`에서 하나일 때만.
   - 허용 확장자는 `ArtifactNames`.
-- 업로드는 `PUT /worker/tasks/{id}/artifact`에 원시 본문과 `X-Artifact-Sha256`을 싣는다. **파일을 메모리에 통째로 올리지 않고 흘려 보낸다**(라이브 최대 약 530MB). 이미 보관된 것이면 다시 올리지 않는 규칙도 Java와 같다.
+- 업로드는 `PUT /worker/tasks/{id}/artifact`에 원시 본문, 쿼리 `workerId`·`name`·`source`, 헤더 `X-Artifact-Sha256`을 싣는다. **파일을 메모리에 통째로 올리지 않고 흘려 보낸다**(라이브 최대 약 530MB). API는 입력 스트림으로 받고 `Content-Length`에 기대지 않는다. 해시를 먼저 계산하므로 파일을 두 번 읽는 것은 Java와 같다. 이미 보관된 것이면 다시 올리지 않는 규칙도 Java와 같다.
 - 시간 상한(`CLOSE_ARTIFACT_COPY_TIMEOUT`·`CLOSE_ARTIFACT_UPLOAD_TIMEOUT`, 기본 10분)과 임시 컨테이너·임시 파일 정리도 Java와 같다.
 
 ### 6. 노트 (Java `CloseNoteFolderResolver`·`CloseNotePrompt`·`CloseNoteWriter`와 같게)
 
 - **볼트**: `CLOSE_OBSIDIAN_VAULT_DIR`. 없거나 폴더가 아니면 Java와 같은 문구로 실패한다. 이 확인은 사전 확인(§2-1)에서 이미 한 번 한다.
 - **폴더 결정**: 카탈로그 노트 폴더 → claude가 볼트 `{루트}` 아래 2단계 폴더 중에서 고르기(도구 없음, `CLOSE_NOTE_MODEL`, 2분) → `{루트}/{별칭}` → `CLOSE_NOTE_FOLDER`. 2·3에서 정한 폴더만 진행 보고로 기록을 요청한다.
-- **본문 생성**: `claude -p`(도구 없음, MCP 없음, `CLOSE_NOTE_MODEL`, `CLOSE_NOTE_TIMEOUT`). 작업 폴더는 `{REPOS_DIR의 형제}/close/task-{id}`이고 끝나면 지운다. 출력이 비거나 코드펜스만 있으면 실패한다.
+- **본문 생성**: `claude -p`에 Java `ClaudeExecAdapter.NO_TOOLS_ARGS`(`--strict-mcp-config --tools ""`)와 `CLOSE_NOTE_MODEL`·`CLOSE_NOTE_TIMEOUT`. Rust `claude.rs`에는 이 실행 방식이 아직 없어 새로 넣는다. 프롬프트는 `CloseNotePrompt.DEFAULT_TEMPLATE`이다(yml에 덮어쓰는 키가 없다). 작업 폴더는 `{REPOS_DIR의 형제}/close/task-{id}`이고 끝나면 지운다. 출력이 비거나 코드펜스만 있으면 실패한다.
 - **쓰기**: 파일 이름 규칙, 프런트매터(병합 커밋, 산출물, `branch_kept`), 본문 끝 산출물 줄을 Java와 같게 쓴다. 같은 경로면 덮어써서 재시도해도 결과가 같다. 진행상황 노트(`netisMaker-진행상황-{date}.md`)에 한 줄을 더하고, 이미 있으면 더하지 않는다.
-- 가리기: 노트에 들어가는 글은 Java와 같은 규칙(`SecretMasks`·`GitRemotes.mask`)으로 가린다.
+- 가리기: 노트에 들어가는 글은 Java와 같은 규칙(`SecretMasks`·`GitRemotes.mask`)으로 가린다. Rust `mask.rs`에는 URL 자격증명 가리기만 있으므로 맨 토큰 규칙(`SecretMasks.BARE_TOKENS`)을 새로 옮기고 계약 사례로 묶는다.
 - claude 자식 env에서 스택 비밀을 빼는 것은 1단계 그대로다.
 
 ### 7. 진행 보고·결과 보고
@@ -156,7 +158,7 @@ Rust 워커 시범의 다음 조각이다. 지금까지는 1단계 뼈대와 분
 | `CLOSE_ARTIFACT_UPLOAD_TIMEOUT` | `10m` |
 | `GITLAB_TOKEN`, `GITHUB_PAT` | 없음 |
 
-- 시작 스크립트가 이 값들을 Java 워커와 같은 출처(`public.env`)에서 넘기는지 확인하고, 빠진 것이 있으면 넘긴다. 다른 서비스의 인자·env는 바꾸지 않는다.
+- 시작 스크립트는 `public.env`를 프로세스 env로 올리고 서비스마다 넘긴 키만 덮어쓰므로, Rust 워커는 이 값들을 이미 물려받는다(점검 확인). 스크립트는 바꾸지 않는다.
 - CLOSE를 켰는데 볼트가 없으면 기동 로그에 경고 한 줄을 남긴다(기동은 계속한다). 종료가 오면 Java처럼 병합 전에 실패한다.
 
 ### 9. 계약 파일 확장 (`worker-rs/contract/`, Java 시험이 만들고 지킴)
@@ -173,9 +175,18 @@ Rust 워커 시범의 다음 조각이다. 지금까지는 1단계 뼈대와 분
 ### 10. 기동·정지
 
 - 스크립트 구조는 그대로다. 종료를 켜는 것은 §전환 방식의 두 줄이다.
-- 재기동으로 종료가 끊기면 서버가 처리한다(기동 알림 때 `종료중` → `종료대기`로 재큐, 남은 단계부터). Rust 워커를 재기동할 때는 자기 이름으로 진행 중인 종료가 없는지 먼저 본다.
+- 재기동으로 종료가 끊기면 서버가 처리한다(기동 알림 때 `종료중` → `종료대기`로 재큐, 남은 단계부터). 종료중 상한은 claim부터 60분(`app.task.close-stale-threshold-minutes`)이고, Rust 하트비트는 처리 중에도 돈다. Rust 워커를 재기동할 때는 자기 이름으로 진행 중인 종료가 없는지 먼저 본다.
 
-### 11. 시험과 검증
+### 11. 2단계 코드를 건드리는 범위 (작성자 판단)
+
+종료는 2단계 코드를 가져다 쓴다. 병합해 라이브를 재기동하면 지금 모든 배포를 맡은 worker-rs가 새 실행 파일로 바뀌므로, 배포 동작이 달라지면 안 된다.
+
+- 고쳐야 하는 곳: 배포 중지의 안쪽 함수를 결과 보고에서 떼어 내기(`deploy.rs` `process_undeploy`), 도커·DNS 설정을 읽는 조건에 CLOSE 더하기(`config.rs`), worktree 지우기를 배포 한 종류에서 다섯 종류로 넓히기(`worktree.rs`).
+- 규칙: **동작을 바꾸지 않는 꺼내기·넓히기만** 한다. 기존 배포 시험이 그대로 통과해야 하고, 격리 끝-끝에서 2단계의 배포 경우를 한 번 다시 돌린다.
+- 2단계 조건(Rust 처리 배포 10건)은 새 실행 파일로도 이어 센다. 그 사이 Rust 탓 실패가 나면 어느 실행 파일에서 났는지 함께 적는다.
+- 병합·라이브 반영 시점은 푸시 때 사용자가 정한다(`closePatch` 가드가 든 API·Java 워커 재기동 포함 — 스위치가 꺼진 동안은 동작이 같다).
+
+### 12. 시험과 검증
 
 1. **단위·계약 시험**(CI, Windows·Ubuntu): §9의 모든 사례, 설정 검사, 가리기.
 2. **가짜 도구 시험**(CI): 가짜 GitLab 서버, 가짜 `gh`, 가짜 `docker`, 가짜 claude, 로컬 git 원격, 임시 볼트로 종료 흐름 전체.
@@ -196,7 +207,7 @@ Rust 워커 시범의 다음 조각이다. 지금까지는 1단계 뼈대와 분
    - 끝나면 시험 컨테이너·이미지·worktree를 지우고, 라이브 컨테이너 목록과 라이브 DB(시험 작업 번호의 흔적 0)가 그대로인지 확인한다.
 4. **라이브 전환**(병합 뒤, §전환 방식의 조건과 사용자 승인): 첫 실제 종료 몇 건을 지켜본다 — 병합 커밋, 노트 파일과 진행상황 줄, 산출물, 브랜치 삭제.
 
-### 12. 측정과 다음 판단
+### 13. 측정과 다음 판단
 
 `docs/rust-pilot/worker-close-results.md`에 적는다:
 - Rust가 처리한 종료 건수와 성공·실패(Java 처리분과 나란히), 걸린 시간

@@ -1,0 +1,382 @@
+[
+  {
+    "name": "deleted-204",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 204,
+        "body": ""
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "deleted-200",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "branch-not-found-is-success",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 404,
+        "body": "{\"message\":\"404 Branch Not Found\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "other-404-is-failure",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 404,
+        "body": "{\"message\":\"404 Project Not Found\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패(404): {\"message\":\"404 Project Not Found\"}"
+    }
+  },
+  {
+    "name": "404-empty-body-is-failure",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 404,
+        "body": ""
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패(404): "
+    }
+  },
+  {
+    "name": "500-is-failure",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 500,
+        "body": "{\"message\":\"boom\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패(500): {\"message\":\"boom\"}"
+    }
+  },
+  {
+    "name": "401-auth-failure",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 401,
+        "body": "{\"message\":\"401 Unauthorized\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GitLab 인증 실패(401) — 토큰 scope(api) 확인"
+    }
+  },
+  {
+    "name": "403-auth-failure",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 403,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GitLab 인증 실패(403) — 토큰 scope(api) 확인"
+    }
+  },
+  {
+    "name": "409-is-failure-with-masked-body",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 409,
+        "body": "conflict at https://oauth2:glpat-ECHOECHOECHOECHO1@gitlab.example.test/acme/widgets.git"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패(409): conflict at https://***@gitlab.example.test/acme/widgets.git"
+    }
+  },
+  {
+    "name": "failure-body-longer-than-300-is-cut",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 500,
+        "body": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: 브랜치 삭제 실패(500): yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"
+    }
+  },
+  {
+    "name": "token-not-set",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": false,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [ ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [ ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GITLAB_TOKEN 미설정 — GitLab MR을 다룰 수 없습니다"
+    }
+  },
+  {
+    "name": "branch-name-encoding-uses-form-encoding",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "feature/a b#c&d"
+    },
+    "responses": [
+      {
+        "status": 204,
+        "body": ""
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/feature%2Fa+b%23c%26d",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "non-ascii-branch-name",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "작업/검색"
+    },
+    "responses": [
+      {
+        "status": 204,
+        "body": ""
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/%EC%9E%91%EC%97%85%2F%EA%B2%80%EC%83%89",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "nested-group-path",
+    "call": {
+      "op": "deleteBranch",
+      "repo": "acme/team/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x"
+    },
+    "responses": [
+      {
+        "status": 204,
+        "body": ""
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v4/projects/acme%2Fteam%2Fwidgets/repository/branches/netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  }
+]

@@ -1,0 +1,3965 @@
+[
+  {
+    "name": "plain-merge",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "squash-uses-squash-commit-when-no-merge-commit",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "squash"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":null,\"squash_commit_sha\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false,
+          "squash": true
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+    }
+  },
+  {
+    "name": "rebase-is-sent-like-merge",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "rebase"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "merged-response-without-commit-is-null",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "already-merged",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "already-merged-without-commit",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": null
+    }
+  },
+  {
+    "name": "closed-without-merge",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"closed\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "MR !7이 병합 없이 닫혀 있습니다(closed) — 다시 열거나 직접 처리한 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "head-compare-ignores-case",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789ABCDEF0123456789ABCDEF01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "head-mismatch",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"fedcba9876543210fedcba9876543210fedcba98\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "head 불일치: 확인한 커밋 0123456 이후 브랜치가 fedcba9(으)로 바뀌었습니다 — '종료 취소' 뒤 재배포(또는 '기준 브랜치 반영')로 새 커밋을 확인하고 다시 종료하세요"
+    }
+  },
+  {
+    "name": "head-mismatch-empty-sha",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "head 불일치: 확인한 커밋 0123456 이후 브랜치가 ?(으)로 바뀌었습니다 — '종료 취소' 뒤 재배포(또는 '기준 브랜치 반영')로 새 커밋을 확인하고 다시 종료하세요"
+    }
+  },
+  {
+    "name": "invalid-method",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "fast-forward"
+    },
+    "responses": [ ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [ ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IllegalArgumentException: method must be one of: merge, squash, rebase"
+    }
+  },
+  {
+    "name": "token-not-set",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": false,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [ ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [ ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GITLAB_TOKEN 미설정 — GitLab MR을 다룰 수 없습니다"
+    }
+  },
+  {
+    "name": "nested-group-path-and-large-iid",
+    "call": {
+      "op": "merge",
+      "repo": "acme/team/widgets",
+      "tokenSet": true,
+      "iid": 1234,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fteam%2Fwidgets/merge_requests/1234",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fteam%2Fwidgets/merge_requests/1234/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "get-404",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 404,
+        "body": "{\"message\":\"404 Not found\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(404): {\"message\":\"404 Not found\"}"
+    }
+  },
+  {
+    "name": "get-500-empty-body",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 500,
+        "body": ""
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(500): "
+    }
+  },
+  {
+    "name": "get-error-body-with-url-credentials-is-masked",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 401,
+        "body": "{\"message\":\"bad https://oauth2:glpat-ECHOECHOECHOECHO1@gitlab.example.test/acme/widgets.git\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(401): {\"message\":\"bad https://***@gitlab.example.test/acme/widgets.git\"}"
+    }
+  },
+  {
+    "name": "get-error-body-longer-than-300-is-cut",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 502,
+        "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(502): xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+    }
+  },
+  {
+    "name": "get-error-body-is-stripped",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 500,
+        "body": "  \n boom \n "
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(500): boom"
+    }
+  },
+  {
+    "name": "async-merge-completes-after-polling",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000,
+      2000
+    ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "async-merge-never-completes",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000,
+      2000,
+      2000,
+      2000,
+      2000
+    ],
+    "outcome": {
+      "refused": "병합 진행 중 — 잠시 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "async-merge-poll-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\"}"
+      },
+      {
+        "status": 500,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(500): {}"
+    }
+  },
+  {
+    "name": "rejected-405-detail-ci_still_running",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"ci_still_running\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 대기 중 (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-ci_must_pass",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"ci_must_pass\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 실패 또는 미통과 (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-conflict",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"conflict\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요 (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-broken_status",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"broken_status\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요 (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-need_rebase",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"need_rebase\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "리베이스 필요 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요 (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-not_approved",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"not_approved\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "승인 필요 (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-discussions_not_resolved",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"discussions_not_resolved\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "미해결 토론 (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-checking",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"checking\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 가능 여부 확인 중 (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-weird_status",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"weird_status\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부(weird_status) (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-405-detail-blank",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{\"message\":\"nope\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부(사유 미상) (HTTP 405)"
+    }
+  },
+  {
+    "name": "rejected-422-detail-ci",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 422,
+        "body": "{}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"ci_must_pass\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 실패 또는 미통과 (HTTP 422)"
+    }
+  },
+  {
+    "name": "rejected-406-detail-lookup-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 406,
+        "body": "{}"
+      },
+      {
+        "status": 500,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "병합 거부(사유 미상) (HTTP 406)"
+    }
+  },
+  {
+    "name": "rejected-409-head-moved",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 409,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "head 불일치: 병합 요청 직전 브랜치가 바뀌었습니다 (HTTP 409)"
+    }
+  },
+  {
+    "name": "rejected-squash-409",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "squash"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 409,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false,
+          "squash": true
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "head 불일치: 병합 요청 직전 브랜치가 바뀌었습니다 (HTTP 409)"
+    }
+  },
+  {
+    "name": "draft-released-then-merged",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-released-then-squash",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "squash"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false,
+          "squash": true
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-prefix-variant-0",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"[Draft] 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-prefix-variant-1",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"(draft) 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-prefix-variant-2",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"wip: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-prefix-variant-3",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"DRAFT:   위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-prefix-variant-4",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"  Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-by-work-in-progress-flag",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"WIP: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"work_in_progress\":true}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-release-http-500",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 500,
+        "body": "oops"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: draft 해제 실패(500): oops"
+    }
+  },
+  {
+    "name": "draft-release-still-draft",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "draft 해제 실패 — 제목의 Draft 접두어를 확인하세요"
+    }
+  },
+  {
+    "name": "draft-released-then-conflict-restores-title",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"main\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"main\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/main",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "draft-released-then-conflict-restore-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"main\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"main\"}"
+      },
+      {
+        "status": 500,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/main",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요 (draft 원복 실패 — 수동으로 draft 전환 필요)"
+    }
+  },
+  {
+    "name": "draft-released-then-target-missing-restores-title",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"gone\"}"
+      },
+      {
+        "status": 404,
+        "body": "{\"message\":\"404 Branch Not Found\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/gone",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "target 브랜치 없음: gone이(가) 삭제됐습니다 — MR의 target 브랜치를 바꾼 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "draft-released-then-merge-rejected-restores-title",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"ci_must_pass\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 실패 또는 미통과 (HTTP 405)"
+    }
+  },
+  {
+    "name": "draft-released-then-merge-rejected-restore-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 405,
+        "body": "{}"
+      },
+      {
+        "status": 200,
+        "body": "{\"detailed_merge_status\":\"ci_must_pass\"}"
+      },
+      {
+        "status": 500,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "CI 실패 또는 미통과 (HTTP 405) (draft 원복 실패 — 수동으로 draft 전환 필요)"
+    }
+  },
+  {
+    "name": "draft-released-then-merge-409-restores-title",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 409,
+        "body": "{}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "head 불일치: 병합 요청 직전 브랜치가 바뀌었습니다 (HTTP 409)"
+    }
+  },
+  {
+    "name": "draft-released-then-computing-then-merge",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "draft-released-then-computing-exhausted-restores-title",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000
+    ],
+    "outcome": {
+      "refused": "병합 가능 여부 확인 중 — 잠시 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "draft-released-then-head-moved-restores-title",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"fedcba9876543210fedcba9876543210fedcba98\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "refused": "head 불일치: 확인한 커밋 0123456 이후 브랜치가 fedcba9(으)로 바뀌었습니다 — '종료 취소' 뒤 재배포(또는 '기준 브랜치 반영')로 새 커밋을 확인하고 다시 종료하세요"
+    }
+  },
+  {
+    "name": "draft-released-then-merged-outside",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"ext0\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "ok": "ext0"
+    }
+  },
+  {
+    "name": "draft-released-then-wait-read-fails-restores-title",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 500,
+        "body": "{}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "Draft: 위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(500): {}"
+    }
+  },
+  {
+    "name": "draft-waits-on-legacy-merge-status-before-release",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"can_be_merged\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": {
+          "title": "위젯 검색 추가"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "computing-then-success",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [
+      2000,
+      2000
+    ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "computing-unchecked-and-preparing",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"unchecked\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"preparing\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [
+      2000,
+      2000
+    ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "computing-exhausted-refused",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000
+    ],
+    "outcome": {
+      "refused": "병합 가능 여부 확인 중 — 잠시 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "computing-draft-exhausted-no-title-change",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"cannot_be_merged_recheck\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"unchecked\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"draft_status\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000,
+      2000
+    ],
+    "outcome": {
+      "refused": "병합 가능 여부 확인 중 — 잠시 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "blank-detailed-with-legacy-computing-waits",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"\",\"merge_commit_sha\":null,\"merge_status\":\"checking\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "legacy-merge-status-ignored-when-detailed-is-settled",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null,\"merge_status\":\"unchecked\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"89abcdef0123456789abcdef0123456789abcdef\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7/merge",
+        "body": {
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "should_remove_source_branch": false
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": "89abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  {
+    "name": "computing-then-conflict",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"main\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"main\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/main",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "computing-then-head-moved",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"fedcba9876543210fedcba9876543210fedcba98\",\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "refused": "head 불일치: 확인한 커밋 0123456 이후 브랜치가 fedcba9(으)로 바뀌었습니다 — '종료 취소' 뒤 재배포(또는 '기준 브랜치 반영')로 새 커밋을 확인하고 다시 종료하세요"
+    }
+  },
+  {
+    "name": "computing-then-closed",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"closed\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "refused": "MR !7이 병합 없이 닫혀 있습니다(closed) — 다시 열거나 직접 처리한 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "computing-then-merged-outside",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\":\"merged\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"not_open\",\"merge_commit_sha\":\"ext1\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "ok": "ext1"
+    }
+  },
+  {
+    "name": "computing-read-fails",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":false,\"detailed_merge_status\":\"checking\",\"merge_commit_sha\":null}"
+      },
+      {
+        "status": 500,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [
+      2000
+    ],
+    "outcome": {
+      "error": "IOException: GitLab MR 조회 실패(500): {}"
+    }
+  },
+  {
+    "name": "conflict-target-exists",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"main\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"main\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/main",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "conflict-draft-target-exists-no-title-change",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":true,\"title\":\"Draft: 위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"main\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"main\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/main",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "conflict-target-missing",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"gone/branch\"}"
+      },
+      {
+        "status": 404,
+        "body": "{\"message\":\"404 Branch Not Found\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/gone%2Fbranch",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "target 브랜치 없음: gone/branch이(가) 삭제됐습니다 — MR의 target 브랜치를 바꾼 뒤 재시도하세요"
+    }
+  },
+  {
+    "name": "conflict-target-check-500",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"main\"}"
+      },
+      {
+        "status": 500,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/main",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "conflict-target-404-other-message",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"main\"}"
+      },
+      {
+        "status": 404,
+        "body": "{\"message\":\"404 Project Not Found\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/main",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "conflict-no-target-branch-field",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"
+    }
+  },
+  {
+    "name": "conflict-target-with-special-characters",
+    "call": {
+      "op": "merge",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "iid": 7,
+      "headSha": "0123456789abcdef0123456789abcdef01234567",
+      "method": "merge"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "{\"state\":\"opened\",\"draft\":false,\"title\":\"위젯 검색 추가\",\"sha\":\"0123456789abcdef0123456789abcdef01234567\",\"has_conflicts\":true,\"detailed_merge_status\":\"conflict\",\"merge_commit_sha\":null,\"target_branch\":\"feature/a b#c\"}"
+      },
+      {
+        "status": 404,
+        "body": "{\"message\":\"404 Branch Not Found\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/7",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/repository/branches/feature%2Fa+b%23c",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "refused": "target 브랜치 없음: feature/a b#c이(가) 삭제됐습니다 — MR의 target 브랜치를 바꾼 뒤 재시도하세요"
+    }
+  }
+]

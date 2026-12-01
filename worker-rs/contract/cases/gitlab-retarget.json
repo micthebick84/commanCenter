@@ -1,0 +1,385 @@
+[
+  {
+    "name": "none",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": [ ]
+    }
+  },
+  {
+    "name": "one",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "[{\"iid\":8}]"
+      },
+      {
+        "status": 200,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/8",
+        "body": {
+          "target_branch": "main"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": [
+        "!8"
+      ]
+    }
+  },
+  {
+    "name": "two-in-listed-order",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "[{\"iid\":9},{\"iid\":8}]"
+      },
+      {
+        "status": 200,
+        "body": "{}"
+      },
+      {
+        "status": 200,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/9",
+        "body": {
+          "target_branch": "main"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/8",
+        "body": {
+          "target_branch": "main"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": [
+        "!9",
+        "!8"
+      ]
+    }
+  },
+  {
+    "name": "list-500",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [
+      {
+        "status": 500,
+        "body": "{\"message\":\"boom\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: target이 netismaker/task-9000001-x인 MR 조회 실패(500): {\"message\":\"boom\"}"
+    }
+  },
+  {
+    "name": "list-403",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [
+      {
+        "status": 403,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: target이 netismaker/task-9000001-x인 MR 조회 실패(403): {}"
+    }
+  },
+  {
+    "name": "update-fails-after-first-moved",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "[{\"iid\":8},{\"iid\":9},{\"iid\":10}]"
+      },
+      {
+        "status": 200,
+        "body": "{}"
+      },
+      {
+        "status": 409,
+        "body": "{\"message\":\"locked\"}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/8",
+        "body": {
+          "target_branch": "main"
+        },
+        "contentType": "application/json"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/9",
+        "body": {
+          "target_branch": "main"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: MR !9 target 변경 실패(409): {\"message\":\"locked\"}"
+    }
+  },
+  {
+    "name": "first-update-fails-with-masked-body",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "[{\"iid\":8}]"
+      },
+      {
+        "status": 500,
+        "body": "https://oauth2:glpat-ECHOECHOECHOECHO1@gitlab.example.test/acme/widgets.git"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/8",
+        "body": {
+          "target_branch": "main"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: MR !8 target 변경 실패(500): https://***@gitlab.example.test/acme/widgets.git"
+    }
+  },
+  {
+    "name": "token-not-set",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": false,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [ ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [ ],
+    "sleeps": [ ],
+    "outcome": {
+      "error": "IOException: GITLAB_TOKEN 미설정 — GitLab MR을 다룰 수 없습니다"
+    }
+  },
+  {
+    "name": "branch-and-target-with-special-characters",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/widgets",
+      "tokenSet": true,
+      "branch": "feature/a b#c",
+      "newTarget": "release/1.0 x"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "[{\"iid\":8}]"
+      },
+      {
+        "status": 200,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=feature%2Fa+b%23c",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fwidgets/merge_requests/8",
+        "body": {
+          "target_branch": "release/1.0 x"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": [
+        "!8"
+      ]
+    }
+  },
+  {
+    "name": "nested-group-path",
+    "call": {
+      "op": "retarget",
+      "repo": "acme/team/widgets",
+      "tokenSet": true,
+      "branch": "netismaker/task-9000001-x",
+      "newTarget": "main"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "[{\"iid\":8}]"
+      },
+      {
+        "status": 200,
+        "body": "{}"
+      }
+    ],
+    "tokenHeader": "PRIVATE-TOKEN",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v4/projects/acme%2Fteam%2Fwidgets/merge_requests?state=opened&per_page=100&target_branch=netismaker%2Ftask-9000001-x",
+        "body": null,
+        "contentType": null
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v4/projects/acme%2Fteam%2Fwidgets/merge_requests/8",
+        "body": {
+          "target_branch": "main"
+        },
+        "contentType": "application/json"
+      }
+    ],
+    "sleeps": [ ],
+    "outcome": {
+      "ok": [
+        "!8"
+      ]
+    }
+  }
+]

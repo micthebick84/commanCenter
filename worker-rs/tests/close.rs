@@ -1461,29 +1461,29 @@ fn every_fixed_literal_is_a_contract_text() {
     assert!(missing.is_empty(), "not in close-texts.json: {missing:?}");
 
     let korean = Regex::new(r#""[^"\n]*[\u{AC00}-\u{D7A3}][^"\n]*""#).unwrap();
+    // exact literals, so a new fixed text cannot slip past close_text by resembling one of these
     let rust_only = [
         close::PATCH_REFUSED,
         "시험 전용 설정 CLOSE_TEST_ONLY_PROJECT={allowed}: 다른 레포({}) 종료는 하지 않습니다",
         "head 브랜치 정보 없음",
+        "처리 중 예외: panic: {message}",
     ];
-    let log_line = |lit: &str| {
-        [
-            "배포 중지: 띄운 컨테이너 없음",
-            "산출물 ",
-            "작업 종료",
-            "노트 작업 폴더 정리 실패",
-            "작업 처리 중 예외",
-            "처리 중 예외: panic: ",
-            "이미 보관됨",
-            "보관",
-            "없음(브랜치 유지)",
-        ]
-        .iter()
-        .any(|p| lit.contains(p))
-    };
+    let log_lines = [
+        "작업 종료 실패: task={} {reason}",
+        "작업 처리 중 예외 task={}: {message}",
+        "배포 중지: 띄운 컨테이너 없음 — 건너뜀 task={}",
+        "산출물 {}: task={} {} {}B",
+        "이미 보관됨",
+        "보관",
+        "작업 종료 완료: task={} merge={}",
+        "없음(브랜치 유지)",
+        "작업 종료: task={} {branch}를 target으로 쓰던 [{}]의 target을 {base}로 옮김",
+        "노트 작업 폴더 정리 실패: {} ({e})",
+    ];
     for m in korean.find_iter(&src) {
         let lit = m.as_str().trim_matches('"');
-        if wrapped.iter().any(|w| w == lit) || rust_only.contains(&lit) || log_line(lit) {
+        if wrapped.iter().any(|w| w == lit) || rust_only.contains(&lit) || log_lines.contains(&lit)
+        {
             continue;
         }
         panic!("Korean literal outside close_text: {lit}");

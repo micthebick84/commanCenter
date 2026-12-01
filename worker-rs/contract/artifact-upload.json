@@ -8,10 +8,14 @@
       "source": "netis-task-9000001:0123456:/opt/netis-artifact/widgets-bundle.zip"
     },
     "headers": {
-      "X-Artifact-Sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      "X-Artifact-Sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "Content-Type": "application/octet-stream"
     },
+    "secretHeaderNames": [
+      "X-Worker-API-Key"
+    ],
     "bodyBytes": 12,
-    "bodyDescription": "원시 파일 본문(application/octet-stream) — 계약에는 길이만 기록한다",
+    "bodyDescription": "원시 파일 본문 — 계약에는 길이만 기록한다. Content-Type이 application/octet-stream이 아니면 API가 415로 거절한다",
     "response": {
       "name": "widgets-task-9000001-0123456.zip",
       "sizeBytes": 12,
@@ -26,8 +30,12 @@
       "name": "widgets-task-9000001-0123456.zip"
     },
     "headers": {
-      "X-Artifact-Sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      "X-Artifact-Sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "Content-Type": "application/octet-stream"
     },
+    "secretHeaderNames": [
+      "X-Worker-API-Key"
+    ],
     "bodyBytes": 12
   },
   "lookup": {
@@ -35,6 +43,9 @@
     "path": "/worker/tasks/9000001/artifact",
     "query": { },
     "headers": { },
+    "secretHeaderNames": [
+      "X-Worker-API-Key"
+    ],
     "bodyBytes": 0,
     "response": {
       "name": "widgets-task-9000001-0123456.zip",

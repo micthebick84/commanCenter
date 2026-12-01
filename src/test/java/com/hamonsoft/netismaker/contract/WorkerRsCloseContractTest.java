@@ -200,6 +200,7 @@ class WorkerRsCloseContractTest {
     @Test
     void artifactUploadAndLookupCallsMatchWorkerHttpClient() throws Exception {
         List<Map<String, Object>> seen = new ArrayList<>();
+        AtomicReference<Map<String, Object>> progressCall = new AtomicReference<>();
         ArtifactInfo info = new ArtifactInfo("widgets-task-9000001-0123456.zip", 12, FAKE_SHA256);
         AtomicReference<Integer> lookupStatus = new AtomicReference<>(200);
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -210,10 +211,8 @@ class WorkerRsCloseContractTest {
                 rec.put("method", ex.getRequestMethod());
                 rec.put("path", ex.getRequestURI().getRawPath());
                 rec.put("query", queryOf(ex.getRequestURI().getRawQuery()));
-                String sha = ex.getRequestHeaders().getFirst("X-Artifact-Sha256");
-                Map<String, String> headers = new LinkedHashMap<>();
-                if (sha != null) headers.put("X-Artifact-Sha256", sha);
-                rec.put("headers", headers);
+                rec.put("headers", recordedHeaders(ex.getRequestHeaders(), "X-Artifact-Sha256", "Content-Type"));
+                rec.put("secretHeaderNames", secretHeaderNames(ex.getRequestHeaders()));
                 rec.put("bodyBytes", body.length);
                 seen.add(rec);
                 boolean get = "GET".equals(ex.getRequestMethod());
@@ -222,6 +221,17 @@ class WorkerRsCloseContractTest {
                 ex.getResponseHeaders().add("Content-Type", "application/json");
                 ex.sendResponseHeaders(status, out.length);
                 ex.getResponseBody().write(out);
+                ex.close();
+            });
+            server.createContext("/worker/tasks/" + TASK_ID + "/close-progress", ex -> {
+                ex.getRequestBody().readAllBytes();
+                Map<String, Object> rec = new LinkedHashMap<>();
+                rec.put("method", ex.getRequestMethod());
+                rec.put("path", ex.getRequestURI().getRawPath());
+                rec.put("headers", recordedHeaders(ex.getRequestHeaders(), "Content-Type"));
+                rec.put("secretHeaderNames", secretHeaderNames(ex.getRequestHeaders()));
+                progressCall.set(rec);
+                ex.sendResponseHeaders(200, -1);
                 ex.close();
             });
             server.start();
@@ -237,6 +247,7 @@ class WorkerRsCloseContractTest {
             Optional<ArtifactInfo> found = client.currentArtifact(TASK_ID);
             lookupStatus.set(404);
             Optional<ArtifactInfo> none = client.currentArtifact(TASK_ID);
+            client.postCloseProgress(TASK_ID, new CloseProgressRequest("w-1", CloseStep.MERGED, FAKE_MERGE_SHA, null, null));
 
             assertThat(uploaded).isEqualTo(info);
             assertThat(found).contains(info);
@@ -254,7 +265,7 @@ class WorkerRsCloseContractTest {
         ObjectNode root = contract.api.createObjectNode();
         ObjectNode up = root.putObject("upload");
         up.setAll((ObjectNode) contract.api.valueToTree(upload));
-        up.put("bodyDescription", "원시 파일 본문(application/octet-stream) — 계약에는 길이만 기록한다");
+        up.put("bodyDescription", "원시 파일 본문 — 계약에는 길이만 기록한다. Content-Type이 application/octet-stream이 아니면 API가 415로 거절한다");
         up.set("response", contract.api.valueToTree(info));
         ObjectNode upNo = root.putObject("uploadWithoutSource");
         upNo.setAll((ObjectNode) contract.api.valueToTree(uploadNoSource));
@@ -265,14 +276,45 @@ class WorkerRsCloseContractTest {
         lk.put("notFoundMeans", "보관된 산출물 없음");
         contract.checkJson("artifact-upload.json", root);
 
+        // 종료 진행 보고 호출 — POST /worker/tasks/{id}/close-progress (본문은 close-progress-*.json)
+        ObjectNode progress = contract.api.createObjectNode();
+        progress.setAll((ObjectNode) contract.api.valueToTree(progressCall.get()));
+        progress.put("pathTemplate", "/worker/tasks/{id}/close-progress");
+        progress.put("bodyFiles", "close-progress-merged.json, close-progress-note.json, close-progress-step.json");
+        contract.checkJson("close-progress-call.json", progress);
+
         JsonNode f = read("artifact-upload.json");
         assertThat(f.get("upload").get("path").asText()).isEqualTo("/worker/tasks/9000001/artifact");
         assertThat(f.get("upload").get("query").get("workerId").asText()).isEqualTo("w-1");
         assertThat(f.get("upload").get("query").get("source").asText()).isEqualTo(UPLOAD_SOURCE);
         assertThat(f.get("upload").get("headers").get("X-Artifact-Sha256").asText()).isEqualTo(FAKE_SHA256);
         assertThat(f.get("upload").get("bodyBytes").asInt()).isEqualTo(12);
+        assertThat(f.get("upload").get("headers").get("Content-Type").asText()).isEqualTo("application/octet-stream");
+        for (String k : List.of("upload", "uploadWithoutSource", "lookup")) {
+            assertThat(f.get(k).get("secretHeaderNames")).as(k + " 키 헤더 이름").hasSize(1);
+            assertThat(f.get(k).get("secretHeaderNames").get(0).asText()).isEqualTo("X-Worker-API-Key");
+        }
+        JsonNode pc = read("close-progress-call.json");
+        assertThat(pc.get("method").asText()).isEqualTo("POST");
+        assertThat(pc.get("path").asText()).isEqualTo("/worker/tasks/9000001/close-progress");
+        assertThat(pc.get("secretHeaderNames").get(0).asText()).isEqualTo("X-Worker-API-Key");
         assertThat(f.get("uploadWithoutSource").get("query").has("source")).isFalse();
         assertThat(f.get("lookup").get("query")).isEmpty();
+    }
+
+    /** 값을 계약에 적어도 되는 헤더만 — 이름 목록으로 고른다. */
+    private static Map<String, String> recordedHeaders(com.sun.net.httpserver.Headers h, String... names) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String n : names) {
+            String v = h.getFirst(n);
+            if (v != null) out.put(n, v);
+        }
+        return out;
+    }
+
+    /** 키 헤더는 이름만 기록한다 — 값은 가짜 키와 같을 때만 "보냈다"고 센다(값은 어디에도 적지 않는다). */
+    private static List<String> secretHeaderNames(com.sun.net.httpserver.Headers h) {
+        return "fake-api-key".equals(h.getFirst("X-Worker-API-Key")) ? List.of("X-Worker-API-Key") : List.of();
     }
 
     private static Map<String, String> queryOf(String raw) {
@@ -312,26 +354,27 @@ class WorkerRsCloseContractTest {
 
     // ---------- fixed texts ----------
 
+    /**
+     * close-texts.json — 종료 단계의 사용자에게 보이는 실패·보고 문구의 Java 문자열 리터럴 조각.
+     * 각 entry는 소스에 쓰인 리터럴 하나의 따옴표 안 내용 전체다(이어 붙인 문구는 리터럴마다 따로, 값이 끼어드는 자리는 쪼갠다).
+     * 지키는 방식: 소스에서 따옴표까지 붙인 {@code "<내용>"}이 나오는 횟수를 세어 파일에 count로 적는다 — 리터럴 하나라도
+     * 고쳐 쓰거나 지우거나 새로 더하면 횟수가 달라져 시험이 깨진다("조각이 어딘가에 있기만 하면" 통과하던 이전 방식이 아니다).
+     * Rust는 text를 같은 글자로 써야 한다(count는 Java 쪽 보호용 — Rust는 무시한다).
+     */
     @Test
-    void closeTextFragmentsExistInJavaSources() throws Exception {
+    void closeTextFragmentsAreCompleteJavaStringLiterals() throws Exception {
+        Map<String, String> sources = new LinkedHashMap<>();
+        Set<String> seen = new HashSet<>();
         ObjectNode root = contract.api.createObjectNode();
         ArrayNode labels = root.putArray("stepLabels");
         for (String l : STEP_LABELS) labels.add(l);
         ArrayNode fragments = root.putArray("fragments");
-        for (String[] f : FRAGMENTS) {
-            ObjectNode o = fragments.addObject();
-            o.put("file", f[0]);
-            o.put("text", f[1]);
-        }
-        contract.checkJson("close-texts.json", root);
-
-        assertThat(FRAGMENTS.length).as("조각 수").isGreaterThanOrEqualTo(80);
-        Set<String> seen = new HashSet<>();
-        Map<String, String> sources = new LinkedHashMap<>();
-        List<String> missing = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
         for (String[] f : FRAGMENTS) {
             assertThat(seen.add(f[0] + "|" + f[1])).as("중복 조각: " + f[1]).isTrue();
             assertThat(f[1]).as("빈 조각").isNotEmpty();
+            // 이스케이프가 필요한 글자(따옴표·역슬래시·제어 문자)는 소스 글자와 달라지므로 이 파일에 넣지 않는다
+            assertThat(f[1]).as("이스케이프가 필요한 조각: " + f[1]).doesNotContain("\"", "\\", "\n", "\r", "\t");
             String src = sources.computeIfAbsent(f[0], file -> {
                 try {
                     return Files.readString(SRC.resolve(file), StandardCharsets.UTF_8);
@@ -339,21 +382,27 @@ class WorkerRsCloseContractTest {
                     throw new IllegalStateException(file + " 을 읽지 못함", e);
                 }
             });
-            if (!src.contains(f[1])) missing.add(f[0] + " 에서 사라진 조각: " + f[1]);
+            int count = occurrences(src, "\"" + f[1] + "\"");
+            if (count == 0) problems.add(f[0] + " 에 완전한 리터럴이 없다(고쳐 썼거나 지워졌다): \"" + f[1] + "\"");
+            ObjectNode o = fragments.addObject();
+            o.put("file", f[0]);
+            o.put("text", f[1]);
+            o.put("count", count);
         }
-        assertThat(missing).as("Java 소스에서 사라지거나 바뀐 문구 조각 — Rust 쪽도 맞춘 뒤 FRAGMENTS를 고치고 계약 파일을 다시 쓴다").isEmpty();
+        assertThat(problems).as("Java 소스에서 사라지거나 바뀐 문구 — Rust 쪽도 맞춘 뒤 FRAGMENTS를 고치고 계약 파일을 다시 쓴다").isEmpty();
+        assertThat(FRAGMENTS.length).as("조각 수").isGreaterThanOrEqualTo(120);
         // 단계 이름은 TaskCloser가 step("<이름>", …)으로 부른다 — 소스에 그 호출이 그대로 있어야 한다
         String closer = sources.get(CLOSER);
         for (String l : STEP_LABELS) assertThat(closer).as("단계 이름 " + l).contains("step(\"" + l + "\",");
         assertThat(closer).contains("step(\"진행 보고(\" + req.step() + \")\",");
-        assertThat(read("close-texts.json").get("stepLabels")).hasSize(STEP_LABELS.size());
-        // 파일의 조각 목록 == FRAGMENTS (같은 순서)
-        JsonNode fromFile = read("close-texts.json").get("fragments");
-        assertThat(fromFile).hasSize(FRAGMENTS.length);
-        for (int i = 0; i < FRAGMENTS.length; i++) {
-            assertThat(fromFile.get(i).get("file").asText()).isEqualTo(FRAGMENTS[i][0]);
-            assertThat(fromFile.get(i).get("text").asText()).isEqualTo(FRAGMENTS[i][1]);
-        }
+        contract.checkJson("close-texts.json", root);
+        assertThat(read("close-texts.json").get("fragments")).hasSize(FRAGMENTS.length);
+    }
+
+    private static int occurrences(String haystack, String needle) {
+        int n = 0;
+        for (int i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + needle.length())) n++;
+        return n;
     }
 
     private static final Path SRC = Path.of("src", "main", "java", "com", "hamonsoft", "netismaker");
@@ -365,19 +414,24 @@ class WorkerRsCloseContractTest {
     private static final String WRITER = "workerdaemon/CloseNoteWriter.java";
     private static final String MR_CLOSER = "workerdaemon/MergeRequestCloser.java";
 
-    /** step(라벨, …)의 라벨 — 진행 보고는 "진행 보고(<단계>)" 모양이다. 부분 패치 단계는 Rust가 처리하지 않아 뺐다. */
+    /**
+     * step(라벨, …)의 라벨 — 예기치 못한 오류 사유는 "<라벨> 실패: …", 인터럽트는 "<라벨> 중단됨"이고 진행 보고는
+     * "진행 보고(<단계>)" 모양이다. 부분 패치 단계는 Rust가 처리하지 않아 뺐다.
+     */
     private static final List<String> STEP_LABELS = List.of("병합", "배포 중지", "브랜치 삭제", "브랜치 삭제 전 target 옮기기", "노트 생성", "노트 저장");
 
     /**
-     * 종료 단계의 사용자에게 보이는 고정 문구 — 소스에서 사람이 읽고 골랐다(자동 추출 아님). 값이 끼어드는 문구는 값 앞뒤로 쪼갰다.
-     * 각 text는 해당 Java 소스 본문에 그대로 있는 글자다(String.contains로 확인). 새 문구를 소스에 더하면 여기에도 더한다.
-     * Rust는 같은 문구를 같은 글자로 써야 한다(close-texts.json의 fragments).
+     * 일부러 뺀 것(소스 여섯 파일 + MergeRequestCloser를 훑어 확인했다): ① log.*에만 쓰이는 문구(이미 병합됨 — 성공 처리, 브랜치 이미 없음 등)와
+     * {} 자리표시자가 든 것 ② 부분 패치 문구(TaskCloser의 "부분 패치…" — Rust는 부분 패치를 처리하지 않고 자기 거부 문구를 쓴다)
+     * ③ "산출물: 워커에 산출물 업로더가 없습니다"(Java 빈 연결 오류, Rust에 해당 없음) ④ 이스케이프가 든 리터럴(frontmatter의
+     * "tags:\n  - netismaker/작업종료\n", 폴더 프롬프트의 "\n\n## 후보 폴더\n", 각 "\n" 이음) — 구조는 cases/close-note-writer.json·
+     * close-folder-prompt.txt가 고정한다 ⑤ 폴더 프롬프트 줄("- 별칭: " 등) — close-folder-prompt.txt가 고정한다.
      */
     private static final String[][] FRAGMENTS = {
-            // --- TaskCloser: 예기치 못한 오류 사유 "<단계 이름> 실패: …" / "<단계 이름> 중단됨" (단계 이름은 STEP_LABELS) ---
+            // --- TaskCloser: 단계 실패·중단 모양 ---
             {CLOSER, " 중단됨"},
             {CLOSER, " 실패: "},
-            // --- TaskCloser: 사전 확인·고정 사유 ---
+            {CLOSER, "진행 보고("},
             {CLOSER, "PR 번호가 없어 병합할 수 없습니다"},
             {CLOSER, "이 레포 호스트의 병합을 지원하지 않습니다: "},
             {CLOSER, "브랜치 유지: 작업 브랜치 "},
@@ -385,32 +439,38 @@ class WorkerRsCloseContractTest {
             {CLOSER, "노트: CLOSE_OBSIDIAN_VAULT_DIR 미설정 — 워커 public.env에 볼트 경로를 넣고 재시도하세요"},
             {CLOSER, "노트: 볼트 폴더가 없습니다: "},
             {CLOSER, "노트 생성 실패(exit="},
+            {CLOSER, "): "},
             {CLOSER, "노트 폴더 고르기 중단됨"},
             {CLOSER, "산출물 중단됨"},
-            {CLOSER, "산출물: 워커에 산출물 업로더가 없습니다"},
-            // --- TaskCloser: 노트에 적는 산출물 줄 ---
+            // --- TaskCloser: 노트에 적는 산출물 줄(noteMeta) ---
             {CLOSER, "없음(관리자 건너뜀)"},
             {CLOSER, "산출물: 없음(관리자가 산출물 없이 마무리)"},
             {CLOSER, "산출물: "},
+            {CLOSER, " ("},
+            {CLOSER, "%.1f MB, "},
             {CLOSER, "배포 커밋 "},
+            {CLOSER, ")"},
             {CLOSER, " — Symphony 작업 화면에서 로그인 후 내려받기: "},
-            // --- MergeRequestCloser ---
+            // --- MergeRequestCloser: 공용 거부 문구 ---
+            {MR_CLOSER, "충돌: 기준 브랜치와 충돌합니다 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"},
             {MR_CLOSER, " — '종료 취소' 뒤 재배포(또는 '기준 브랜치 반영')로 새 커밋을 확인하고 다시 종료하세요"},
-            // --- GitLabMrCloser: 병합 거부·실패 사유 ---
+            // --- GitLabMrCloser ---
             {GITLAB, "병합 가능 여부 확인 중 — 잠시 뒤 재시도하세요"},
             {GITLAB, "head 불일치: 병합 요청 직전 브랜치가 바뀌었습니다 (HTTP 409)"},
+            {GITLAB, " (HTTP "},
+            {GITLAB, "MR !"},
+            {GITLAB, "이 병합 없이 닫혀 있습니다("},
+            {GITLAB, ") — 다시 열거나 직접 처리한 뒤 재시도하세요"},
             {GITLAB, "head 불일치: 확인한 커밋 "},
             {GITLAB, " 이후 브랜치가 "},
             {GITLAB, "(으)로 바뀌었습니다"},
-            {GITLAB, "이 병합 없이 닫혀 있습니다("},
-            {GITLAB, ") — 다시 열거나 직접 처리한 뒤 재시도하세요"},
             {GITLAB, "target 브랜치 없음: "},
             {GITLAB, "이(가) 삭제됐습니다 — MR의 target 브랜치를 바꾼 뒤 재시도하세요"},
             {GITLAB, "병합 진행 중 — 잠시 뒤 재시도하세요"},
             {GITLAB, "draft 해제 실패("},
-            {GITLAB, "): "},
             {GITLAB, "draft 해제 실패 — 제목의 Draft 접두어를 확인하세요"},
             {GITLAB, " (draft 원복 실패 — 수동으로 draft 전환 필요)"},
+            {GITLAB, "병합 가능 여부 확인 중"},
             {GITLAB, "CI 대기 중"},
             {GITLAB, "CI 실패 또는 미통과"},
             {GITLAB, "충돌 — 작업 상세의 '기준 브랜치 반영'으로 해결하세요"},
@@ -424,22 +484,21 @@ class WorkerRsCloseContractTest {
             {GITLAB, "GitLab 인증 실패("},
             {GITLAB, ") — 토큰 scope(api) 확인"},
             {GITLAB, "브랜치 삭제 실패("},
+            {GITLAB, "): "},
+            {GITLAB, "target이 "},
             {GITLAB, "인 MR 조회 실패("},
             {GITLAB, " target 변경 실패("},
-            // --- GitLabMrCloser·GitHubPrCloser: 이미 병합된 것을 성공으로 보는 로그 줄(메모) ---
-            {GITLAB, " 이미 병합됨 — 성공 처리"},
-            {GITLAB, " 대기 중 병합됨 — 성공 처리"},
-            {GITLAB, " 해제 뒤 대기 중 병합됨 — 성공 처리"},
-            {GITLAB, "브랜치 이미 없음: {}"},
-            {GITHUB, " 이미 병합됨 — 성공 처리"},
-            {GITHUB, "브랜치 이미 없음: {}"},
+            {GITLAB, "…"},
             // --- GitHubPrCloser ---
+            {GITHUB, "PR #"},
             {GITHUB, "이 병합 없이 닫혀 있습니다 — 다시 열거나 직접 처리한 뒤 재시도하세요"},
             {GITHUB, "head 불일치: 확인한 커밋 "},
+            {GITHUB, " 이후 브랜치가 "},
             {GITHUB, "(으)로 바뀌었습니다"},
             {GITHUB, "draft 해제 실패: "},
             {GITHUB, "병합 대기열/진행 중 — 병합이 끝난 뒤 재시도하세요"},
             {GITHUB, "브랜치 삭제 실패: "},
+            {GITHUB, "base가 "},
             {GITHUB, "인 PR 조회 실패: "},
             {GITHUB, " base 변경 실패: "},
             {GITHUB, "gh pr view 실패: "},
@@ -448,7 +507,9 @@ class WorkerRsCloseContractTest {
             {GITHUB, "CI 대기 중·실패 또는 필수 리뷰 미충족"},
             {GITHUB, "권한·보호 규칙"},
             {GITHUB, "병합 거부"},
+            {GITHUB, ": "},
             {GITHUB, " (draft 원복 실패 — 수동으로 draft 전환 필요)"},
+            {GITHUB, "…"},
             // --- ArtifactPublisher ---
             {ARTIFACT, "산출물: 보관 여부 조회 실패: "},
             {ARTIFACT, "산출물: 임시 파일 처리 실패 — "},
@@ -459,28 +520,42 @@ class WorkerRsCloseContractTest {
             {ARTIFACT, "산출물: 이미지 없음("},
             {ARTIFACT, ") — 재시도하거나 '산출물 없이 마무리'"},
             {ARTIFACT, "산출물: docker 이미지 확인 실패("},
+            {ARTIFACT, " — "},
             {ARTIFACT, " — 데몬 상태를 확인하고 재시도"},
             {ARTIFACT, "산출물: 납품 폴더 확인 실패"},
+            {ARTIFACT, "산출물: "},
             {ARTIFACT, "/에 파일이 여러 개입니다 — 하나만 두거나 "},
             {ARTIFACT, "카탈로그에 경로를 지정하세요(후보: "},
+            {ARTIFACT, ", "},
+            {ARTIFACT, ")"},
             {ARTIFACT, "만 보관합니다: "},
             {ARTIFACT, "산출물: 경로를 정할 수 없습니다 — 레포 카탈로그에 이미지 안 산출물 경로를 지정하세요(후보: "},
+            {ARTIFACT, "없음"},
             {ARTIFACT, "산출물: 임시 컨테이너 생성 실패: "},
             {ARTIFACT, "산출물: 이미지에서 꺼내기 실패("},
             {ARTIFACT, "산출물: docker "},
+            {ARTIFACT, " 실패: "},
+            {ARTIFACT, "…"},
             // --- CloseNoteFolderResolver ---
             {FOLDER, "노트: 카탈로그 노트 폴더 값이 잘못됐습니다: "},
-            {FOLDER, " — 레포 카탈로그에서 고친 뒤 재시도하세요"},
+            {FOLDER, " ("},
+            {FOLDER, ") — 레포 카탈로그에서 고친 뒤 재시도하세요"},
             {FOLDER, "노트 폴더 고르기 실패: "},
+            {FOLDER, ": "},
             {FOLDER, "노트 폴더 고르기 실패(exit="},
+            {FOLDER, "): "},
             // --- CloseNoteWriter ---
             {WRITER, "노트 폴더가 볼트 밖입니다: "},
+            {WRITER, "-작업"},
+            {WRITER, "작업"},
             {WRITER, "netisMaker-진행상황-"},
             {WRITER, "# netisMaker 진행상황 "},
-            {WRITER, "-작업"},
-            {WRITER, "netismaker/작업종료"},
+            {WRITER, "[["},
+            {WRITER, "]]"},
             {WRITER, "(병합 안 함 · 브랜치 유지)"},
             {WRITER, "(병합 "},
+            {WRITER, "- "},
+            {WRITER, " — 작업 #"},
             {WRITER, " 종료"},
     };
 

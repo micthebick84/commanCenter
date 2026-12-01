@@ -1,0 +1,1840 @@
+[
+  {
+    "name": "write/merged-close",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/branch-kept",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": null,
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": "netismaker/task-9000001-x"
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 안 함 · 브랜치 유지)\n"
+        ],
+        [
+          "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: \nbranch_kept: netismaker/task-9000001-x\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/branch-kept-ignores-merge-sha-in-progress-line",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": "netismaker/x"
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 안 함 · 브랜치 유지)\n"
+        ],
+        [
+          "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nbranch_kept: netismaker/x\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/with-artifact",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": "widgets-task-9000001-0123456.zip",
+            "artifactLine": "산출물: widgets-task-9000001-0123456.zip (1.5 MB, 배포 커밋 0123456) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001",
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nartifact: widgets-task-9000001-0123456.zip\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n\n산출물: widgets-task-9000001-0123456.zip (1.5 MB, 배포 커밋 0123456) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/artifact-skipped",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": "없음(관리자 건너뜀)",
+            "artifactLine": "산출물: 없음(관리자가 산출물 없이 마무리)",
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nartifact: 없음(관리자 건너뜀)\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n\n산출물: 없음(관리자가 산출물 없이 마무리)\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/artifact-line-without-artifact-field",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "제목",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": "산출물: 줄만 있음",
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/제목-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[제목-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/제목-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n\n산출물: 줄만 있음\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/rewrite-same-path-overwrites-and-keeps-one-progress-line",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        },
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "ffffffffffffffffffffffffffffffffffffffff",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 다시 쓴 본문\n\n바뀐 내용\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: ffffffffffffffffffffffffffffffffffffffff\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 다시 쓴 본문\n\n바뀐 내용\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/same-folder-for-note-and-progress",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/netisMaker",
+          "progressFolder": null,
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/netisMaker/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/netisMaker/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/progress-appended-to-existing-file-without-trailing-newline",
+    "input": {
+      "fn": "write",
+      "seed": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[다른-노트]] — 작업 #1 종료(병합 abcdef0)"
+        ]
+      ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[다른-노트]] — 작업 #1 종료(병합 abcdef0)\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/progress-appended-to-existing-file-with-trailing-newline",
+    "input": {
+      "fn": "write",
+      "seed": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[다른-노트]] — 작업 #1 종료(병합 abcdef0)\n"
+        ]
+      ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "위젯 목록 검색 추가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[다른-노트]] — 작업 #1 종료(병합 abcdef0)\n- [[위젯-목록-검색-추가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/two-notes-same-day-share-progress-file",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "첫째",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        },
+        {
+          "noteFolder": "HamonSoft/gadgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000002,
+            "title": "둘째",
+            "prUrl": null,
+            "mergeCommitSha": null,
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/첫째-작업9000001-2026-12-01.md",
+        "HamonSoft/gadgets/둘째-작업9000002-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/gadgets/둘째-작업9000002-2026-12-01.md",
+          "---\ntask_id: 9000002\npr: \nmerge_commit: \nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ],
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[첫째-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n- [[둘째-작업9000002-2026-12-01]] — 작업 #9000002 종료\n"
+        ],
+        [
+          "HamonSoft/widgets/첫째-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/same-task-different-title-makes-a-second-note",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "처음 제목",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        },
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "바뀐 제목",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/처음-제목-작업9000001-2026-12-01.md",
+        "HamonSoft/widgets/바뀐-제목-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[처음-제목-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n- [[바뀐-제목-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/바뀐-제목-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ],
+        [
+          "HamonSoft/widgets/처음-제목-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/date-is-zero-padded",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "새해",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-01-05"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/새해-작업9000001-2026-01-05.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-01-05.md",
+          "# netisMaker 진행상황 2026-01-05\n\n- [[새해-작업9000001-2026-01-05]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/새해-작업9000001-2026-01-05.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-01-05\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/short-merge-sha",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "짧은 해시",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "abc",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/짧은-해시-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[짧은-해시-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 abc)\n"
+        ],
+        [
+          "HamonSoft/widgets/짧은-해시-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: abc\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/empty-merge-sha",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "빈 해시",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/빈-해시-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[빈-해시-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 )\n"
+        ],
+        [
+          "HamonSoft/widgets/빈-해시-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: \nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/null-merge-sha-and-null-pr",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "병합 없음",
+            "prUrl": null,
+            "mergeCommitSha": null,
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/병합-없음-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[병합-없음-작업9000001-2026-12-01]] — 작업 #9000001 종료\n"
+        ],
+        [
+          "HamonSoft/widgets/병합-없음-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: \nmerge_commit: \nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/null-body",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "본문 없음",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": null,
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/본문-없음-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[본문-없음-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/본문-없음-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/fenced-body-and-secrets-are-cleaned",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "비밀 가리기",
+            "prUrl": "https://oauth2:glpat-FAKEFAKEFAKEFAKEFAKE@gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": "a.zip",
+            "artifactLine": "산출물: a.zip — 토큰 ghp_FAKEFAKEFAKEFAKEFAKE12 은 가려진다",
+            "branchKept": null
+          },
+          "body": "```markdown\n# 제목\n\n토큰은 glpat-FAKEFAKEFAKEFAKEFAKE 이고 주소는 https://oauth2:secretpw@gitlab.example.test/a 이다.\n```\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/비밀-가리기-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[비밀-가리기-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/비밀-가리기-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://***@gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nartifact: a.zip\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 제목\n\n토큰은 *** 이고 주소는 https://***@gitlab.example.test/a 이다.\n\n산출물: a.zip — 토큰 *** 은 가려진다\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/nested-note-folder-with-trailing-slash-keeps-double-slash-in-relative-path",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/team/widgets/",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "깊은 폴더",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/team/widgets//깊은-폴더-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[깊은-폴더-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/team/widgets/깊은-폴더-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/note-folder-outside-vault",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "../outside",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "밖",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        {
+          "error": "노트 폴더가 볼트 밖입니다: ../outside",
+          "exception": "IOException"
+        }
+      ],
+      "files": [ ]
+    }
+  },
+  {
+    "name": "write/progress-folder-outside-vault",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "../outside",
+          "meta": {
+            "taskId": 9000001,
+            "title": "밖",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        {
+          "error": "노트 폴더가 볼트 밖입니다: ../outside",
+          "exception": "IOException"
+        }
+      ],
+      "files": [ ]
+    }
+  },
+  {
+    "name": "write/note-folder-climbs-out-through-a-subfolder",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/../../outside",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "밖",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        {
+          "error": "노트 폴더가 볼트 밖입니다: HamonSoft/../../outside",
+          "exception": "IOException"
+        }
+      ],
+      "files": [ ]
+    }
+  },
+  {
+    "name": "write/note-folder-dot-dot-that-stays-inside",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/a/../b",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "안쪽",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/a/../b/안쪽-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/b/안쪽-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ],
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[안쪽-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "write/slug-special-characters",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "검색: 위젯/목록 *개선* [긴급] #12 \"따옴표\" <꺾쇠>|파이프^끝\\역슬래시",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/검색-위젯-목록-개선-긴급-12-따옴표-꺾쇠-파이프-끝-역슬래시-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[검색-위젯-목록-개선-긴급-12-따옴표-꺾쇠-파이프-끝-역슬래시-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/검색-위젯-목록-개선-긴급-12-따옴표-꺾쇠-파이프-끝-역슬래시-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/special-characters",
+    "input": {
+      "fn": "slug",
+      "title": "검색: 위젯/목록 *개선* [긴급] #12 \"따옴표\" <꺾쇠>|파이프^끝\\역슬래시"
+    },
+    "expected": "검색-위젯-목록-개선-긴급-12-따옴표-꺾쇠-파이프-끝-역슬래시"
+  },
+  {
+    "name": "write/slug-blank-title",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "   ",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/작업-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[작업-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/작업-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/blank-title",
+    "input": {
+      "fn": "slug",
+      "title": "   "
+    },
+    "expected": "작업"
+  },
+  {
+    "name": "write/slug-null-title",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": null,
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/작업-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[작업-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/작업-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/null-title",
+    "input": {
+      "fn": "slug",
+      "title": null
+    },
+    "expected": "작업"
+  },
+  {
+    "name": "write/slug-only-forbidden-characters",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "///***",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/작업-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[작업-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/작업-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/only-forbidden-characters",
+    "input": {
+      "fn": "slug",
+      "title": "///***"
+    },
+    "expected": "작업"
+  },
+  {
+    "name": "write/slug-spaces-become-dashes",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "a   b\t c\n d",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/a-b-c-d-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[a-b-c-d-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/a-b-c-d-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/spaces-become-dashes",
+    "input": {
+      "fn": "slug",
+      "title": "a   b\t c\n d"
+    },
+    "expected": "a-b-c-d"
+  },
+  {
+    "name": "write/slug-dash-runs-collapse",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "a -- b --- c",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/a-b-c-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[a-b-c-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/a-b-c-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/dash-runs-collapse",
+    "input": {
+      "fn": "slug",
+      "title": "a -- b --- c"
+    },
+    "expected": "a-b-c"
+  },
+  {
+    "name": "write/slug-leading-and-trailing-dashes-trimmed",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "-- 앞뒤 대시 --",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/앞뒤-대시-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[앞뒤-대시-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/앞뒤-대시-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/leading-and-trailing-dashes-trimmed",
+    "input": {
+      "fn": "slug",
+      "title": "-- 앞뒤 대시 --"
+    },
+    "expected": "앞뒤-대시"
+  },
+  {
+    "name": "write/slug-forbidden-char-between-words",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "a:b",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/a-b-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[a-b-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/a-b-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/forbidden-char-between-words",
+    "input": {
+      "fn": "slug",
+      "title": "a:b"
+    },
+    "expected": "a-b"
+  },
+  {
+    "name": "write/slug-forbidden-char-between-spaces",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "a : b",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/a-b-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[a-b-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/a-b-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/forbidden-char-between-spaces",
+    "input": {
+      "fn": "slug",
+      "title": "a : b"
+    },
+    "expected": "a-b"
+  },
+  {
+    "name": "write/slug-long-korean-title",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/long-korean-title",
+    "input": {
+      "fn": "slug",
+      "title": "가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차"
+    },
+    "expected": "가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차가나다라마바사아자차"
+  },
+  {
+    "name": "write/slug-exactly-sixty-code-points",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/exactly-sixty-code-points",
+    "input": {
+      "fn": "slug",
+      "title": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+    },
+    "expected": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+  },
+  {
+    "name": "write/slug-sixty-one-code-points",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/sixty-one-code-points",
+    "input": {
+      "fn": "slug",
+      "title": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+    },
+    "expected": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+  },
+  {
+    "name": "write/slug-cut-leaves-trailing-dash-which-is-removed",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbb",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/cut-leaves-trailing-dash-which-is-removed",
+    "input": {
+      "fn": "slug",
+      "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbb"
+    },
+    "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "name": "write/slug-surrogate-pairs-count-as-one-code-point",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/surrogate-pairs-count-as-one-code-point",
+    "input": {
+      "fn": "slug",
+      "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "expected": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+  },
+  {
+    "name": "write/slug-surrogate-pair-then-text",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "작업 😀 이모지 포함 제목",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/작업-😀-이모지-포함-제목-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[작업-😀-이모지-포함-제목-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/작업-😀-이모지-포함-제목-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/surrogate-pair-then-text",
+    "input": {
+      "fn": "slug",
+      "title": "작업 😀 이모지 포함 제목"
+    },
+    "expected": "작업-😀-이모지-포함-제목"
+  },
+  {
+    "name": "write/slug-trailing-dot-is-kept",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "끝에 점.",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/끝에-점.-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[끝에-점.-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/끝에-점.-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/trailing-dot-is-kept",
+    "input": {
+      "fn": "slug",
+      "title": "끝에 점."
+    },
+    "expected": "끝에-점."
+  },
+  {
+    "name": "write/slug-underscore-and-parentheses-kept",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "v1_2 (수정) {중괄호} @골뱅이 %퍼센트 & 앰퍼샌드",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/v1_2-(수정)-{중괄호}-@골뱅이-%퍼센트-&-앰퍼샌드-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[v1_2-(수정)-{중괄호}-@골뱅이-%퍼센트-&-앰퍼샌드-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/v1_2-(수정)-{중괄호}-@골뱅이-%퍼센트-&-앰퍼샌드-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/underscore-and-parentheses-kept",
+    "input": {
+      "fn": "slug",
+      "title": "v1_2 (수정) {중괄호} @골뱅이 %퍼센트 & 앰퍼샌드"
+    },
+    "expected": "v1_2-(수정)-{중괄호}-@골뱅이-%퍼센트-&-앰퍼샌드"
+  },
+  {
+    "name": "write/slug-ideographic-space-is-whitespace",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "전각\u3000공백",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/전각\u3000공백-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[전각\u3000공백-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/전각\u3000공백-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/ideographic-space-is-whitespace",
+    "input": {
+      "fn": "slug",
+      "title": "전각\u3000공백"
+    },
+    "expected": "전각\u3000공백"
+  },
+  {
+    "name": "write/slug-nbsp-is-not-whitespace-for-trim-but-for-regex-s",
+    "input": {
+      "fn": "write",
+      "seed": [ ],
+      "calls": [
+        {
+          "noteFolder": "HamonSoft/widgets",
+          "progressFolder": "HamonSoft/netisMaker",
+          "meta": {
+            "taskId": 9000001,
+            "title": "앞\u00a0뒤",
+            "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+            "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+            "artifact": null,
+            "artifactLine": null,
+            "branchKept": null
+          },
+          "body": "# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    "expected": {
+      "results": [
+        "HamonSoft/widgets/앞\u00a0뒤-작업9000001-2026-12-01.md"
+      ],
+      "files": [
+        [
+          "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
+          "# netisMaker 진행상황 2026-12-01\n\n- [[앞\u00a0뒤-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+        ],
+        [
+          "HamonSoft/widgets/앞\u00a0뒤-작업9000001-2026-12-01.md",
+          "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "slug/nbsp-is-not-whitespace-for-trim-but-for-regex-s",
+    "input": {
+      "fn": "slug",
+      "title": "앞\u00a0뒤"
+    },
+    "expected": "앞\u00a0뒤"
+  }
+]

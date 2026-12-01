@@ -1,0 +1,3094 @@
+[
+  {
+    "name": "noteMeta/merged-no-artifact",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": null,
+      "artifactLine": null,
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/merge-sha-null",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": null,
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": null,
+      "artifact": null,
+      "artifactLine": null,
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/uploaded-this-round",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "widgets-task-9000001-0123456.zip",
+        "sizeBytes": 1572864,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "widgets-task-9000001-0123456.zip",
+      "artifactLine": "산출물: widgets-task-9000001-0123456.zip (1.5 MB, 배포 커밋 0123456) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/uploaded-this-round-wins-over-claim-record",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": "old-name.zip",
+          "artifactSizeBytes": 10,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "widgets-task-9000001-0123456.zip",
+        "sizeBytes": 1572864,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "widgets-task-9000001-0123456.zip",
+      "artifactLine": "산출물: widgets-task-9000001-0123456.zip (1.5 MB, 배포 커밋 0123456) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/claim-record-when-nothing-uploaded",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": "kept-earlier.war",
+          "artifactSizeBytes": 2621440,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "kept-earlier.war",
+      "artifactLine": "산출물: kept-earlier.war (2.5 MB, 배포 커밋 0123456) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/claim-record-without-size",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": "kept-earlier.war",
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "kept-earlier.war",
+      "artifactLine": "산출물: kept-earlier.war (배포 커밋 0123456) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/claim-record-without-task-url",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": "kept-earlier.war",
+          "artifactSizeBytes": 1048576,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "kept-earlier.war",
+      "artifactLine": "산출물: kept-earlier.war (1.0 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/skipped-by-admin",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": true,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "없음(관리자 건너뜀)",
+      "artifactLine": "산출물: 없음(관리자가 산출물 없이 마무리)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/skipped-wins-over-uploaded",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": true,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "widgets-task-9000001-0123456.zip",
+        "sizeBytes": 1572864,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "없음(관리자 건너뜀)",
+      "artifactLine": "산출물: 없음(관리자가 산출물 없이 마무리)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/skipped-wins-over-claim-record",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": "x.zip",
+          "artifactSizeBytes": 5,
+          "artifactSkipped": true,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "없음(관리자 건너뜀)",
+      "artifactLine": "산출물: 없음(관리자가 산출물 없이 마무리)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/no-close-context-no-artifact",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": null,
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": null,
+      "artifactLine": null,
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/no-close-context-but-uploaded",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": null,
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "widgets-task-9000001-0123456.zip",
+        "sizeBytes": 1572864,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "widgets-task-9000001-0123456.zip",
+      "artifactLine": "산출물: widgets-task-9000001-0123456.zip (1.5 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/branch-kept-drops-merge-sha",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": true,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": null,
+      "artifact": null,
+      "artifactLine": null,
+      "branchKept": "netismaker/task-9000001-x"
+    }
+  },
+  {
+    "name": "noteMeta/branch-kept-with-uploaded-artifact",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": true,
+        "deployOverrides": null
+      },
+      "mergeSha": null,
+      "uploaded": {
+        "name": "widgets-task-9000001-0123456.zip",
+        "sizeBytes": 1572864,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": null,
+      "artifact": "widgets-task-9000001-0123456.zip",
+      "artifactLine": "산출물: widgets-task-9000001-0123456.zip (1.5 MB, 배포 커밋 0123456) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001",
+      "branchKept": "netismaker/task-9000001-x"
+    }
+  },
+  {
+    "name": "noteMeta/branch-kept-explicit-false-is-a-merge-close",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": null,
+      "artifactLine": null,
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/head-sha-null-says-latest",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": null,
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "widgets-task-9000001-0123456.zip",
+        "sizeBytes": 1572864,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "widgets-task-9000001-0123456.zip",
+      "artifactLine": "산출물: widgets-task-9000001-0123456.zip (1.5 MB, 배포 커밋 latest) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/short-head-sha-is-used-whole",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "abc",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "widgets-task-9000001-0123456.zip",
+        "sizeBytes": 1572864,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "widgets-task-9000001-0123456.zip",
+      "artifactLine": "산출물: widgets-task-9000001-0123456.zip (1.5 MB, 배포 커밋 abc) — Symphony 작업 화면에서 로그인 후 내려받기: https://symphony.example.test/tasks/9000001",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/title-and-pr-null",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": null,
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": null,
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": "https://symphony.example.test/tasks/9000001",
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": null
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": null,
+      "prUrl": null,
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": null,
+      "artifactLine": null,
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-0-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 0,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (0.0 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-1-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 1,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (0.0 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-52428-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 52428,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (0.0 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-52429-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 52429,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (0.1 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-78643-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 78643,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (0.1 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-78644-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 78644,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (0.1 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-1048576-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 1048576,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (1.0 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-1101004-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 1101004,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (1.0 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-1310720-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 1310720,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (1.3 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-1500000-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 1500000,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (1.4 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-10485759-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 10485759,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (10.0 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-251760240-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 251760240,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (240.1 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  },
+  {
+    "name": "noteMeta/size-4294967296-bytes",
+    "input": {
+      "fn": "noteMeta",
+      "task": {
+        "id": 9000001,
+        "githubRepo": "acme/widgets",
+        "githubBranch": "main",
+        "title": "위젯 목록 검색 추가",
+        "description": "목록 화면에 검색 상자를 추가합니다.",
+        "kind": "CLOSE",
+        "mcpsExtra": [ ],
+        "analysisMarkdown": null,
+        "subtasksJson": null,
+        "headBranch": "netismaker/task-9000001-x",
+        "headSha": "0123456789abcdef0123456789abcdef01234567",
+        "envVars": [ ],
+        "model": null,
+        "effort": null,
+        "designMarkdown": null,
+        "mockupFilesJson": null,
+        "feedbackHistoryJson": null,
+        "designUrl": null,
+        "designSystemProjectId": null,
+        "designOutputProjectId": null,
+        "gitUrl": "https://gitlab.example.test/acme/widgets.git",
+        "repoHost": "gitlab",
+        "planMarkdown": null,
+        "prNumber": 7,
+        "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+        "closeProgress": null,
+        "closeContext": {
+          "planMarkdown": "## 계획\n목록 화면에 검색 상자를 붙인다.",
+          "analysisMarkdown": "## 분석\n영향 범위는 목록 화면뿐이다.",
+          "implementationTail": "(앞부분 생략)…\n구현을 마쳤다. 시험 12개 통과.",
+          "mergeCommitSha": null,
+          "deployUrl": "https://task-9000001.example.test",
+          "deployedAt": "2026-12-01T12:00:00Z",
+          "history": [
+            {
+              "at": "2026-12-01T09:00:00Z",
+              "from": "승인대기",
+              "to": "인터뷰중",
+              "actor": "admin-1",
+              "reason": "승인"
+            },
+            {
+              "at": "2026-12-01T12:00:00Z",
+              "from": "배포중",
+              "to": "배포완료",
+              "actor": "worker-1",
+              "reason": null
+            }
+          ],
+          "usage": [
+            {
+              "stage": "interview",
+              "costUsd": 0.42,
+              "inputTokens": 1200,
+              "outputTokens": 800
+            },
+            {
+              "stage": "implementation",
+              "costUsd": 1.5,
+              "inputTokens": 90000,
+              "outputTokens": 40000
+            }
+          ],
+          "artifactName": null,
+          "artifactSizeBytes": null,
+          "artifactSkipped": false,
+          "taskUrl": null,
+          "repoAlias": "widgets",
+          "repoDescription": "위젯 목록 서비스",
+          "noteFolder": null
+        },
+        "closeArtifact": null,
+        "dbMcp": null,
+        "implementation": null,
+        "refRepos": [ ],
+        "prebuild": null,
+        "interviewMockups": [ ],
+        "excludedMockupNumbers": [ ],
+        "closePatch": null,
+        "closeKeepBranch": false,
+        "deployOverrides": null
+      },
+      "mergeSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "uploaded": {
+        "name": "a.zip",
+        "sizeBytes": 4294967296,
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": {
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
+      "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "artifact": "a.zip",
+      "artifactLine": "산출물: a.zip (4096.0 MB, 배포 커밋 0123456)",
+      "branchKept": null
+    }
+  }
+]

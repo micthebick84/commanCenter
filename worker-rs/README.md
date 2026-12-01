@@ -1,6 +1,6 @@
 # worker-rs
 
-Rust pilot of the NetisMaker worker daemon (analysis, deploy and undeploy tasks). Pure-Rust dependencies; no C compiler is needed on Windows (https uses SChannel). On Linux, native-tls builds `openssl-sys`, which needs the system OpenSSL headers (`libssl-dev`), `pkg-config` and a C toolchain.
+Rust pilot of the NetisMaker worker daemon (analysis, deploy, undeploy and task-close tasks). Pure-Rust dependencies; no C compiler is needed on Windows (https uses SChannel). On Linux, native-tls builds `openssl-sys`, which needs the system OpenSSL headers (`libssl-dev`), `pkg-config` and a C toolchain.
 
 ## Build and test
 
@@ -13,6 +13,14 @@ cargo build --release --locked         # target/release/netis-worker-rs(.exe)
 
 `contract/` holds golden files shared with the Java side. A Java test owns and guards them; do not edit by hand. `tests/contract_texts.rs` checks that every wording fragment in `contract/deploy-texts.json` appears in `src/**/*.rs` (a short exclusion list covers Java-only code, each with a reason). After a deploy-code change in Java, regenerate with `-Dcontract.update=true` and rerun the Rust tests.
 
+The close step has its own golden files (`claim-close*.json`, `close-*.json`, `result-close*.json`, `close-texts.json`, `cases/close-*`), written and guarded by `WorkerRsCloseContractTest`, `WorkerRsCloseCasesTest` and `WorkerRsCloseRequestCasesTest`. Refresh everything from the repository root, then rerun the Rust tests (`--features test-bins`, or some tests are silently skipped):
+
+```bash
+JAVA_HOME=<jdk 21> ./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' --tests '*WorkerRsCloseContractTest' --tests '*WorkerRsCloseCasesTest' --tests '*WorkerRsCloseRequestCasesTest' -Dcontract.update=true --no-daemon
+```
+
+`tests/contract_texts.rs` also checks that every `close_text("...")` literal in `src/**/*.rs` is in `contract/close-texts.json`.
+
 ## Environment
 
 | Name | Required | Default / meaning |
@@ -20,14 +28,14 @@ cargo build --release --locked         # target/release/netis-worker-rs(.exe)
 | `WORKER_ID` | yes | at most 50 characters; unique per process |
 | `API_BASE_URL` | yes | must start with `http://` |
 | `WORKER_API_KEY` | yes | sent as `X-Worker-API-Key` |
-| `WORKER_KINDS` | no | comma list of `ANALYSIS`, `DEPLOY`, `UNDEPLOY`; empty = `ANALYSIS` only (deploying must be configured explicitly) |
+| `WORKER_KINDS` | no | comma list of `ANALYSIS`, `DEPLOY`, `UNDEPLOY`, `CLOSE`; empty = `ANALYSIS` only (deploying and closing must be configured explicitly) |
 | `WORKER_VERSION` | no | `0.1.0`; at most 50 characters |
 | `REPOS_DIR` | no | `~/netis-maker/repos` |
 | `DEAD_LETTER_DIR` | no | `~/netis-maker/dead-letter` |
 | `CLAUDE_CLI` | no | else `claude(.exe)` on `PATH`, then `~/.local/bin` |
 | `GITHUB_PAT`, `GITLAB_TOKEN` | no | git credentials |
 
-Deploy settings are read and checked only when `WORKER_KINDS` has `DEPLOY` or `UNDEPLOY` (same names and defaults as the Java worker):
+Deploy settings are read and checked only when `WORKER_KINDS` has `DEPLOY`, `UNDEPLOY` or `CLOSE` (the close flow undeploys the task's stack; same names and defaults as the Java worker):
 
 | Name | Default / meaning |
 |---|---|
@@ -44,11 +52,38 @@ Deploy settings are read and checked only when `WORKER_KINDS` has `DEPLOY` or `U
 | `CLOUDFLARE_API_BASE` | test-only knob (default `https://api.cloudflare.com/client/v4`): the bearer token is sent to whatever it names, so only `https://` or `http://` to a loopback host (`127.0.0.1`, `localhost`, `[::1]`) is accepted; anything else fails startup. Do not set it in production |
 | `PREBUILD_JDK8_JAVA_HOME`, `PREBUILD_JDK8_PATH` | the `jdk8-maven` prebuild toolchain |
 
+Close settings are read only when `WORKER_KINDS` has `CLOSE` (same names and defaults as the Java worker, `application-worker.yml`):
+
+| Name | Default / meaning |
+|---|---|
+| `CLOSE_OBSIDIAN_VAULT_DIR` | unset; the note step needs it. Unset logs a startup warning and every close fails at the pre-check, before the merge |
+| `CLOSE_NOTE_FOLDER` | `HamonSoft/netisMaker` (the fallback when the folder pick fails) |
+| `CLOSE_MERGE_METHOD` | `merge`; `merge`, `squash` or `rebase` |
+| `CLOSE_NOTE_MODEL`, `CLOSE_NOTE_TIMEOUT` | `sonnet`, `10m` |
+| `CLOSE_ARTIFACT_SEARCH_DIRS` | `/usr/local/tomcat/webapps,/app` (comma list, inside the task's container) |
+| `CLOSE_ARTIFACT_COPY_TIMEOUT`, `CLOSE_ARTIFACT_UPLOAD_TIMEOUT` | `10m`, `10m` |
+| `BRANCH_PREFIX` | `netismaker/`; a blank value falls back to it, a set value is used as it is. The prefix of the local task branches the close deletes with the worktrees |
+| `GITLAB_TOKEN`, `GITHUB_PAT` | the merge credentials (GitHub merges go through the `gh` CLI found on `PATH`, like Java) |
+| `CLOSE_TEST_ONLY_PROJECT` | **Test only. Must stay empty in production.** When set, a claim whose repository path differs is failed before anything is done; it exists so an isolated end-to-end run cannot touch another project |
+
 Startup prints `worker-rs started: id=<id> kinds=<kinds>` (with a remote docker daemon also `배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost=<host>`, and a warning when that host is a loopback name); a bad setting prints `worker-rs fatal: <reason>` and exits 1.
 
 ## Run loop
 
-- Claims carry `kinds=<WORKER_KINDS>`, plus `supports=deployOverrides` when `DEPLOY` is configured. A claim of a kind not configured stops the worker (`worker-rs fatal:`, exit 1); the server's dead-worker recovery requeues it.
+- Claims carry `kinds=<WORKER_KINDS>`, plus `supports=closeKeepBranch` when `CLOSE` and `deployOverrides` when `DEPLOY` is configured (that order, like Java). `closePatch` is never sent: this worker does not build partial patches, so the API gives such closes only to the Java worker. A claim of a kind not configured stops the worker (`worker-rs fatal:`, exit 1); the server's dead-worker recovery requeues it.
 - A deploy streams its build log to the API line by line (`seq` from 0) and reports `DEPLOYED` or `DEPLOY_FAILED`; an undeploy reports `PR_CREATED` or `DEPLOY_FAILED`. Heartbeats keep going meanwhile.
 - After the startup notice, a worker that takes `DEPLOY` removes override copies (`deploy-override/task-<id>` next to `REPOS_DIR`) left by a process that died mid-deploy, keeping those of tasks the API lists as active; a failed sweep is retried on the next poll and never holds back a claim. A worker without `DEPLOY` never sweeps (it neither asks for the active list nor deletes anything there).
 - While a claim is processed, panic lines also mask its secret env values.
+
+## Task close (`CLOSE`)
+
+`close::process_close` follows Java `TaskCloser`, step for step and in the same order: pre-checks (vault, task branch on the remote for a keep-branch close) that run before anything irreversible, MR/PR merge (GitLab REST with the shared HTTP client, GitHub through `gh`), undeploy of the task's stack (`docker rm -f`, DNS record removal), delivery artifacts (listing and copy from the container, streamed upload), the note (a claude run for the folder and the body, written into the vault), branch deletion, then local worktree and branch cleanup. Each step is reported to the API (`closeProgress`) and a retry skips the steps already done, so a merge, an undeploy or a branch deletion is never repeated. A keep-branch close does not merge: it keeps the branch and the PR (the pre-check needs the branch on the remote).
+
+Intended deviations from Java (each is a decision recorded while porting; the golden files stay Java's):
+
+- An unexpected error is reported as `<step> 실패: <cause>` without a Java exception class name.
+- Failure reasons, log lines and the note body have the configured tokens, URL credentials and bare token-shaped strings (`glpat-...`, `ghp_...`) masked, and a reason is masked before it is cut to its length (Java cuts first, which can leave half a credential URL). The golden case where that matters is replayed against the masked text. API error bodies are masked the same way for deploy too; this only changes error text.
+- A blank head sha is refused even when the MR is already merged (Java would finish the close).
+- A partial-patch order that is not built yet (`closePatch` in the claim) is refused before the merge with `부분 패치는 이 워커가 처리하지 않습니다 — 종료를 Java 워커로 되돌리고 재시도하세요`, for keep-branch closes too. `baseSha`, `patchEmpty` and `patchFileCount` in progress reports stay empty.
+- The close usage cost is kept as its JSON number text (the `raw_value` feature of `serde_json`), so the scale Java prints survives.
+- A completion log line is written before the result report; `docker rm -f` exiting non-zero counts as success, as in Java.

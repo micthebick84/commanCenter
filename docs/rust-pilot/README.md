@@ -15,8 +15,9 @@
 |---|---|---|
 | 1단계 | 뼈대 + 분석(ANALYSIS) 경로: 하트비트, 기동 알림, 폴링, git 캐시, claude 실행, 결과 파싱, 보고 재시도, 유실 보고 재전송, claude 로그인 판정. 기본은 꺼짐(`WORKER_RS_ENABLED=true`일 때만 기동) | 병합됨(라이브, 2026-11-28) |
 | 2단계 | 배포(DEPLOY)·배포 중지(UNDEPLOY) 처리: 미리 빌드, Dockerfile 생성, 설정 파일 덮어쓰기, docker, 공개 주소(Cloudflare DNS). 기본은 꺼짐(`WORKER_RS_KINDS`에 `DEPLOY`를 넣어야 함) | 구현됨, 라이브 전환은 사용자 결정 |
+| 종료 단계 | 종료(CLOSE) 처리: 병합(GitLab REST·GitHub `gh`), 배포 중지, 납품 산출물 보관, 노트, 브랜치·worktree 정리. Java `TaskCloser`와 단계 순서·재시도 건너뛰기·실패 문구가 같고(계약 파일 `worker-rs/contract/`의 종료 파일들이 지킨다), 부분 패치는 하지 않는다. 기본은 꺼짐(`WORKER_RS_KINDS`에 `CLOSE`를 넣어야 함). 설계 `docs/superpowers/specs/2026-12-01-rust-worker-close-design.md` | 구현됨, 라이브 전환은 2단계 조건(Rust 처리 배포 10건, Rust 탓 실패 0)이 찬 뒤 사용자 결정 |
 | 3단계(B) | 사용량 이벤트 수집과 관리자 사용량 보고를 비동기 Rust 서비스(`usage-rs/`)로. 스위치 셋 모두 기본 꺼짐(아래 "3단계") | 구현됨, 라이브 전환은 단계마다 사용자 결정 |
-| 이후 | 종료·구현·디자인 처리 여부 | 2단계 결과를 보고 결정 |
+| 이후 | 구현·디자인 처리 여부 | 2단계·종료 단계 결과를 보고 결정 |
 
 숨기지 않을 사실: 분석 경로는 현재 운영에서 거의 도달하지 않는다(작업 등록은 승인대기 → 인터뷰로 가고, 워커 분석 큐는 `분석실패` 재시도 때만 생긴다). 1단계의 분석은 가장 짧은 끝-끝 경로라서 고른 시험용 레일이고, 실제 일감 검증은 2단계(배포)부터다.
 
@@ -49,6 +50,31 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE
 **측정 항목** (`docs/rust-pilot/phase2-results.md`): Rust가 처리한 배포 건수와 성공·실패(Java 처리분과 나란히), 걸린 시간 비교, 상주 메모리, 코드·시험 줄 수와 같은 범위 Java 줄 수, 2단계 동안 Java 배포 코드가 바뀌어 계약 시험이 잡아 준 횟수.
 
 **다음으로 가는 조건** (종료·구현·디자인 이식 등): Rust 처리 배포 10건 이상에서 Rust 탓의 실패 0, 격리 끝-끝 전 항목 통과, 양쪽 CI 통과. 안 되면 원인과 함께 보고하고 멈춘다.
+
+## 종료 단계: 전환·되돌리기·주의
+
+Rust 워커가 종료(CLOSE)를 처리한다. 2단계와 같은 전담 방식이라 Java 워커는 종료를 내려놓는다(두 워커가 같은 레포의 MR 병합·브랜치 삭제를 동시에 돌리면 겹친다). 전환 조건은 2단계 조건이 찼고 진행 중인 종료(`종료중`)가 없을 때이며, 사용자 승인으로 한다.
+
+**전환** — 진행 중인 종료가 없을 때 `public.env`의 두 줄을 아래 값으로 바꾸고 두 워커를 재기동한다(`stop-public.ps1 -Only worker-rs`·`-Only worker` → 작업 스케줄러).
+
+```
+WORKER_RS_KINDS=ANALYSIS,DEPLOY,UNDEPLOY,CLOSE
+WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN
+```
+
+- 종료 설정(`CLOSE_OBSIDIAN_VAULT_DIR`·`CLOSE_NOTE_FOLDER`·`CLOSE_MERGE_METHOD`·산출물 설정·`GITLAB_TOKEN` 등)은 Java 워커와 같은 `public.env` 값을 물려받는다(이름·기본값 동일, `worker-rs/README.md`의 표). 시작 스크립트는 바꾸지 않았다. `CLOSE_OBSIDIAN_VAULT_DIR`이 없으면 시작 때 경고가 나오고, 종료는 병합 전에 노트 단계 확인에서 실패한다.
+- **`CLOSE_TEST_ONLY_PROJECT`는 운영에서 반드시 비워 둔다.** 격리 끝-끝 시험 전용이라, 값이 있으면 그 프로젝트가 아닌 레포의 종료는 아무것도 하지 않고 실패한다.
+- Rust 워커는 claim의 `supports`에 `closePatch`를 보내지 않는다. 서버는 부분 패치 종료를 `closePatch`를 알린 워커(Java)에게만 준다.
+- Rust 워커가 죽으면 **종료대기가 쌓인다**. 알림은 없고 관리 화면의 워커 상태와 대기 건수로만 보인다. 전환 직후 며칠은 종료 건을 직접 확인한다. 재기동 전에는 자기 이름으로 진행 중인 종료가 없는지 본다.
+- Rust가 종료를 맡는 동안에도 배포 상태 대조(reconcile)·컨테이너/DNS GC는 Java다. 종료 단계의 배포 중지는 Rust가 한다(`docker rm -f`, DNS 레코드 삭제).
+
+**되돌리기** — 두 줄을 전환 전 값(`WORKER_RS_KINDS=ANALYSIS,DEPLOY,UNDEPLOY`, `WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE`)으로 되돌리고 두 워커를 재기동한다(진행 중 작업이 없을 때). 종료는 단계 진행이 서버에 남으므로, 끊긴 종료는 다른 워커가 남은 단계부터 이어 한다.
+
+**부분 패치(`CLOSE_PATCH_ENABLED=true`)를 켜려면 먼저 종료를 Java로 되돌린다.** Rust 워커는 부분 패치를 만들지 않는다. Rust가 CLOSE를 맡은 동안 켜면 부분 패치 종료는 받을 워커가 없어 종료대기에 남는다(실패하지는 않는다). 어떤 경로로 Rust 워커가 그 종료를 받더라도 병합 전에 `부분 패치는 이 워커가 처리하지 않습니다 — 종료를 Java 워커로 되돌리고 재시도하세요`로 실패시킨다(되돌릴 수 없는 단계는 아직 하지 않은 상태).
+
+**Java와 다르게 한 것**(의도한 차이, 목록은 `worker-rs/README.md` "Task close"): 예상 못 한 오류의 실패 사유에 Java 예외 클래스 이름이 없다(`<단계> 실패: <원인>`). 실패 사유·로그·노트 본문의 토큰은 길이를 자르기 전에 가리고, 설정된 토큰과 토큰 모양 문자열도 가린다(Java는 자른 뒤 가려 반쪽짜리 자격 증명 URL이 남을 수 있다). head sha가 비어 있으면 MR이 이미 병합됐어도 거부한다. 부분 패치 claim은 병합 전에 거부한다(브랜치 유지 종료도). 사용량 비용은 JSON 숫자 글자 그대로 둔다.
+
+**계약** — 종료 문구·요청 모양·사례는 `worker-rs/contract/`의 종료 파일에 Java가 만든 것이 있고, Java 종료 코드를 바꾸면 `WorkerRsCloseContractTest`·`WorkerRsCloseCasesTest`·`WorkerRsCloseRequestCasesTest`가 실패한다. 갱신은 `./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' --tests '*WorkerRsCloseContractTest' --tests '*WorkerRsCloseCasesTest' --tests '*WorkerRsCloseRequestCasesTest' -Dcontract.update=true --no-daemon` 뒤에 `cd worker-rs && cargo test --locked --features test-bins`. CI `Worker RS (cargo test)` 잡이 이 명령 그대로라 새 시험 파일도 따로 설정 없이 돈다.
 
 ## 3단계: 사용량 서비스(usage-rs) 전환·되돌리기·장애 영향
 

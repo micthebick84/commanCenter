@@ -1566,7 +1566,7 @@
           "progressFolder": "HamonSoft/netisMaker",
           "meta": {
             "taskId": 9000001,
-            "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
             "prUrl": "https://gitlab.example.test/acme/widgets/-/merge_requests/7",
             "mergeCommitSha": "89abcdef0123456789abcdef0123456789abcdef",
             "artifact": null,
@@ -1580,15 +1580,15 @@
     },
     "expected": {
       "results": [
-        "HamonSoft/widgets/😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01.md"
+        "HamonSoft/widgets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01.md"
       ],
       "files": [
         [
           "HamonSoft/netisMaker/netisMaker-진행상황-2026-12-01.md",
-          "# netisMaker 진행상황 2026-12-01\n\n- [[😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
+          "# netisMaker 진행상황 2026-12-01\n\n- [[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01]] — 작업 #9000001 종료(병합 89abcde)\n"
         ],
         [
-          "HamonSoft/widgets/😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01.md",
+          "HamonSoft/widgets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀-작업9000001-2026-12-01.md",
           "---\ntask_id: 9000001\npr: https://gitlab.example.test/acme/widgets/-/merge_requests/7\nmerge_commit: 89abcdef0123456789abcdef0123456789abcdef\nclosed: 2026-12-01\ntags:\n  - netismaker/작업종료\n---\n\n# 위젯 목록 검색 추가 — 작업 #9000001 작업정리\n\n## 배경\n검색이 필요했다.\n\n## 한 일\n- 검색 상자\n"
         ]
       ]
@@ -1598,9 +1598,9 @@
     "name": "slug/surrogate-pairs-count-as-one-code-point",
     "input": {
       "fn": "slug",
-      "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
     },
-    "expected": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀😀😀😀😀😀😀😀😀😀"
   },
   {
     "name": "write/slug-surrogate-pair-then-text",

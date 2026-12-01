@@ -427,7 +427,7 @@ int end = Math.min(30, s.length());        if (end < s.length() && Character.isH
         titles.add(new String[]{"exactly-sixty-code-points", "가".repeat(60)});
         titles.add(new String[]{"sixty-one-code-points", "가".repeat(61)});
         titles.add(new String[]{"cut-leaves-trailing-dash-which-is-removed", "a".repeat(59) + " bbb"});
-        titles.add(new String[]{"surrogate-pairs-count-as-one-code-point", "😀".repeat(70)});
+        titles.add(new String[]{"surrogate-pairs-count-as-one-code-point", "a".repeat(50) + "😀".repeat(15)});
         titles.add(new String[]{"surrogate-pair-then-text", "작업 😀 이모지 포함 제목"});
         titles.add(new String[]{"trailing-dot-is-kept", "끝에 점."});
         titles.add(new String[]{"underscore-and-parentheses-kept", "v1_2 (수정) {중괄호} @골뱅이 %퍼센트 & 앰퍼샌드"});

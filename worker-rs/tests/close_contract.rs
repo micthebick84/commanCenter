@@ -942,3 +942,21 @@ fn artifact_upload_reader_error_is_an_error_without_secrets() {
     assert!(!text.contains("glpat") && !text.contains("ghp_"), "{text}");
     assert!(matches!(e, ApiError::Transport(_)), "{text}");
 }
+
+/// Java `WorkerProperties`: a blank `BRANCH_PREFIX` is `netismaker/`, any other value is kept as
+/// it is (no trim).
+#[test]
+fn branch_prefix_follows_the_java_rule() {
+    let prefix = |value: Option<&str>| {
+        let mut pairs = vec![("WORKER_KINDS", "CLOSE")];
+        if let Some(v) = value {
+            pairs.push(("BRANCH_PREFIX", v));
+        }
+        Env::new("branch-prefix").set(&pairs).close().branch_prefix
+    };
+    assert_eq!(prefix(None), "netismaker/");
+    assert_eq!(prefix(Some("")), "netismaker/");
+    assert_eq!(prefix(Some("  \t")), "netismaker/");
+    assert_eq!(prefix(Some("team/")), "team/");
+    assert_eq!(prefix(Some(" team/ ")), " team/ ");
+}

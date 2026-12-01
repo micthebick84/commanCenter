@@ -92,3 +92,50 @@ fn every_contract_fragment_appears_in_rust_sources() {
         );
     }
 }
+
+/// Fixed texts the close flow takes from `close-texts.json` through `close_text("...")`. A text
+/// the contract does not have comes back unchanged at run time, so a typo would hide behind that
+/// fallback: every literal in `src/` must be in the contract. The one exception is the fragment
+/// Java builds from a response (Ruling F13): it is not in the generated list yet.
+const CLOSE_TEXT_NOT_IN_CONTRACT: &[&str] = &["서버 응답 "];
+
+#[test]
+fn every_close_text_literal_is_in_the_contract() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let json: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(root.join("contract/close-texts.json")).expect("read json"),
+    )
+    .expect("parse json");
+    let known: Vec<&str> = json["fragments"]
+        .as_array()
+        .expect("fragments list")
+        .iter()
+        .map(|f| f["text"].as_str().expect("fragment text"))
+        .collect();
+    assert!(known.len() > 20, "close text list looks truncated");
+
+    let mut sources = String::new();
+    collect_sources(&root.join("src"), &mut sources);
+    // `close_text("...")`, also with the literal on the next line and a trailing comma
+    let call = regex::Regex::new(r#"close_text\(\s*"((?:[^"\\]|\\.)*)"\s*,?\s*\)"#).unwrap();
+    let mut seen = 0;
+    let mut missing = Vec::new();
+    for c in call.captures_iter(&sources) {
+        seen += 1;
+        // the literal as the compiler reads it (escapes of the sources are quotes and backslashes)
+        let text = c[1].replace("\\\"", "\"").replace("\\\\", "\\");
+        if !known.contains(&text.as_str()) && !CLOSE_TEXT_NOT_IN_CONTRACT.contains(&text.as_str()) {
+            missing.push(text);
+        }
+    }
+    assert!(seen > 50, "only {seen} close_text literals found in src/");
+    assert!(
+        missing.is_empty(),
+        "close_text literals missing from contract/close-texts.json:\n{}",
+        missing.join("\n")
+    );
+    // an exception that is in the contract after all is stale
+    for text in CLOSE_TEXT_NOT_IN_CONTRACT {
+        assert!(!known.contains(text), "stale exception: {text:?}");
+    }
+}

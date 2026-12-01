@@ -11,7 +11,7 @@ const DEPLOY_TEXTS_JSON: &str = include_str!("../contract/deploy-texts.json");
 const CLOSE_TEXTS_JSON: &str = include_str!("../contract/close-texts.json");
 
 /// Task kinds this program can process.
-pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY"];
+pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY", "CLOSE"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -250,8 +250,11 @@ mod tests {
     }
 
     #[test]
-    fn implemented_kinds_are_analysis_deploy_and_undeploy() {
-        assert_eq!(IMPLEMENTED_KINDS, ["ANALYSIS", "DEPLOY", "UNDEPLOY"]);
+    fn implemented_kinds_are_analysis_deploy_undeploy_and_close() {
+        assert_eq!(
+            IMPLEMENTED_KINDS,
+            ["ANALYSIS", "DEPLOY", "UNDEPLOY", "CLOSE"]
+        );
     }
 
     #[test]

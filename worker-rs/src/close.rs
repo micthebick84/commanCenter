@@ -56,8 +56,21 @@ pub struct CloseDeps<'a> {
     pub cfg: &'a CloseConfig,
     /// The shared repo cache folder; the close work folders go to its sibling `close`.
     pub repos_dir: &'a Path,
-    /// Today in the worker's zone (the note file name and the progress note).
+    /// Today in Asia/Seoul (Java `LocalDate.now(Clock.system(ZoneId.of("Asia/Seoul")))`): the note
+    /// file name and the progress note. The runner passes [`seoul_today`].
     pub today: fn() -> time::Date,
+}
+
+/// Today in Asia/Seoul (Java `LocalDate.now(Clock.system(ZoneId.of("Asia/Seoul")))`): the zone has
+/// no daylight saving, so a fixed +09:00 offset is exact.
+pub fn seoul_today() -> time::Date {
+    seoul_date(time::OffsetDateTime::now_utc())
+}
+
+/// The Seoul calendar date of an instant.
+pub fn seoul_date(at: time::OffsetDateTime) -> time::Date {
+    at.to_offset(time::UtcOffset::from_hms(9, 0, 0).expect("valid offset"))
+        .date()
 }
 
 /// Refusal of a partial-patch close (Global Constraints, Rust only: Java builds the patch).
@@ -580,6 +593,11 @@ fn write_note(
 /// branches) go; failures are only logged by the worktree code. `repo_dir` is the cache folder of
 /// `local_key`.
 fn cleanup_local(task: &TaskClaim, deps: &CloseDeps, repo_dir: &Path, local_key: &str) {
-    deps.worktrees
-        .discard_all(deps.cache, repo_dir, local_key, task.id);
+    deps.worktrees.discard_all_with_branch_prefix(
+        deps.cache,
+        repo_dir,
+        local_key,
+        task.id,
+        &deps.cfg.branch_prefix,
+    );
 }

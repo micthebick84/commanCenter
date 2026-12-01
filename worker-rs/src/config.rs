@@ -174,6 +174,10 @@ pub struct CloseConfig {
     /// `CLOSE_TEST_ONLY_PROJECT`: isolated end-to-end runs only, empty in production. When set,
     /// a claim whose repo path differs from it is failed before anything is done.
     pub test_only_project: Option<String>,
+    /// `BRANCH_PREFIX` (Java `WorkerProperties.branchPrefix`): unset or blank = `netismaker/`, a
+    /// set value is used as it is (not trimmed). The prefix of the local task branches the close
+    /// deletes together with the task worktrees.
+    pub branch_prefix: String,
 }
 
 // Hand-written: the tokens are never printed.
@@ -192,6 +196,7 @@ impl std::fmt::Debug for CloseConfig {
             .field("gitlab_token", &hidden(&self.gitlab_token))
             .field("github_pat", &hidden(&self.github_pat))
             .field("test_only_project", &self.test_only_project)
+            .field("branch_prefix", &self.branch_prefix)
             .finish()
     }
 }
@@ -244,7 +249,19 @@ fn close_from_env(env: &HashMap<String, String>) -> Result<CloseConfig, String> 
         gitlab_token: get(env, "GITLAB_TOKEN").map(str::to_string),
         github_pat: get(env, "GITHUB_PAT").map(str::to_string),
         test_only_project: get(env, "CLOSE_TEST_ONLY_PROJECT").map(str::to_string),
+        branch_prefix: branch_prefix(env),
     })
+}
+
+/// Java `WorkerProperties`: a blank `BRANCH_PREFIX` falls back to `netismaker/`; otherwise the
+/// raw value is kept (no trim).
+pub const DEFAULT_BRANCH_PREFIX: &str = "netismaker/";
+
+fn branch_prefix(env: &HashMap<String, String>) -> String {
+    match env.get("BRANCH_PREFIX") {
+        Some(p) if !p.trim().is_empty() => p.clone(),
+        _ => DEFAULT_BRANCH_PREFIX.to_string(),
+    }
 }
 
 /// Cloudflare DNS registration settings.

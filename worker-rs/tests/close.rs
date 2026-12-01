@@ -258,6 +258,7 @@ impl Env {
                 gitlab_token: Some(TOKEN.into()),
                 github_pat: None,
                 test_only_project: None,
+                branch_prefix: "netismaker/".into(),
             },
             root,
             server,

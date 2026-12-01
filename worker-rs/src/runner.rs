@@ -1,7 +1,7 @@
 //! The run loop: three threads (polling, heartbeat, admin) around one shared API client,
 //! dead-letter store and login state (Java `WorkerMainLoop` heartbeat / startup / poll).
 //! The polling thread processes one claim at a time: `ANALYSIS`, `DEPLOY` (with the build-log
-//! relay) or `UNDEPLOY`.
+//! relay), `UNDEPLOY` or `CLOSE`.
 //!
 //! A panic in a thread's own loop code ends the whole process (`worker-rs fatal: ...`,
 //! exit code 1) so a half-dead daemon never keeps heartbeating while it no longer polls.
@@ -13,6 +13,8 @@ use crate::analysis::{self, Deps};
 use crate::api::ApiClient;
 use crate::auth_probe::{self, AuthState};
 use crate::claude::ClaudeExec;
+use crate::close::{self, CloseDeps};
+use crate::closer::{Closer, GitHubCloser, GitLabCloser};
 use crate::config::{Config, DeployConfig, Toolchain, remote_config_warning};
 use crate::deploy::{self, DeployDeps};
 use crate::dns::Cloudflare;
@@ -37,7 +39,10 @@ use std::time::{Duration, Instant};
 
 /// Capability sent with every claim by a worker that takes `DEPLOY` (Java
 /// `WorkerHttpClient.SUPPORTS` minus the tokens of kinds this program does not implement).
-const DEPLOY_SUPPORTS: &[&str] = &["deployOverrides"];
+const DEPLOY_SUPPORTS: &str = "deployOverrides";
+/// Capability of a worker that takes `CLOSE`: it knows the close without a merge (keeps the
+/// branch). `closePatch` is never sent - this worker does not build partial patches.
+const CLOSE_SUPPORTS: &str = "closeKeepBranch";
 
 const REPLAY_MAX_ATTEMPTS: u32 = 3;
 const HOSTNAME_MAX_UNITS: usize = 100;
@@ -216,35 +221,27 @@ pub fn run_with(
     if (takes(&config, "DEPLOY") || takes(&config, "UNDEPLOY")) && config.deploy.is_none() {
         return Err("DEPLOY/UNDEPLOY configured without deploy settings".to_string());
     }
+    // closing needs docker (stop the deployment, read the artifact) and the close settings
+    if takes(&config, "CLOSE") && (config.deploy.is_none() || config.close.is_none()) {
+        return Err("CLOSE configured without deploy and close settings".to_string());
+    }
+    log::add_configured_secrets(&configured_tokens(&config));
     let mcp = McpSupport::init(&config.home.join(".claude.json"), &mcp_out_file(&config));
-    log::info(&format!(
-        "worker-rs started: id={} kinds={}",
-        config.worker_id,
-        config.kinds.join(",")
-    ));
-    if let Some(d) = &config.deploy {
-        log::info(&prebuild_tools_line(&d.toolchains));
-        let (info, warning) = docker_daemon_lines(d.remote_daemon, &d.public_host);
-        if let Some(line) = info {
-            log::info(&line);
-        }
-        if let Some(line) = warning {
-            log::warn(&line);
+    for line in startup_lines(&config) {
+        match line.level {
+            Level::Info => log::info(&line.text),
+            Level::Warn => log::warn(&line.text),
         }
     }
 
-    let supports: &[&str] = if takes(&config, "DEPLOY") {
-        DEPLOY_SUPPORTS
-    } else {
-        &[]
-    };
+    let supports = supports_for(&config.kinds);
     let api = ApiClient::new(
         &config.api_base_url,
         &config.api_key,
         &config.worker_id,
         &config.kinds,
     )
-    .with_supports(supports);
+    .with_supports(&supports);
     let dead_letter = DeadLetter::new(&config.dead_letter_dir, &config.worker_id);
     let cache = GitCache {
         repos_dir: config.repos_dir.clone(),
@@ -334,6 +331,101 @@ impl DeployRuntime {
             },
         }
     }
+}
+
+/// The `supports` tokens of the claim URL: what this worker's configured kinds can do. Java's
+/// order in `WorkerHttpClient.SUPPORTS` (`closeKeepBranch` before `deployOverrides`); never
+/// `closePatch`.
+pub fn supports_for(kinds: &[String]) -> Vec<&'static str> {
+    let has = |k: &str| kinds.iter().any(|x| x == k);
+    let mut tokens = Vec::new();
+    if has("CLOSE") {
+        tokens.push(CLOSE_SUPPORTS);
+    }
+    if has("DEPLOY") {
+        tokens.push(DEPLOY_SUPPORTS);
+    }
+    tokens
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    Info,
+    Warn,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartupLine {
+    pub level: Level,
+    pub text: String,
+}
+
+fn startup_line(level: Level, text: impl Into<String>) -> StartupLine {
+    StartupLine {
+        level,
+        text: text.into(),
+    }
+}
+
+/// Warning of a worker that takes `CLOSE` without a note vault: every close fails at the vault
+/// check (before anything irreversible), so it is said once at startup.
+pub const CLOSE_WITHOUT_VAULT_WARNING: &str = "CLOSE 종류를 처리하지만 CLOSE_OBSIDIAN_VAULT_DIR이 설정되지 않았습니다 — 종료 작업은 노트 단계 확인에서 실패합니다";
+
+/// The lines written at startup after the MCP preparation, in order.
+pub fn startup_lines(config: &Config) -> Vec<StartupLine> {
+    let mut lines = vec![startup_line(
+        Level::Info,
+        format!(
+            "worker-rs started: id={} kinds={}",
+            config.worker_id,
+            config.kinds.join(",")
+        ),
+    )];
+    if let Some(d) = &config.deploy {
+        lines.push(startup_line(
+            Level::Info,
+            prebuild_tools_line(&d.toolchains),
+        ));
+        let (info, warning) = docker_daemon_lines(d.remote_daemon, &d.public_host);
+        lines.extend(info.map(|l| startup_line(Level::Info, l)));
+        lines.extend(warning.map(|l| startup_line(Level::Warn, l)));
+    }
+    let no_vault = config.close.as_ref().is_some_and(|c| c.vault_dir.is_none());
+    if takes(config, "CLOSE") && no_vault {
+        lines.push(startup_line(Level::Warn, CLOSE_WITHOUT_VAULT_WARNING));
+    }
+    lines
+}
+
+/// Tokens the panic hook hides besides the claim secrets.
+fn configured_tokens(config: &Config) -> Vec<String> {
+    let mut tokens = vec![config.api_key.clone()];
+    tokens.extend(config.github_pat.clone());
+    tokens.extend(config.gitlab_token.clone());
+    if let Some(c) = &config.close {
+        tokens.extend(c.github_pat.clone());
+        tokens.extend(c.gitlab_token.clone());
+    }
+    tokens
+}
+
+/// The hosts' closers (Java `List<MergeRequestCloser>`): GitLab over REST with `GITLAB_TOKEN`,
+/// GitHub through the `gh` found on `PATH` (Ruling F2) with `GITHUB_PAT`.
+fn close_runtime(config: &Config) -> Vec<Box<dyn Closer>> {
+    let Some(close) = config.close.as_ref().filter(|_| takes(config, "CLOSE")) else {
+        return Vec::new();
+    };
+    vec![
+        Box::new(GitLabCloser::new(
+            close.gitlab_token.clone(),
+            Box::new(std::thread::sleep),
+        )),
+        Box::new(GitHubCloser::new(
+            PathBuf::from("gh"),
+            close.github_pat.clone(),
+            Box::new(std::thread::sleep),
+        )),
+    ]
 }
 
 fn takes(config: &Config, kind: &str) -> bool {
@@ -457,6 +549,25 @@ impl Shared<'_> {
             parent_env: self.parent_env_os,
             min_regenerate_time: deploy::MIN_REGENERATE_TIME,
         });
+        let closers = close_runtime(self.config);
+        let close_deps = match (&runtime, self.config.close.as_ref(), deploy_deps.as_ref()) {
+            (Some((_, rt)), Some(cfg), Some(deploy)) if takes(self.config, "CLOSE") => {
+                Some(CloseDeps {
+                    worker_id: &self.config.worker_id,
+                    api: self.api,
+                    cache: self.cache,
+                    worktrees: &rt.worktrees,
+                    claude: self.claude,
+                    docker: &rt.docker,
+                    deploy,
+                    closers: &closers,
+                    cfg,
+                    repos_dir: &self.config.repos_dir,
+                    today: close::seoul_today,
+                })
+            }
+            _ => None,
+        };
         let override_root = overrides::override_root(&self.config.repos_dir);
         // Only a worker that takes DEPLOY (the one kind that writes override copies) sweeps them:
         // an analysis-only worker sharing `REPOS_DIR` must never ask for the active list or
@@ -486,7 +597,12 @@ impl Shared<'_> {
                         ));
                         return Err(fatal_wrong_kind(&task.kind, task.id));
                     }
-                    self.process(&task, &analysis_deps, deploy_deps.as_ref())?;
+                    self.process(
+                        &task,
+                        &analysis_deps,
+                        deploy_deps.as_ref(),
+                        close_deps.as_ref(),
+                    )?;
                 }
             }
             sleep_unless_stopped(self.stop, self.timings.poll);
@@ -502,12 +618,15 @@ impl Shared<'_> {
         task: &TaskClaim,
         analysis_deps: &Deps,
         deploy_deps: Option<&DeployDeps>,
+        close_deps: Option<&CloseDeps>,
     ) -> Result<(), String> {
         let _secrets = log::task_secrets(SecretMasker::from_claim(task));
-        let result = match (task.kind.as_str(), deploy_deps) {
-            ("ANALYSIS", _) => analysis::process(task, analysis_deps),
-            ("DEPLOY", Some(deps)) => self.deploy(task, deps),
-            ("UNDEPLOY", Some(deps)) => deploy::process_undeploy(task, deps),
+        let result = match (task.kind.as_str(), deploy_deps, close_deps) {
+            ("ANALYSIS", _, _) => analysis::process(task, analysis_deps),
+            ("DEPLOY", Some(deps), _) => self.deploy(task, deps),
+            ("UNDEPLOY", Some(deps), _) => deploy::process_undeploy(task, deps),
+            // the close flow writes Java `TaskCloser`'s own `작업 종료 완료/실패` lines itself
+            ("CLOSE", _, Some(deps)) => close::process_close(task, deps),
             _ => return Err(fatal_wrong_kind(&task.kind, task.id)),
         };
         // `배포 완료 …` / `배포 중지 완료 …` come after the report like in Java, which writes them

@@ -399,6 +399,7 @@ fn cfg(copy: Duration, upload: Duration) -> CloseConfig {
         gitlab_token: None,
         github_pat: None,
         test_only_project: None,
+        branch_prefix: "netismaker/".into(),
     }
 }
 

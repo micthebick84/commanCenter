@@ -68,7 +68,7 @@ class TaskClaimClosePatchSupportIntegrationTest {
     @Test
     void supports_without_closePatch_skips_patch_close() {
         Task patch = closePending("REQUIRED", 60);   // 먼저 생성
-        Task skipped = closePending("SKIPPED", 30);
+        Task skipped = closePending(null, 30);   // 앱은 패치 아닌 종료에 null을 쓴다 — NULL 행도 claim돼야 한다
 
         List<Task> noPatch = taskRepo.findClaimableAmongForUpdateSkipLocked(
                 List.of(TaskStatus.CLOSE_PENDING), true, true, true, true, true, true, false);

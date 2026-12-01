@@ -56,6 +56,15 @@ class WorkerServiceKindsTest {
     }
 
     @Test
+    void closePatch_support_is_forwarded_to_the_repository() {
+        service.claimNextTask("w", WorkerCapabilities.ALL, EnumSet.of(WorkerTaskResponse.Kind.CLOSE));
+        service.claimNextTask("w", new WorkerCapabilities(true, true, true, true, true, true, true, false), EnumSet.of(WorkerTaskResponse.Kind.CLOSE));
+
+        verify(taskRepo).findClaimableAmongForUpdateSkipLocked(List.of(TaskStatus.CLOSE_PENDING), true, true, true, true, true, true, true);
+        verify(taskRepo).findClaimableAmongForUpdateSkipLocked(List.of(TaskStatus.CLOSE_PENDING), true, true, true, true, true, true, false);
+    }
+
+    @Test
     void ref_support_is_passed_through() {
         service.claimNextTask("remote-1", false, EnumSet.of(WorkerTaskResponse.Kind.IMPLEMENTATION));
 

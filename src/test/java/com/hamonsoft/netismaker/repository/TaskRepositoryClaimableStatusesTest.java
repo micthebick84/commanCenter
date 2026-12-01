@@ -58,7 +58,7 @@ class TaskRepositoryClaimableStatusesTest {
                 .contains(":includeCloseKeepBranch")
                 .contains(":includeDeployOverrides")
                 .contains(":includeClosePatch")
-                .contains("t.close_patch_mode = 'REQUIRED'")
+                .contains("COALESCE(t.close_patch_mode, '') = 'REQUIRED'")
                 .contains("t.status = :deployPending")
                 .contains("t.deploy_db_selection <> CAST('[]' AS jsonb)")
                 .contains("rc.git_url = t.git_url")

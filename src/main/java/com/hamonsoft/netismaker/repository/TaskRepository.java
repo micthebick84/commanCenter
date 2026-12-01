@@ -237,7 +237,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
           AND (CAST(:includeCloseKeepBranch AS boolean)
                OR NOT (t.status = :closePending AND t.close_keep_branch))
           AND (CAST(:includeClosePatch AS boolean)
-               OR NOT (t.status = :closePending AND t.close_patch_mode = 'REQUIRED'))
+               OR NOT (t.status = :closePending AND COALESCE(t.close_patch_mode, '') = 'REQUIRED'))
           AND (CAST(:includeDeployOverrides AS boolean)
                OR NOT (t.status = :deployPending AND (t.deploy_db_selection <> CAST('[]' AS jsonb)
                     OR EXISTS (SELECT 1 FROM com.repo_catalog rc WHERE rc.deploy_config IS NOT NULL

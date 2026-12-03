@@ -161,9 +161,12 @@ describe('A2uiSurface — 입력은 새 값 맵으로 올라간다', () => {
     w.unmount()
   })
 
-  it('단일 선택에서 다른 것을 누르면 값이 바뀐다(이미 고른 것을 다시 눌러도 늘지 않는다)', async () => {
+  it('단일 선택은 이미 고른 것을 다시 눌러도 올리지 않고, 다른 것을 누르면 값이 바뀐다', async () => {
     const w = mountForm({ modelValue: values({ q1: ['1'] }) })
+    await options(w, 'q1', 'radio')[0].trigger('click') // 이미 고른 것을 다시 눌러도 올리지 않는다(라디오는 해제되지 않는다)
+    expect(w.emitted('update:modelValue')).toBeUndefined()
     await options(w, 'q1', 'radio')[1].trigger('click')
+    expect(updates(w)).toHaveLength(1)
     expect(lastUpdate(w).q1).toEqual(['2'])
     w.unmount()
   })

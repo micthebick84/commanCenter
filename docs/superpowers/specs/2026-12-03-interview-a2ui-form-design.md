@@ -1,7 +1,7 @@
 # 간단 인터뷰 입력 폼 (A2UI 형식) 설계
 
 - 날짜: 2026-12-03
-- 상태: 초안 — 사용자 검토 전. §10의 측정 게이트는 2026-12-03에 통과했다(부록 B). 구현은 사용자 검토·승인 뒤에 시작한다
+- 상태: 구현됨 — 브랜치 `feature/interview-a2ui-form`에서 구현을 마쳤고 아직 병합·배포 전이다(기본 꺼짐 — §8). §10의 측정 게이트는 2026-12-03에 통과했다(부록 B)
 - 범위: 인터뷰 서비스(Node) + 백엔드(Java, `api` 프로파일) + 프론트엔드(Nuxt). 워커(Java·Rust)는 바꾸지 않는다
 - 선행 스펙: `2026-11-03-interview-superpowers-toggle-design.md`(간단 인터뷰 — 이 기능이 붙는 곳), `2026-11-03-interview-mockups-design.md`(에이전트가 만든 화면을 말풍선에 묶는 선례), `2026-11-22-question-session-suggest-design.md`(대화 중 카드·"제안만 하고 사용자가 확인" 선례)
 - 외부 근거: A2UI 1.0 사양·스키마(a2ui.org, 2026-12-03 확인)
@@ -195,7 +195,7 @@ kickoff에만 붙는 짧은 절이다. 문구는 아래 뜻을 담는다(정확�
 ## 7. 인터뷰 서비스와 프론트 — 검증과 렌더
 
 **러너 (`netismaker-interview-service`)**
-- `src/runner/formExtract.ts`(순수): `extractForm`(§5.3), `buildSurface`(§5.4), `validateSurface`(생성물을 한 번 더 확인).
+- `src/runner/formExtract.ts`(순수): `extractForm`(§5.3), `buildSurface`(§5.4). 생성물을 한 번 더 확인하는 `validateSurface`는 **만들지 않았다** — 생성물은 골든 객체 시험(`formExtract.test.ts`)과 프론트 `parseSurface` 시험이 고정하고, API 가드가 상한을 확인하며, 렌더러가 최종 방어선이다.
 - `interviewRunner.ts`: 폼이 켜져 있고(§8) 끔 인터뷰이며 계획 턴이 아닐 때(`!harvested.ok`) `postQuestion` 직전에 `extractForm(assistantText)`를 부른다 — **kickoff·resume을 가리지 않고 질문을 보고하는 모든 턴**에서 돈다(resume 턴에서 계획을 못 얻어 질문으로 보고될 때도 표지가 새지 않게. 표기 절은 kickoff에만 붙으므로 resume에서는 대개 폼이 없다). `content`는 표지가 제거된 글이고 `surface`는 있을 때만 바디에 싣는다(없으면 키 생략 — 지금과 같다). 추출 중 예외는 잡아 로그만.
 - `types.ts`·`api/javaClient.ts`: 질문 보고 바디에 `surface?`.
 - 활동 스트림(`activityPoster`)에는 폼을 싣지 않는다. 폼 내용은 질문 글과 같으므로 숨길 것은 없다.
@@ -271,6 +271,7 @@ kickoff에만 붙는 짧은 절이다. 문구는 아래 뜻을 담는다(정확�
 12. 렌더러의 **허용 속성 표**(§7)는 생성기가 내는 속성이 아니라 사양 카탈로그의 선택 속성 중 이 앱이 받을 수 있는 것까지로 넓혔다(폴백 ②의 모델 JSON도 같은 표로 검증).
 13. 측정 게이트의 **기준선은 같은 입력으로 다시 쟀다**(§10, 부록 A의 입력 — 결과는 부록 B).
 14. **`서술` 질문 아래 불릿은 무시한다**(§5.3). 게이트 측정에서 나온 실패 1건을 보고 처음 규칙(폼 전체 포기)을 바꾼 것이다.
+15. **구현 중 정한 것**(모두 더 엄격한 쪽): 파서는 `단일`·`복수` 아래 라벨이 빈 선택지 불릿(`-`만 있는 줄)을 규칙 위반으로 보아 폼 전체를 포기한다(§5.3의 "라벨이 비었거나"); `catalogId`는 선택이지만 있으면 기본 카탈로그 URL과 같아야 한다; 렌더러는 `Object.prototype` 이름(`constructor`·`toString` …)인 id·키와 같은 `value`가 겹치는 선택지를 거부한다; 문자열 칸은 500자 이하다.
 
 ## 12. 만드는 사람에게 맡기는 것
 

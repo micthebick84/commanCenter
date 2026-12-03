@@ -17,6 +17,7 @@ import com.hamonsoft.netismaker.dto.UsageSummaryResponse.CollectorStatus;
 import com.hamonsoft.netismaker.dto.UsageTokens;
 import com.hamonsoft.netismaker.entity.UsageSubscriptionFee;
 import com.hamonsoft.netismaker.repository.UsageSubscriptionFeeRepository;
+import com.hamonsoft.netismaker.usage.ClaudeCodeUsageEventStore;
 import com.hamonsoft.netismaker.usage.ClaudeCodeUsageSanitizer;
 import com.hamonsoft.netismaker.usage.ClaudeUsageReportRepository;
 import com.hamonsoft.netismaker.usage.SubscriptionFeeShare.FeeEntry;
@@ -29,6 +30,10 @@ import com.hamonsoft.netismaker.usage.UsageSubscriptionFeeService;
 import com.hamonsoft.netismaker.usage.UsageSummaryAssembler;
 import com.hamonsoft.netismaker.usage.UsageSummaryService;
 import com.hamonsoft.netismaker.usage.UsageWindow;
+import jakarta.persistence.Column;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -40,10 +45,14 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -55,9 +64,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -340,6 +353,97 @@ class UsageRsContractTest {
         List<SubscriptionFeeView> views = new UsageSubscriptionFeeService(feeRepo).list();
         assertThat(views).hasSize(1);
         checkText("fee-view.json", render(views.get(0)));
+    }
+
+    // ---------- Java SQL 지문 ----------
+
+    /**
+     * Java 사용량 클래스가 실제로 실행하는 SQL과 구독료 매핑. usage-rs/tests/java_sql.rs가 이 파일을 검토 사본과 대조해,
+     * Java SQL이 바뀌면 usage-rs/src/db.rs를 사람이 확인하기 전에는 Rust 시험이 실패한다.
+     * 진짜 JdbcTemplate에 SqlRecorder(가짜 DataSource)를 꽂아 각 클래스를 그대로 부른다.
+     */
+    @Test
+    void java_sql_matches_contract() throws Exception {
+        SqlRecorder rec = new SqlRecorder();
+        JdbcTemplate jdbc = new JdbcTemplate(rec.dataSource());
+        ClaudeCodeUsageEventStore store = new ClaudeCodeUsageEventStore(jdbc);
+        ClaudeUsageReportRepository report = new ClaudeUsageReportRepository(jdbc);
+
+        ArrayNode statements = api.createArrayNode();
+        List<ClaudeCodeUsageEvent> two = ingestRequest().events();
+        capture(statements, "ClaudeCodeUsageEventStore.upsert(1 event)", rec, () -> store.upsert("test-pc", two.subList(0, 1)));
+        capture(statements, "ClaudeCodeUsageEventStore.upsert(2 events)", rec, () -> store.upsert("test-pc", two));
+        capture(statements, "ClaudeCodeUsageEventStore.touchCollector", rec,
+                () -> store.touchCollector("test-pc", OffsetDateTime.of(2026, 11, 15, 1, 2, 3, 0, ZoneOffset.UTC), 1));
+
+        UsageWindow window = new UsageWindow(ZonedDateTime.of(2026, 11, 1, 0, 0, 0, 0, ZoneOffset.UTC),
+                ZonedDateTime.of(2026, 11, 2, 0, 0, 0, 0, ZoneOffset.UTC));
+        capture(statements, "ClaudeUsageReportRepository.aggregate(0 thresholds)", rec, () -> report.aggregate(window, "day", List.of()));
+        capture(statements, "ClaudeUsageReportRepository.aggregate(1 threshold)", rec,
+                () -> report.aggregate(window, "day", List.of(200_000L)));
+        capture(statements, "ClaudeUsageReportRepository.aggregate(2 thresholds)", rec,
+                () -> report.aggregate(window, "day", List.of(200_000L, 1_000_000L)));
+        capture(statements, "ClaudeUsageReportRepository.collectors", rec, report::collectors);
+        capture(statements, "ClaudeUsageReportRepository.earliestEventAt", rec,
+                () -> report.earliestEventAt(OffsetDateTime.of(2026, 10, 1, 0, 0, 0, 0, ZoneOffset.UTC)));
+
+        ObjectNode root = api.createObjectNode();
+        root.set("statements", statements);
+        root.set("feeEntity", feeEntity());
+        ArrayNode methods = root.putArray("feeRepositoryMethods");
+        Arrays.stream(UsageSubscriptionFeeRepository.class.getDeclaredMethods()).map(Method::getName).sorted().forEach(methods::add);
+        checkText("java-sql.json", render(root));
+    }
+
+    @Test
+    void java_sql_capture_covers_every_public_method() {
+        String hint = "사용량 SQL 클래스에 메서드가 생겼다/없어졌다 — java_sql_matches_contract에 그 호출을 더하라";
+        assertThat(publicMethodNames(ClaudeCodeUsageEventStore.class)).as(hint).containsExactlyInAnyOrder("upsert", "touchCollector");
+        assertThat(publicMethodNames(ClaudeUsageReportRepository.class)).as(hint)
+                .containsExactlyInAnyOrder("aggregate", "collectors", "earliestEventAt");
+    }
+
+    private static Set<String> publicMethodNames(Class<?> type) {
+        return Arrays.stream(type.getDeclaredMethods())
+                .filter(m -> Modifier.isPublic(m.getModifiers()) && !Modifier.isStatic(m.getModifiers()) && !m.isSynthetic())
+                .map(Method::getName).collect(Collectors.toSet());
+    }
+
+    private static void capture(ArrayNode out, String source, SqlRecorder rec, Runnable call) {
+        rec.take();
+        call.run();
+        List<String> sql = rec.take();
+        assertThat(sql).as(source + " 이 실행한 SQL").isNotEmpty();
+        for (String s : sql) {
+            ObjectNode n = out.addObject();
+            n.put("source", source);
+            n.put("sql", s);
+        }
+    }
+
+    /** 표·열 이름·정밀도는 어노테이션에서, 필드 선언 순서대로. 어노테이션에 있는 속성만 싣는다. */
+    private ObjectNode feeEntity() {
+        Table table = UsageSubscriptionFee.class.getAnnotation(Table.class);
+        ObjectNode out = api.createObjectNode();
+        out.put("table", table.schema() + "." + table.name());
+        ArrayNode columns = out.putArray("columns");
+        for (Field f : UsageSubscriptionFee.class.getDeclaredFields()) {
+            if (Modifier.isStatic(f.getModifiers()) || f.isSynthetic()) continue;
+            ObjectNode c = columns.addObject();
+            c.put("field", f.getName());
+            Column col = f.getAnnotation(Column.class);
+            c.put("column", col != null && !col.name().isEmpty() ? col.name() : f.getName());
+            if (f.isAnnotationPresent(Id.class)) c.put("id", true);
+            GeneratedValue gen = f.getAnnotation(GeneratedValue.class);
+            if (gen != null) c.put("generation", gen.strategy().name());
+            if (col != null) {
+                c.put("nullable", col.nullable());
+                if (f.getType() == String.class) c.put("length", col.length());
+                if (col.precision() != 0) c.put("precision", col.precision());
+                if (col.scale() != 0) c.put("scale", col.scale());
+            }
+        }
+        return out;
     }
 
     // ---------- helpers ----------

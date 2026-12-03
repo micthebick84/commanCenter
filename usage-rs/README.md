@@ -90,6 +90,8 @@ Exit codes: 0 all equal, 1 differences (period, path, byte offset and an excerpt
 
 `contract/` holds golden files written and guarded by the Java tests `UsageRsContractTest` (`values.json` — the price book bound from `application.yml`, the count-from default, length limits, category names, datasource defaults — and the body shapes) and `UsageRsCasesTest` (`contract/cases/*.json` — inputs with the output Java produced). Do not edit them by hand. `values.json` is compiled into the binary (`include_str!` in `src/contract.rs`), so a change only reaches the running service after a rebuild.
 
+`contract/java-sql.json` is the SQL the Java usage classes really execute (`ClaudeCodeUsageEventStore`, `ClaudeUsageReportRepository`, the aggregate query for 0, 1 and 2 thresholds) plus the `UsageSubscriptionFee` table mapping and `UsageSubscriptionFeeRepository` method names. `tests/java_sql.rs` compares it byte for byte with `tests/data/java-sql.reviewed.json`, the copy somebody checked against `src/db.rs`. When Java SQL changes, the Java contract test asks for a regeneration (below); the regenerated file then fails `tests/java_sql.rs` until `src/db.rs` is confirmed (or fixed) to behave the same and `contract/java-sql.json` is copied over `tests/data/java-sql.reviewed.json` (`diff` of the two files is the changed SQL). Both files are LF; `db.rs` changes without Java SQL changes are covered by the Rust and DB tests. The `Usage RS (cargo test)` and `Worker RS (cargo test)` jobs are required checks on `main` (from 2026-12-03).
+
 Regenerate after a Java change (a price change in `application.yml` included) and rerun the Rust tests:
 
 ```bash

@@ -25,6 +25,7 @@ import {
   type InboxRow,
 } from '~/composables/taskInbox'
 import type { RefDraftEntry } from '~/composables/useInterviewRefDraft'
+import type { FormValues } from '~/composables/a2uiForm'
 
 definePageMeta({ layout: 'default' })
 
@@ -169,8 +170,9 @@ const sheetOpen = computed({
   },
 })
 
-// 작업을 오가도 남는 것(처리함을 떠나면 사라진다) — 세션 id별 쓰던 답변, 보내지 않은 참조 변경
+// 작업을 오가도 남는 것(처리함을 떠나면 사라진다) — 세션 id별 쓰던 답변, 쓰던 입력 폼 값(턴 seq → 값), 보내지 않은 참조 변경
 const answerDrafts = reactive(new Map<number, string>())
+const formDrafts = reactive(new Map<number, Record<number, FormValues>>())
 const refDraftStore = reactive(new Map<number, RefDraftEntry>())
 
 function chipStyle(status: string) {
@@ -250,6 +252,7 @@ function chipStyle(status: string) {
         :key="selectedId"
         :task-id="selectedId"
         :answer-drafts="answerDrafts"
+        :form-drafts="formDrafts"
         :ref-draft-store="refDraftStore"
         :can-prev="canPrev"
         :can-next="canNext"
@@ -279,6 +282,7 @@ function chipStyle(status: string) {
           fill
           :task-id="selectedId"
           :answer-drafts="answerDrafts"
+          :form-drafts="formDrafts"
           :ref-draft-store="refDraftStore"
           :can-prev="canPrev"
           :can-next="canNext"

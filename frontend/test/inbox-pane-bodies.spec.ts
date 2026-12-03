@@ -4,8 +4,10 @@ import InboxTaskPane from '../components/inbox/InboxTaskPane.vue'
 import DesignReviewCard from '../components/DesignReviewCard.vue'
 import ImplementationRetryDialog from '../components/tasks/ImplementationRetryDialog.vue'
 import DeployEnvDialog from '../components/tasks/DeployEnvDialog.vue'
+import InterviewPanel from '../components/InterviewPanel.vue'
 import { authStub, useApiMock } from './mocks/nuxt'
 import { baseTask } from './fixtures/task'
+import { FORM_SURFACE_GOLDEN } from './fixtures/formSurface'
 import { INBOX_GROUPS } from '../composables/taskInbox'
 
 // 처리함 처리 영역 — 승인 계열·실패 계열 본문 (스펙 2026-11-23 §5.3 표). 확인창은 실제 Quasar 다이얼로그를 누른다.
@@ -42,12 +44,15 @@ function task(status: string, over: Record<string, unknown> = {}) {
 }
 
 let detail: Record<string, unknown>
+// 대화 패널이 마운트 때 읽는 인터뷰 스냅샷 — 기본은 질문 없는 입력 대기. 폼 시험은 surface가 실린 질문 턴으로 바꾼다.
+const DEFAULT_INTERVIEW_SNAPSHOT = { statusName: 'AWAITING_INPUT', turns: [], plan: null }
+let interviewSnapshot: Record<string, unknown> = DEFAULT_INTERVIEW_SNAPSHOT
 function routeApi() {
   useApiMock.mockImplementation((url: string, opts?: { method?: string }) => {
     if (opts?.method === 'POST') return Promise.resolve({})
     if (url === `/api/tasks/${detail.id}`) return Promise.resolve(detail)
     if (url.endsWith('/fix-requests') || url.endsWith('/db-changes') || /\/interviews$/.test(url)) return Promise.resolve([])
-    if (/^\/api\/interviews\/\d+$/.test(url)) return Promise.resolve({ statusName: 'AWAITING_INPUT', turns: [], plan: null })
+    if (/^\/api\/interviews\/\d+$/.test(url)) return Promise.resolve(interviewSnapshot)
     if (url === '/api/mcp-catalog' || url === '/api/repo-catalog') return Promise.resolve([])
     if (url === '/api/usage/claude') return Promise.resolve({ limits: [] })
     if (url.startsWith('/api/db-connections')) return Promise.resolve({ enabled: false, items: [] })
@@ -56,11 +61,24 @@ function routeApi() {
 }
 
 let w: VueWrapper | undefined
-async function mountPane(t: Record<string, unknown>, stubs: Record<string, boolean> = {}) {
+async function mountPane(
+  t: Record<string, unknown>,
+  stubs: Record<string, boolean> = {},
+  extra: { props?: Record<string, unknown>; snapshot?: Record<string, unknown> } = {},
+) {
   detail = t
+  interviewSnapshot = extra.snapshot ?? DEFAULT_INTERVIEW_SNAPSHOT
   routeApi()
   w = mount(InboxTaskPane, {
-    props: { taskId: Number(t.id), answerDrafts: new Map(), refDraftStore: new Map(), canPrev: false, canNext: false },
+    props: {
+      taskId: Number(t.id),
+      answerDrafts: new Map(),
+      formDrafts: new Map(),
+      refDraftStore: new Map(),
+      canPrev: false,
+      canNext: false,
+      ...extra.props,
+    },
     attachTo: document.body,
     global: { stubs },
   })
@@ -105,7 +123,7 @@ describe('InboxTaskPane — 승인·실패 본문', () => {
       url === '/api/tasks/42' ? Promise.reject({ statusCode: 502, data: { message: 'Bad Gateway' } }) : Promise.resolve(null),
     )
     w = mount(InboxTaskPane, {
-      props: { taskId: 42, answerDrafts: new Map(), refDraftStore: new Map(), canPrev: false, canNext: false },
+      props: { taskId: 42, answerDrafts: new Map(), formDrafts: new Map(), refDraftStore: new Map(), canPrev: false, canNext: false },
       attachTo: document.body,
     })
     await flushPromises()
@@ -276,5 +294,98 @@ describe('InboxTaskPane — 승인·실패 본문', () => {
       wr.unmount()
       w = undefined
     }
+  })
+})
+
+// 대화 패널의 입력 폼 값은 처리함(페이지)이 세션별로 쥔다 — 건을 오가며 패널이 다시 마운트돼도 보내지 않은 값이 남는다(스펙 2026-12-03 §5.6).
+describe('InboxTaskPane — 대화 폼 값 보존', () => {
+  beforeEach(() => {
+    authStub.isAdmin = true
+    ;(authStub as any).isAuthenticated = true
+  })
+  afterEach(() => {
+    w?.unmount()
+    w = undefined
+    disposeGlobalDialogs()
+    document.body.innerHTML = ''
+    authStub.isAdmin = false
+  })
+
+  type Drafts = Map<number, Record<number, Record<string, string | string[]>>>
+  const FORM_SNAPSHOT = {
+    statusName: 'AWAITING_INPUT',
+    turns: [{ seq: 3, role: 'assistant', kind: 'question', content: '인증과 범위를 알려 주세요', surface: FORM_SURFACE_GOLDEN }],
+    plan: null,
+  }
+  const openPane = (formDrafts: Drafts, sessionId = 55) =>
+    mountPane(task('INTERVIEWING', { interviewSessionId: sessionId }), {}, { props: { formDrafts }, snapshot: FORM_SNAPSHOT })
+  const radios = (wr: VueWrapper) => wr.findAll('[data-test="form-choice-q1"] [role="radio"]')
+  const checked = (wr: VueWrapper) => radios(wr).filter((r) => r.attributes('aria-checked') === 'true').map((r) => r.text())
+  const q2 = (wr: VueWrapper) => wr.find('[data-test="form-field-q2"]')
+
+  it('저장해 둔 값을 패널에 넘겨 폼에 채운다', async () => {
+    const saved = { 3: { q1: ['2'], q2: '쓰던 글', extra: '' } }
+    const wr = await openPane(new Map([[55, saved]]))
+    expect(wr.findComponent(InterviewPanel).props('formDraft')).toEqual(saved)
+    expect(checked(wr)).toEqual(['JWT'])
+    expect((q2(wr).element as HTMLTextAreaElement).value).toBe('쓰던 글')
+  })
+
+  it('저장한 값이 없으면 빈 객체를 넘겨 패널이 편집을 알리게 한다', async () => {
+    const wr = await openPane(new Map())
+    expect(wr.findComponent(InterviewPanel).props('formDraft')).toEqual({})
+    expect(wr.find('[data-test="a2ui-form"]').exists()).toBe(true)
+    expect(checked(wr)).toEqual([])
+  })
+
+  it('폼을 편집하면 세션 id로 formDrafts에 저장한다', async () => {
+    const formDrafts: Drafts = new Map()
+    const wr = await openPane(formDrafts)
+    await radios(wr)[0].trigger('click')
+    await q2(wr).setValue('서술 답')
+    expect(formDrafts.get(55)).toEqual({ 3: { q1: ['1'], q2: '서술 답', extra: '' } })
+    expect([...formDrafts.keys()]).toEqual([55])
+  })
+
+  it('값이 모두 비면 항목을 지운다', async () => {
+    const formDrafts: Drafts = new Map()
+    const wr = await openPane(formDrafts)
+    await q2(wr).setValue('임시')
+    expect(formDrafts.has(55)).toBe(true)
+    await q2(wr).setValue('') // 칸을 다시 비운다 — 선택도 글도 없는 초안은 남기지 않는다
+    expect(formDrafts.has(55)).toBe(false)
+  })
+
+  it('작업을 바꿨다 돌아오면(패널을 다시 마운트하면) 값이 복원된다', async () => {
+    const formDrafts: Drafts = new Map()
+    const first = await openPane(formDrafts)
+    await radios(first)[1].trigger('click')
+    await q2(first).setValue('돌아와도 남는 글')
+    first.unmount()
+    w = undefined
+
+    const again = await openPane(formDrafts)
+    expect(checked(again)).toEqual(['JWT'])
+    expect((q2(again).element as HTMLTextAreaElement).value).toBe('돌아와도 남는 글')
+  })
+
+  it('다른 세션의 값과 섞이지 않는다', async () => {
+    const formDrafts: Drafts = new Map([[55, { 3: { q1: ['2'], q2: '55번의 글', extra: '' } }]])
+    const other = await openPane(formDrafts, 56)
+    expect(checked(other)).toEqual([])
+    expect((q2(other).element as HTMLTextAreaElement).value).toBe('')
+    await q2(other).setValue('56번의 글')
+    expect(formDrafts.get(55)).toEqual({ 3: { q1: ['2'], q2: '55번의 글', extra: '' } })
+    expect(formDrafts.get(56)).toEqual({ 3: { q1: [], q2: '56번의 글', extra: '' } })
+  })
+
+  it('보내기에 성공하면 그 세션의 값을 지운다', async () => {
+    const formDrafts: Drafts = new Map([[55, { 3: { q1: ['2'], q2: '', extra: '' } }]])
+    const wr = await openPane(formDrafts)
+    await wr.find('[data-test="form-submit"]').trigger('click')
+    await flushPromises()
+    expect(posts().some((c) => String(c[0]) === '/api/interviews/55/answer')).toBe(true)
+    expect(formDrafts.has(55)).toBe(false)
+    expect(wr.emitted('done')).toHaveLength(1)
   })
 })

@@ -115,4 +115,14 @@ describe('loadConfig', () => {
     expect(o.workerHeartbeatIntervalMs).toBe(10_000);
     expect(o.claudeAuthCheckIntervalMs).toBe(60_000);
   });
+
+  it('formEnabled는 INTERVIEW_FORM_ENABLED가 true(대소문자·앞뒤 공백 무시)일 때만 켜진다 (스펙 2026-12-03 §8)', () => {
+    expect(loadConfig(base).formEnabled).toBe(false);
+    for (const on of ['true', 'TRUE', 'True', ' true ']) {
+      expect(loadConfig({ ...base, INTERVIEW_FORM_ENABLED: on }).formEnabled).toBe(true);
+    }
+    for (const off of ['false', '1', '', 'yes', 'on']) {
+      expect(loadConfig({ ...base, INTERVIEW_FORM_ENABLED: off }).formEnabled).toBe(false);
+    }
+  });
 });

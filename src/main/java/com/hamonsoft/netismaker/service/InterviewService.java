@@ -206,8 +206,14 @@ public class InterviewService {
     /** user answer 턴은 replyToSeq를 함께 기록 (idempotency 키 + UI 스레딩). */
     private InterviewTurn appendTurn(Long sessionId, String role, String kind, String content,
                                      Integer replyToSeq) {
+        return appendTurn(sessionId, role, kind, content, replyToSeq, null);
+    }
+
+    /** 입력 폼(surface)을 얹은 턴 — 저장 전에 얹어 INSERT 한 번으로 끝낸다(저장 뒤 변경은 UPDATE가 따라붙는다). null이면 폼 없음. */
+    private InterviewTurn appendTurn(Long sessionId, String role, String kind, String content,
+                                     Integer replyToSeq, Map<String, Object> surface) {
         return turnRepo.save(
-                InterviewTurn.of(sessionId, nextSeq(sessionId), role, kind, content, replyToSeq));
+                InterviewTurn.of(sessionId, nextSeq(sessionId), role, kind, content, replyToSeq).withSurface(surface));
     }
 
     /**
@@ -420,6 +426,7 @@ public class InterviewService {
     /**
      * 워커가 질문(평문) emit → AWAITING_INPUT, 워커 반납.
      * turn(role=assistant) 저장 + claude_session_id 캡처 + 비용 누적.
+     * 간단 인터뷰의 질문 보고에 입력 폼(surface)이 실려 오면 {@link TurnSurfaceGuard}를 통과한 것만 그 턴에 저장한다.
      */
     @Transactional
     public InterviewTurn recordQuestion(Long sessionId, String workerId, WorkerQuestionRequest req) {
@@ -440,8 +447,11 @@ public class InterviewService {
         applyRefStates(s, req.refStates());
         s.setRestartRequeueCount(0); // 턴이 정상 종료 → 재기동 재개 횟수는 턴 단위(D13)
         String kind = req.kind() == null || req.kind().isBlank() ? "question" : req.kind();
+        // 입력 폼(스펙 2026-12-03 §6): 질문 세션이 아니고 kind=question일 때만 받는다. 상한을 못 지키면 surface만 버리고 턴은 정상 저장한다.
+        Map<String, Object> surface = !s.isQuestion() && "question".equals(kind)
+                ? TurnSurfaceGuard.sanitize(req.surface()) : null;
         InterviewTurn turn = appendTurn(sessionId, "assistant", kind,
-                req.content() == null ? "" : req.content());
+                req.content() == null ? "" : req.content(), null, surface);
         bindMockups(s, turn);
         s.setStatus(InterviewStatus.AWAITING_INPUT);
         s.setWorkerId(null);

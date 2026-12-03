@@ -3,6 +3,7 @@ import { useInterviewStream } from './useInterviewStream'
 import type { SessionSuggestion } from './sessionSuggest'
 import { FakeEventSource } from '../test/mocks/eventsource'
 import { authStub } from '../test/mocks/nuxt'
+import { FORM_SURFACE_GOLDEN } from '../test/fixtures/formSurface'
 
 describe('useInterviewStream — connect', () => {
   it('opens EventSource at /stream with access_token query', () => {
@@ -59,6 +60,74 @@ describe('useInterviewStream — question events', () => {
     es.emit('question', { seq: 1, content: 'Q1' })
     es.emit('question', { seq: 1, content: 'Q1' })
     expect(s.turns.value).toHaveLength(1)
+    s.close()
+  })
+})
+
+// 입력 폼(스펙 2026-12-03 §7) — question 이벤트·스냅샷이 surface를 싣고 오면 턴에 그대로 둔다. 검증은 패널(parseSurface)의 몫이다.
+describe('useInterviewStream — question surface (A2UI 폼)', () => {
+  it('question 이벤트의 surface가 턴에 들어간다', () => {
+    authStub.accessToken = 'jwt'
+    const s = useInterviewStream()
+    s.open(1)
+    FakeEventSource.last().emit('question', { seq: 1, content: 'Q1', surface: FORM_SURFACE_GOLDEN })
+    expect(s.turns.value[0].surface).toEqual(FORM_SURFACE_GOLDEN)
+    expect(s.status.value).toBe('AWAITING_INPUT')
+    s.close()
+  })
+
+  it('surface가 없거나 null이면 키 자체를 두지 않는다', () => {
+    authStub.accessToken = 'jwt'
+    const s = useInterviewStream()
+    s.open(1)
+    const es = FakeEventSource.last()
+    es.emit('question', { seq: 1, content: 'Q1' })
+    es.emit('question', { seq: 2, content: 'Q2', surface: null })
+    expect('surface' in s.turns.value[0]).toBe(false)
+    expect('surface' in s.turns.value[1]).toBe(false)
+    s.close()
+  })
+
+  it('같은 seq를 다시 재생해도 턴이 늘지 않고 첫 surface가 그대로다', () => {
+    authStub.accessToken = 'jwt'
+    const s = useInterviewStream()
+    s.open(1)
+    const es = FakeEventSource.last()
+    es.emit('question', { seq: 1, content: 'Q1', surface: FORM_SURFACE_GOLDEN })
+    es.emit('question', { seq: 1, content: 'Q1', surface: FORM_SURFACE_GOLDEN })
+    expect(s.turns.value).toHaveLength(1)
+    expect(s.turns.value[0].surface).toEqual(FORM_SURFACE_GOLDEN)
+    s.close()
+  })
+
+  it('hydrate는 질문 턴의 surface를 싣고, 없는 턴에는 키를 만들지 않는다', () => {
+    authStub.accessToken = 'jwt'
+    const s = useInterviewStream()
+    s.hydrate({
+      statusName: 'AWAITING_INPUT',
+      turns: [
+        { seq: 1, role: 'assistant', kind: 'question', content: 'Q1' },
+        { seq: 2, role: 'user', kind: 'answer', content: 'A1' },
+        { seq: 3, role: 'assistant', kind: 'question', content: 'Q2', surface: FORM_SURFACE_GOLDEN },
+      ],
+      plan: null,
+    })
+    expect(s.turns.value.map((t) => 'surface' in t)).toEqual([false, false, true])
+    expect(s.turns.value[2].surface).toEqual(FORM_SURFACE_GOLDEN)
+  })
+
+  it('hydrate 뒤 SSE replay가 같은 seq를 다시 보내도 중복 없이 surface가 남는다', () => {
+    authStub.accessToken = 'jwt'
+    const s = useInterviewStream()
+    s.hydrate({
+      statusName: 'AWAITING_INPUT',
+      turns: [{ seq: 1, role: 'assistant', kind: 'question', content: 'Q1', surface: FORM_SURFACE_GOLDEN }],
+      plan: null,
+    })
+    s.open(1)
+    FakeEventSource.last().emit('question', { seq: 1, content: 'Q1', surface: FORM_SURFACE_GOLDEN })
+    expect(s.turns.value).toHaveLength(1)
+    expect(s.turns.value[0].surface).toEqual(FORM_SURFACE_GOLDEN)
     s.close()
   })
 })

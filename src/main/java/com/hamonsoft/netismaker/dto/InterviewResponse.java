@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.hamonsoft.netismaker.entity.InterviewPlan;
 import com.hamonsoft.netismaker.entity.InterviewSession;
 import com.hamonsoft.netismaker.entity.InterviewTurn;
@@ -96,17 +97,28 @@ public record InterviewResponse(
                 superpowersEnabled, mockups, suggestions);
     }
 
-    /** attachments = 이 턴(user answer)에 첨부된 파일. 항상 non-null. */
+    /**
+     * attachments = 이 턴(user answer)에 첨부된 파일. 항상 non-null.
+     * surface = 질문 턴의 입력 폼(A2UI createSurface 메시지, 스펙 2026-12-03 §6). 폼 없는 턴은 null이고 JSON에서 키를 내지 않는다 —
+     * 다른 칸(replyToSeq 등)은 그대로 null을 싣는다. 맵은 복사하지 않는다(값에 null이 있어도 안전).
+     */
     public record TurnView(int seq, String role, String kind, String content,
-                           Integer replyToSeq, OffsetDateTime createdAt, List<AttachmentView> attachments) {
+                           Integer replyToSeq, OffsetDateTime createdAt, List<AttachmentView> attachments,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Map<String, Object> surface) {
         public TurnView {
             attachments = attachments == null ? List.of() : List.copyOf(attachments);
         }
 
-        /** 첨부 없는 턴 — 기존 호출처 호환. */
+        /** 폼 없는 턴 — surface 도입 전 7개 인자 호출처 호환. */
+        public TurnView(int seq, String role, String kind, String content,
+                        Integer replyToSeq, OffsetDateTime createdAt, List<AttachmentView> attachments) {
+            this(seq, role, kind, content, replyToSeq, createdAt, attachments, null);
+        }
+
+        /** 첨부·폼 없는 턴 — 기존 호출처 호환. */
         public TurnView(int seq, String role, String kind, String content,
                         Integer replyToSeq, OffsetDateTime createdAt) {
-            this(seq, role, kind, content, replyToSeq, createdAt, List.of());
+            this(seq, role, kind, content, replyToSeq, createdAt, List.of(), null);
         }
     }
 
@@ -145,7 +157,7 @@ public record InterviewResponse(
         Map<Integer, List<AttachmentView>> byTurn = turnAttachments == null ? Map.of() : turnAttachments;
         List<TurnView> tvs = turns.stream()
                 .map(t -> new TurnView(t.getSeq(), t.getRole(), t.getKind(), t.getContent(),
-                        t.getReplyToSeq(), t.getCreatedAt(), byTurn.get(t.getSeq())))
+                        t.getReplyToSeq(), t.getCreatedAt(), byTurn.get(t.getSeq()), t.getSurface()))
                 .toList();
         PlanView pv = plan == null ? null : new PlanView(
                 plan.getDesignMarkdown(), plan.getPlanMarkdown(), plan.getPlanJson(),

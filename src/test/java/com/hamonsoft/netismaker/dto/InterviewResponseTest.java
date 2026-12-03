@@ -10,6 +10,7 @@ import com.hamonsoft.netismaker.entity.RefRepo;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -260,6 +261,67 @@ class InterviewResponseTest {
         assertThat(names).containsExactlyInAnyOrder(
                 "id", "n", "name", "version", "title", "description", "turnSeq", "turnKind", "createdAt");
         assertThat(root.toString()).doesNotContain("\"html\"");
+    }
+
+    // ── 질문 턴 입력 폼 surface (스펙 2026-12-03 §6) ───────────────────────
+
+    private static final Map<String, Object> SURFACE = Map.of("version", "1.0", "createSurface",
+            Map.of("surfaceId", "form", "components", List.of(Map.of("id", "root", "component", "Column"))));
+
+    @Test
+    void of는_턴의_surface를_TurnView에_싣는다() {
+        InterviewSession s = InterviewSession.create("o/r", "main", "t", "d", "u1", List.of(), "claude-opus-5", "high");
+        InterviewTurn withForm = InterviewTurn.of(1L, 0, "assistant", "question", "질문", null).withSurface(SURFACE);
+        InterviewTurn plain = InterviewTurn.of(1L, 1, "user", "answer", "답", 0);
+
+        InterviewResponse r = InterviewResponse.of(s, List.of(withForm, plain), null);
+        InterviewResponse r5 = InterviewResponse.of(s, List.of(withForm, plain), null, List.of(), Map.of());
+
+        assertThat(r.turns().get(0).surface()).isEqualTo(SURFACE);
+        assertThat(r.turns().get(1).surface()).isNull();
+        assertThat(r5.turns().get(0).surface()).isEqualTo(SURFACE);
+        assertThat(r5.turns().get(1).surface()).isNull();
+    }
+
+    @Test
+    void 구버전_6_7개_인자_TurnView_생성자는_surface가_null이다() {
+        OffsetDateTime at = OffsetDateTime.parse("2026-12-03T09:00:00+09:00");
+        var six = new InterviewResponse.TurnView(1, "user", "answer", "x", 0, at);
+        var seven = new InterviewResponse.TurnView(1, "user", "answer", "x", 0, at, List.of());
+        var eight = new InterviewResponse.TurnView(2, "assistant", "question", "q", null, at, List.of(), SURFACE);
+
+        assertThat(six.surface()).isNull();
+        assertThat(seven.surface()).isNull();
+        assertThat(eight.surface()).isEqualTo(SURFACE);
+        assertThat(eight.attachments()).isEmpty();
+    }
+
+    /** 꺼짐 상태 응답은 바이트 동일 — surface 없는 턴의 JSON 키는 예전 일곱 개 그대로(replyToSeq null도 명시적으로 나간다). */
+    @Test
+    void surface가_null인_TurnView_JSON은_예전_일곱_키_그대로다() throws Exception {
+        ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        OffsetDateTime at = OffsetDateTime.parse("2026-12-03T09:00:00+09:00");
+
+        JsonNode plain = mapper.valueToTree(new InterviewResponse.TurnView(2, "assistant", "question", "q", null, at));
+        List<String> names = new ArrayList<>();
+        plain.fieldNames().forEachRemaining(names::add);
+
+        assertThat(names).containsExactlyInAnyOrder(
+                "seq", "role", "kind", "content", "replyToSeq", "createdAt", "attachments");
+        assertThat(plain.get("replyToSeq").isNull()).isTrue();
+        assertThat(plain.has("surface")).isFalse();
+    }
+
+    @Test
+    void surface가_있는_TurnView_JSON은_surface_키를_싣는다() throws Exception {
+        ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        OffsetDateTime at = OffsetDateTime.parse("2026-12-03T09:00:00+09:00");
+
+        JsonNode form = mapper.valueToTree(
+                new InterviewResponse.TurnView(2, "assistant", "question", "q", null, at, List.of(), SURFACE));
+
+        assertThat(form.get("surface").get("createSurface").get("surfaceId").asText()).isEqualTo("form");
+        assertThat(form.get("surface").get("version").asText()).isEqualTo("1.0");
     }
 
     @Test

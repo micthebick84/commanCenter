@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   InterviewRunner,
   REFS_CLEARED_LINE,
@@ -7,7 +7,8 @@ import {
   interviewRefSection,
   refSection,
 } from '../src/runner/interviewRunner.js';
-import { MOCKUP_GUIDE, MOCKUP_RESTART_NOTE, SIMPLE_RESUME_PREFIX, processLine } from '../src/runner/interviewMode.js';
+import { FORM_GUIDE, MOCKUP_GUIDE, MOCKUP_RESTART_NOTE, SIMPLE_RESUME_PREFIX, processLine } from '../src/runner/interviewMode.js';
+import { extractForm as realExtractForm } from '../src/runner/formExtract.js';
 import { suggestSection } from '../src/sdk/suggestMcp.js';
 import { taskTypeGuide } from '../src/runner/kickoffByType.js';
 import { REF_PREPARE_FALLBACK_REASON, type RefPrepared } from '../src/runner/repoPrepare.js';
@@ -1977,6 +1978,199 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
           expect(prompts).toEqual([buildPlanReformatSplice()]); // near-miss 재요청도 없다
           expect(client.postQuestion).toHaveBeenCalledTimes(1);
           expect(client.postPlan).not.toHaveBeenCalled();
+        });
+
+        // ── 입력 폼 — 끔 인터뷰 질문 보고에 A2UI 폼을 싣는다 (스펙 2026-12-03 §5.1·§7 러너·§8) ──────────
+        describe('입력 폼 (스펙 2026-12-03)', () => {
+          const FORM_TEXT = '**1. 인증은?** `단일`\n- 세션\n- JWT';
+          /** FORM_TEXT에서 유형 표지만 지운 본문 — 사용자에게 보이는 글. */
+          const FORM_CONTENT = '**1. 인증은?**\n- 세션\n- JWT';
+          /** 끔 kickoff 골든 — 켬 골든(목업 지시 없는 KICKOFF_BASE)에서 진행 방식 두 곳만 바뀐 것. 스위치가 꺼져 있으면 바이트까지 이것이다. */
+          const OFF_KICKOFF = KICKOFF_BASE.replace(' (via brainstorming → writing-plans)', '').replace(
+            'Use the brainstorming skill: read the project context, then ask me one clarifying question at a time.',
+            SIMPLE_PROCESS_LITERAL,
+          );
+          const bodyOf = (client: ReturnType<typeof makeClient>): Record<string, unknown> =>
+            client.postQuestion.mock.calls[0]![1] as Record<string, unknown>;
+
+          // 추출 결과는 로그 한 줄로 남는다 — 시험 출력에 섞이지 않게 막고, 로그 시험이 내용을 본다.
+          let log: ReturnType<typeof vi.spyOn>;
+          let warn: ReturnType<typeof vi.spyOn>;
+          beforeEach(() => {
+            log = vi.spyOn(console, 'log').mockImplementation(() => {});
+            warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+          });
+          afterEach(() => {
+            log.mockRestore();
+            warn.mockRestore();
+          });
+          const loggedLines = (spy: { mock: { calls: unknown[][] } }): string[] => spy.mock.calls.map((c) => c.join(' '));
+
+          it('폼 켬(formEnabled): kickoff 프롬프트 끝에 FORM_GUIDE가 붙고 나머지는 꺼진 같은 claim과 바이트까지 같다', async () => {
+            const claim = { ...freshClaim, ...OFF };
+            const off = capturingEach(said(FORM_TEXT, { session: 'sess-1' }));
+            await runOne(claim, off.fakeQuery);
+            const on = capturingEach(said(FORM_TEXT, { session: 'sess-1' }));
+            await runOne(claim, on.fakeQuery, { formEnabled: true });
+
+            expect(on.prompts).toHaveLength(1);
+            expect(on.prompts[0]).toBe(off.prompts[0] + FORM_GUIDE);
+            expect(on.prompts[0]!.endsWith(SIMPLE_PROCESS_LITERAL + FORM_GUIDE)).toBe(true);
+            expect(off.prompts[0]).toBe(OFF_KICKOFF);
+          });
+
+          it('폼 켬: kickoff 질문 보고는 표지를 지운 content와 surface를 싣고 나머지 바디는 그대로다', async () => {
+            const { fakeQuery } = capturingEach(said(FORM_TEXT, { session: 'sess-1' }));
+            const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { formEnabled: true });
+
+            expect(client.postPlan).not.toHaveBeenCalled();
+            expect(client.postQuestion).toHaveBeenCalledTimes(1);
+            const expected = realExtractForm(FORM_TEXT);
+            expect(expected.surface).not.toBeNull(); // 시험 입력이 실제로 폼이 되는 입력인지
+            expect(client.postQuestion).toHaveBeenCalledWith(42, expect.objectContaining({
+              content: FORM_CONTENT,
+              surface: expected.surface,
+              claudeSessionId: 'sess-1',
+              kind: 'question',
+            }));
+          });
+
+          it('폼 꺼짐(formEnabled 미지정·false): FORM_GUIDE 없는 골든 프롬프트, 질문 보고는 원문 그대로이고 surface 키가 없다', async () => {
+            for (const extra of [{}, { formEnabled: false }]) {
+              const extractForm = vi.fn(realExtractForm);
+              const { fakeQuery, prompts } = capturingEach(said(FORM_TEXT, { session: 'sess-1' }));
+              const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { ...extra, extractForm });
+
+              expect(prompts[0]).toBe(OFF_KICKOFF);
+              expect(prompts[0]).not.toContain(FORM_GUIDE);
+              expect(prompts[0]).not.toContain('[질문 표기]');
+              const body = bodyOf(client);
+              expect(body.content).toBe(FORM_TEXT); // 표지도 그대로 — 꺼짐은 지금과 같다
+              expect('surface' in body).toBe(false);
+              expect(extractForm).not.toHaveBeenCalled();
+              expect(loggedLines(log).filter((l) => l.includes('폼 추출'))).toEqual([]);
+            }
+          });
+
+          it('superpowers 켬 claim(true·칸 없음)은 formEnabled여도 가이드·surface 없이 원문 그대로 보고한다', async () => {
+            const claims: Array<[string, InterviewClaimResponse]> = [
+              ['켬 kickoff(칸 없음)', freshClaim],
+              ['켬 kickoff(true)', { ...freshClaim, superpowersEnabled: true }],
+              ['켬 resume(칸 없음)', resumeClaim],
+              ['켬 resume(true)', { ...resumeClaim, superpowersEnabled: true }],
+            ];
+            for (const [name, claim] of claims) {
+              const extractForm = vi.fn(realExtractForm);
+              const { fakeQuery, prompts } = capturingEach(said(FORM_TEXT));
+              const client = await runOne(claim, fakeQuery, { formEnabled: true, extractForm });
+
+              expect(prompts, name).toHaveLength(1);
+              expect(prompts[0], name).not.toContain('[질문 표기]');
+              if (!claim.claudeSessionId) expect(prompts[0], name).toBe(KICKOFF_GOLDEN);
+              const body = bodyOf(client);
+              expect(body.content, name).toBe(FORM_TEXT);
+              expect('surface' in body, name).toBe(false);
+              expect(extractForm, name).not.toHaveBeenCalled();
+            }
+          });
+
+          it('끔 resume 턴: 프롬프트에 가이드가 없고(접두 + 답변), 재요청 뒤 질문 보고에는 표지 제거 + surface가 있다', async () => {
+            // 끔 resume이 계획 없이 끝나면 재요청이 한 번 더 돈다 — 보고하는 질문은 재요청 응답이다
+            const { fakeQuery, prompts } = capturingEach(said(FORM_TEXT), said(FORM_TEXT));
+            const client = await runOne({ ...resumeClaim, ...OFF }, fakeQuery, { formEnabled: true });
+
+            expect(prompts).toEqual([SIMPLE_RESUME_PREFIX + resumeClaim.lastAnswer, buildPlanReformatSplice()]);
+            expect(prompts[0]).not.toContain('[질문 표기]');
+            expect(client.postPlan).not.toHaveBeenCalled();
+            expect(client.postQuestion).toHaveBeenCalledTimes(1);
+            expect(client.postQuestion).toHaveBeenCalledWith(42, expect.objectContaining({
+              content: FORM_CONTENT,
+              surface: realExtractForm(FORM_TEXT).surface,
+              claudeSessionId: resumeClaim.claudeSessionId,
+              kind: 'question',
+            }));
+          });
+
+          it('계획 턴: postPlan만 부르고 폼 추출은 돌지 않는다', async () => {
+            const extractForm = vi.fn(realExtractForm);
+            const { fakeQuery } = capturingEach(said(PLAN_TEXT, { session: 'sess-1' }));
+            const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { formEnabled: true, extractForm });
+
+            expect(client.postPlan).toHaveBeenCalledTimes(1);
+            expect(client.postQuestion).not.toHaveBeenCalled();
+            expect(extractForm).not.toHaveBeenCalled();
+          });
+
+          it('재요청 패스: 첫 응답이 near-miss 초안이고 재요청 응답이 질문이면 content·surface는 재요청 텍스트에서 나온다', async () => {
+            const extractForm = vi.fn(realExtractForm);
+            const { fakeQuery, prompts } = capturingEach(
+              said(DRAFT_TEXT, { session: 'sess-1' }),
+              said(FORM_TEXT, { session: 'sess-1' }),
+            );
+            const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { formEnabled: true, extractForm });
+
+            expect(prompts).toHaveLength(2);
+            expect(prompts[1]).toBe(buildPlanReformatSplice());
+            expect(client.postPlan).not.toHaveBeenCalled();
+            expect(client.postQuestion).toHaveBeenCalledTimes(1);
+            const body = bodyOf(client);
+            expect(body.content).toBe(FORM_CONTENT);
+            expect(body.surface).toEqual(realExtractForm(FORM_TEXT).surface);
+            // 추출은 최종 보고 텍스트에 한 번만 — 버려진 초안에는 돌지 않는다
+            expect(extractForm).toHaveBeenCalledTimes(1);
+            expect(extractForm).toHaveBeenCalledWith(FORM_TEXT);
+          });
+
+          it('규칙 위반(선택지 1개)이어도 표지는 지우고 surface 키는 싣지 않는다', async () => {
+            const { fakeQuery } = capturingEach(said('**1. 인증은?** `단일`\n- 세션', { session: 'sess-1' }));
+            const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { formEnabled: true });
+
+            const body = bodyOf(client);
+            expect(body.content).toBe('**1. 인증은?**\n- 세션');
+            expect('surface' in body).toBe(false);
+          });
+
+          it('질문 헤더가 없는 질문 보고는 원문 그대로이고 surface 키가 없다', async () => {
+            const { fakeQuery } = capturingEach(said(QUESTION_TEXT, { session: 'sess-1' }));
+            const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { formEnabled: true });
+
+            const body = bodyOf(client);
+            expect(body.content).toBe(QUESTION_TEXT);
+            expect('surface' in body).toBe(false);
+          });
+
+          it('extractForm이 던져도 턴은 실패하지 않고 원문 content·surface 없이 보고하며 경고를 남긴다', async () => {
+            const extractForm = vi.fn(() => {
+              throw new Error('파서 오류');
+            });
+            const { fakeQuery } = capturingEach(said(FORM_TEXT, { session: 'sess-1' }));
+            // runOne이 client.fail 미호출도 확인한다
+            const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { formEnabled: true, extractForm });
+
+            expect(extractForm).toHaveBeenCalledWith(FORM_TEXT);
+            expect(client.postQuestion).toHaveBeenCalledTimes(1);
+            const body = bodyOf(client);
+            expect(body.content).toBe(FORM_TEXT);
+            expect('surface' in body).toBe(false);
+            expect(body.claudeSessionId).toBe('sess-1');
+            expect(loggedLines(warn)).toEqual(['[runner] 폼 추출 실패: session=42 — 파서 오류']);
+          });
+
+          it('추출 결과를 로그 한 줄로 남긴다 — 성공·없음·규칙 위반(세션 id와 사유 포함)', async () => {
+            const cases: Array<[string, string]> = [
+              [FORM_TEXT, '성공(질문 1개)'],
+              [QUESTION_TEXT, '없음(질문 헤더 없음)'],
+              ['**1. 인증은?** `단일`\n- 세션', '규칙 위반(1번 질문의 선택지가 1개(2~8개 필요))'],
+            ];
+            for (const [text, expected] of cases) {
+              log.mockClear();
+              const { fakeQuery } = capturingEach(said(text, { session: 'sess-1' }));
+              await runOne({ ...freshClaim, ...OFF }, fakeQuery, { formEnabled: true });
+
+              expect(loggedLines(log).filter((l) => l.includes('폼 추출'))).toEqual([`[runner] 폼 추출: session=42 — ${expected}`]);
+            }
+            expect(warn).not.toHaveBeenCalled();
+          });
         });
       });
 

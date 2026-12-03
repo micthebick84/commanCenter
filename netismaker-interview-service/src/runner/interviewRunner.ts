@@ -20,6 +20,7 @@ import { harvestSessionPlanFiles } from './planFiles.js';
 import { relay } from './messageRelay.js';
 import { kickoffLead, taskTypeGuide, writableDbLine } from './kickoffByType.js';
 import {
+  FORM_GUIDE,
   MOCKUP_GUIDE,
   MOCKUP_RESTART_NOTE,
   SIMPLE_RESUME_PREFIX,
@@ -28,6 +29,7 @@ import {
   resumedAfterRestart,
   superpowersOn,
 } from './interviewMode.js';
+import { extractForm as defaultExtractForm, type ExtractedForm } from './formExtract.js';
 import {
   ensureRepo as defaultEnsureRepo,
   ensureRefRepos as defaultEnsureRefRepos,
@@ -95,6 +97,14 @@ export interface RunnerDeps {
   createMockupMcp?: (post: (body: WorkerMockupRequest) => Promise<PostMockupResult>) => PreparedMockupMcp;
   /** 테스트용 주입 — 기본 planFiles.harvestSessionPlanFiles (채팅 추출 실패 시 세션 plan 파일로 대체 판정). */
   harvestPlanFiles?: (workDir: string) => Promise<HarvestResult>;
+  /**
+   * 간단 인터뷰(superpowers 끔) 입력 폼 켜짐 (config `formEnabled` = env INTERVIEW_FORM_ENABLED, 스펙 2026-12-03 §8). 기본 꺼짐 — 꺼지면 kickoff
+   * 프롬프트와 질문 보고 바디가 지금과 바이트까지 같다. 켜면 끔 INTERVIEW 턴에서만 kickoff에 `FORM_GUIDE`가 붙고 질문 보고에 폼이 실린다
+   * (켬 인터뷰·QUESTION 세션은 그대로).
+   */
+  formEnabled?: boolean;
+  /** 테스트용 주입 — 기본 formExtract.extractForm (질문 보고의 질문 표기 → 표지 제거 본문 + A2UI surface). */
+  extractForm?: (text: string) => ExtractedForm;
 }
 
 /**
@@ -190,11 +200,13 @@ function attachmentSection(claim: InterviewClaimResponse, superpowers = true): s
  * 화면 목업(스펙 2026-11-03 인터뷰 목업 §4)은 켬에만 붙는다:
  *  - kickoff: 마지막 줄(`processLine(true)`) 바로 뒤에 `MOCKUP_GUIDE`.
  *  - resume: 재기동으로 되돌린 턴이면(`resumedAfterRestart(claim.turns)`) 참조 절 뒤·답변 바로 앞에 `MOCKUP_RESTART_NOTE`. 그 밖의 resume은 답변 그대로.
- * 이 함수는 시그니처를 바꾸지 않고 claim에서 직접 읽는다.
+ * 입력 폼의 질문 표기 절(`FORM_GUIDE`, 스펙 2026-12-03 §5.2)은 `kickoffTail`로 받아 kickoff의 맨 끝(마지막 줄·목업 지시 뒤)에만 붙인다 —
+ * 호출자가 끔 인터뷰이고 폼이 켜졌을 때만 넘기며, 안 넘기면(꺼짐) kickoff도 resume도 지금과 바이트까지 같다.
+ * superpowers 켬/끔은 인자로 받지 않고 claim에서 직접 읽는다.
  */
 async function* promptFor(
   claim: InterviewClaimResponse,
-  prefixes: { everyTurn?: string; kickoffOnly?: string } = {},
+  prefixes: { everyTurn?: string; kickoffOnly?: string; kickoffTail?: string } = {},
 ): AsyncIterable<UserTurn> {
   const everyTurn = prefixes.everyTurn ?? '';
   const superpowers = superpowersOn(claim);
@@ -213,7 +225,8 @@ async function* promptFor(
         '영문 `# <Feature> Implementation Plan` / `### Task N:` 도 허용됩니다. ' +
         '이 정확한 구조라야 시스템이 완료를 인식하며, 없으면 인터뷰가 끝나지 않습니다.\n\n' +
         processLine(superpowers) +
-        (superpowers ? MOCKUP_GUIDE : ''),
+        (superpowers ? MOCKUP_GUIDE : '') +
+        (prefixes.kickoffTail ?? ''),
     );
   } else {
     // 켬: 재기동으로 되돌린 턴을 다시 돌리면 끊긴 턴이 올린 목업은 API가 버렸다 — 답변 바로 앞에서 알린다.
@@ -635,6 +648,9 @@ export class InterviewRunner {
       //  - 계획 보고에 Claude 세션 id(`claudeSessionId`) — 첫 턴에 바로 계획을 낸 세션도 "계획 고쳐 달라기"가 같은 대화를 잇도록
       const on = superpowersOn(claim);
       const resume = !!claim.claudeSessionId;
+      // 입력 폼(스펙 2026-12-03 §5·§8): 끔 인터뷰에서 env가 켜졌을 때만. kickoff에는 질문 표기 절이 붙고, 질문 보고(kickoff·resume 모두)에서
+      // 폼을 추출한다. 켬 인터뷰와 QUESTION 세션(위에서 이미 분기)은 이 값을 보지 않는다.
+      const formOn = this.deps.formEnabled === true && !on;
 
       // 작업 DB MCP(스펙 2026-10-14 §5): 질문 세션과 같은 내장 서버. 턴마다 새로 만들고 finally에서 닫는다.
       const db = (this.deps.createDbMcp ?? createDbMcp)(claim);
@@ -675,6 +691,7 @@ export class InterviewRunner {
               : promptFor(claim, {
                   everyTurn: interviewRefPrefix(refs, claim.refsCleared === true),
                   kickoffOnly: dbSection(db),
+                  kickoffTail: formOn ? FORM_GUIDE : '',
                 }),
           options,
         });
@@ -820,8 +837,10 @@ export class InterviewRunner {
           return;
         }
 
+        // 입력 폼: 질문 보고의 최종 텍스트(재요청 뒤라면 그 응답)에서만 추출한다 — 계획 턴·버려진 초안에는 돌지 않는다.
+        const form = formOn ? this.extractQuestionForm(claim.sessionId, assistantText) : { content: assistantText, surface: null };
         await this.client.postQuestion(claim.sessionId, {
-          content: assistantText,
+          content: form.content,
           claudeSessionId: sessionId,
           kind: 'question',
           costUsd,
@@ -832,10 +851,35 @@ export class InterviewRunner {
           contextTokens,
           contextWindow,
           ...refReport,
+          // 폼을 만들 수 있을 때만 싣는다(키 생략 = 꺼짐·폼 없음의 바디는 지금과 같다).
+          ...(form.surface ? { surface: form.surface } : {}),
         });
       } finally {
         await db.close();
       }
+    }
+  }
+
+  /**
+   * 간단 인터뷰 질문 보고의 입력 폼 추출 (스펙 2026-12-03 §7 러너) — 표지를 지운 본문과 폼(없으면 null)을 돌려준다.
+   * 폼은 덤이라 추출기가 던져도 턴을 실패시키지 않는다 — 경고만 남기고 원문 그대로(폼 없음) 보고한다(§5.3 "예외는 모두 잡는다").
+   * 결과는 한 줄 로그(성공·없음·규칙 위반과 사유)로 남겨 운영에서 모델의 표기 준수를 본다(§8).
+   */
+  private extractQuestionForm(sessionId: number, text: string): { content: string; surface: ExtractedForm['surface'] } {
+    try {
+      const form = (this.deps.extractForm ?? defaultExtractForm)(text);
+      const outcome = form.surface
+        ? `성공(질문 ${form.questions}개)`
+        : form.questions === 0
+          ? `없음(${form.reason})`
+          : `규칙 위반(${form.reason})`;
+      // eslint-disable-next-line no-console
+      console.log(`[runner] 폼 추출: session=${sessionId} — ${outcome}`);
+      return { content: form.content, surface: form.surface };
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn(`[runner] 폼 추출 실패: session=${sessionId} — ${e instanceof Error ? e.message : String(e)}`);
+      return { content: text, surface: null };
     }
   }
 

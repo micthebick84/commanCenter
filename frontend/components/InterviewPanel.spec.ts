@@ -4,6 +4,14 @@ import { h } from 'vue'
 import InterviewPanel from './InterviewPanel.vue'
 import { FakeEventSource } from '../test/mocks/eventsource'
 import { authStub, useApiMock } from '../test/mocks/nuxt'
+import { FORM_SURFACE_GOLDEN } from '../test/fixtures/formSurface'
+import { parseSurface } from '../composables/a2uiForm'
+
+// 폼 검증이 입력·재렌더마다 다시 도는지 세려고 parseSurface만 감싼다 — 동작은 그대로 통과시킨다.
+vi.mock('../composables/a2uiForm', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composables/a2uiForm')>()
+  return { ...actual, parseSurface: vi.fn(actual.parseSurface) }
+})
 
 async function mountPanel(
   sessionId = 5,
@@ -1591,5 +1599,365 @@ describe('InterviewPanel 대화 중 제안 (스펙 2026-11-22 §5·§8)', () => 
     expect(w.find('[data-test="suggest-decided"]').exists()).toBe(false)
     expect(w.find('.bubble-stack-assistant').exists()).toBe(false) // 말풍선 마크업도 예전 그대로
     w.unmount()
+  })
+})
+
+// 간단 인터뷰 입력 폼(스펙 2026-12-03 §5.5·§5.6) — 가장 최근 질문 말풍선 아래에 폼을 그리고, 제출하면 합성한 글을 평소 답변 경로로 보낸다.
+describe('InterviewPanel 입력 폼 (스펙 2026-12-03 §5.5·§5.6)', () => {
+  type Raw = { createSurface: { components: Array<Record<string, unknown>> } }
+  type Panel = Awaited<ReturnType<typeof mountPanel>>
+  /** 골든을 복사해 바꾼 surface — 다른 질문 턴용 */
+  function surfaceOf(mutate: (raw: Raw) => void = () => {}) {
+    const raw = structuredClone(FORM_SURFACE_GOLDEN) as unknown as Raw
+    mutate(raw)
+    return raw
+  }
+  const part = (raw: Raw, id: string) => raw.createSurface.components.find((c) => c.id === id)!
+  const FORM = '[data-test="a2ui-form"]'
+  const answerCalls = () => useApiMock.mock.calls.filter((c: unknown[]) => String(c[0]).endsWith('/answer'))
+  async function askQuestion(w: Panel, seq: number, surface?: unknown, content = '인증과 범위를 알려 주세요') {
+    FakeEventSource.last().emit('question', { seq, content, ...(surface !== undefined ? { surface } : {}) })
+    await flushPromises()
+  }
+  const radios = (w: Panel) => w.findAll('[data-test="form-choice-q1"] [role="radio"]')
+  const checkedLabels = (w: Panel) => radios(w).filter((r) => r.attributes('aria-checked') === 'true').map((r) => r.text())
+  const q2 = (w: Panel) => w.find('[data-test="form-field-q2"]')
+  const submit = (w: Panel) => w.find('[data-test="form-submit"]')
+  const draftEmits = (w: Panel) => (w.emitted('update:formDraft') ?? []).map((a) => a[0])
+
+  describe('보이는 조건', () => {
+    it('INTERVIEW의 가장 최근 질문이고 입력 대기면 그 말풍선 아래에 폼이 보인다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      expect(w.findAll(FORM)).toHaveLength(1)
+      const bubble = w.findAll('.bubble-row.assistant')[0]!
+      expect(bubble.text()).toContain('인증과 범위를 알려 주세요') // 글 질문은 그대로
+      expect(bubble.find(FORM).exists()).toBe(true)
+      expect(bubble.text()).toContain('1. 인증 방식은?')
+      expect(w.find('.answer-bar textarea').exists()).toBe(true) // 입력창도 그대로 쓸 수 있다
+      w.unmount()
+    })
+
+    it('surface가 없으면 폼도 말풍선 래퍼도 없다(예전 마크업 그대로)', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3)
+      expect(w.find(FORM).exists()).toBe(false)
+      expect(w.find('.bubble-stack-assistant').exists()).toBe(false)
+      w.unmount()
+    })
+
+    it('입력하고 다시 그려도 surface를 다시 검증하지 않는다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      expect(w.find(FORM).exists()).toBe(true)
+      vi.mocked(parseSurface).mockClear()
+      await radios(w)[0].trigger('click')
+      await q2(w).setValue('가')
+      await q2(w).setValue('가나')
+      ;(w.vm as unknown as { $forceUpdate: () => void }).$forceUpdate()
+      await flushPromises()
+      expect(w.find(FORM).exists()).toBe(true)
+      expect(parseSurface).not.toHaveBeenCalled()
+      w.unmount()
+    })
+
+    it('스냅샷으로 복원한 질문 턴에도 폼이 보인다(새로고침)', async () => {
+      const w = await mountPanel(5, {
+        statusName: 'AWAITING_INPUT',
+        turns: [{ seq: 3, role: 'assistant', kind: 'question', content: '복원된 질문', surface: FORM_SURFACE_GOLDEN }],
+        plan: null,
+      })
+      expect(w.findAll(FORM)).toHaveLength(1)
+      expect(w.text()).toContain('복원된 질문')
+      w.unmount()
+    })
+
+    it('readonly이면 폼이 없고 질문 글은 보인다', async () => {
+      const w = await mountPanel(5, undefined, { readonly: true })
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      expect(w.find(FORM).exists()).toBe(false)
+      expect(w.text()).toContain('인증과 범위를 알려 주세요')
+      w.unmount()
+    })
+
+    it('질문 세션(QUESTION)에는 surface가 와도 폼이 없다', async () => {
+      const w = await mountPanel(5, undefined, { kind: 'QUESTION' })
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      expect(w.find(FORM).exists()).toBe(false)
+      expect(w.text()).toContain('인증과 범위를 알려 주세요')
+      w.unmount()
+    })
+
+    it('더 새로운 질문이 오면 옛 턴의 폼은 사라지고 새 턴에만 보인다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN, '첫 질문')
+      await askQuestion(w, 5, undefined, '글로만 묻는 둘째 질문')
+      expect(w.find(FORM).exists()).toBe(false) // 옛 턴(3)에도, surface 없는 새 턴(5)에도 없다
+      expect(w.text()).toContain('첫 질문')
+      await askQuestion(w, 7, FORM_SURFACE_GOLDEN, '셋째 질문')
+      const bubbles = w.findAll('.bubble-row.assistant')
+      expect(w.findAll(FORM)).toHaveLength(1)
+      expect(bubbles[2]!.find(FORM).exists()).toBe(true)
+      expect(bubbles[0]!.find(FORM).exists()).toBe(false)
+      w.unmount()
+    })
+
+    it('입력 대기가 아니면(대기열·실행 중) 폼이 없다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      expect(w.find(FORM).exists()).toBe(true)
+      for (const status of ['QUEUED', 'RUNNING']) {
+        FakeEventSource.last().emit('status', status)
+        await flushPromises()
+        expect(w.find(FORM).exists(), status).toBe(false)
+      }
+      FakeEventSource.last().emit('status', 'AWAITING_INPUT')
+      await flushPromises()
+      expect(w.find(FORM).exists()).toBe(true) // 다시 입력 대기가 되면 돌아온다
+      w.unmount()
+    })
+
+    it('계획 고쳐 달라기(PLAN_READY)는 입력창이 열려도 폼이 없다 — 입력 대기만 연다', async () => {
+      const w = await mountPanel(5, {
+        statusName: 'PLAN_READY',
+        superpowersEnabled: false,
+        turns: [
+          { seq: 1, role: 'assistant', kind: 'question', content: '범위는?', surface: FORM_SURFACE_GOLDEN },
+          { seq: 2, role: 'user', kind: 'answer', content: '대시보드만' },
+        ],
+        plan: { designMarkdown: '# 설계', planMarkdown: '# 플랜', planJson: '[]' },
+      })
+      expect(w.find('.answer-bar textarea').attributes('disabled')).toBeUndefined() // 계획 고쳐 달라기로 열려 있다
+      expect(w.find(FORM).exists()).toBe(false)
+      w.unmount()
+    })
+
+    it('검증에 실패한 surface는 폼 없이 질문 글만 보인다', async () => {
+      const w = await mountPanel(5)
+      const bad = surfaceOf((raw) => {
+        raw.createSurface.components.push({ id: 'pic', component: 'Image', url: 'https://example.com/x.png' })
+        ;(part(raw, 'root').children as string[]).push('pic')
+      })
+      await askQuestion(w, 3, bad, '이미지가 섞인 질문')
+      expect(w.find(FORM).exists()).toBe(false)
+      expect(w.find('img').exists()).toBe(false)
+      expect(w.text()).toContain('이미지가 섞인 질문')
+      expect(w.find('.bubble-stack-assistant').exists()).toBe(false)
+      w.unmount()
+    })
+
+    it('모양이 틀린 surface(문자열·배열)도 폼 없이 질문 글만 보인다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, 'not-an-object', '문자열 surface')
+      await askQuestion(w, 5, [FORM_SURFACE_GOLDEN], '배열 surface')
+      expect(w.find(FORM).exists()).toBe(false)
+      expect(w.text()).toContain('문자열 surface')
+      expect(w.text()).toContain('배열 surface')
+      w.unmount()
+    })
+  })
+
+  describe('제출', () => {
+    it('고르고 쓴 값을 합성한 글을 평소 답변 경로로 보내고 입력창 글은 그대로 둔다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      await w.find('.answer-bar textarea').setValue('쓰던 글')
+      await radios(w)[1].trigger('click') // JWT
+      await q2(w).setValue('로그인은 SSO로')
+
+      useApiMock.mockResolvedValueOnce({})
+      await submit(w).trigger('click')
+      await flushPromises()
+
+      expect(answerCalls()).toHaveLength(1)
+      expect(useApiMock).toHaveBeenCalledWith('/api/interviews/5/answer', {
+        method: 'POST',
+        body: { answer: '1. 인증 방식은? → JWT\n2. 그 밖에 알아야 할 점 → 로그인은 SSO로', replyToSeq: 3 },
+      })
+      expect((w.find('.answer-bar textarea').element as HTMLTextAreaElement).value).toBe('쓰던 글')
+      // 낙관적 내 말풍선은 합성한 글이고, 폼은 입력 대기가 끝나 사라진다
+      expect(w.find('.bubble-row.user').text()).toContain('1. 인증 방식은? → JWT')
+      expect(w.find(FORM).exists()).toBe(false)
+      w.unmount()
+    })
+
+    it('모든 칸이 비었으면 보내지 않고 안내를 보인다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      await submit(w).trigger('click')
+      await flushPromises()
+      expect(answerCalls()).toHaveLength(0)
+      expect(w.find('[data-test="form-empty-hint"]').exists()).toBe(true)
+      w.unmount()
+    })
+
+    it('새 질문이 오면 그 폼은 비어 있고 이전 폼의 값이 섞이지 않는다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN, '첫 질문')
+      await radios(w)[1].trigger('click')
+      await q2(w).setValue('첫 폼에서 쓴 글')
+      expect(checkedLabels(w)).toEqual(['JWT'])
+
+      // 같은 키(q1·q2·extra)를 쓰지만 라벨·선택지가 다른 새 폼
+      const next = surfaceOf((raw) => {
+        part(raw, 'q1').label = '1. 저장소는?'
+        part(raw, 'q1').options = [
+          { label: 'MySQL', value: '1' },
+          { label: 'PostgreSQL', value: '2' },
+        ]
+        part(raw, 'q2').label = '2. 데이터 양은?'
+      })
+      await askQuestion(w, 5, next, '둘째 질문')
+
+      expect(w.findAll(FORM)).toHaveLength(1)
+      expect(w.text()).toContain('1. 저장소는?')
+      expect(radios(w).map((r) => r.text())).toEqual(['MySQL', 'PostgreSQL'])
+      expect(checkedLabels(w)).toEqual([])
+      expect((q2(w).element as HTMLTextAreaElement).value).toBe('')
+
+      // 새 폼의 제출에는 새 값만 실린다
+      await radios(w)[0].trigger('click')
+      useApiMock.mockResolvedValueOnce({})
+      await submit(w).trigger('click')
+      await flushPromises()
+      expect(useApiMock).toHaveBeenCalledWith('/api/interviews/5/answer', {
+        method: 'POST',
+        body: { answer: '1. 저장소는? → MySQL\n2. 데이터 양은? → (답 없음)', replyToSeq: 5 },
+      })
+      w.unmount()
+    })
+
+    it('요청이 진행 중일 때 다시 눌러도 요청은 한 번이다(같은 틱의 연타 포함)', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      await radios(w)[0].trigger('click')
+
+      let resolveAnswer!: (v: unknown) => void
+      useApiMock.mockReturnValueOnce(new Promise((resolve) => (resolveAnswer = resolve)))
+      const btn = submit(w).element as HTMLElement
+      btn.click()
+      btn.click() // 화면이 다시 그려지기 전의 연타 — props로 내려가는 sending이 아직 false인 순간
+      await flushPromises()
+      expect(answerCalls()).toHaveLength(1)
+
+      await submit(w).trigger('click') // 진행 중 — 버튼은 로딩이고 눌러도 막힌다
+      await flushPromises()
+      expect(answerCalls()).toHaveLength(1)
+      expect(submit(w).find('.q-spinner').exists()).toBe(true) // sending이 렌더러까지 내려가 버튼이 로딩 중이다
+
+      resolveAnswer({})
+      await flushPromises()
+      expect(answerCalls()).toHaveLength(1)
+      expect(w.findAll('.bubble-row.user')).toHaveLength(1)
+      w.unmount()
+    })
+
+    it('409 응답이면 알리고 폼 값은 그대로 남는다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      const vm = w.vm as unknown as { $q: { notify: (opts: unknown) => void } }
+      const notifySpy = vi.spyOn(vm.$q, 'notify')
+      await radios(w)[1].trigger('click')
+      await q2(w).setValue('남아야 하는 글')
+
+      useApiMock.mockRejectedValueOnce({ statusCode: 409 })
+      await submit(w).trigger('click')
+      await flushPromises()
+
+      expect(answerCalls()).toHaveLength(1)
+      expect(notifySpy).toHaveBeenCalledWith({ type: 'warning', message: '세션이 만료되었거나 이미 처리된 답변입니다' })
+      expect(w.findAll(FORM)).toHaveLength(1) // 폼은 그대로 입력 대기
+      expect(checkedLabels(w)).toEqual(['JWT'])
+      expect((q2(w).element as HTMLTextAreaElement).value).toBe('남아야 하는 글')
+      expect(w.find('.bubble-row.user').exists()).toBe(false) // 낙관적 말풍선도 없다
+      expect(submit(w).find('.q-spinner').exists()).toBe(false) // 다시 보낼 수 있다
+
+      // 다시 눌러 보낼 수 있다
+      useApiMock.mockResolvedValueOnce({})
+      await submit(w).trigger('click')
+      await flushPromises()
+      expect(answerCalls()).toHaveLength(2)
+      notifySpy.mockRestore()
+      w.unmount()
+    })
+  })
+
+  describe('formDraft (처리함에서 건을 오가도 값을 유지)', () => {
+    it('prop으로 준 값이 그 턴의 폼에 채워진다', async () => {
+      const w = await mountPanel(5, undefined, { formDraft: { 3: { q1: ['2'], q2: '쓰던 글', extra: '' } } })
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      expect(checkedLabels(w)).toEqual(['JWT'])
+      expect((q2(w).element as HTMLTextAreaElement).value).toBe('쓰던 글')
+      expect(draftEmits(w)).toEqual([]) // 채우기만으로는 알리지 않는다
+      w.unmount()
+    })
+
+    it('편집할 때마다 { seq: 값 } 전체를 update:formDraft로 알린다', async () => {
+      const w = await mountPanel(5, undefined, { formDraft: { 3: { q1: ['2'], q2: '쓰던 글', extra: '' } } })
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+
+      await q2(w).setValue('고친 글')
+      expect(draftEmits(w).at(-1)).toEqual({ 3: { q1: ['2'], q2: '고친 글', extra: '' } })
+      await radios(w)[0].trigger('click')
+      expect(draftEmits(w).at(-1)).toEqual({ 3: { q1: ['1'], q2: '고친 글', extra: '' } })
+      expect(draftEmits(w)).toHaveLength(2)
+      w.unmount()
+    })
+
+    it('빈 객체로 시작해도(처리함의 기본) 첫 편집부터 알린다', async () => {
+      const w = await mountPanel(5, undefined, { formDraft: {} })
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      await radios(w)[0].trigger('click')
+      expect(draftEmits(w)).toEqual([{ 3: { q1: ['1'], q2: '', extra: '' } }])
+      w.unmount()
+    })
+
+    it('prop을 안 주면 편집해도 알리지 않고 컴포넌트 안에서만 쓴다', async () => {
+      const w = await mountPanel(5)
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      await radios(w)[1].trigger('click')
+      await q2(w).setValue('내부 값')
+      expect(w.emitted('update:formDraft')).toBeUndefined()
+      expect(checkedLabels(w)).toEqual(['JWT']) // 값은 폼에 그대로 있다
+      expect((q2(w).element as HTMLTextAreaElement).value).toBe('내부 값')
+      w.unmount()
+    })
+
+    it('보내기에 성공하면 그 턴의 값을 비우고 알린다', async () => {
+      const w = await mountPanel(5, undefined, { formDraft: { 3: { q1: ['2'], q2: '', extra: '' } } })
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      useApiMock.mockResolvedValueOnce({})
+      await submit(w).trigger('click')
+      await flushPromises()
+      expect(answerCalls()).toHaveLength(1)
+      expect(draftEmits(w).at(-1)).toEqual({})
+      w.unmount()
+    })
+
+    it('보내기에 실패하면 값은 그대로이고 비움 알림도 없다', async () => {
+      const w = await mountPanel(5, undefined, { formDraft: { 3: { q1: ['2'], q2: '', extra: '' } } })
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN)
+      useApiMock.mockRejectedValueOnce({ statusCode: 409 })
+      await submit(w).trigger('click')
+      await flushPromises()
+      expect(draftEmits(w)).toEqual([])
+      expect(checkedLabels(w)).toEqual(['JWT'])
+      w.unmount()
+    })
+
+    it('다른 턴의 초안은 지금 폼에 섞이지 않는다', async () => {
+      const w = await mountPanel(5, undefined, { formDraft: { 3: { q1: ['2'], q2: '옛 턴의 글', extra: '' } } })
+      await askQuestion(w, 3, FORM_SURFACE_GOLDEN, '옛 질문')
+      await askQuestion(w, 5, FORM_SURFACE_GOLDEN, '새 질문')
+      expect(checkedLabels(w)).toEqual([])
+      expect((q2(w).element as HTMLTextAreaElement).value).toBe('')
+      await radios(w)[0].trigger('click')
+      // 옛 턴의 초안은 그대로 두고 새 턴 값만 더한다
+      expect(draftEmits(w).at(-1)).toEqual({
+        3: { q1: ['2'], q2: '옛 턴의 글', extra: '' },
+        5: { q1: ['1'], q2: '', extra: '' },
+      })
+      w.unmount()
+    })
   })
 })

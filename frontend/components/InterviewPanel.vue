@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSlots } from 'vue'
+import { toRaw, useSlots } from 'vue'
 import { failMsg } from '~/composables/failMessage'
 import { useQuasar } from 'quasar'
 import { useInterviewStream } from '~/composables/useInterviewStream'
@@ -8,6 +8,7 @@ import { useAutoScroll } from '~/composables/useAutoScroll'
 import { interviewStatusLabel, type SessionKind } from '~/composables/interviewLabels'
 import { downloadAttachment as downloadBlob } from '~/composables/attachmentDownload'
 import ChatBubble from '~/components/chat/ChatBubble.vue'
+import A2uiSurface from '~/components/chat/A2uiSurface.vue'
 import TypingIndicator from '~/components/chat/TypingIndicator.vue'
 import PendingBubble from '~/components/chat/PendingBubble.vue'
 import ImplementationModePicker from '~/components/ImplementationModePicker.vue'
@@ -32,6 +33,7 @@ import {
 } from '~/composables/sessionSuggest'
 // defineProps 타입이므로 상대 경로 — vitest는 .nuxt 없이 돌아 SFC 매크로 타입의 `~/` import를 못 푼다.
 import { splitConfirmRefs, type RefRepoInput, type RefRepoView } from '../composables/refRepos'
+import { composeAnswer, newValues, parseSurface, type FormValues, type ParsedSurface } from '../composables/a2uiForm'
 
 const props = defineProps<{
   sessionId: number
@@ -53,6 +55,11 @@ const props = defineProps<{
   sessionRefRepos?: RefRepoView[]
   /** 입력창 글을 바깥에서 묶는다(처리함) — 주면 마운트 때 입력창을 이 값으로 채우고 바뀔 때마다 update:draft를 보낸다. 안 주면 내보내지 않는다. */
   draft?: string
+  /**
+   * 입력 폼에 쓰던 값을 바깥에서 묶는다(처리함) — 턴 seq → 값. draft와 같은 규칙: 주면 마운트 때 이 값으로 채우고 바뀔 때마다
+   * update:formDraft로 전체를 보낸다. 안 주면(작업 상세·질문 화면) 내보내지 않고 컴포넌트 안에서만 쓴다.
+   */
+  formDraft?: Record<number, FormValues>
 }>()
 const emit = defineEmits<{
   (e: 'confirmed', taskId: number): void
@@ -62,6 +69,7 @@ const emit = defineEmits<{
   /** 작업 인터뷰(질문 세션 아님)의 답변·계획 고쳐 달라기 전송이 성공한 직후 한 번 — 처리함이 다음 건으로 넘어가는 신호. */
   (e: 'answered'): void
   (e: 'update:draft', value: string): void
+  (e: 'update:formDraft', value: Record<number, FormValues>): void
 }>()
 
 const isQuestion = computed(() => props.kind === 'QUESTION')
@@ -157,10 +165,52 @@ function suggestLines(seq: number): string[] {
       : suggestions.value.filter((s) => s.turnSeq === seq)
   return list.map(decidedLine)
 }
-// footer 슬롯은 쓸 것이 있을 때만 — 있으면 ChatBubble이 말풍선 마크업을 감싸므로 INTERVIEW는 목업 카드 조건 그대로다.
+// 간단 인터뷰 입력 폼(스펙 2026-12-03 §5.5·§5.6) — 가장 최근 질문 턴에, 입력 대기일 때만. 질문 세션·열람 전용에는 그리지 않는다.
+// 입력창이 열리는 다른 경우(canInput의 계획 고쳐 달라기)는 질문에 답하는 자리가 아니므로 status를 직접 본다.
+// surface는 모델이 쓴 글에서 나온 값이라 parseSurface가 통과시킨 것만 그린다 — 검증에 실패하면 폼 없이 질문 글만 보인다.
+// 그릴 폼은 한 번에 하나뿐이라 그것만 계산해 둔다(입력·재렌더마다 다시 검증하지 않는다).
+const activeForm = computed(() => {
+  if (isQuestion.value || props.readonly || status.value !== 'AWAITING_INPUT') return null
+  const seq = lastQuestionSeq.value
+  if (seq == null) return null
+  const surface = parseSurface(toRaw(turns.value.find((t) => t.seq === seq)?.surface))
+  return surface ? { seq, surface, empty: newValues(surface) } : null
+})
+function formFor(seq: number): ParsedSurface | null {
+  return activeForm.value?.seq === seq ? activeForm.value.surface : null
+}
+
+// 폼 값 — 턴 seq별. 처리함은 건을 오갈 때 패널을 다시 마운트하므로 formDraft로 시드한다(바깥 맵의 객체를 직접 바꾸지 않게 얕게 복사).
+// 값이 없는 턴은 빈 값(activeForm.empty)을 보여 주고, 사용자가 편집해야 저장한다.
+const formValues = reactive<Record<number, FormValues>>({ ...props.formDraft })
+function formValuesOf(seq: number): FormValues {
+  return formValues[seq] ?? activeForm.value?.empty ?? {}
+}
+// formDraft를 준 경우에만 값 변화를 알린다(보낸 뒤 비워진 것 포함). 안 주면 내보내지 않는다.
+function notifyFormDraft() {
+  if (props.formDraft !== undefined) emit('update:formDraft', { ...toRaw(formValues) })
+}
+function onFormInput(seq: number, values: FormValues) {
+  formValues[seq] = values
+  notifyFormDraft()
+}
+async function onFormSubmit(seq: number) {
+  const form = activeForm.value
+  // 이미 보내는 중이면 무시 — 렌더러는 props로 내려간 sending만 보는데 그 값은 다시 그려져야 바뀐다. sendAnswer는 sending을 동기로 켜므로
+  // (첫 await 전) 같은 틱의 두 번째 호출은 여기서 막힌다. 그래서 sendAnswer 호출 앞에 await를 두지 않는다.
+  if (!form || form.seq !== seq || sending.value) return
+  // 합성한 글은 입력창 글과 따로 간다(sendAnswer의 text 규칙) — 쓰던 입력창 글은 그대로다. 실패(409 등)면 값을 남긴다.
+  const ok = await sendAnswer({ text: composeAnswer(form.surface, formValuesOf(seq)) })
+  if (!ok) return
+  delete formValues[seq]
+  notifyFormDraft()
+}
+
+// footer 슬롯은 쓸 것이 있을 때만 — 있으면 ChatBubble이 말풍선 마크업을 감싸므로 폼도 목업도 없는 INTERVIEW는 예전 그대로다.
 function hasFooter(seq: number, role: string): boolean {
   if (cardsBySeq.value.get(seq)?.length) return true
   if (role !== 'assistant') return false
+  if (formFor(seq)) return true
   return suggestPending(seq).length > 0 || suggestLines(seq).length > 0
 }
 
@@ -615,6 +665,18 @@ defineExpose({
                   :mockup="m"
                 />
               </div>
+              <!-- 간단 인터뷰 입력 폼(가장 최근 질문의 입력 대기일 때만 — formFor). 턴마다 key를 줘 인스턴스를 턴과 묶는다:
+                   q-option-group은 모델 모양을 만들 때 한 번만 보므로 다른 턴의 인스턴스를 재사용하면 이전 상태가 남을 수 있다. -->
+              <A2uiSurface
+                v-if="formFor(t.seq)"
+                :key="`form-${t.seq}`"
+                :surface="formFor(t.seq)!"
+                :model-value="formValuesOf(t.seq)"
+                :disabled="false"
+                :sending="sending"
+                @update:model-value="onFormInput(t.seq, $event)"
+                @submit="onFormSubmit(t.seq)"
+              />
               <!-- 대화 중 제안 카드(질문 세션의 가장 최근 답변, PENDING이 있을 때만) — 페이지가 카드를 그린다 -->
               <slot
                 v-if="suggestPending(t.seq).length"

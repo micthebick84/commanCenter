@@ -8,6 +8,7 @@ import { PLAN_FORMAT_RULE } from './skillDispatch.js';
  *  - `SIMPLE_RESUME_PREFIX` : 끔 세션의 resume(답변·계획 수정 요청) 프롬프트 접두
  *  - `MOCKUP_GUIDE`         : 켬 kickoff 끝(`processLine(true)` 바로 뒤)의 화면 목업 지시 (스펙 2026-11-03 인터뷰 목업 §4)
  *  - `MOCKUP_RESTART_NOTE`  : 재기동 뒤 켬 resume의 답변 바로 앞 안내(`resumedAfterRestart`로 판정)
+ *  - `FORM_GUIDE`           : 끔 kickoff 끝(`processLine(false)` 바로 뒤)의 질문 표기 절 — `INTERVIEW_FORM_ENABLED`일 때만 (스펙 2026-12-03 §5.2)
  * 타입 절(`kickoffByType.ts`의 첫 문장·계획 내용 요구)과 첨부 안내는 이 파일이 아니라 각자의 모듈이 끔 인자를 받는다.
  *
  * 켬 kickoff는 목업 지시가 끝에 붙는 것 말고는 바이트까지 그대로다(`interviewRunner.test.ts`의 KICKOFF_GOLDEN·KICKOFF_FULL_GOLDEN =
@@ -75,6 +76,27 @@ export const MOCKUP_GUIDE =
   '- 목업은 외부 리소스(CDN 스크립트·웹 글꼴·외부 이미지) 없는 완전한 HTML 문서(`<!doctype html>`)로 쓰고, 대상 레포의 실제 화면 구성·라벨·용어를 따르세요. ' +
   '고친 목업은 같은 name으로 다시 올리면 새 버전이 됩니다.\n' +
   "- 최종 계획에서 화면을 만드는 작업에는 따라야 할 목업을 '목업 N'으로 적으세요.";
+
+/**
+ * 간단 인터뷰(끔) kickoff 끝(`processLine(false)` 바로 뒤)에 붙는 질문 표기 절 (스펙 2026-12-03 §5.2) — 앞에 빈 줄(`\n\n`)을 포함하고 끝 줄바꿈은 없다.
+ * 러너가 질문 보고에서 이 표기를 파싱해(`formExtract.ts`) 입력 폼을 만든다. env `INTERVIEW_FORM_ENABLED`가 켜진 끔 kickoff에만 붙고,
+ * 켬 kickoff·모든 resume·QUESTION 세션에는 붙지 않는다. 본문은 측정 게이트(스펙 부록 B)에서 쓴 문구다 — 개수 한도(2~8개·최대 5개)는
+ * `FORM_LIMITS`와 같은 값이라 한쪽을 바꾸면 다른 쪽도 고친다.
+ */
+export const FORM_GUIDE =
+  '\n\n' +
+  '[질문 표기]\n' +
+  '질문은 아래 모양으로만 씁니다(번호 질문마다 입력 폼이 만들어집니다).\n' +
+  '**1. 질문 문장** `단일`\n' +
+  '- 선택지\n' +
+  '- 선택지\n' +
+  '**2. 질문 문장** `복수`\n' +
+  '- 선택지\n' +
+  '- 선택지\n' +
+  '**3. 질문 문장** `서술`\n' +
+  '- 유형 표지: `단일`(하나만 고름), `복수`(여러 개 고름), `서술`(선택지 없이 글로 답).\n' +
+  '- 선택지는 `- ` 줄로 2~8개이고 `서술`에는 선택지 줄을 쓰지 않습니다. 질문은 최대 5개입니다.\n' +
+  '- 질문 블록 앞뒤의 소개·맺음 글은 자유롭게 써도 됩니다.';
 
 /**
  * 재기동 뒤 켬 resume에서 답변 바로 앞에 붙는 안내 — 끝에 빈 줄(`\n\n`)을 포함한다. API는 재기동으로 끊긴 턴이 올린 목업을 버린다

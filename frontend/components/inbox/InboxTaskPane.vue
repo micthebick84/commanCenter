@@ -26,11 +26,14 @@ import type { InterviewStatus } from '~/composables/useInterviewStream'
 // defineProps 타입이므로 상대 경로 — vitest는 .nuxt 없이 돌아 SFC 매크로 타입의 `~/` import를 못 푼다.
 import { taskRefContext, toInputs } from '../../composables/refRepos'
 import type { RefDraftEntry } from '../../composables/useInterviewRefDraft'
+import type { FormValues } from '../../composables/a2uiForm'
 
 const props = defineProps<{
   taskId: number
   /** 세션 id별 쓰던 답변 — 처리함(페이지)이 들고 있어 작업을 오가도 남는다. */
   answerDrafts: Map<number, string>
+  /** 세션 id별 보내지 않은 입력 폼 값(턴 seq → 값) — 같은 이유. */
+  formDrafts: Map<number, Record<number, FormValues>>
   /** 세션 id별 보내지 않은 참조 변경 — 같은 이유. */
   refDraftStore: Map<number, RefDraftEntry>
   canPrev: boolean
@@ -88,6 +91,19 @@ function draftOf(sessionId: number): string {
 function saveDraft(sessionId: number, text: string) {
   if (text) props.answerDrafts.set(sessionId, text)
   else props.answerDrafts.delete(sessionId)
+}
+
+// 쓰던 입력 폼 값 — 같은 규칙(마운트 때만 읽고, 읽기를 추적하지 않는다). 저장한 값이 없어도 빈 객체를 넘겨야 패널이 update:formDraft를 보낸다.
+// 빈 객체는 하나를 돌려 쓴다 — 다시 그릴 때마다 새 객체를 주면 패널의 prop이 바뀐 것으로 보여 패널까지 다시 그려진다(패널은 읽기만 한다).
+const NO_FORM_DRAFT: Record<number, FormValues> = Object.freeze({})
+function formDraftOf(sessionId: number): Record<number, FormValues> {
+  return toRaw(props.formDrafts).get(sessionId) ?? NO_FORM_DRAFT
+}
+// 선택도 글도 없는 초안(고른 것을 도로 비웠거나 보내서 비운 것)은 남기지 않는다 — saveDraft가 빈 글을 지우는 것과 같다.
+const isBlank = (v: string | string[] | undefined) => (Array.isArray(v) ? v.length === 0 : !v)
+function saveFormDraft(sessionId: number, forms: Record<number, FormValues>) {
+  if (Object.values(forms).every((values) => Object.values(values).every(isBlank))) props.formDrafts.delete(sessionId)
+  else props.formDrafts.set(sessionId, forms)
 }
 
 // 처리 성공 때 부모가 목록에서 숨길 기준 {id, status, updatedAt} — 동작 직전에 본 확인 필요 상태다. 대화 패널은 동작 시작을 알리지 않고,
@@ -285,7 +301,9 @@ async function downloadAttachment(att: Pick<AttachmentMeta, 'id' | 'fileName'>) 
               :answer-ref-repos="answerRefs"
               :session-ref-repos="task.refRepos ?? []"
               :draft="draftOf(task.interviewSessionId!)"
+              :form-draft="formDraftOf(task.interviewSessionId!)"
               @update:draft="saveDraft(task.interviewSessionId!, $event)"
+              @update:form-draft="saveFormDraft(task.interviewSessionId!, $event)"
               @answered="emitDone()"
               @confirmed="onFormDone"
               @close="refresh"

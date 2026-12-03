@@ -33,6 +33,7 @@ async function main(): Promise<void> {
     turnTimeoutMs: cfg.turnTimeoutMs,
     refTimeoutMs: cfg.refTimeoutMs,
     gitTokens: { githubPat: cfg.githubPat, gitlabToken: cfg.gitlabToken },
+    formEnabled: cfg.formEnabled,
   });
   const loop = new ClaimLoop(client, runner, {
     pollIntervalMs: cfg.claimPollIntervalMs,

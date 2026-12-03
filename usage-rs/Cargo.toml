@@ -45,9 +45,10 @@ serde_json = { version = "1", features = ["raw_value"] }
 # No TLS feature: the database is reached over the LAN without TLS, like the Java service.
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "signal", "sync", "io-util"] }
-# The JWKS client: plain HTTP/1.1 on hyper, no TLS stack and no C code.
-hyper = { version = "1", features = ["client", "http1"] }
-hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+# The JWKS client: plain HTTP/1.1 on hyper, no TLS stack and no C code. "server"/"service": the
+# accept loop in src/serve.rs builds each connection itself (with a timer, unlike axum::serve).
+hyper = { version = "1", features = ["client", "server", "http1"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "server", "service", "http1", "tokio"] }
 http-body-util = "0.1"
 # JWT checks with the pure-Rust crypto backend.
 jsonwebtoken = { version = "10", default-features = false, features = ["rust_crypto"] }

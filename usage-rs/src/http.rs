@@ -39,10 +39,12 @@ use axum::routing::{get, post};
 use chrono::{DateTime, FixedOffset, Utc};
 use http_body_util::{BodyExt, LengthLimitError, Limited};
 use serde::Serialize;
-use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::net::TcpListener;
+
+/// The accept loop with its connection limits (header read, idle, connection cap, shutdown
+/// grace); see `src/serve.rs`.
+pub use crate::serve::{ServeLimits, serve};
 
 /// The ingest body limit (a full 1000-event batch is far smaller).
 pub const INGEST_BODY_LIMIT: usize = 8 * 1024 * 1024;
@@ -115,33 +117,6 @@ pub fn router(state: AppState) -> Router {
             limit_time(REQUEST_TIMEOUT, req, next)
         }))
         .layer(middleware::from_fn(log_request))
-}
-
-/// Serves until `shutdown` completes, then stops accepting and lets running requests finish for
-/// at most `grace`.
-pub async fn serve(
-    listener: TcpListener,
-    app: Router,
-    shutdown: impl Future<Output = ()> + Send + 'static,
-    grace: Duration,
-) -> std::io::Result<()> {
-    let (stop_tx, mut stop_rx) = tokio::sync::watch::channel(false);
-    let server = axum::serve(listener, app).with_graceful_shutdown(async move {
-        shutdown.await;
-        let _ = stop_tx.send(true);
-    });
-    let server = std::pin::pin!(server.into_future());
-    let overdue = async move {
-        let _ = stop_rx.wait_for(|stopped| *stopped).await;
-        tokio::time::sleep(grace).await;
-    };
-    tokio::select! {
-        result = server => result,
-        () = overdue => {
-            crate::log::warn("shutdown: requests still running after the grace period were cut off");
-            Ok(())
-        }
-    }
 }
 
 /// A reason for the request's log line (never sent to the client).

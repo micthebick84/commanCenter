@@ -102,7 +102,10 @@ async fn start_with(verifier: impl FnOnce(&str) -> JwtVerifier) -> Svc {
         async move {
             let _ = stop_rx.await;
         },
-        Duration::from_secs(30),
+        http::ServeLimits {
+            grace: Duration::from_secs(30),
+            ..http::ServeLimits::PRODUCTION
+        },
     ));
     Svc {
         base,

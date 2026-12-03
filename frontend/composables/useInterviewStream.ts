@@ -28,6 +28,11 @@ export interface Turn {
   content: string
   /** user 턴만 — 사용자 말풍선 아래 칩. 없으면 키 자체를 두지 않는다. */
   attachments?: TurnAttachment[]
+  /**
+   * assistant 질문 턴만 — 간단 인터뷰의 입력 폼(A2UI 1.0 createSurface 메시지, 스펙 2026-12-03). 서버가 준 값을 그대로 둔다 —
+   * 모델이 쓴 글에서 나온 값이라 믿지 않고, 그릴 때 parseSurface가 검증한다. 없으면 키 자체를 두지 않는다.
+   */
+  surface?: unknown
 }
 
 export interface DesignSection {
@@ -59,6 +64,8 @@ export interface InterviewSnapshot {
     kind: string
     content: string
     attachments?: AttachmentView[]
+    /** 질문 턴의 입력 폼. 칸이 없거나 null이면 폼 없음(구 API·폼이 없는 질문). */
+    surface?: unknown
   }>
   plan?: { designMarkdown?: string; planMarkdown?: string; planJson?: unknown } | null
   /** 인터뷰 목업 요약(html 없음). 칸이 없거나 null이면 무시한다(구 API·질문 세션). */
@@ -181,6 +188,8 @@ export function useInterviewStream(options: InterviewStreamOptions = {}) {
       role: 'assistant',
       kind: 'question',
       content: data.content,
+      // 폼이 없는 질문은 키를 두지 않는다(null도 없음으로 본다) — 예전 턴과 같은 모양
+      ...(data.surface != null ? { surface: data.surface } : {}),
     })
     // 새로 도착한 질문일 때만 입력 대기로 전환 + 진행 미리보기 소거(확정 턴이 대체).
     // replay된(이미 있는 seq) 질문은 status도 pending도 건드리지 않는다.
@@ -317,7 +326,14 @@ export function useInterviewStream(options: InterviewStreamOptions = {}) {
         // 서버 SSE replay도 이 턴을 note 이벤트로 보내며(2026-09-13 수정), seq dedup으로 병합된다.
         pushTurn({ seq: t.seq, role: 'system', kind: 'note', content: t.content })
       } else {
-        pushTurn({ seq: t.seq, role: 'assistant', kind: 'question', content: t.content })
+        // 라이브 question 이벤트와 같은 모양 — surface는 있을 때만 싣는다
+        pushTurn({
+          seq: t.seq,
+          role: 'assistant',
+          kind: 'question',
+          content: t.content,
+          ...(t.surface != null ? { surface: t.surface } : {}),
+        })
       }
     }
     if (snapshot.plan) {

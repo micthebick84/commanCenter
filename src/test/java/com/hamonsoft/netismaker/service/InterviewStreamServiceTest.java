@@ -18,6 +18,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -216,6 +217,76 @@ class InterviewStreamServiceTest {
         assertThat(frames).hasSize(2);
         assertThat(frames.get(0)).startsWith("event:question\n");
         assertThat(frames.get(1)).startsWith("event:mockup\n");
+    }
+
+    // ── 질문 턴 입력 폼 surface (스펙 2026-12-03 §6) ───────────────────────
+
+    private static final Map<String, Object> SURFACE = Map.of("version", "1.0");
+    private static final String SURFACE_JSON = "{\"version\":\"1.0\"}";
+
+    /** surface가 없으면 QuestionEvent는 예전 그대로 {seq, content} 두 키뿐이다 — 꺼짐 상태의 와이어가 바이트 동일해야 한다. */
+    @Test
+    void QuestionEvent는_surface가_null이면_키를_내지_않는다() throws Exception {
+        assertThat(json.writeValueAsString(new QuestionEvent(3, "어떤 인증?"))).isEqualTo("{\"seq\":3,\"content\":\"어떤 인증?\"}");
+        assertThat(json.writeValueAsString(new QuestionEvent(3, "어떤 인증?", null))).isEqualTo("{\"seq\":3,\"content\":\"어떤 인증?\"}");
+        assertThat(json.writeValueAsString(new QuestionEvent(3, "어떤 인증?", SURFACE)))
+                .isEqualTo("{\"seq\":3,\"content\":\"어떤 인증?\",\"surface\":" + SURFACE_JSON + "}");
+    }
+
+    @Test
+    void pushQuestion은_surface가_있으면_페이로드에_싣는다() {
+        when(turnRepo.findBySessionIdOrderBySeqAsc(46L)).thenReturn(List.of());
+        var svc = new InterviewStreamService(turnRepo, json);
+        SseEmitter e = svc.subscribe(46L);
+
+        svc.pushQuestion(46L, 2, "q", SURFACE);
+
+        assertThat(frames(e)).containsExactly("event:question\ndata:{\"seq\":2,\"content\":\"q\",\"surface\":" + SURFACE_JSON + "}");
+    }
+
+    @Test
+    void pushQuestion은_surface가_null이면_예전_페이로드_그대로다() {
+        when(turnRepo.findBySessionIdOrderBySeqAsc(47L)).thenReturn(List.of());
+        var svc = new InterviewStreamService(turnRepo, json);
+        SseEmitter e = svc.subscribe(47L);
+
+        svc.pushQuestion(47L, 2, "q", null);
+        svc.pushQuestion(47L, 3, "q");   // 3인자는 4인자(null)에 위임한다
+
+        assertThat(frames(e)).containsExactly(
+                "event:question\ndata:{\"seq\":2,\"content\":\"q\"}",
+                "event:question\ndata:{\"seq\":3,\"content\":\"q\"}");
+    }
+
+    @Test
+    void replay는_surface_있는_질문_턴에만_키를_싣는다() throws Exception {
+        when(turnRepo.findBySessionIdOrderBySeqAsc(48L)).thenReturn(List.of(
+                turn(1, "assistant", "question", "Q1").withSurface(SURFACE),
+                turn(2, "user", "answer", "A"),
+                turn(3, "assistant", "question", "Q2"),
+                turn(4, "system", "note", "노트"),
+                turn(5, "assistant", "design", "# 설계")));
+        var svc = new InterviewStreamService(turnRepo, json);
+
+        List<InterviewStreamService.ReplayEvent> events = svc.replayEvents(48L);
+
+        assertThat(events).extracting(InterviewStreamService.ReplayEvent::name)
+                .containsExactly("question", "question", "note", "design");
+        assertThat(events.get(0).data()).isEqualTo("{\"seq\":1,\"content\":\"Q1\",\"surface\":" + SURFACE_JSON + "}");
+        assertThat(events.get(1).data()).isEqualTo("{\"seq\":3,\"content\":\"Q2\"}");
+        assertThat(events.get(2).data()).isEqualTo("{\"seq\":4,\"content\":\"노트\"}");
+        assertThat(events.get(3).data()).doesNotContain("surface");
+    }
+
+    /** replay는 note에 surface를 싣지 않는다 — 질문 턴이 아니면 값이 있어도(있을 수 없지만) 키를 내지 않는다. */
+    @Test
+    void replay는_note에는_surface를_싣지_않는다() throws Exception {
+        when(turnRepo.findBySessionIdOrderBySeqAsc(49L)).thenReturn(List.of(
+                turn(1, "system", "note", "노트").withSurface(SURFACE)));
+        var svc = new InterviewStreamService(turnRepo, json);
+
+        assertThat(svc.replayEvents(49L)).singleElement()
+                .satisfies(ev -> assertThat(ev.data()).isEqualTo("{\"seq\":1,\"content\":\"노트\"}"));
     }
 
     private static InterviewMockupSummary summary(Long id, int n, String name, int version, Integer turnSeq, String turnKind) {

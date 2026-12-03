@@ -20,7 +20,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -216,6 +218,123 @@ class InterviewServiceTest {
                 new com.hamonsoft.netismaker.dto.WorkerQuestionRequest("q", "s", "question", null, null, null, null, null, null, null)))
                 .isInstanceOf(TaskException.class)
                 .hasMessageContaining("다른 워커");
+    }
+
+    // ── 질문 턴 입력 폼 surface (스펙 2026-12-03 §6) ───────────────────────
+
+    private static Map<String, Object> validSurface() {
+        return Map.of("version", "1.0", "createSurface", Map.of("surfaceId", "form", "components", List.of(
+                Map.of("id", "root", "component", "Column", "children", List.of("q1")),
+                Map.of("id", "q1", "component", "TextField", "label", "1. 질문", "variant", "longText",
+                        "value", Map.of("@path", "/q1")))));
+    }
+
+    /** 선택지 13개 — 가드 상한(12) 초과. 그 밖에는 모양이 멀쩡하다. */
+    private static Map<String, Object> overCapSurface() {
+        List<Object> options = new ArrayList<>();
+        for (int i = 1; i <= 13; i++) options.add(Map.of("label", "선택지 " + i, "value", String.valueOf(i)));
+        return Map.of("version", "1.0", "createSurface", Map.of("surfaceId", "form", "components", List.of(
+                Map.of("id", "root", "component", "Column", "children", List.of("q1")),
+                Map.of("id", "q1", "component", "ChoicePicker", "label", "1. 질문", "options", options))));
+    }
+
+    private static WorkerQuestionRequest reportWithSurface(String kind, Map<String, Object> surface) {
+        return new WorkerQuestionRequest("어느 쪽인가요?", "sess-abc", kind, BigDecimal.ZERO,
+                null, null, null, null, null, null, null, null, surface);
+    }
+
+    /** turnRepo.save가 불린 그 순간의 surface를 기록한다 — 저장 뒤에 얹으면(INSERT 뒤 UPDATE) 여기서 null로 잡힌다. */
+    private AtomicReference<Map<String, Object>> surfaceSeenBySave() {
+        AtomicReference<Map<String, Object>> seen = new AtomicReference<>();
+        when(turnRepo.save(any())).thenAnswer(i -> {
+            InterviewTurn t = i.getArgument(0);
+            seen.set(t.getSurface());
+            return t;
+        });
+        return seen;
+    }
+
+    private InterviewSession runningInterview(long id) {
+        InterviewSession s = session(id, InterviewStatus.RUNNING);
+        s.setWorkerId("w1");
+        when(sessionRepo.findByIdForUpdate(id)).thenReturn(Optional.of(s));
+        when(turnRepo.findMaxSeq(id)).thenReturn(null);
+        return s;
+    }
+
+    @Test
+    void recordQuestion_stores_a_valid_surface_on_the_interview_question_turn_before_the_save() {
+        runningInterview(2L);
+        AtomicReference<Map<String, Object>> seen = surfaceSeenBySave();
+        Map<String, Object> surface = validSurface();
+
+        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface("question", surface));
+
+        assertThat(turn.getSurface()).isEqualTo(surface);
+        assertThat(seen.get()).as("save 시점에 이미 실려 있다").isEqualTo(surface);
+        verify(turnRepo, times(1)).save(any());
+    }
+
+    @Test
+    void recordQuestion_without_kind_defaults_to_question_and_keeps_the_surface() {
+        runningInterview(2L);
+
+        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface(null, validSurface()));
+
+        assertThat(turn.getKind()).isEqualTo("question");
+        assertThat(turn.getSurface()).isEqualTo(validSurface());
+    }
+
+    @Test
+    void recordQuestion_drops_only_the_surface_when_it_is_over_the_caps() {
+        InterviewSession s = runningInterview(2L);
+        AtomicReference<Map<String, Object>> seen = surfaceSeenBySave();
+
+        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface("question", overCapSurface()));
+
+        assertThat(turn.getSurface()).isNull();
+        assertThat(seen.get()).isNull();
+        verify(turnRepo, times(1)).save(any());                          // 턴은 저장된다
+        assertThat(turn.getContent()).isEqualTo("어느 쪽인가요?");
+        assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
+        assertThat(s.getWorkerId()).isNull();
+        assertThat(s.getClaudeSessionId()).isEqualTo("sess-abc");
+    }
+
+    @Test
+    void recordQuestion_without_a_surface_stores_none() {
+        runningInterview(2L);
+
+        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface("question", null));
+
+        assertThat(turn.getSurface()).isNull();
+    }
+
+    @Test
+    void recordQuestion_ignores_the_surface_on_a_design_turn() {
+        runningInterview(2L);
+        AtomicReference<Map<String, Object>> seen = surfaceSeenBySave();
+
+        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface("design", validSurface()));
+
+        assertThat(turn.getKind()).isEqualTo("design");
+        assertThat(turn.getSurface()).isNull();
+        assertThat(seen.get()).isNull();
+    }
+
+    @Test
+    void recordQuestion_ignores_the_surface_on_a_question_session() {
+        InterviewSession s = questionSession(5L, InterviewStatus.RUNNING);
+        s.setWorkerId("w1");
+        when(sessionRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(s));
+        when(turnRepo.findMaxSeq(5L)).thenReturn(null);
+        AtomicReference<Map<String, Object>> seen = surfaceSeenBySave();
+
+        InterviewTurn turn = service.recordQuestion(5L, "w1", reportWithSurface("question", validSurface()));
+
+        assertThat(turn.getSurface()).isNull();
+        assertThat(seen.get()).isNull();
+        assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
     }
 
     @Test

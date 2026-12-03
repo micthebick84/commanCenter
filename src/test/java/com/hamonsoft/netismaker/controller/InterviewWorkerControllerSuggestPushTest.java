@@ -42,6 +42,7 @@ class InterviewWorkerControllerSuggestPushTest {
         when(t.getSeq()).thenReturn(4);
         when(t.getKind()).thenReturn("question");
         when(t.getContent()).thenReturn("답");
+        when(t.getSurface()).thenReturn(null); // 목은 Map을 빈 맵으로 돌려주므로 폼 없는 턴임을 명시한다
         return t;
     }
 
@@ -57,7 +58,7 @@ class InterviewWorkerControllerSuggestPushTest {
         var order = inOrder(interviewService, suggest, stream);
         order.verify(interviewService).recordQuestion(9L, "w1", r);
         order.verify(suggest).record(9L, 4, sug);
-        order.verify(stream).pushQuestion(9L, 4, "답");
+        order.verify(stream).pushQuestion(9L, 4, "답", null);
         order.verify(stream).pushStatus(9L, InterviewStatus.AWAITING_INPUT);
     }
 
@@ -71,7 +72,7 @@ class InterviewWorkerControllerSuggestPushTest {
 
         controller.question(9L, "w1", r);
 
-        verify(stream).pushQuestion(9L, 4, "답");
+        verify(stream).pushQuestion(9L, 4, "답", null);
         verify(stream).pushStatus(9L, InterviewStatus.AWAITING_INPUT);
     }
 

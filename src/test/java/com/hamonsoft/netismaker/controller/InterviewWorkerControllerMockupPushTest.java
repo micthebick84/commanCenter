@@ -58,7 +58,7 @@ class InterviewWorkerControllerMockupPushTest {
         controller.question(1L, "w1", QUESTION);
 
         InOrder order = inOrder(stream);
-        order.verify(stream).pushQuestion(1L, 7, QUESTION.content());
+        order.verify(stream).pushQuestion(1L, 7, QUESTION.content(), null);
         order.verify(stream).pushMockup(1L, a);
         order.verify(stream).pushMockup(1L, b);
         order.verify(stream).pushStatus(1L, InterviewStatus.AWAITING_INPUT);
@@ -94,6 +94,19 @@ class InterviewWorkerControllerMockupPushTest {
         order.verify(stream).pushStatus(1L, InterviewStatus.PLAN_READY);
     }
 
+    /** 스펙 2026-12-03 §6: 저장된 질문 턴의 surface가 라이브 question 이벤트에 그대로 실린다. */
+    @Test
+    void 질문_턴의_surface를_pushQuestion에_그대로_싣는다() {
+        java.util.Map<String, Object> surface = java.util.Map.of("version", "1.0");
+        when(interviewService.recordQuestion(1L, "w1", QUESTION))
+                .thenReturn(InterviewTurn.of(1L, 7, "assistant", "question", QUESTION.content(), null).withSurface(surface));
+        when(interviewService.mockupSummaries(1L)).thenReturn(List.of());
+
+        controller.question(1L, "w1", QUESTION);
+
+        verify(stream).pushQuestion(1L, 7, QUESTION.content(), surface);
+    }
+
     @Test
     void 목업이_없으면_pushMockup을_부르지_않는다() {
         when(interviewService.recordQuestion(1L, "w1", QUESTION))
@@ -119,7 +132,7 @@ class InterviewWorkerControllerMockupPushTest {
         assertThatCode(() -> controller.question(1L, "w1", QUESTION)).doesNotThrowAnyException();
         assertThatCode(() -> controller.plan(1L, "w1", PLAN)).doesNotThrowAnyException();
 
-        verify(stream).pushQuestion(1L, 7, QUESTION.content());
+        verify(stream).pushQuestion(1L, 7, QUESTION.content(), null);
         verify(stream).pushStatus(1L, InterviewStatus.AWAITING_INPUT);
         verify(stream).pushStatus(1L, InterviewStatus.PLAN_READY);
         verify(stream, never()).pushMockup(anyLong(), any());

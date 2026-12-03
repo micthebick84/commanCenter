@@ -140,7 +140,7 @@ public class InterviewWorkerController {
         InterviewTurn turn = interviewService.recordQuestion(id, workerId, req);
         saveSuggestions(id, turn.getSeq(), req); // 답변 턴이 커밋된 뒤 별도 트랜잭션으로
         if ("design".equals(turn.getKind())) interviewStream.pushDesign(id, turn.getSeq(), turn.getContent());
-        else interviewStream.pushQuestion(id, turn.getSeq(), turn.getContent());
+        else interviewStream.pushQuestion(id, turn.getSeq(), turn.getContent(), turn.getSurface());
         pushMockups(id);
         pushSuggestions(id, turn.getSeq(), req);
         interviewStream.pushStatus(id, InterviewStatus.AWAITING_INPUT); // 영문 enum name

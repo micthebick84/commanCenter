@@ -40,6 +40,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  *    plan_ready 페이로드 = {designMarkdown, planMarkdown, planJson} JSON 객체 — bare string 아님.
  *    activity 페이로드 = {events:[{seq,type,label,detail,content}]} JSON — transient(미저장)·no-replay.
  *    mockup 페이로드 = InterviewMockupSummary JSON({id,n,name,version,title,description,turnSeq,turnKind,createdAt}) — html 없음.
+ *    question 페이로드 = {seq, content[, surface]} — surface(질문 턴의 입력 폼, 스펙 2026-12-03 §6)는 있을 때만 키가 있다(라이브·replay 동일).
  *
  *  api 단일 인스턴스 전제 — emitter 레지스트리 in-memory.
  */
@@ -106,8 +107,10 @@ public class InterviewStreamService {
                 events.add(new ReplayEvent("design",
                         json.writeValueAsString(new DesignEvent("design-" + t.getSeq(), "설계", content, false))));
             } else {
-                // question | note — 둘 다 {seq, content} 객체 (프론트가 seq로 dedup)
-                events.add(new ReplayEvent(event, json.writeValueAsString(new QuestionEvent(t.getSeq(), content))));
+                // question | note — 둘 다 {seq, content} 객체 (프론트가 seq로 dedup). 입력 폼(surface)은 질문 턴에만 싣는다
+                // (스펙 2026-12-03 §6 — 없으면 키 생략이라 폼 없는 턴·note는 예전과 같은 바이트).
+                Map<String, Object> surface = "question".equals(event) ? t.getSurface() : null;
+                events.add(new ReplayEvent(event, json.writeValueAsString(new QuestionEvent(t.getSeq(), content, surface))));
             }
         }
         if (mockupRepo != null) {
@@ -129,9 +132,14 @@ public class InterviewStreamService {
         return "question";
     }
 
-    /** question 페이로드 = {seq, content} JSON 객체 (프론트가 seq로 dedup). */
+    /** question 페이로드 = {seq, content} JSON 객체 (프론트가 seq로 dedup). 폼 없는 질문 — 4인자에 위임한다. */
     public void pushQuestion(Long sessionId, int seq, String content) {
-        sendJson(sessionId, "question", new QuestionEvent(seq, content == null ? "" : content));
+        pushQuestion(sessionId, seq, content, null);
+    }
+
+    /** question 페이로드 = {seq, content[, surface]} — surface(입력 폼, 스펙 2026-12-03 §6)가 null이면 키를 내지 않는다. */
+    public void pushQuestion(Long sessionId, int seq, String content, Map<String, Object> surface) {
+        sendJson(sessionId, "question", new QuestionEvent(seq, content == null ? "" : content, surface));
     }
 
     /**

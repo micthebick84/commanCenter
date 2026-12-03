@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -82,5 +83,76 @@ class WorkerQuestionRequestJsonTest {
 
         assertThat(req.suggestions()).containsExactly(
                 new WorkerQuestionRequest.Suggestion("DB", 4L, null, "r", List.of("t")));
+    }
+
+    // ── 입력 폼 surface (스펙 2026-12-03 §6) ─────────────────────────────
+
+    @Test
+    void surface_객체가_바인딩된다() throws Exception {
+        WorkerQuestionRequest req = json.readValue("""
+                {"content":"질문","kind":"question",
+                 "surface":{"version":"1.0","createSurface":{"surfaceId":"form",
+                   "components":[{"id":"root","component":"Column","children":["q1"]}],
+                   "dataModel":{"q1":[]}}}}
+                """, WorkerQuestionRequest.class);
+
+        assertThat(req.surface()).containsKey("createSurface");
+        assertThat(req.surface().get("version")).isEqualTo("1.0");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> create = (Map<String, Object>) req.surface().get("createSurface");
+        assertThat(create.get("surfaceId")).isEqualTo("form");
+        assertThat((List<?>) create.get("components")).hasSize(1);
+        assertThat(req.content()).isEqualTo("질문");
+    }
+
+    @Test
+    void surface가_없는_보고는_null로_읽힌다() throws Exception {
+        // 구버전 러너·폼 없는 질문 — surface 키를 아예 보내지 않는다
+        WorkerQuestionRequest req = json.readValue("{\"content\":\"질문\",\"kind\":\"question\"}", WorkerQuestionRequest.class);
+
+        assertThat(req.surface()).isNull();
+        assertThat(json.readValue("{\"content\":\"질문\",\"surface\":null}", WorkerQuestionRequest.class).surface()).isNull();
+    }
+
+    @Test
+    void 객체가_아닌_surface는_400이_아니라_null로_읽혀_질문_턴을_잃지_않는다() throws Exception {
+        // 스펙 §6: JSON 객체가 아니면 surface만 버리고 질문 턴은 정상 저장한다 — 바인딩이 던지면 보고 전체가 400이 된다
+        for (String bad : List.of("\"form\"", "[1,2]", "[{\"a\":1}]", "7", "true")) {
+            WorkerQuestionRequest req = json.readValue(
+                    "{\"content\":\"질문\",\"kind\":\"question\",\"costUsd\":0.5,\"surface\":" + bad + ",\"contextWindow\":200000}",
+                    WorkerQuestionRequest.class);
+
+            assertThat(req.surface()).as("surface=%s", bad).isNull();
+            assertThat(req.content()).isEqualTo("질문");
+            assertThat(req.costUsd()).isEqualByComparingTo("0.5");
+            assertThat(req.contextWindow()).as("surface 뒤의 필드도 그대로 읽힌다").isEqualTo(200000L);
+        }
+    }
+
+    @Test
+    void 구버전_11_12개_인자_생성자는_surface를_null로_둔다() {
+        var eleven = new WorkerQuestionRequest("q", "s", "question", BigDecimal.ONE, 1L, 2L, 3L, 4L, 5L, 6L,
+                List.of(new RefState(11L, "main", SHA, null)));
+        var twelve = new WorkerQuestionRequest("q", "s", "question", BigDecimal.ONE, 1L, 2L, 3L, 4L, 5L, 6L,
+                null, List.of());
+
+        assertThat(eleven.surface()).isNull();
+        assertThat(eleven.refStates()).hasSize(1);
+        assertThat(eleven.suggestions()).isNull();
+        assertThat(twelve.surface()).isNull();
+        assertThat(twelve.suggestions()).isEmpty();
+    }
+
+    @Test
+    void surface가_있는_보고는_JSON_왕복에서_그대로다() throws Exception {
+        Map<String, Object> surface = Map.of("version", "1.0",
+                "createSurface", Map.of("surfaceId", "form", "components", List.of(Map.of("id", "root", "component", "Column"))));
+        var req = new WorkerQuestionRequest("질문", "s1", "question", BigDecimal.ZERO,
+                null, null, null, null, null, null, null, null, surface);
+
+        WorkerQuestionRequest back = json.readValue(json.writeValueAsString(req), WorkerQuestionRequest.class);
+
+        assertThat(back).isEqualTo(req);
+        assertThat(back.surface()).isEqualTo(surface);
     }
 }

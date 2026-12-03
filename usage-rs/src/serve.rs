@@ -9,7 +9,10 @@
 //!   bytes that trickle in do not restart it.
 //! - Idle: a connection with no request running whose socket has moved no bytes for `idle` gets
 //!   hyper's graceful shutdown, which closes a connection between requests at once and never cuts
-//!   a request.
+//!   a request. A connection that graceful shutdown cannot close — stuck mid-response because the
+//!   client stopped reading — is dropped (socket closed) once it stays silent for another `idle`.
+//!   A running request is never cut: it ends within the router's 60-second limit, and writing its
+//!   response moves bytes.
 //! - Cap: at most `max_connections` connections at once. A slot is taken before `accept`, so when
 //!   all are in use new connections wait in the operating system's queue; the first wait logs one
 //!   warning, repeated only after a slot was found free again.
@@ -42,7 +45,8 @@ pub struct ServeLimits {
     /// Time allowed for a whole request head, counted from the connection's start or from the end
     /// of the previous response.
     pub header_read: Duration,
-    /// A connection with no request running and no bytes moved for this long is closed.
+    /// A connection with no request running and no bytes moved for this long is asked to close
+    /// (graceful shutdown), and dropped if it is still silent after another `idle`.
     pub idle: Duration,
     /// Connections served at once; further ones wait until one ends.
     pub max_connections: usize,
@@ -151,9 +155,13 @@ async fn serve_connection(
     let router = TowerToHyperService::new(app);
     let requests = Arc::clone(&activity);
     let service = hyper::service::service_fn(move |req: hyper::Request<Incoming>| {
-        let running = Running::start(&requests);
         let response = router.call(req);
+        let requests = Arc::clone(&requests);
         async move {
+            // Counted from the first poll, not from the service call: hyper drives the returned
+            // future only while it may write a response, so a request it has handed over but does
+            // not drive can never make a stalled connection look busy.
+            let running = Running::start(&requests);
             let response = response.await;
             drop(running);
             response
@@ -166,7 +174,10 @@ async fn serve_connection(
         .keep_alive(true);
     let mut conn = pin!(builder.serve_connection(io, service));
     let mut idle_check = pin!(tokio::time::sleep(limits.idle));
+    // graceful shutdown asked for (stop signal or idle limit)
     let mut closing = false;
+    // the idle limit already asked once; the next quiet `idle` drops the connection
+    let mut idle_asked = false;
     loop {
         tokio::select! {
             // The connection first: a request whose bytes are already in the socket is read and
@@ -178,10 +189,20 @@ async fn serve_connection(
                 closing = true;
                 conn.as_mut().graceful_shutdown();
             }
-            () = idle_check.as_mut(), if !closing => match activity.quiet_since() {
+            () = idle_check.as_mut() => match activity.quiet_since() {
                 Some(since) if since + limits.idle <= Instant::now() => {
-                    closing = true;
-                    conn.as_mut().graceful_shutdown();
+                    if idle_asked {
+                        // Graceful shutdown closes a connection between requests at once, so this
+                        // one is stuck (a response the client stopped reading, or a first request
+                        // head that never ends): drop it, which closes the socket.
+                        return;
+                    }
+                    idle_asked = true;
+                    if !closing {
+                        closing = true;
+                        conn.as_mut().graceful_shutdown();
+                    }
+                    idle_check.as_mut().reset(Instant::now() + limits.idle);
                 }
                 Some(since) => idle_check.as_mut().reset(since + limits.idle),
                 // a request is running: look again a full `idle` from now
@@ -223,8 +244,8 @@ impl Activity {
     }
 }
 
-/// Counts a request as running from the router call until its response is ready (the response
-/// is then written to the socket, which counts as activity).
+/// Counts a request as running from the first poll of its response future until the response is
+/// ready (the response is then written to the socket, which counts as activity).
 struct Running(Arc<Activity>);
 
 impl Running {

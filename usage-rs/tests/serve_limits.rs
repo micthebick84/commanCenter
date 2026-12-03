@@ -11,7 +11,7 @@ use std::io;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
@@ -300,6 +300,34 @@ async fn connection_cap_queues_extra_connections() {
         .expect("response");
     assert_eq!((r.status, r.text().as_str()), (200, "pong"));
     srv.stop_within(Duration::from_secs(2)).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unread_pipelined_client_does_not_hold_a_slot() {
+    let mut srv = start(limits(300, 300, 1, 2000)).await;
+    // A small receive window and requests pipelined without ever reading: once the responses fill
+    // both sides' buffers the server's writes stop mid-response and it reads no further.
+    let socket = TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(4096).unwrap();
+    let (_unread, mut wr) = socket.connect(srv.addr).await.unwrap().into_split();
+    let writer = tokio::spawn(async move {
+        let chunk = b"GET /ping HTTP/1.1\r\nHost: t\r\n\r\n".repeat(64);
+        while wr.write_all(&chunk).await.is_ok() {}
+    });
+    // That connection holds the only slot; this one waits in the OS queue until it is dropped.
+    let mut second = srv.connect().await;
+    send_get(&mut second, "/ping").await;
+    let r = timeout(Duration::from_secs(10), read_response(&mut second))
+        .await
+        .expect("the stalled connection must give up its slot")
+        .expect("response");
+    assert_eq!((r.status, r.text().as_str()), (200, "pong"));
+    timeout(Duration::from_secs(5), writer)
+        .await
+        .expect("the server closed the stalled connection")
+        .unwrap();
+    // nothing left that could make shutdown wait out the 2 s grace
+    srv.stop_within(Duration::from_secs(1)).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

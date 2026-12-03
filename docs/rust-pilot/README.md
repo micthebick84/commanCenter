@@ -92,7 +92,7 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN
 
 usage-rs가 받는 설정: 시작 스크립트가 `WORKER_API_KEY`(API가 보는 값 그대로 — 없으면 같은 개발용 값), `USAGE_RS_JWKS_URL=http://localhost:9000/oauth2/jwks`, `USAGE_RS_ISSUER=<공개 auth 주소>`를 넘기고, `SPRING_DATASOURCE_URL`·`USERNAME`·`PASSWORD`, `USAGE_RS_PORT`(기본 8095), `USAGE_COUNT_FROM`은 API처럼 `public.env`에서 물려받는다. **usage-rs에는 DB 비밀번호 기본값이 없다**(API는 `application.yml` 값으로 물러나지만 usage-rs는 실행 파일에 비밀번호를 넣지 않는다) — `SPRING_DATASOURCE_PASSWORD`가 비어 있으면 시작 스크립트가 띄우지 않고 `[FAIL] usage-rs: SPRING_DATASOURCE_PASSWORD is not set …`를 찍는다(값은 어디에도 찍지 않는다). 서비스는 사내망의 모든 주소에서 받는다(원격 워커가 직접 보내므로).
 
-**켜기 전에**: 서비스에 헤더 읽기·유휴 연결 시간 제한이 들어가 있어야 한다. 지금은 없어서 키도 토큰도 없는 사내망 클라이언트가 연결을 열어 둔 채 붙잡을 수 있다 — 이 후속 작업이 병합되기 전에는 방화벽을 열지도, 어느 스위치도 켜지도 않는다.
+**연결 제한(들어갔다)**: 서비스에 헤더 읽기·유휴 연결 시간 제한과 동시 연결 상한이 들어갔다(`http::ServeLimits::PRODUCTION`) — 요청 머리는 30초 안에 다 와야 하고(연결 직후와 응답 뒤 다음 요청을 기다릴 때 모두, 바이트를 조금씩 보내도 늘지 않는다), 요청이 없는 유휴 keep-alive 연결은 60초 안에 끊기며(실제로는 30초 헤더 읽기 제한이 먼저 끊는다), 동시 연결은 64개까지다(차면 새 연결은 자리가 날 때까지 운영체제 대기열에서 기다리고, 처음 찰 때 경고 한 줄). 그래서 키도 토큰도 없는 사내망 클라이언트가 연결을 열어 둔 채 붙잡을 수 없다. 2026-12-03 실행 파일로 확인: 아무것도 안 보내는 연결·머리를 반만 보낸 연결·응답 뒤 놀고 있는 연결 모두 30초에 끊겼다.
 
 **켜는 순서** (병합 뒤, 단계마다 사용자 승인)
 

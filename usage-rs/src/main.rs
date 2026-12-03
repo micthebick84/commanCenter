@@ -3,8 +3,10 @@
 //! Start: settings from the environment → JWKS URL check → database pool → schema check →
 //! listen on `0.0.0.0:<port>` (other PCs on the LAN send ingest batches) → the ready line
 //! `usage-rs started: port=<p>` → serve until Ctrl-C / terminate, then finish running requests
-//! for at most 10 seconds. A start-up failure prints one `usage-rs fatal: <reason>` line (never a
-//! secret) and exits with 1.
+//! for at most 10 seconds. While serving, a request head must arrive within 30 seconds, a
+//! connection idle for 60 seconds is closed and at most 64 connections are served at once
+//! (`http::ServeLimits::PRODUCTION`). A start-up failure prints one `usage-rs fatal: <reason>`
+//! line (never a secret) and exits with 1.
 
 use netis_usage_rs::auth::JwtVerifier;
 use netis_usage_rs::config::Config;
@@ -14,12 +16,9 @@ use netis_usage_rs::http::{self, AppState};
 use netis_usage_rs::log;
 use std::collections::HashMap;
 use std::process::ExitCode;
-use std::time::Duration;
 
 /// Database pool size.
 const POOL_SIZE: u32 = 5;
-/// How long running requests may take to finish after the stop signal.
-const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
 fn fatal(reason: &str) -> ExitCode {
     log::error(&log::fatal_line(reason));
@@ -74,9 +73,14 @@ async fn run(config: Config, verifier: JwtVerifier) -> Result<(), String> {
         verifier,
     );
     log::info(&format!("usage-rs started: port={port}"));
-    http::serve(listener, http::router(state), stop_signal(), SHUTDOWN_GRACE)
-        .await
-        .map_err(|e| format!("server stopped: {}", e.kind()))?;
+    http::serve(
+        listener,
+        http::router(state),
+        stop_signal(),
+        http::ServeLimits::PRODUCTION,
+    )
+    .await
+    .map_err(|e| format!("server stopped: {}", e.kind()))?;
     log::info("usage-rs stopped");
     Ok(())
 }

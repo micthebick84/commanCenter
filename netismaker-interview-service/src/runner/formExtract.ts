@@ -9,8 +9,11 @@
  * 무관하게 한다(모델이 표기를 일부 어겨도 사용자 글에 표지가 새지 않게). 표지 말고는 본문을 한 글자도 바꾸지 않는다.
  */
 
-/** 폼 한도 — 질문 수·선택지 수·글자 수(스펙 §5.3). */
-export const FORM_LIMITS = { maxQuestions: 5, minOptions: 2, maxOptions: 8, maxLabel: 200, maxText: 300 } as const;
+/**
+ * 폼 한도 — 질문 수·선택지 수·글자 수(스펙 §5.3)와 `surface` JSON의 UTF-8 바이트 상한. `maxBytes`는 API 가드
+ * (`TurnSurfaceGuard.MAX_BYTES`)와 같은 값이다 — 가드가 어차피 버릴 폼을 러너가 "성공"으로 세지 않게 먼저 거른다.
+ */
+export const FORM_LIMITS = { maxQuestions: 5, minOptions: 2, maxOptions: 8, maxLabel: 200, maxText: 300, maxBytes: 16 * 1024 } as const;
 
 export type FormKind = '단일' | '복수' | '서술';
 
@@ -114,7 +117,13 @@ export function extractForm(text: string): ExtractedForm {
 
   const violation = findViolation(found);
   if (violation) return { content, surface: null, reason: violation, questions: found.length };
-  return { content, surface: buildSurface(found), reason: null, questions: found.length };
+  const surface = buildSurface(found);
+  // API 가드와 같은 잣대(UTF-8 직렬화 바이트 > 상한)로 먼저 거른다. 한도를 꽉 채운 합법적 폼(5질문·8선택지·긴 라벨)은 30KB쯤 된다.
+  const bytes = Buffer.byteLength(JSON.stringify(surface), 'utf8');
+  if (bytes > FORM_LIMITS.maxBytes) {
+    return { content, surface: null, reason: `폼이 ${FORM_LIMITS.maxBytes / 1024}KB를 넘음(${bytes}바이트)`, questions: found.length };
+  }
+  return { content, surface, reason: null, questions: found.length };
 }
 
 /** 첫 번째 규칙 위반의 사유(한국어 한 줄). 위반이 없으면 null. */

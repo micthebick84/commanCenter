@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -37,7 +38,7 @@ public record WorkerQuestionRequest(
         List<Suggestion> suggestions,
         /**
          * 질문 턴의 입력 폼 — A2UI createSurface 메시지 하나 (스펙 2026-12-03 §6). 구버전 러너·폼 없는 질문은 null.
-         * JSON 객체가 아니면 null로 읽는다(보고 전체가 400이 되어 질문 턴을 잃지 않게). 저장 전에 TurnSurfaceGuard가 상한을 확인한다.
+         * JSON 객체가 아니면 경고 한 줄과 함께 null로 읽는다(보고 전체가 400이 되어 질문 턴을 잃지 않게). 저장 전에 TurnSurfaceGuard가 상한을 확인한다.
          */
         @JsonDeserialize(using = ObjectOrNullDeserializer.class)
         Map<String, Object> surface
@@ -71,12 +72,18 @@ public record WorkerQuestionRequest(
                 cacheReadTokens, contextTokens, contextWindow, refStates, suggestions, null);
     }
 
-    /** JSON 객체는 맵으로, 객체가 아닌 값(문자열·배열·숫자·불리언)은 읽지 않고 null로 — 다른 필드의 바인딩은 그대로 간다. */
+    /**
+     * JSON 객체는 맵으로, 객체가 아닌 값(문자열·배열·숫자·불리언)은 읽지 않고 null로 — 다른 필드의 바인딩은 그대로 간다.
+     * 버릴 때는 경고 로그 한 줄을 남긴다(내용은 싣지 않고 토큰 종류만). JSON null은 Jackson이 이 메서드를 부르지 않아 로그가 없다.
+     */
+    @Slf4j
     public static final class ObjectOrNullDeserializer extends JsonDeserializer<Map<String, Object>> {
         @Override
         public Map<String, Object> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-            if (p.currentToken() != JsonToken.START_OBJECT) {
-                p.skipChildren();
+            JsonToken token = p.currentToken();
+            if (token != JsonToken.START_OBJECT) {
+                p.skipChildren(); // 배열이면 건너뛴 뒤 토큰이 END_ARRAY가 되므로 종류는 먼저 잡아 둔다
+                log.warn("surface가 JSON 객체가 아니어서 버립니다(토큰: {})", token);
                 return null;
             }
             return ctxt.readValue(p, ctxt.getTypeFactory().constructMapType(LinkedHashMap.class, String.class, Object.class));

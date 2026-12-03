@@ -9,6 +9,7 @@ import {
   resumedAfterRestart,
   superpowersOn,
 } from '../src/runner/interviewMode.js';
+import { extractForm } from '../src/runner/formExtract.js';
 import { PLAN_FORMAT_RULE } from '../src/runner/skillDispatch.js';
 import { SIMPLE_PROCESS_LITERAL } from './fixtures/simpleInterview.js';
 
@@ -130,6 +131,13 @@ describe('FORM_GUIDE — 간단 인터뷰 kickoff 끝의 질문 표기 절 (스�
     ]) {
       expect(FORM_GUIDE).toContain(s);
     }
+  });
+
+  it('안내문 자체가 파서가 받는 표기다 — 문구를 고쳐도 `extractForm`이 예시 질문 3개를 폼으로 읽는다', () => {
+    const r = extractForm(FORM_GUIDE);
+    expect(r.surface).not.toBeNull();
+    expect(r.reason).toBeNull();
+    expect(r.questions).toBe(3);
   });
 });
 

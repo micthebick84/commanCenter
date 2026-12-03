@@ -131,7 +131,7 @@ kickoff에만 붙는 짧은 절이다. 문구는 아래 뜻을 담는다(정확�
 `extractForm(text) → { content, surface | null, reason? }`.
 - 질문 헤더 줄: `**{번호}. {문장}** \`{단일|복수|서술}\`` — 줄 전체가 이 모양일 때만. 코드 펜스·인용 안의 줄은 무시한다.
 - 헤더 다음의 연속한 `- ` 줄이 그 질문의 선택지다(빈 줄 또는 다음 헤더에서 끝).
-- **하나라도 규칙을 벗어나면 폼 전체를 포기한다**(부분 폼은 번호와 화면이 어긋나 혼란스럽다): `단일`·`복수`인데 선택지가 2개 미만 또는 9개 이상, 번호가 1부터 이어지지 않거나 중복, 질문 6개 이상, 선택지 라벨이 비었거나 200자 초과, 문장이 300자 초과.
+- **하나라도 규칙을 벗어나면 폼 전체를 포기한다**(부분 폼은 번호와 화면이 어긋나 혼란스럽다): `단일`·`복수`인데 선택지가 2개 미만 또는 9개 이상, 번호가 1부터 이어지지 않거나 중복, 질문 6개 이상, 선택지 라벨이 비었거나 200자 초과, 문장이 300자 초과, 만든 `surface` JSON이 UTF-8 16KB 초과(API 가드와 같은 상한 — 한도를 꽉 채운 합법적 폼은 30KB쯤 되므로 보내 봐야 가드가 버린다).
 - **`서술` 질문 아래의 `- ` 줄은 선택지로 보지 않고 무시한다**(본문에는 남는다). 측정에서 모델이 `서술` 질문 아래에 예시·힌트를 불릿으로 단 경우가 있었고(Sonnet 1/18, 부록 B) 그것만으로 폼 전체를 포기하지 않게 했다.
 - 질문 헤더가 하나도 없으면 폼 없음(실패가 아니라 정상 — 질문 없는 턴).
 - **표지 제거는 폼 성공·실패와 무관하게** 한다: 매칭된 헤더 줄 끝의 ` \`단일\`` 같은 표지만 지운다(모델이 표기를 일부 어겨도 사용자 글에 표지가 남지 않게). 그 외 본문은 한 글자도 바꾸지 않는다.
@@ -197,7 +197,7 @@ kickoff에만 붙는 짧은 절이다. 문구는 아래 뜻을 담는다(정확�
 **러너 (`netismaker-interview-service`)**
 - `src/runner/formExtract.ts`(순수): `extractForm`(§5.3), `buildSurface`(§5.4). 생성물을 한 번 더 확인하는 `validateSurface`는 **만들지 않았다** — 생성물은 골든 객체 시험(`formExtract.test.ts`)과 프론트 `parseSurface` 시험이 고정하고, API 가드가 상한을 확인하며, 렌더러가 최종 방어선이다.
 - `interviewRunner.ts`: 폼이 켜져 있고(§8) 끔 인터뷰이며 계획 턴이 아닐 때(`!harvested.ok`) `postQuestion` 직전에 `extractForm(assistantText)`를 부른다 — **kickoff·resume을 가리지 않고 질문을 보고하는 모든 턴**에서 돈다(resume 턴에서 계획을 못 얻어 질문으로 보고될 때도 표지가 새지 않게. 표기 절은 kickoff에만 붙으므로 resume에서는 대개 폼이 없다). `content`는 표지가 제거된 글이고 `surface`는 있을 때만 바디에 싣는다(없으면 키 생략 — 지금과 같다). 추출 중 예외는 잡아 로그만.
-- `types.ts`·`api/javaClient.ts`: 질문 보고 바디에 `surface?`.
+- `types.ts`: 질문 보고 바디에 `surface?`(`api/javaClient.ts`는 바디를 그대로 넘기므로 바뀌지 않았다).
 - 활동 스트림(`activityPoster`)에는 폼을 싣지 않는다. 폼 내용은 질문 글과 같으므로 숨길 것은 없다.
 
 **프론트 렌더러 — 최종 방어선**
@@ -224,11 +224,11 @@ kickoff에만 붙는 짧은 절이다. 문구는 아래 뜻을 담는다(정확�
 ## 8. 안전 · 운영
 
 - **기본 꺼짐.** 인터뷰 서비스 env `INTERVIEW_FORM_ENABLED=true`(+ 인터뷰 서비스 재기동)에서만 질문 표기 절이 붙고 추출이 돈다. 켜짐 판정은 `enabled && 끔 인터뷰 && INTERVIEW`다. 프론트와 API는 `surface`가 오면 그릴 뿐 스위치를 보지 않는다.
-- **꺼짐일 때 바이트 동일**: kickoff 프롬프트(`KICKOFF_GOLDEN` 등), SDK 옵션, `postQuestion` 바디(키 생략), API 응답(`surface` null이면 키 생략 — `TurnView`는 null 칸이 한 개 늘어나는 것을 시험이 허용하는 형태로 맞춘다)가 가드 시험으로 고정된다. 켠 간단 인터뷰 kickoff는 새 골든을 추가한다.
+- **꺼짐일 때 바이트 동일**: kickoff 프롬프트(`KICKOFF_GOLDEN` 등), `postQuestion` 바디(키 생략), API 응답(`surface` null이면 키 생략 — `TurnView`는 null 칸이 한 개 늘어나는 것을 시험이 허용하는 형태로 맞춘다)는 가드 시험이 고정한다. SDK 옵션은 코드를 건드리지 않아 같을 뿐 시험이 고정하는 것은 아니다. 켠 간단 인터뷰 kickoff는 새 골든을 추가한다.
 - **배포 순서 (만드는 쪽을 마지막에)**: ① API(V51) → ② 프론트(`.output` 재빌드) → ③ 인터뷰 서비스(재기동만, `npm ci` 불필요). 어느 순서로 어긋나도 안전하다 — 구 API는 모르는 `surface`를 버리고, 구 프론트는 모르는 칸을 무시한다. 워커(Java·Rust)는 재기동하지 않는다. 단건 재기동은 `.\scripts\stop-public.ps1 -Only <이름>` → `Start-ScheduledTask -TaskName netisMaker-public`.
-- **끄기**: env를 지우고(또는 `false`) 인터뷰 서비스 재기동 — 새 폼이 안 나온다. 저장된 `surface`는 그대로고 이미 답한 턴에는 어차피 폼을 그리지 않는다.
+- **끄기**: env를 지우고(또는 `false`) 인터뷰 서비스 재기동 — 새 폼이 안 나온다. 저장된 `surface`는 그대로고 이미 답한 턴에는 어차피 폼을 그리지 않는다. 다만 이미 `FORM_GUIDE`를 받고 시작한 끔 세션을 끈 뒤에 resume하면 모델은 후속 질문에도 유형 표지(`단일` 등)를 쓰는데, 꺼진 동안에는 추출과 표지 제거가 돌지 않아 표지가 글에 그대로 보인다(꺼짐은 바이트까지 같아야 해서 코드로 막지 않았다 — 글로 답하면 되고 새 세션에는 안 붙는다).
 - **API 되돌리기**: V51 칸이 남아 있어도 해가 없다(구 API는 칸을 읽지 않는다).
-- **관측**: 러너가 `폼 추출: 성공/없음/규칙 위반(사유)`를 한 줄 로그로 남긴다. 사용 비율은 SQL로 본다(`SELECT count(*) FILTER (WHERE surface IS NOT NULL), count(*) FROM com.interview_turn WHERE kind='question' …`).
+- **관측**: 러너가 `폼 추출: 성공/없음/규칙 위반(사유)`를 한 줄 로그로 남긴다. `성공`은 `surface` JSON이 16KB 이하라는 뜻까지 담는다(넘으면 러너가 `규칙 위반`으로 먼저 거른다). 구조가 어긋난 `surface`는 API 가드가 자기 경고 로그로 따로 버린다. 사용 비율은 SQL로 본다 — 분모를 간단 인터뷰(INTERVIEW·superpowers 끔) 세션의 질문 턴으로 좁히고(질문 세션의 답변이나 켬 인터뷰가 섞이면 비율이 묽어진다) 켠 시각 이후만 본다: `SELECT count(*) FILTER (WHERE t.surface IS NOT NULL) AS with_form, count(*) AS total FROM com.interview_turn t JOIN com.interview_session s ON s.id = t.session_id WHERE t.kind = 'question' AND s.kind = 'INTERVIEW' AND s.superpowers_enabled = false AND t.created_at >= '<켠 시각>'`.
 - **외부 전송 없음.** 질문·폼은 어떤 외부 서비스에도 가지 않는다.
 - Testcontainers 시험은 이 PC에서 건너뛰고 CI가 돌린다(기존 규칙). 하이드레이션 스모크(`frontend/scripts/hydration-smoke.mjs`)에는 지금 INTERVIEW 세션 스냅샷 목(`/api/interviews/{id}`)이 없고 질문 세션 상세 목만 있다. 폼은 질문 세션에 그리지 않으므로 거기에 `surface`를 넣지 않는다. 스모크가 INTERVIEW 패널을 그리는 경로를 이미 갖고 있으면 그 목에 `surface` 하나를 더하고, 없으면 **새 하이드레이션 경로를 이번에 만들지 않고** vitest 컴포넌트 시험으로 갈음한다(폼 데이터는 SSE·스냅샷으로 클라이언트에서 도착하므로 SSR 출력에는 나오지 않을 것으로 보이나, 만드는 사람이 확인한다).
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FORM_LIMITS, buildSurface, extractForm } from '../src/runner/formExtract.js';
+import { FORM_LIMITS, buildSurface, extractForm, type FormQuestion } from '../src/runner/formExtract.js';
 
 /**
  * 간단 인터뷰 질문 표기 → A2UI 폼 (스펙 2026-12-03 인터뷰 A2UI 폼 §5.3·§5.4).
@@ -54,8 +54,8 @@ const comp = (text: string, id: string): Record<string, unknown> | undefined =>
   extractForm(text).surface?.createSurface.components.find((c) => c['id'] === id);
 
 describe('FORM_LIMITS', () => {
-  it('스펙 §5.3의 한도 그대로다', () => {
-    expect(FORM_LIMITS).toEqual({ maxQuestions: 5, minOptions: 2, maxOptions: 8, maxLabel: 200, maxText: 300 });
+  it('스펙 §5.3의 한도와 API 가드의 크기 상한(16KB, TurnSurfaceGuard.MAX_BYTES) 그대로다', () => {
+    expect(FORM_LIMITS).toEqual({ maxQuestions: 5, minOptions: 2, maxOptions: 8, maxLabel: 200, maxText: 300, maxBytes: 16 * 1024 });
   });
 });
 
@@ -196,6 +196,71 @@ describe('extractForm — 규칙 위반은 폼 전체를 포기하고 표지만 
       expect(reason).toMatch(/[가-힣]/);
       expect(reason).not.toContain('\n');
     }
+  });
+});
+
+describe('extractForm — surface JSON 16KB 상한(API 가드 TurnSurfaceGuard와 같은 잣대)', () => {
+  /** 질문 목록을 표기 글로 쓴다(`buildSurface`에 넣는 같은 목록이라 글의 폼과 크기 계산이 어긋나지 않는다). */
+  const formText = (qs: FormQuestion[]): string => qs.map((q) => `${header(q.n, q.text, q.kind)}\n${bullets(...q.options)}`).join('\n\n');
+  const bytesOf = (qs: FormQuestion[]): number => Buffer.byteLength(JSON.stringify(buildSurface(qs)), 'utf8');
+
+  it('한도를 꽉 채운 폼(5질문 × 선택지 8 × 한글 200자 라벨, 문장 300자)은 폼 없이 16KB 사유로 거부하고 표지는 지운다', () => {
+    const qs: FormQuestion[] = Array.from({ length: 5 }, (_, i) => ({
+      n: i + 1,
+      text: '가'.repeat(FORM_LIMITS.maxText),
+      kind: '단일',
+      options: Array.from({ length: 8 }, (_, j) => `${j}`.padEnd(FORM_LIMITS.maxLabel, '나')),
+    }));
+    const input = `소개.\n\n${formText(qs)}\n\n맺음.`;
+    expect(bytesOf(qs)).toBeGreaterThan(FORM_LIMITS.maxBytes); // 시험 전제 — 이 입력은 다른 규칙은 다 지킨다
+
+    const r = extractForm(input);
+    expect(r.surface).toBeNull();
+    expect(r.reason).toContain('16KB');
+    expect(r.reason).toBe(`폼이 16KB를 넘음(${bytesOf(qs)}바이트)`);
+    expect(r.questions).toBe(5);
+    expect(r.content).toBe(withoutMarkers(input)); // 표지는 폼이 거부돼도 지운다
+    expect(r.content).not.toContain('`단일`');
+  });
+
+  it('보통의 폼(5질문 × 선택지 4 × 30자 안팎)은 그대로 성공한다', () => {
+    const qs: FormQuestion[] = Array.from({ length: 5 }, (_, i) => ({
+      n: i + 1,
+      text: `${i + 1}번째로 정할 것은 무엇인가요?`,
+      kind: i % 2 === 0 ? '단일' : '복수',
+      options: Array.from({ length: 4 }, (_, j) => `선택지 ${j + 1} — 서른 글자 안팎의 짧은 설명 문장입니다`),
+    }));
+    const r = extractForm(formText(qs));
+    expect(r.surface).not.toBeNull();
+    expect(r.reason).toBeNull();
+    expect(r.questions).toBe(5);
+    expect(bytesOf(qs)).toBeLessThan(FORM_LIMITS.maxBytes / 2);
+  });
+
+  it('정확히 16384바이트인 폼은 성공하고 1바이트만 넘어도 거부한다(가드와 같은 `>` 비교)', () => {
+    // 한글 라벨 길이(40개 라벨 전부)로 120바이트 단위를 맞추고, 마지막 질문 문장 끝의 ASCII 글자 수로 나머지를 1바이트 단위로 맞춘다.
+    const build = (korean: number, pad: number): FormQuestion[] =>
+      Array.from({ length: 5 }, (_, i) => ({
+        n: i + 1,
+        text: i === 4 ? '가'.repeat(100) + 'a'.repeat(pad) : '가',
+        kind: '단일',
+        options: Array.from({ length: 8 }, () => '나'.repeat(korean)),
+      }));
+    let korean = 1;
+    while (bytesOf(build(korean + 1, 0)) <= FORM_LIMITS.maxBytes) korean += 1;
+    const pad = FORM_LIMITS.maxBytes - bytesOf(build(korean, 0));
+    expect(pad).toBeGreaterThanOrEqual(0);
+    expect(korean).toBeLessThanOrEqual(FORM_LIMITS.maxLabel);
+    expect(100 + pad).toBeLessThanOrEqual(FORM_LIMITS.maxText);
+    expect(bytesOf(build(korean, pad))).toBe(FORM_LIMITS.maxBytes);
+
+    const exact = extractForm(formText(build(korean, pad)));
+    expect(exact.surface).not.toBeNull();
+    expect(exact.reason).toBeNull();
+
+    const over = extractForm(formText(build(korean, pad + 1)));
+    expect(over.surface).toBeNull();
+    expect(over.reason).toBe(`폼이 16KB를 넘음(${FORM_LIMITS.maxBytes + 1}바이트)`);
   });
 });
 

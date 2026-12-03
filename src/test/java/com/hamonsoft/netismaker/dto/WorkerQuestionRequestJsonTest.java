@@ -1,10 +1,17 @@
 package com.hamonsoft.netismaker.dto;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hamonsoft.netismaker.dto.WorkerQuestionRequest.RefState;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -127,6 +134,57 @@ class WorkerQuestionRequestJsonTest {
             assertThat(req.costUsd()).isEqualByComparingTo("0.5");
             assertThat(req.contextWindow()).as("surface 뒤의 필드도 그대로 읽힌다").isEqualTo(200000L);
         }
+    }
+
+    @Test
+    void 객체가_아닌_surface는_경고_한_줄을_남기고_내용은_싣지_않는다() throws Exception {
+        // CLAUDE.md의 약속 — 400 대신 surface만 버릴 때 경고 로그가 한 줄 남는다. 토큰 종류만 싣고 값은 싣지 않는다.
+        Map<String, String> expectedToken = new LinkedHashMap<>();
+        expectedToken.put("\"SECRET-PAYLOAD\"", "VALUE_STRING");
+        expectedToken.put("[\"SECRET-PAYLOAD\"]", "START_ARRAY");
+        expectedToken.put("7", "VALUE_NUMBER_INT");
+        expectedToken.put("true", "VALUE_TRUE");
+
+        for (Map.Entry<String, String> bad : expectedToken.entrySet()) {
+            List<ILoggingEvent> events = captureLogs(() -> json.readValue(
+                    "{\"content\":\"질문\",\"surface\":" + bad.getKey() + ",\"contextWindow\":1}", WorkerQuestionRequest.class));
+
+            assertThat(events).as("surface=%s", bad.getKey()).hasSize(1);
+            assertThat(events.get(0).getLevel()).isEqualTo(Level.WARN);
+            assertThat(events.get(0).getFormattedMessage())
+                    .contains("surface가 JSON 객체가 아니어서 버립니다")
+                    .contains(bad.getValue())
+                    .doesNotContain("SECRET-PAYLOAD");
+        }
+    }
+
+    @Test
+    void surface가_객체이거나_없거나_null이면_경고가_없다() throws Exception {
+        for (String body : List.of(
+                "{\"content\":\"질문\"}",
+                "{\"content\":\"질문\",\"surface\":null}",
+                "{\"content\":\"질문\",\"surface\":{\"version\":\"1.0\"}}")) {
+            assertThat(captureLogs(() -> json.readValue(body, WorkerQuestionRequest.class))).as(body).isEmpty();
+        }
+    }
+
+    /** {@link WorkerQuestionRequest.ObjectOrNullDeserializer}의 로그 이벤트를 모은다(TaskCloserTest와 같은 ListAppender 방식). */
+    private static List<ILoggingEvent> captureLogs(ThrowingRunnable action) throws Exception {
+        Logger logger = (Logger) LoggerFactory.getLogger(WorkerQuestionRequest.ObjectOrNullDeserializer.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            action.run();
+            return new ArrayList<>(appender.list);
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Exception;
     }
 
     @Test

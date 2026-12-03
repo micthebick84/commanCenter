@@ -95,7 +95,7 @@ function hasOwn(o: object, k: string): boolean {
   return Object.prototype.hasOwnProperty.call(o, k)
 }
 
-/** 배열이 아닌 평범한 객체(JSON.parse·structuredClone 결과)만. 클래스 인스턴스·Proxy 흉내는 받지 않는다. */
+/** 배열이 아닌 평범한 객체(JSON.parse·structuredClone 결과)만. Map·Date 같은 클래스 인스턴스는 받지 않는다(Vue 반응형 프록시는 프로토타입이 같아 통과한다). */
 function isRecord(x: unknown): x is Rec {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) return false
   const proto = Object.getPrototypeOf(x)

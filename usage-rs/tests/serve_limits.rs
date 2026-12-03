@@ -9,27 +9,33 @@ use axum::routing::get;
 use netis_usage_rs::http::{self, ServeLimits};
 use std::io;
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
-use tokio::sync::oneshot;
+use tokio::sync::{Notify, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
-/// `GET /ping` → 200 `pong`; `GET /slow?ms=N` → sleeps N ms, then 200 `slept`.
-fn app() -> Router {
+/// `GET /ping` → 200 `pong`; `GET /slow?ms=N` → signals `started` (the request is running),
+/// sleeps N ms, then 200 `slept`.
+fn app(started: Arc<Notify>) -> Router {
     Router::new()
         .route("/ping", get(|| async { "pong" }))
-        .route("/slow", get(slow))
+        .route(
+            "/slow",
+            get(move |req: Request| slow(req, Arc::clone(&started))),
+        )
 }
 
-async fn slow(req: Request) -> &'static str {
+async fn slow(req: Request, started: Arc<Notify>) -> &'static str {
     let ms = req
         .uri()
         .query()
         .and_then(|q| q.strip_prefix("ms="))
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
+    started.notify_one();
     tokio::time::sleep(Duration::from_millis(ms)).await;
     "slept"
 }
@@ -47,15 +53,17 @@ struct Server {
     addr: SocketAddr,
     stop: Option<oneshot::Sender<()>>,
     task: JoinHandle<io::Result<()>>,
+    slow_started: Arc<Notify>,
 }
 
 async fn start(limits: ServeLimits) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (stop, stopped) = oneshot::channel::<()>();
+    let slow_started = Arc::new(Notify::new());
     let task = tokio::spawn(http::serve(
         listener,
-        app(),
+        app(Arc::clone(&slow_started)),
         async move {
             let _ = stopped.await;
         },
@@ -65,12 +73,21 @@ async fn start(limits: ServeLimits) -> Server {
         addr,
         stop: Some(stop),
         task,
+        slow_started,
     }
 }
 
 impl Server {
     async fn connect(&self) -> TcpStream {
         TcpStream::connect(self.addr).await.expect("connect")
+    }
+
+    /// Waits until a `/slow` request has reached its handler: the connection was accepted and
+    /// the request is running (no guess at how long that takes on a slow runner).
+    async fn slow_started(&self) {
+        timeout(Duration::from_secs(30), self.slow_started.notified())
+            .await
+            .expect("the /slow request reached its handler");
     }
 
     fn signal_stop(&mut self) {
@@ -238,7 +255,8 @@ async fn trickled_header_is_cut_at_header_read_limit() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn idle_keep_alive_connection_is_cut_at_idle_limit() {
-    let mut srv = start(limits(5000, 300, 8, 2000)).await;
+    // idle 600 ms: room for a slow runner between accept and the request, still well under 2 s
+    let mut srv = start(limits(5000, 600, 8, 2000)).await;
     let mut s = srv.connect().await;
     let t0 = Instant::now();
     let r = fetch(&mut s, "/ping").await;
@@ -258,7 +276,8 @@ async fn idle_keep_alive_connection_is_cut_at_idle_limit() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn keep_alive_second_request_still_works() {
-    let mut srv = start(limits(5000, 300, 8, 2000)).await;
+    // the idle limit is on (this test does not measure it), with room for a slow runner
+    let mut srv = start(limits(5000, 1000, 8, 2000)).await;
     let mut s = srv.connect().await;
     let first = fetch(&mut s, "/ping").await;
     assert_eq!((first.status, first.text().as_str()), (200, "pong"));
@@ -270,9 +289,10 @@ async fn keep_alive_second_request_still_works() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn long_request_is_not_cut_by_idle_limit() {
-    let mut srv = start(limits(5000, 300, 8, 2000)).await;
+    // the request (1.5 s) runs longer than the idle limit (1 s)
+    let mut srv = start(limits(5000, 1000, 8, 2000)).await;
     let mut s = srv.connect().await;
-    let r = fetch(&mut s, "/slow?ms=800").await;
+    let r = fetch(&mut s, "/slow?ms=1500").await;
     assert_eq!((r.status, r.text().as_str()), (200, "slept"));
     // A running request is not idle: the idle limit must not even end keep-alive under it.
     assert!(!r.closes(), "keep-alive was ended during the request");
@@ -317,7 +337,8 @@ async fn unread_pipelined_client_does_not_hold_a_slot() {
     // That connection holds the only slot; this one waits in the OS queue until it is dropped.
     let mut second = srv.connect().await;
     send_get(&mut second, "/ping").await;
-    let r = timeout(Duration::from_secs(10), read_response(&mut second))
+    // ~0.6 s here; a Linux runner's larger send buffers take longer to fill (generous bound)
+    let r = timeout(Duration::from_secs(30), read_response(&mut second))
         .await
         .expect("the stalled connection must give up its slot")
         .expect("response");
@@ -334,15 +355,15 @@ async fn unread_pipelined_client_does_not_hold_a_slot() {
 async fn shutdown_waits_for_running_request() {
     let mut srv = start(limits(5000, 5000, 8, 5000)).await;
     let mut s = srv.connect().await;
-    send_get(&mut s, "/slow?ms=500").await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    send_get(&mut s, "/slow?ms=2000").await;
+    srv.slow_started().await;
     srv.signal_stop();
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(
         !srv.task.is_finished(),
         "serve must wait for the running request"
     );
-    let r = timeout(Duration::from_secs(3), read_response(&mut s))
+    let r = timeout(Duration::from_secs(10), read_response(&mut s))
         .await
         .expect("the running request is answered")
         .expect("response");
@@ -355,7 +376,7 @@ async fn shutdown_cuts_off_after_grace() {
     let mut srv = start(limits(5000, 5000, 8, 300)).await;
     let mut s = srv.connect().await;
     send_get(&mut s, "/slow?ms=10000").await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    srv.slow_started().await;
     srv.stop_within(Duration::from_secs(2)).await;
     assert!(
         closed_within(&mut s, Duration::from_secs(1)).await,
@@ -381,10 +402,11 @@ async fn no_new_connections_after_shutdown() {
     let mut srv = start(limits(5000, 5000, 8, 5000)).await;
     // a running request keeps serve alive after the stop signal
     let mut running = srv.connect().await;
-    send_get(&mut running, "/slow?ms=1500").await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    send_get(&mut running, "/slow?ms=3000").await;
+    srv.slow_started().await;
     srv.signal_stop();
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    // time for the accept loop to see the signal and close the listener
+    tokio::time::sleep(Duration::from_millis(500)).await;
     assert!(!srv.task.is_finished());
     // Refused (Windows takes about 2 s to say so), or accepted by nobody and closed unanswered.
     if let Ok(Ok(mut late)) = timeout(Duration::from_secs(5), TcpStream::connect(srv.addr)).await {
@@ -401,7 +423,7 @@ async fn no_new_connections_after_shutdown() {
             Err(_) => panic!("a new connection was left open after the stop signal"),
         }
     }
-    let r = timeout(Duration::from_secs(3), read_response(&mut running))
+    let r = timeout(Duration::from_secs(10), read_response(&mut running))
         .await
         .expect("the running request is answered")
         .expect("response");

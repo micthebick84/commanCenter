@@ -17,7 +17,7 @@
 - 계약 파일 `usage-rs/contract/java-sql.json`, 검토 사본 `usage-rs/tests/data/java-sql.reviewed.json`. 둘 다 LF.
 - Rust 시험 실패 문구(그대로): `Java 사용량 SQL이 바뀌었다 — src/db.rs가 같은 동작인지 확인하고 고친 뒤 contract/java-sql.json을 tests/data/java-sql.reviewed.json으로 복사하라`
 - 공개 저장소: 내부 IP·고객사 이름·사용자 이름 경로·토큰을 커밋하지 않는다.
-- 빌드·시험은 이 worktree에서만. 라이브 체크아웃(`C:\Users\mic\NetisMaker\commanCenter`)에서 빌드·시험 금지. `gradlew --stop` 금지, Gradle은 `--no-daemon`.
+- 빌드·시험은 이 worktree에서만. 라이브 체크아웃(작업 스케줄러가 띄우는 체크아웃)에서 빌드·시험 금지. `gradlew --stop` 금지, Gradle은 `--no-daemon`.
 - cargo는 binutils 폴더를 PATH 앞에 두고 부른다(`usage-rs/README.md` 9~12행). 명령: `cargo fmt --check`, `cargo clippy --all-targets --features test-bins -- -D warnings`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked --features test-bins`. DB 시험은 `scripts/test-db.sh start`가 찍는 `USAGE_RS_TEST_DATABASE_URL`을 env로 주고 돌린 뒤 `stop`(README 64~71행).
 - `Cargo.lock`의 기존 크레이트 버전을 올리지 않는다. 기능(feature) 추가만 하고 `--locked`가 통과해야 한다.
 - 건드리지 않는 파일의 줄 끝을 다시 쓰지 않는다(커밋 전 `git status`의 변경 파일 수가 작업 범위와 맞는지 본다).

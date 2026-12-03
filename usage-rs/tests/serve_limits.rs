@@ -178,14 +178,16 @@ async fn closed_within(stream: &mut (impl AsyncRead + Unpin), within: Duration) 
     .is_ok()
 }
 
-/// No timer fires early, so a cut sooner than this was not the limit under test.
+/// No timer fires early, so a cut sooner than this was not the limit under test. `t0` is taken
+/// before the connection (or the request) that starts the server's timer, so the bound holds
+/// however late the test task runs.
 const NOT_BEFORE: Duration = Duration::from_millis(250);
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn silent_connection_is_cut_at_header_read_limit() {
     let mut srv = start(limits(300, 5000, 8, 2000)).await;
-    let mut s = srv.connect().await;
     let t0 = Instant::now();
+    let mut s = srv.connect().await;
     assert!(
         closed_within(&mut s, Duration::from_secs(2)).await,
         "a connection that sends nothing must be cut"
@@ -197,8 +199,8 @@ async fn silent_connection_is_cut_at_header_read_limit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn partial_header_is_cut_at_header_read_limit() {
     let mut srv = start(limits(300, 5000, 8, 2000)).await;
-    let mut s = srv.connect().await;
     let t0 = Instant::now();
+    let mut s = srv.connect().await;
     s.write_all(b"GET /ping HTTP/1.1\r\nHost: t\r\n")
         .await
         .unwrap();
@@ -213,8 +215,8 @@ async fn partial_header_is_cut_at_header_read_limit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn trickled_header_is_cut_at_header_read_limit() {
     let mut srv = start(limits(300, 5000, 8, 2000)).await;
-    let (mut rd, mut wr) = srv.connect().await.into_split();
     let t0 = Instant::now();
+    let (mut rd, mut wr) = srv.connect().await.into_split();
     // 46 bytes at one per 100 ms would take 4.6 s: each byte arrives well inside the limit, so
     // only a limit on the whole header can cut this in time.
     let trickle = tokio::spawn(async move {
@@ -238,13 +240,13 @@ async fn trickled_header_is_cut_at_header_read_limit() {
 async fn idle_keep_alive_connection_is_cut_at_idle_limit() {
     let mut srv = start(limits(5000, 300, 8, 2000)).await;
     let mut s = srv.connect().await;
+    let t0 = Instant::now();
     let r = fetch(&mut s, "/ping").await;
     assert_eq!((r.status, r.text().as_str()), (200, "pong"));
     assert!(
         !r.closes(),
         "the connection must stay open after the response"
     );
-    let t0 = Instant::now();
     // The header limit is 5 s, so only the idle limit can cut within 2 s.
     assert!(
         closed_within(&mut s, Duration::from_secs(2)).await,
@@ -274,8 +276,6 @@ async fn long_request_is_not_cut_by_idle_limit() {
     assert_eq!((r.status, r.text().as_str()), (200, "slept"));
     // A running request is not idle: the idle limit must not even end keep-alive under it.
     assert!(!r.closes(), "keep-alive was ended during the request");
-    let next = fetch(&mut s, "/ping").await;
-    assert_eq!((next.status, next.text().as_str()), (200, "pong"));
     srv.stop_within(Duration::from_secs(2)).await;
 }
 

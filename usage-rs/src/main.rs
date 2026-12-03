@@ -3,10 +3,11 @@
 //! Start: settings from the environment → JWKS URL check → database pool → schema check →
 //! listen on `0.0.0.0:<port>` (other PCs on the LAN send ingest batches) → the ready line
 //! `usage-rs started: port=<p>` → serve until Ctrl-C / terminate, then finish running requests
-//! for at most 10 seconds. While serving, a request head must arrive within 30 seconds, a
-//! connection idle for 60 seconds is closed and at most 64 connections are served at once
-//! (`http::ServeLimits::PRODUCTION`). A start-up failure prints one `usage-rs fatal: <reason>`
-//! line (never a secret) and exits with 1.
+//! for at most 10 seconds. While serving, a request head must arrive within 30 seconds (also
+//! between keep-alive requests), a connection with no request running and no bytes moving for 60
+//! seconds is shut down gracefully and dropped if still silent 60 seconds later, and at most 64
+//! connections are served at once (`http::ServeLimits::PRODUCTION`). A start-up failure prints
+//! one `usage-rs fatal: <reason>` line (never a secret) and exits with 1.
 
 use netis_usage_rs::auth::JwtVerifier;
 use netis_usage_rs::config::Config;

@@ -2006,7 +2006,7 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
           });
           const loggedLines = (spy: { mock: { calls: unknown[][] } }): string[] => spy.mock.calls.map((c) => c.join(' '));
 
-          it('켬(formEnabled): kickoff 프롬프트 끝에 FORM_GUIDE가 붙고 나머지는 꺼진 같은 claim과 바이트까지 같다', async () => {
+          it('폼 켬(formEnabled): kickoff 프롬프트 끝에 FORM_GUIDE가 붙고 나머지는 꺼진 같은 claim과 바이트까지 같다', async () => {
             const claim = { ...freshClaim, ...OFF };
             const off = capturingEach(said(FORM_TEXT, { session: 'sess-1' }));
             await runOne(claim, off.fakeQuery);
@@ -2019,7 +2019,7 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
             expect(off.prompts[0]).toBe(OFF_KICKOFF);
           });
 
-          it('켬: kickoff 질문 보고는 표지를 지운 content와 surface를 싣고 나머지 바디는 그대로다', async () => {
+          it('폼 켬: kickoff 질문 보고는 표지를 지운 content와 surface를 싣고 나머지 바디는 그대로다', async () => {
             const { fakeQuery } = capturingEach(said(FORM_TEXT, { session: 'sess-1' }));
             const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { formEnabled: true });
 
@@ -2035,7 +2035,7 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
             }));
           });
 
-          it('꺼짐(formEnabled 미지정·false): FORM_GUIDE 없는 골든 프롬프트, 질문 보고는 원문 그대로이고 surface 키가 없다', async () => {
+          it('폼 꺼짐(formEnabled 미지정·false): FORM_GUIDE 없는 골든 프롬프트, 질문 보고는 원문 그대로이고 surface 키가 없다', async () => {
             for (const extra of [{}, { formEnabled: false }]) {
               const extractForm = vi.fn(realExtractForm);
               const { fakeQuery, prompts } = capturingEach(said(FORM_TEXT, { session: 'sess-1' }));

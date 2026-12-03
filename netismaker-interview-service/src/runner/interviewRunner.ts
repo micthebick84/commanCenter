@@ -202,7 +202,7 @@ function attachmentSection(claim: InterviewClaimResponse, superpowers = true): s
  *  - resume: 재기동으로 되돌린 턴이면(`resumedAfterRestart(claim.turns)`) 참조 절 뒤·답변 바로 앞에 `MOCKUP_RESTART_NOTE`. 그 밖의 resume은 답변 그대로.
  * 입력 폼의 질문 표기 절(`FORM_GUIDE`, 스펙 2026-12-03 §5.2)은 `kickoffTail`로 받아 kickoff의 맨 끝(마지막 줄·목업 지시 뒤)에만 붙인다 —
  * 호출자가 끔 인터뷰이고 폼이 켜졌을 때만 넘기며, 안 넘기면(꺼짐) kickoff도 resume도 지금과 바이트까지 같다.
- * 이 함수는 시그니처를 바꾸지 않고 claim에서 직접 읽는다.
+ * superpowers 켬/끔은 인자로 받지 않고 claim에서 직접 읽는다.
  */
 async function* promptFor(
   claim: InterviewClaimResponse,

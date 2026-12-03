@@ -267,6 +267,11 @@ export interface WorkerQuestionRequest {
   refStates?: RefState[];
   /** 이번 턴에 Claude가 남긴 제안(받은 순서). 없으면 키를 생략한다 — 구버전 API·제안 없는 답변의 바디는 지금과 같다. */
   suggestions?: QuestionSuggestionInput[];
+  /**
+   * 질문을 입력 폼으로 그리기 위한 A2UI `createSurface` 메시지(스펙 2026-12-03 §5.4) — 간단 인터뷰 질문 턴에서 폼을 만들 수 있을 때만 싣는다.
+   * 없으면 키를 생략한다(꺼짐·폼 없음·구버전 API의 바디는 지금과 같다). 모양 검증은 API(상한)와 프론트(엄격 재검증)가 한다.
+   */
+  surface?: unknown;
 }
 
 /**

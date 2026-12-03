@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FORM_GUIDE,
   MOCKUP_GUIDE,
   MOCKUP_RESTART_NOTE,
   SIMPLE_RESUME_PREFIX,
@@ -107,6 +108,28 @@ describe('MOCKUP_GUIDE — 켬 kickoff 끝의 화면 목업 지시 (스펙 2026-
   it('계획이 정한 문구와 바이트까지 같다(지시 줄 4개)', () => {
     expect(MOCKUP_GUIDE).toBe(MOCKUP_GUIDE_LITERAL);
     expect(MOCKUP_GUIDE.slice(2).split('\n').length).toBe(4);
+  });
+});
+
+describe('FORM_GUIDE — 간단 인터뷰 kickoff 끝의 질문 표기 절 (스펙 2026-12-03 §5.2)', () => {
+  it('앞에 빈 줄과 제목 줄이 있고 끝 줄바꿈은 없다(MOCKUP_GUIDE와 같은 규칙)', () => {
+    expect(FORM_GUIDE.startsWith('\n\n[질문 표기]\n')).toBe(true);
+    expect(FORM_GUIDE.endsWith('\n')).toBe(false);
+  });
+
+  it('유형 표지 셋과 헤더 예시·개수 한도를 모델에게 알린다', () => {
+    for (const s of [
+      '`단일`',
+      '`복수`',
+      '`서술`',
+      '**1. 질문 문장**',
+      '**2. 질문 문장** `복수`',
+      '**3. 질문 문장** `서술`',
+      '2~8개',
+      '최대 5개',
+    ]) {
+      expect(FORM_GUIDE).toContain(s);
+    }
   });
 });
 

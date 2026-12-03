@@ -53,8 +53,12 @@ const CATALOG_ID = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.j
  *  - 공백 뒤 문장은 `\S`로 시작한다 — `\s+`와 `.`이 같은 공백을 서로 나눠 가질 수 없게 한다(문장이 공백뿐인 헤더는 헤더가 아니다).
  */
 const HEADER = /^(\s*\*\*(\d+)\.\s+(\S.*?)\*\*)(\s*`(단일|복수|서술)`)$/;
-/** 선택지 줄 — 열 0의 `- `만(들여쓴 줄은 선택지가 아니다). 줄 끝 공백은 위와 같은 이유로 미리 떼고, 라벨은 `\S`로 시작한다. */
-const OPTION = /^-\s+(\S.*)$/;
+/**
+ * 선택지 줄 — 열 0의 `- `만(들여쓴 줄은 선택지가 아니다). 줄 끝 공백은 위와 같은 이유로 미리 떼고, 라벨은 `\S`로 시작한다.
+ * 라벨 없는 불릿(`-`만 남은 줄)도 선택지 줄로 잡아 빈 라벨('')로 센다 — 조용히 목록을 끊으면 본문에는 보이는 선택지가 폼에서 빠지므로
+ * 규칙 위반(라벨이 비었음)으로 폼 전체를 포기하게 한다.
+ */
+const OPTION = /^-(?:\s+(\S.*))?$/;
 const FENCE = /^\s*```/;
 const QUOTE = /^\s*>/;
 
@@ -99,7 +103,7 @@ export function extractForm(text: string): ExtractedForm {
 
     const o = list ? OPTION.exec(body) : null;
     if (list && o) {
-      list.push(o[1] ?? '');
+      list.push(o[1] ?? ''); // 라벨이 없는 불릿이면 ''
       continue;
     }
     list = null;
@@ -124,6 +128,7 @@ function findViolation(qs: FormQuestion[]): string | null {
     if (q.options.length < minOptions || q.options.length > maxOptions) {
       return `${q.n}번 질문의 선택지가 ${q.options.length}개(${minOptions}~${maxOptions}개 필요)`;
     }
+    if (q.options.some((label) => label === '')) return `${q.n}번 질문의 선택지 라벨이 비었음`;
     if (q.options.some((label) => label.length > maxLabel)) return `${q.n}번 질문의 선택지 라벨이 ${maxLabel}자를 넘음`;
   }
   return null;

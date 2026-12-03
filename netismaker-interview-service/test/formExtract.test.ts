@@ -110,6 +110,13 @@ describe('extractForm — 정상', () => {
     expect(comp(input, 'q1')).toMatchObject({ options: [{ label: '가', value: '1' }, { label: '나', value: '2' }] });
   });
 
+  it('목록이 끝난 뒤의 빈 불릿이나 들여쓴 빈 불릿은 선택지가 아니라 거부 사유도 아니다', () => {
+    const input = `${header(1, '방식은?')}\n- 가\n- 나\n  -\n\n-`;
+    const r = extractForm(input);
+    expect(r.reason).toBeNull();
+    expect(comp(input, 'q1')).toMatchObject({ options: [{ label: '가', value: '1' }, { label: '나', value: '2' }] });
+  });
+
   it('들여쓴 헤더는 헤더이고, 들여쓴 `- ` 줄은 선택지가 아니다', () => {
     const ok = extractForm(`  ${header(1, '방식은?')}\n${bullets('가', '나')}`);
     expect(ok.surface).not.toBeNull();
@@ -131,11 +138,12 @@ describe('extractForm — 서술 아래 불릿', () => {
   it('선택지로 보지 않고 무시한다 — 폼은 성공하고 TextField에 options가 없으며 줄은 본문에 남는다', () => {
     // 한도(라벨 200자)를 넘는 불릿이 있어도 서술이면 거부 사유가 아니다.
     const long = 'ㄷ'.repeat(FORM_LIMITS.maxLabel + 1);
-    const input = `${header(1, '자유롭게 써 주세요', '서술')}\n- 예: 힌트 하나\n- ${long}\n\n맺음.`;
+    // 라벨이 빈 불릿도 서술 아래면 거부 사유가 아니다.
+    const input = `${header(1, '자유롭게 써 주세요', '서술')}\n- 예: 힌트 하나\n-  \n- ${long}\n\n맺음.`;
     const r = extractForm(input);
     expect(r.reason).toBeNull();
     expect(r.surface).not.toBeNull();
-    expect(r.content).toBe(`**1. 자유롭게 써 주세요**\n- 예: 힌트 하나\n- ${long}\n\n맺음.`);
+    expect(r.content).toBe(`**1. 자유롭게 써 주세요**\n- 예: 힌트 하나\n-  \n- ${long}\n\n맺음.`);
     const q1 = comp(input, 'q1');
     expect(q1).toEqual({ id: 'q1', component: 'TextField', label: '1. 자유롭게 써 주세요', variant: 'longText', value: { '@path': '/q1' } });
     expect(q1).not.toHaveProperty('options');
@@ -165,7 +173,10 @@ describe('extractForm — 규칙 위반은 폼 전체를 포기하고 표지만 
     { name: '번호가 1이 아닌 것으로 시작(2)', input: header(2, '둘?', '서술'), reason: '번호', questions: 1 },
     { name: '번호 중복(1,1)', input: `${header(1, '하나?', '서술')}\n\n${header(1, '또 하나?', '서술')}`, reason: '번호', questions: 2 },
     { name: '질문 6개', input: sixQuestions, reason: '질문이 너무 많음', questions: 6 },
-    { name: '선택지 라벨 201자', input: `${header(1, '방식은?')}\n${bullets('가', 'ㄱ'.repeat(FORM_LIMITS.maxLabel + 1))}`, reason: '라벨', questions: 1 },
+    { name: '선택지 라벨 201자', input: `${header(1, '방식은?')}\n${bullets('가', 'ㄱ'.repeat(FORM_LIMITS.maxLabel + 1))}`, reason: '라벨이 200자를 넘음', questions: 1 },
+    // 라벨 없는 불릿을 조용히 건너뛰면 본문에는 보이는 선택지가 폼에서 빠진다 — 폼 전체를 포기한다.
+    { name: '라벨이 빈 불릿(공백만)이 목록 가운데에 있음', input: `${header(1, '방식은?')}\n- 가\n- 나\n-  \n- 다`, reason: '라벨이 비었음', questions: 1 },
+    { name: '라벨이 빈 불릿(`-`만)이 목록 끝에 있음', input: `${header(1, '방식은?', '복수')}\n- 가\n- 나\n-`, reason: '라벨이 비었음', questions: 1 },
     { name: '질문 문장 301자', input: header(1, 'ㄴ'.repeat(FORM_LIMITS.maxText + 1), '서술'), reason: '문장', questions: 1 },
     { name: '헤더와 첫 불릿 사이 빈 줄', input: `${header(1, '방식은?')}\n\n${bullets('가', '나')}`, reason: '선택지', questions: 1 },
   ];

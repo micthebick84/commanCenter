@@ -169,6 +169,9 @@ async fn serve_connection(
     let mut closing = false;
     loop {
         tokio::select! {
+            // The connection first: a request whose bytes are already in the socket is read and
+            // counted as running before the idle check looks.
+            biased;
             // An error (header read limit, reset by the client, ...) only ends this connection.
             _ = conn.as_mut() => return,
             _ = stop.wait_for(|stopped| *stopped), if !closing => {

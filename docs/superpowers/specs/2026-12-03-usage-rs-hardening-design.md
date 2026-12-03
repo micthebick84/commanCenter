@@ -1,6 +1,6 @@
 # usage-rs 켜기 전 후속 2건 — 연결 시간 제한과 Java SQL 지문 (짧은 설계)
 
-상태: 사용자 승인 대기 · 2026-12-03 · 선행: `docs/superpowers/specs/2026-11-30-rust-usage-service-design.md`, PR #155
+상태: 승인됨(2026-12-03, 사용자 "승인, 계획 세우기") · 선행: `docs/superpowers/specs/2026-11-30-rust-usage-service-design.md`, PR #155
 
 ## 왜
 

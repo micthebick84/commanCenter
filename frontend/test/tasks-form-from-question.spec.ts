@@ -92,6 +92,7 @@ interface PageVm {
     githubBranch: string
     title: string
     description: string
+    taskType: string | null
     refRepos: Array<{ catalogId: number; alias: string; branch: string; sha?: string | null }>
   }
   showCreate: boolean

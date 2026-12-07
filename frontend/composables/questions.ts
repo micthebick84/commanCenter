@@ -52,6 +52,8 @@ export interface QuestionDetail {
   dbConnectionIds?: number[]
   /** 헤더 칩용 {id,name,dbType} — 현재 행 기준. */
   dbConnections?: DbConnectionChip[]
+  /** 첫 질문 본문(InterviewResponse.description) — 턴이 아니라 세션에 있다. 작업 등록 창의 작업 상세 초안에 쓴다. 구버전·빈 질문은 없음. */
+  description?: string
   /** 읽기 전용 참조 repo(고른 순서) — 헤더 아래 칩 줄(커밋·상태)과 "참조 변경" 초안 시딩용 (스펙 2026-10-22 §7.3). 구버전 백엔드는 미제공. */
   refRepos?: RefRepoView[]
   /** 등록 시(킥오프) 첨부 — 첫 질문은 말풍선이 없으므로 헤더 아래 칩 줄로 (스펙 2026-09-13 §2). */
@@ -75,11 +77,37 @@ export interface TaskPrefill {
   repoCatalogId: number | null
   branch: string
   title: string
+  /** 작업 상세 초안 — 질문 첫 글과 추가 질문(`taskDescriptionFromQuestion`). 쓸 글이 없으면 빈 문자열. */
+  description: string
   refRepos: RefRepoView[]
   droppedRefs: RefRepoView[]
   targetMissing: boolean
   /** 등록 때 함께 승계되는 질문 첨부 이름 — 등록 첨부 먼저, 이어서 턴 순서대로 (스펙 2026-10-27). */
   attachmentNames: string[]
+}
+
+/** 작업 상세 초안 상한(코드포인트) — 붙여 넣은 긴 로그가 입력칸을 덮지 않게 한다. 전체는 대화 전문 첨부에 있다. */
+export const TASK_DESCRIPTION_DRAFT_MAX = 4000
+const DRAFT_TRUNCATED_NOTE = '\n\n…(이하 생략 — 전체는 대화 전문 첨부에서 확인)'
+
+/**
+ * 질문 대화 → 작업 상세 초안 (2026-12-07). 머리 한 줄 `질문 #N에서 이어짐` 아래에 질문 첫 글(`[질문]`)과 사용자가 이어서 한
+ * 추가 질문(`[추가 질문]` — 둘 이상이면 번호)을 그대로 옮긴다. 답변·시스템 메모는 싣지 않는다 — 대화 전문 첨부에 있다.
+ * 질문은 "~검토 방안"처럼 묻는 글이라 작업 의도와 다를 수 있으므로 요청자가 고쳐 쓰는 초안이다(의도를 요약해 채우는 것은 아니다).
+ * 쓸 글이 하나도 없으면 빈 문자열 — 머리만 있는 초안으로 필수 칸이 채워진 것처럼 보이지 않게 한다.
+ */
+export function taskDescriptionFromQuestion(q: QuestionDetail): string {
+  const first = (q.description ?? '').trim()
+  const followUps = (q.turns ?? []).filter((t) => t.role === 'user').map((t) => t.content.trim()).filter((c) => c !== '')
+  if (first === '' && followUps.length === 0) return ''
+  const blocks = [`질문 #${q.id}에서 이어짐`]
+  if (first !== '') blocks.push(`[질문]\n${first}`)
+  followUps.forEach((text, i) => blocks.push(`[추가 질문${followUps.length > 1 ? ` ${i + 1}` : ''}]\n${text}`))
+  const draft = blocks.join('\n\n')
+  const points = Array.from(draft) // 코드포인트 경계 — 이모지(서로게이트 쌍) 한가운데를 자르지 않는다
+  return points.length <= TASK_DESCRIPTION_DRAFT_MAX
+    ? draft
+    : points.slice(0, TASK_DESCRIPTION_DRAFT_MAX).join('') + DRAFT_TRUNCATED_NOTE
 }
 
 /**
@@ -102,6 +130,7 @@ export function taskPrefillFromQuestion(q: QuestionDetail, catalog: RepoCatalogO
     repoCatalogId: target,
     branch: q.githubBranch,
     title: q.title,
+    description: taskDescriptionFromQuestion(q),
     refRepos,
     droppedRefs,
     targetMissing: target == null,

@@ -487,7 +487,8 @@ async function openCreate() {
 
 // 질문 대화에서 넘어온 경우(`/tasks?fromQuestion={id}`, 스펙 2026-10-24 §7.2). 마운트 뒤에만 한다 — 토큰이 브라우저에만 있어
 // 서버 렌더는 질문을 읽을 수 없고, 창은 하이드레이션 뒤에 열려야 SSR 마크업과 어긋나지 않는다.
-// 질문을 읽어 창을 열고 대상·브랜치·참조·제목을 채운다. "작업 상세"는 비워 둔다(질문은 비교, 작업은 이식 — 대화 전문은 첨부로 간다).
+// 질문을 읽어 창을 열고 대상·브랜치·참조·제목을 채운다. "작업 상세"는 질문 첫 글과 사용자의 추가 질문으로 미리 채운 초안이다(2026-12-07,
+// `taskDescriptionFromQuestion` — 질문은 묻는 글이라 작업 의도와 다를 수 있어 요청자가 고쳐 쓴다. 대화 전문은 첨부로 간다).
 // 무엇보다 먼저(질문을 읽기 전에) 성공·실패와 무관하게 주소에서 쿼리를 빼서 새로고침해도 다시 열리지 않게 한다 — 읽고 난 뒤에 빼면
 // 그 사이 다른 화면으로 떠난 사용자를 /tasks로 끌고 온다(이 페이지의 useRoute는 떠난 뒤에도 /tasks를 가리켜 확인할 수 없다).
 async function prefillFromQuestion() {
@@ -509,6 +510,7 @@ async function prefillFromQuestion() {
   await openCreate()
   const p = taskPrefillFromQuestion(q, repoCatalog.value)
   draft.title = p.title
+  draft.description = p.description
   resetRefs(p.refRepos)
   source.value = { id, title: q.title }
   inheritedNames.value = p.attachmentNames

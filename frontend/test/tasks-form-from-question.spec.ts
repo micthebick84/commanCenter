@@ -70,7 +70,11 @@ const QUESTION = {
   contextWindow: null,
   repoCatalogId: 1,
   refRepos: [REF_PINNED],
-  turns: [{ seq: 1, role: 'assistant', kind: 'question', content: '옛앱은 결재선을 …' }],
+  description: '옛앱의 결재선 계산을 새 앱과 비교해 줘',
+  turns: [
+    { seq: 1, role: 'assistant', kind: 'question', content: '옛앱은 결재선을 …' },
+    { seq: 2, role: 'user', kind: 'answer', content: '화면 쪽도 같이 봐 줘' },
+  ],
 }
 const BRANCHES = {
   repo: 'acme/netis',
@@ -171,7 +175,7 @@ describe('작업 등록 창 — 질문 대화에서 이어서 (스펙 2026-10-24
     }
   })
 
-  it('마운트 뒤 질문을 읽어 창을 열고 대상·참조·제목을 채우고 작업 상세는 비우며 쿼리를 뺀다', async () => {
+  it('마운트 뒤 질문을 읽어 창을 열고 대상·참조·제목·작업 상세 초안을 채우며 쿼리를 뺀다', async () => {
     const w = await mountPage({ fromQuestion: '3' })
     const vm = vmOf(w)
 
@@ -181,8 +185,10 @@ describe('작업 등록 창 — 질문 대화에서 이어서 (스펙 2026-10-24
     expect(vm.draft.repoCatalogId).toBe(1)
     expect(vm.draft.githubBranch).toBe('release/7.0')
     expect(vm.draft.title).toBe('옛앱 결재선 비교')
-    // 질문은 비교였고 작업은 이식이다 — 작업 상세는 요청자가 직접 쓴다(대화 전문은 첨부로 간다)
-    expect(vm.draft.description).toBe('')
+    // 작업 상세는 질문 첫 글과 사용자의 추가 질문으로 미리 채운 초안이다(답변은 대화 전문 첨부로 간다) — 요청자가 고쳐 쓴다 (2026-12-07)
+    expect(vm.draft.description).toBe(
+      '질문 #3에서 이어짐\n\n[질문]\n옛앱의 결재선 계산을 새 앱과 비교해 줘\n\n[추가 질문]\n화면 쪽도 같이 봐 줘',
+    )
     expect(vm.source).toEqual({ id: 3, title: '옛앱 결재선 비교' })
 
     // 질문에서 고정된 참조도 작업에서는 아직 안 받은 대기 칩이다(커밋·시각·사유 없음)
@@ -197,6 +203,30 @@ describe('작업 등록 창 — 질문 대화에서 이어서 (스펙 2026-10-24
     // 새로고침해도 다시 열리지 않게 주소에서 쿼리를 뺀다
     expect(navigateToMock).toHaveBeenCalledWith({ path: '/tasks', query: {} }, { replace: true })
     expect(notifySpy).not.toHaveBeenCalled()
+  })
+
+  it('쓸 글이 없는 질문(첫 글 없음·사용자 추가 질문 없음)이면 작업 상세는 비워 두고 제출은 직접 쓴 뒤에만 된다', async () => {
+    const w = await mountPage(
+      { fromQuestion: '3' },
+      { question: questionWith({ description: undefined, turns: [{ seq: 1, role: 'assistant', kind: 'question', content: '답' }] }) },
+    )
+    const vm = vmOf(w)
+    expect(vm.showCreate).toBe(true)
+    expect(vm.draft.description).toBe('')
+    expect(vm.source).toEqual({ id: 3, title: '옛앱 결재선 비교' })
+  })
+
+  it('작업 상세 초안은 등록 바디의 description으로 그대로 간다 — 고쳐 쓰면 고친 값이 간다', async () => {
+    const w = await mountPage({ fromQuestion: '3' })
+    const vm = vmOf(w)
+    vm.draft.taskType = 'NEW_FEATURE'
+    useApiMock.mockClear()
+    await vm.submit()
+    await flushPromises()
+    expect(postedBody().description).toBe(
+      '질문 #3에서 이어짐\n\n[질문]\n옛앱의 결재선 계산을 새 앱과 비교해 줘\n\n[추가 질문]\n화면 쪽도 같이 봐 줘',
+    )
+    expect(postedBody().sourceQuestionId).toBe(3)
   })
 
   it('질문을 읽는 사이 다른 화면으로 떠나도 /tasks로 끌고 오지 않는다 — 쿼리는 질문을 읽기 전에 뺀다', async () => {

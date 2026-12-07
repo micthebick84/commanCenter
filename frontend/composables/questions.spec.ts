@@ -3,6 +3,8 @@ import {
   groupByRecency,
   contextPercent,
   taskPrefillFromQuestion,
+  taskDescriptionFromQuestion,
+  TASK_DESCRIPTION_DRAFT_MAX,
   type QuestionDetail,
   type QuestionSummary,
 } from './questions'
@@ -139,5 +141,68 @@ describe('taskPrefillFromQuestion', () => {
     const p = taskPrefillFromQuestion(question({ refRepos: undefined }), CATALOG)
     expect(p.refRepos).toEqual([])
     expect(p.droppedRefs).toEqual([])
+  })
+
+  // 작업 상세 초안 (2026-12-07) — 질문 첫 글과 사용자의 추가 질문을 옮긴다. 답변(assistant)·시스템 메모는 대화 전문 첨부에만 있다.
+  describe('작업 상세 초안', () => {
+    const turn = (seq: number, role: string, content: string) => ({ seq, role, kind: 'question', content })
+
+    it('첫 질문 원문을 머리 한 줄과 함께 채운다 — taskPrefillFromQuestion이 같은 값을 준다', () => {
+      const qd = question({ description: '옛앱의 결재선 계산을 새 앱과 비교해 줘' })
+      expect(taskDescriptionFromQuestion(qd)).toBe(
+        '질문 #3에서 이어짐\n\n[질문]\n옛앱의 결재선 계산을 새 앱과 비교해 줘',
+      )
+      expect(taskPrefillFromQuestion(qd, CATALOG).description).toBe(taskDescriptionFromQuestion(qd))
+    })
+
+    it('사용자의 추가 질문만 이어 붙이고(답변·시스템 메모는 뺀다) 둘 이상이면 번호를 붙인다', () => {
+      const one = question({
+        description: '첫 질문',
+        turns: [turn(1, 'assistant', '답변 1'), turn(2, 'user', '화면 쪽도 봐 줘'), turn(3, 'system', '메모')],
+      })
+      expect(taskDescriptionFromQuestion(one)).toBe(
+        '질문 #3에서 이어짐\n\n[질문]\n첫 질문\n\n[추가 질문]\n화면 쪽도 봐 줘',
+      )
+      const two = question({
+        description: '첫 질문',
+        turns: [turn(1, 'assistant', 'a'), turn(2, 'user', '둘째'), turn(3, 'assistant', 'b'), turn(4, 'user', '셋째')],
+      })
+      expect(taskDescriptionFromQuestion(two)).toBe(
+        '질문 #3에서 이어짐\n\n[질문]\n첫 질문\n\n[추가 질문 1]\n둘째\n\n[추가 질문 2]\n셋째',
+      )
+    })
+
+    it('앞뒤 공백을 자르고 빈 추가 질문은 건너뛴다', () => {
+      const qd = question({ description: '  \n첫 질문\n  ', turns: [turn(1, 'user', '   '), turn(2, 'user', ' 둘째 ')] })
+      expect(taskDescriptionFromQuestion(qd)).toBe('질문 #3에서 이어짐\n\n[질문]\n첫 질문\n\n[추가 질문]\n둘째')
+    })
+
+    it('쓸 글이 하나도 없으면(구버전 백엔드·빈 질문) 비워 둔다 — 머리만 있는 초안을 만들지 않는다', () => {
+      expect(taskDescriptionFromQuestion(question({ description: undefined }))).toBe('')
+      expect(taskDescriptionFromQuestion(question({ description: '  ', turns: [turn(1, 'assistant', '답')] }))).toBe('')
+    })
+
+    it('첫 글이 없어도 추가 질문이 있으면 그것만 채운다', () => {
+      const qd = question({ description: undefined, turns: [turn(1, 'user', '추가')] })
+      expect(taskDescriptionFromQuestion(qd)).toBe('질문 #3에서 이어짐\n\n[추가 질문]\n추가')
+    })
+
+    it('상한을 넘으면 코드포인트 경계에서 자르고 생략 안내를 붙인다', () => {
+      const long = '가'.repeat(TASK_DESCRIPTION_DRAFT_MAX + 500)
+      const out = taskDescriptionFromQuestion(question({ description: long }))
+      expect(out.endsWith('\n\n…(이하 생략 — 전체는 대화 전문 첨부에서 확인)')).toBe(true)
+      const body = out.replace('\n\n…(이하 생략 — 전체는 대화 전문 첨부에서 확인)', '')
+      expect(Array.from(body)).toHaveLength(TASK_DESCRIPTION_DRAFT_MAX)
+
+      // 이모지(서로게이트 쌍) 한가운데에서 자르지 않는다
+      const emoji = '😀'.repeat(TASK_DESCRIPTION_DRAFT_MAX)
+      const cut = taskDescriptionFromQuestion(question({ description: emoji }))
+      expect(cut).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
+
+      // 상한 안이면 생략 안내를 붙이지 않는다
+      expect(taskDescriptionFromQuestion(question({ description: '나' }))).not.toContain('이하 생략')
+      const exact = '다'.repeat(TASK_DESCRIPTION_DRAFT_MAX - Array.from('질문 #3에서 이어짐\n\n[질문]\n').length)
+      expect(taskDescriptionFromQuestion(question({ description: exact }))).not.toContain('이하 생략')
+    })
   })
 })

@@ -91,6 +91,7 @@ public class RepoCatalogService {
         applyPrebuild(e, req);
         applyPatch(e, req);
         applyNoteFolder(e, req, true);
+        applyNoteFolderPerTask(e, req);
         applyDbWrite(e, req);
         applyRouteHint(e, req, true);
         applyDeployConfig(e, req, true);
@@ -123,6 +124,7 @@ public class RepoCatalogService {
         applyPrebuild(e, req);
         applyPatch(e, req);
         applyNoteFolder(e, req, false);
+        applyNoteFolderPerTask(e, req);
         applyDbWrite(e, req);
         applyRouteHint(e, req, false);
         applyDeployConfig(e, req, false);
@@ -329,6 +331,14 @@ public class RepoCatalogService {
         } catch (IllegalArgumentException ex) {
             throw badRequest(ex.getMessage());
         }
+    }
+
+    /**
+     * 공용 레포 표시 (스펙 2026-12-09 close-note-folder-per-task). null이면 그대로 둔다 — 활성 토글(5칸 바디)이나 이 칸을 안 바꾼
+     * 저장이 관리자가 정한 값을 끄지 않게. 등록 때 null은 꺼짐(엔티티 기본값).
+     */
+    static void applyNoteFolderPerTask(RepoCatalogEntry e, RepoCatalogDto.UpsertRequest req) {
+        if (req.noteFolderPerTask() != null) e.setNoteFolderPerTask(req.noteFolderPerTask());
     }
 
     /**

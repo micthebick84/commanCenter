@@ -352,6 +352,80 @@ describe('admin/repo-catalog', () => {
     w.unmount()
   })
 
+  // 노트 폴더: 작업마다 정함 (스펙 2026-12-09 close-note-folder-per-task)
+  const perTaskEl = () => document.querySelector('[data-test="form-note-folder-per-task"]') as HTMLElement
+
+  it('목록의 노트 폴더 줄은 작업마다 정함이면 대체 폴더를 함께 보인다', async () => {
+    const w = await mountPage([
+      { ...noteRow, noteFolderPerTask: true },
+      { ...noteRow, id: 12, alias: '대체 없음', noteFolder: null, noteFolderPerTask: true },
+      { ...noteRow, id: 13, alias: '옛 응답', noteFolder: null },
+    ])
+    const cells = w.findAll('[data-test="catalog-note-folder"]').map((c) => c.text())
+    expect(cells).toEqual([
+      '노트 폴더: 작업마다 정함 (대체: HamonSoft/동부병원)',
+      '노트 폴더: 작업마다 정함 (대체: 레포 별칭 폴더)',
+      '노트 폴더: 자동',
+    ])
+    w.unmount()
+  })
+
+  it('수정 창은 저장된 작업마다 정함을 반영하고 안 바꾸면 PUT 바디에 noteFolderPerTask가 없다', async () => {
+    const w = await mountPage([{ ...noteRow, noteFolderPerTask: true }])
+    await openEditOf(w)
+    expect(perTaskEl().getAttribute('aria-checked')).toBe('true')
+    expect(document.querySelector('[data-test="form-note-folder-per-task-hint"]')?.textContent).toContain('Claude가 작업의 제목·설명·계획을 보고')
+    expect(await submitAndBody()).not.toHaveProperty('noteFolderPerTask')
+    w.unmount()
+  })
+
+  it('작업마다 정함을 켜면 true를, 끄면 false를 보낸다', async () => {
+    const off = await mountPage([noteRow])
+    await openEditOf(off)
+    expect(perTaskEl().getAttribute('aria-checked')).toBe('false')
+    perTaskEl().click()
+    await flushPromises()
+    expect(await submitAndBody()).toMatchObject({ noteFolderPerTask: true })
+    off.unmount()
+
+    const on = await mountPage([{ ...noteRow, noteFolderPerTask: true }])
+    await openEditOf(on)
+    perTaskEl().click()
+    await flushPromises()
+    expect(await submitAndBody()).toMatchObject({ noteFolderPerTask: false })
+    on.unmount()
+  })
+
+  it('등록은 켰을 때만 noteFolderPerTask를 보낸다', async () => {
+    const plain = await mountPage([])
+    await plain.find('[data-test="open-create"]').trigger('click')
+    await flushPromises()
+    await fillRequired()
+    expect(await submitAndBody()).not.toHaveProperty('noteFolderPerTask')
+    plain.unmount()
+
+    const w = await mountPage([])
+    await w.find('[data-test="open-create"]').trigger('click')
+    await flushPromises()
+    await fillRequired()
+    perTaskEl().click()
+    await flushPromises()
+    expect(await submitAndBody()).toMatchObject({ noteFolderPerTask: true })
+    w.unmount()
+  })
+
+  it('활성 토글 바디에는 noteFolderPerTask가 없다', async () => {
+    const w = await mountPage([{ ...noteRow, noteFolderPerTask: true }])
+    useApiMock.mockClear()
+    useApiMock.mockResolvedValueOnce({})
+    useApiMock.mockResolvedValueOnce([])
+    await w.find('.q-toggle').trigger('click')
+    await flushPromises()
+    const put = useApiMock.mock.calls.find((c: any[]) => c[1]?.method === 'PUT')!
+    expect(put[1].body).not.toHaveProperty('noteFolderPerTask')
+    w.unmount()
+  })
+
   // 구현 단계 DB 쓰기 칸 (스펙 2026-11-03 task-type-db-write §6.6·§6.8)
   const dbRow = {
     ...noteRow, id: 21, alias: '라이나 생명',

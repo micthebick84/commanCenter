@@ -1136,6 +1136,7 @@ public class WorkerService {
                     t.setCloseNotePath(req.notePath());
                 }
                 recordNoteFolder(t, req.noteFolder());
+                recordPerTaskFolder(t, req.notePath());
             }
             case BRANCH_DELETED -> {
                 if (!CloseStep.parse(t.getCloseProgress()).contains(CloseStep.BRANCH_DELETED)) rebaseDependents(t);
@@ -1181,9 +1182,29 @@ public class WorkerService {
         RepoCatalogEntry cat = RepoCatalogRepository.findForTask(repoCatalogRepo, t.getRepoCatalogId(), t.getGitUrl())
                 .orElse(null);
         if (cat == null) return;
+        if (cat.isNoteFolderPerTask()) {
+            // 공용 레포의 폴더는 작업마다 다르다 — 이 PR 이전 워커가 보낸 값이 카탈로그의 대체 폴더가 되지 않게 한다
+            log.warn("종료 노트 폴더 기록 건너뜀: task={} 카탈로그={}는 작업마다 정함", t.getId(), cat.getId());
+            return;
+        }
         if (repoCatalogRepo.recordNoteFolderIfEmpty(cat.getId(), folder) > 0) {
             log.info("레포 카탈로그 노트 폴더 기록: catalog={} {}", cat.getId(), folder);
         }
+    }
+
+    /**
+     * 공용 레포(카탈로그 noteFolderPerTask)는 노트 폴더를 종료 때마다 작업 내용을 보고 고른다 — 어느 폴더로 갔는지 이력에 남겨
+     * 잘못 골랐을 때 바로 보이게 한다(스펙 2026-12-09 close-note-folder-per-task). 카탈로그에는 아무것도 기록하지 않는다.
+     */
+    private void recordPerTaskFolder(Task t, String notePath) {
+        if (notePath == null || notePath.isBlank()) return;
+        RepoCatalogEntry cat = RepoCatalogRepository.findForTask(repoCatalogRepo, t.getRepoCatalogId(), t.getGitUrl())
+                .orElse(null);
+        if (cat == null || !cat.isNoteFolderPerTask()) return;
+        int slash = notePath.lastIndexOf('/');
+        String folder = slash < 0 ? notePath : notePath.substring(0, slash);
+        historyRepo.save(TaskStatusHistory.log(t.getId(), t.getStatus(), t.getStatus(), "worker", t.getWorkerId(),
+                "노트 폴더(작업별 선택): " + folder));
     }
 
     /** 종료 결과 보고. CLOSED는 이 작업에 필요한 단계(CloseStep.required)가 모두 보고된 뒤에만 받는다 — 단계가 빠진 채 끝났다고 믿지 않는다. */

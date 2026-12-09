@@ -164,6 +164,93 @@ class WorkerServiceCloseTest {
         assertThat(t.getCloseProgress()).isEqualTo("NOTE_WRITTEN");
     }
 
+    // ---- 작업마다 정함(공용 레포) — 스펙 2026-12-09 close-note-folder-per-task
+
+    @Test
+    void 작업마다_정함이면_claim_재료에_플래그를_싣고_카탈로그_폴더는_대체값으로_그대로_싣는다() {
+        Task t = task(TaskStatus.CLOSE_PENDING);
+        t.setRepoCatalogId(9L);
+        RepoCatalogEntry cat = catalog("HamonSoft/라이나생명");
+        cat.setNoteFolderPerTask(true);
+        when(catalogRepo.findById(9L)).thenReturn(Optional.of(cat));
+        when(taskRepo.findClaimableForUpdateSkipLocked(any())).thenReturn(List.of(t));
+
+        WorkerTaskResponse r = service.claimNextTask("w1").orElseThrow();
+
+        assertThat(r.closeContext().noteFolderPerTask()).isTrue();
+        assertThat(r.closeContext().noteFolder()).isEqualTo("HamonSoft/라이나생명");
+    }
+
+    @Test
+    void 작업마다_정함이_아니면_플래그가_거짓이다() {
+        Task t = task(TaskStatus.CLOSE_PENDING);
+        t.setRepoCatalogId(9L);
+        when(catalogRepo.findById(9L)).thenReturn(Optional.of(catalog("HamonSoft/동부병원")));
+        when(taskRepo.findClaimableForUpdateSkipLocked(any())).thenReturn(List.of(t));
+
+        assertThat(service.claimNextTask("w1").orElseThrow().closeContext().noteFolderPerTask()).isFalse();
+    }
+
+    private String lastHistoryNote() {
+        ArgumentCaptor<TaskStatusHistory> cap = ArgumentCaptor.forClass(TaskStatusHistory.class);
+        verify(historyRepo, atLeastOnce()).save(cap.capture());
+        return cap.getAllValues().get(cap.getAllValues().size() - 1).getReason();
+    }
+
+    @Test
+    void 작업마다_정함_노트_보고는_고른_폴더를_이력에_남기고_카탈로그에는_기록하지_않는다() {
+        Task t = closingWithCatalog();
+        RepoCatalogEntry cat = catalog(null);
+        cat.setNoteFolderPerTask(true);
+        when(catalogRepo.findById(9L)).thenReturn(Optional.of(cat));
+
+        service.recordCloseProgress(7L, new CloseProgressRequest("w1", CloseStep.NOTE_WRITTEN, null,
+                "HamonSoft/제주도청 공공와이파이/작업62.md", null));
+
+        verify(catalogRepo, never()).recordNoteFolderIfEmpty(anyLong(), anyString());
+        assertThat(lastHistoryNote()).isEqualTo("노트 폴더(작업별 선택): HamonSoft/제주도청 공공와이파이");
+        assertThat(t.getCloseProgress()).isEqualTo("NOTE_WRITTEN");
+    }
+
+    @Test
+    void 작업마다_정함_레포는_이전_워커가_보낸_noteFolder도_카탈로그에_기록하지_않는다() {
+        closingWithCatalog();
+        RepoCatalogEntry cat = catalog(null);
+        cat.setNoteFolderPerTask(true);
+        when(catalogRepo.findById(9L)).thenReturn(Optional.of(cat));
+
+        service.recordCloseProgress(7L, new CloseProgressRequest("w1", CloseStep.NOTE_WRITTEN, null,
+                "HamonSoft/제주도청 공공와이파이/작업62.md", "HamonSoft/제주도청 공공와이파이"));
+
+        verify(catalogRepo, never()).recordNoteFolderIfEmpty(anyLong(), anyString());
+    }
+
+    @Test
+    void 작업마다_정함이_아니면_노트_보고가_폴더_이력을_남기지_않는다() {
+        closingWithCatalog();
+        service.recordCloseProgress(7L, new CloseProgressRequest("w1", CloseStep.NOTE_WRITTEN, null,
+                "HamonSoft/x/a.md", null));
+        ArgumentCaptor<TaskStatusHistory> cap = ArgumentCaptor.forClass(TaskStatusHistory.class);
+        verify(historyRepo, atLeast(0)).save(cap.capture());
+        assertThat(cap.getAllValues()).extracting(TaskStatusHistory::getReason)
+                .noneMatch(r -> r != null && r.startsWith("노트 폴더(작업별 선택)"));
+    }
+
+    @Test
+    void 노트_경로가_비었으면_작업별_폴더_이력도_남기지_않는다() {
+        closingWithCatalog();
+        RepoCatalogEntry cat = catalog(null);
+        cat.setNoteFolderPerTask(true);
+        when(catalogRepo.findById(9L)).thenReturn(Optional.of(cat));
+
+        service.recordCloseProgress(7L, new CloseProgressRequest("w1", CloseStep.NOTE_WRITTEN, null, null, null));
+
+        ArgumentCaptor<TaskStatusHistory> cap = ArgumentCaptor.forClass(TaskStatusHistory.class);
+        verify(historyRepo, atLeast(0)).save(cap.capture());
+        assertThat(cap.getAllValues()).extracting(TaskStatusHistory::getReason)
+                .noneMatch(r -> r != null && r.startsWith("노트 폴더(작업별 선택)"));
+    }
+
     @Test
     void 카탈로그가_없으면_기록하지_않는다() {
         Task t = task(TaskStatus.CLOSING);

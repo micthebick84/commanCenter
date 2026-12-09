@@ -247,10 +247,12 @@ int end = Math.min(30, s.length());        if (end < s.length() && Character.isH
         String repoAlias = "widgets";
         String repoDescription = "위젯 목록 서비스";
         String noteFolder = null;
+        boolean noteFolderPerTask = false;
 
         CloseContext build() {
             return new CloseContext(plan, analysis, impl, mergeSha, deployUrl, deployedAt, history, usage,
-                    artifactName, artifactSize, artifactSkipped, taskUrl, repoAlias, repoDescription, noteFolder);
+                    artifactName, artifactSize, artifactSkipped, taskUrl, repoAlias, repoDescription, noteFolder,
+                    noteFolderPerTask);
         }
     }
 
@@ -746,6 +748,14 @@ render(c, "usage-cost-api-scale-0.4200-and-integer-2", null, claim(t -> { }, con
         return claim(t -> { }, context(ctx));
     }
 
+    /** 공용 레포(카탈로그 noteFolderPerTask)의 종료 claim. */
+    private JsonNode perTaskClaim(Consumer<Task> taskTweak, Consumer<CtxBuilder> ctx) {
+        return claim(taskTweak, context(b -> {
+            b.noteFolderPerTask = true;
+            ctx.accept(b);
+        }));
+    }
+
     @Test
     void closeFolderCases() throws Exception {
         Cases c = new Cases();
@@ -844,7 +854,87 @@ render(c, "usage-cost-api-scale-0.4200-and-integer-2", null, claim(t -> { }, con
             ReflectionTestUtils.setField(t, "title", null);
         }, context(b -> b.repoDescription = null)), 0, "NONE", false);
 
-        check("close-folder.json", c, 55);
+        // ---- 공용 레포(noteFolderPerTask, 스펙 2026-12-09): 종료마다 작업을 보고 고른다 — 카탈로그 값은 대체값, 기록하지 않는다
+        String fb = "HamonSoft/fallback";
+        JsonNode ptCatalog = perTaskClaim(t -> { }, b -> b.noteFolder = fb);
+        JsonNode ptPlain = perTaskClaim(t -> { }, b -> { });
+        folderCase(c, "per-task-claude-picks-a-candidate-over-the-catalog-folder", dflt, task2Layout, List.of(), ptCatalog, 0, "HamonSoft/beta\n", true);
+        assertThat(c.expected("resolve/per-task-claude-picks-a-candidate-over-the-catalog-folder").get("record").asBoolean()).isFalse();
+        folderCase(c, "per-task-picks-without-usage", dflt, task2Layout, List.of(), ptCatalog, 0, "`HamonSoft/alpha/sub`", false);
+        folderCase(c, "per-task-none-falls-back-to-the-catalog-folder", dflt, task2Layout, List.of(), ptCatalog, 0, "NONE", true);
+        folderCase(c, "per-task-catalog-folder-is-normalized-as-the-fallback", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> { }, b -> b.noteFolder = "  HamonSoft\\fallback/ "), 0, "NONE", true);
+        folderCase(c, "per-task-blank-catalog-folder-falls-through-to-the-alias", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> { }, b -> b.noteFolder = "   "), 0, "NONE", true);
+        folderCase(c, "per-task-none-without-catalog-falls-back-to-the-alias-folder-not-recorded", dflt, task2Layout, List.of(), ptPlain, 0, "NONE", true);
+        folderCase(c, "per-task-none-without-catalog-or-alias-falls-back-to-the-default", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> { }, b -> b.repoAlias = null), 0, "NONE", true);
+        folderCase(c, "per-task-answer-outside-candidates-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, "HamonSoft/gamma", true);
+        folderCase(c, "per-task-two-candidates-fall-back", dflt, task2Layout, List.of(), ptCatalog, 0, "HamonSoft/alpha\nHamonSoft/beta\n", true);
+        folderCase(c, "per-task-empty-answer-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, "", true);
+        folderCase(c, "per-task-null-answer-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, null, false);
+
+        // NEW: 루트 아래 새 폴더
+        folderCase(c, "per-task-new-folder-under-the-root", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: 제주도청 공공와이파이\n", true);
+        assertThat(c.expected("resolve/per-task-new-folder-under-the-root").get("folder").asText()).isEqualTo("HamonSoft/제주도청 공공와이파이");
+        folderCase(c, "per-task-new-lowercase-with-space-before-the-colon-and-a-trailing-period", dflt, task2Layout, List.of(), ptCatalog, 0, "new :  제주도청 .", true);
+        folderCase(c, "per-task-new-in-a-bullet-and-backticks", dflt, task2Layout, List.of(), ptCatalog, 0, "- `NEW: 한글폴더`", true);
+        folderCase(c, "per-task-new-inside-a-code-fence", dflt, task2Layout, List.of(), ptCatalog, 0, "```\nNEW: 코드펜스\n```", true);
+        folderCase(c, "per-task-new-name-of-an-existing-top-level-folder-reuses-it", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: BETA", true);
+        folderCase(c, "per-task-new-name-of-an-existing-nested-folder-reuses-it", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: sub", true);
+        folderCase(c, "per-task-new-nfd-korean-name-reuses-the-nfc-folder", dflt, List.of("HamonSoft/한글폴더"), List.of(), ptCatalog, 0,
+                "NEW: " + java.text.Normalizer.normalize("한글폴더", java.text.Normalizer.Form.NFD), true);
+        folderCase(c, "per-task-new-name-shared-by-two-folders-falls-back", dflt, List.of("HamonSoft/a", "HamonSoft/a/x", "HamonSoft/b", "HamonSoft/b/x"),
+                List.of(), ptCatalog, 0, "NEW: x", true);
+        folderCase(c, "per-task-new-name-with-a-slash-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: a/b", true);
+        folderCase(c, "per-task-new-name-with-a-backslash-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: a\\b", true);
+        folderCase(c, "per-task-new-name-of-61-units-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: " + "가".repeat(61), true);
+        folderCase(c, "per-task-new-name-of-60-units-is-kept", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: " + "가".repeat(60), true);
+        folderCase(c, "per-task-new-name-with-path-characters-uses-dashes", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: 제주: 공공?#[x]", true);
+        folderCase(c, "per-task-new-with-only-dots-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: ...", true);
+        folderCase(c, "per-task-new-colon-only-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW:", true);
+        folderCase(c, "per-task-two-different-new-names-fall-back", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: a\nNEW: b\n", true);
+        folderCase(c, "per-task-the-same-new-name-twice-is-one-name", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: a\nNEW: a\n", true);
+        folderCase(c, "per-task-a-candidate-wins-over-a-new-line", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: x\nHamonSoft/alpha\n", true);
+        folderCase(c, "per-task-new-name-starting-with-a-no-break-space-is-kept", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: abc", true);
+        folderCase(c, "per-task-new-name-with-a-line-separator-falls-back", dflt, task2Layout, List.of(), ptCatalog, 0, "NEW: a b", true);
+
+        // claude 실패·후보 없음·카탈로그 값 오류 — 종료를 멈추지 않고 대체 폴더(카탈로그 값이 틀린 것만 종료실패)
+        folderCase(c, "per-task-claude-exit-nonzero-falls-back-with-usage", dflt, task2Layout, List.of(), ptCatalog, 1, "rate limited", true);
+        folderCase(c, "per-task-claude-exit-nonzero-without-usage-falls-back-to-the-alias", dflt, task2Layout, List.of(), ptPlain, 2, null, false);
+        folderCase(c, "per-task-no-candidates-falls-back-without-claude", dflt, List.of(), List.of(), ptCatalog, null, null, false);
+        folderCase(c, "per-task-no-candidates-and-no-catalog-use-the-alias-without-claude", dflt, List.of(), List.of(), ptPlain, null, null, false);
+        folderCase(c, "per-task-invalid-catalog-folder-is-rejected-without-claude", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> { }, b -> b.noteFolder = "HamonSoft/../x"), null, null, false);
+
+        // 프롬프트: 작업 제목·설명·계획 앞부분(설명 1000·계획 1500 UTF-16 단위로 자름), 자격증명은 가림, null은 빈 칸
+        folderCase(c, "per-task-prompt-has-the-task-description-and-plan", dflt, task2Layout, List.of(), ptCatalog, 0, "NONE", false);
+        assertThat(c.expected("resolve/per-task-prompt-has-the-task-description-and-plan").get("prompt").asText())
+                .isEqualTo(Files.readString(WorkerRsContractTest.DIR.resolve("close-folder-prompt-per-task.txt"), StandardCharsets.UTF_8));
+        folderCase(c, "per-task-prompt-cuts-a-long-description-and-plan", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> ReflectionTestUtils.setField(t, "description", "가".repeat(1200)), b -> b.plan = "나".repeat(1600)), 0, "NONE", false);
+        folderCase(c, "per-task-prompt-keeps-a-description-and-plan-exactly-at-the-limit", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> ReflectionTestUtils.setField(t, "description", "가".repeat(1000)), b -> b.plan = "나".repeat(1500)), 0, "NONE", false);
+        folderCase(c, "per-task-prompt-one-unit-over-the-limit-is-cut", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> ReflectionTestUtils.setField(t, "description", "가".repeat(1001)), b -> b.plan = "나".repeat(1501)), 0, "NONE", false);
+        folderCase(c, "per-task-prompt-drops-a-surrogate-pair-split-by-the-cut", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> ReflectionTestUtils.setField(t, "description", "a".repeat(999) + "😀b"), b -> b.plan = "c".repeat(1499) + "😀d"), 0, "NONE", false);
+        folderCase(c, "per-task-prompt-keeps-a-surrogate-pair-that-ends-at-the-limit", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> ReflectionTestUtils.setField(t, "description", "a".repeat(998) + "😀b"), b -> b.plan = "c".repeat(1498) + "😀d"), 0, "NONE", false);
+        folderCase(c, "per-task-prompt-strips-edge-whitespace-and-masks-credentials", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> ReflectionTestUtils.setField(t, "description", "  \n https://oauth2:secretpw@gitlab.example.test/x 에서 가져옴 \n\n"),
+                        b -> b.plan = "\n\n## 계획\nhttps://user:pw@host/y  \n"), 0, "NONE", false);
+        folderCase(c, "per-task-prompt-null-and-blank-fields-are-empty", dflt, task2Layout, List.of(),
+                perTaskClaim(t -> {
+                    ReflectionTestUtils.setField(t, "title", null);
+                    ReflectionTestUtils.setField(t, "description", null);
+                }, b -> {
+                    b.plan = "  \n ";
+                    b.repoAlias = null;
+                    b.repoDescription = null;
+                }), 0, "NONE", false);
+
+        check("close-folder.json", c, 108);
         JsonNode picked = c.expected("resolve/claude-picks-a-candidate");
         assertThat(picked.get("folder").asText()).isEqualTo("HamonSoft/alpha/sub");
         assertThat(picked.get("record").asBoolean()).isTrue();

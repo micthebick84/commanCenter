@@ -56,6 +56,38 @@ class CloseContextTest {
         assertThat(tail).doesNotContain("\n\uDE00");
     }
 
+    // ---- 노트 폴더: 작업마다 정함(스펙 2026-12-09) — 꺼진 레포의 claim JSON은 예전과 바이트까지 같아야 한다
+
+    private static com.hamonsoft.netismaker.entity.RepoCatalogEntry catalog(boolean perTask) {
+        com.hamonsoft.netismaker.entity.RepoCatalogEntry e = com.hamonsoft.netismaker.entity.RepoCatalogEntry.create(
+                "공용 레포", "https://gitlab.hamon.vip/a/b.git", "gitlab", null, null, "설명", "admin");
+        e.setNoteFolder("HamonSoft/대체");
+        e.setNoteFolderPerTask(perTask);
+        return e;
+    }
+
+    @Test
+    void 카탈로그의_작업마다_정함이_컨텍스트에_실린다() {
+        assertThat(CloseContext.of(task(null), null, null, List.of(), List.of(), null, catalog(true)).noteFolderPerTask()).isTrue();
+        assertThat(CloseContext.of(task(null), null, null, List.of(), List.of(), null, catalog(false)).noteFolderPerTask()).isFalse();
+        assertThat(CloseContext.of(task(null), null, null, List.of(), List.of(), null, null).noteFolderPerTask()).isFalse();
+        assertThat(CloseContext.of(task(null), null, null, List.of(), List.of()).noteFolderPerTask()).isFalse();
+        assertThat(CloseContext.of(task(null), null, null, List.of(), List.of(), null, catalog(true)).noteFolder()).isEqualTo("HamonSoft/대체");
+    }
+
+    @Test
+    void 꺼져_있으면_JSON에_noteFolderPerTask_키가_없고_켜면_true로_나간다() throws Exception {
+        com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper()
+                .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+        String off = om.writeValueAsString(CloseContext.of(task(null), null, null, List.of(), List.of(), null, catalog(false)));
+        String on = om.writeValueAsString(CloseContext.of(task(null), null, null, List.of(), List.of(), null, catalog(true)));
+        assertThat(off).doesNotContain("noteFolderPerTask");
+        assertThat(on).contains("\"noteFolderPerTask\":true");
+        // 읽을 때는 키가 없으면 false, 있으면 true — 구버전 API·워커와 섞여도 같다
+        assertThat(om.readValue(off, CloseContext.class).noteFolderPerTask()).isFalse();
+        assertThat(om.readValue(on, CloseContext.class).noteFolderPerTask()).isTrue();
+    }
+
     @Test
     void 이력은_주어진_순서_그대로_행위자는_없으면_유형으로() {
         TaskStatusHistory h = TaskStatusHistory.log(1L, TaskStatus.DEPLOYED, TaskStatus.CLOSE_REVIEW, "system", null, "r");

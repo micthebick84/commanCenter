@@ -92,4 +92,57 @@ class RepoCatalogServiceNoteFolderTest {
         RepoCatalogEntry e = existing("HamonSoft/동부병원");
         assertThat(RepoCatalogDto.View.of(e).noteFolder()).isEqualTo("HamonSoft/동부병원");
     }
+
+    // ---- 작업마다 정함(공용 레포, 스펙 2026-12-09) — 수정 때 null=유지, 목록 응답에 실린다
+
+    private static RepoCatalogDto.UpsertRequest perTaskReq(Boolean perTask, String noteFolder) {
+        return new RepoCatalogDto.UpsertRequest("별칭", GIT_URL, null, null, true, null, null, null, null, null, null,
+                noteFolder, null, null, null, null, null, perTask);
+    }
+
+    @Test
+    void 등록은_기본이_꺼짐이고_켜면_저장한다() {
+        assertThat(service.create(req(null), "admin").isNoteFolderPerTask()).isFalse();
+        assertThat(service.create(perTaskReq(true, null), "admin").isNoteFolderPerTask()).isTrue();
+        assertThat(service.create(perTaskReq(false, null), "admin").isNoteFolderPerTask()).isFalse();
+    }
+
+    @Test
+    void 수정_때_null이면_작업마다_정함을_그대로_둔다() {
+        RepoCatalogEntry e = existing(null);
+        e.setNoteFolderPerTask(true);
+        // 켜기/끄기 토글·옛 화면 같은 부분 바디(칸 없음)가 이 표시를 지우지 않는다
+        service.update(7L, req(null));
+        assertThat(e.isNoteFolderPerTask()).isTrue();
+        service.update(7L, perTaskReq(null, null));
+        assertThat(e.isNoteFolderPerTask()).isTrue();
+    }
+
+    @Test
+    void 수정_때_값이_있으면_켜고_끈다() {
+        RepoCatalogEntry e = existing(null);
+        service.update(7L, perTaskReq(true, null));
+        assertThat(e.isNoteFolderPerTask()).isTrue();
+        service.update(7L, perTaskReq(false, null));
+        assertThat(e.isNoteFolderPerTask()).isFalse();
+    }
+
+    @Test
+    void 작업마다_정함은_노트_폴더와_독립이다_폴더는_대체값으로_남는다() {
+        RepoCatalogEntry e = existing("HamonSoft/라이나생명");
+        service.update(7L, perTaskReq(true, null));
+        assertThat(e.isNoteFolderPerTask()).isTrue();
+        assertThat(e.getNoteFolder()).isEqualTo("HamonSoft/라이나생명");
+    }
+
+    @Test
+    void 조회_응답에_작업마다_정함이_실린다_추천_키워드를_가린_사본도_같다() {
+        RepoCatalogEntry e = existing(null);
+        assertThat(RepoCatalogDto.View.of(e).noteFolderPerTask()).isFalse();
+        e.setNoteFolderPerTask(true);
+        RepoCatalogDto.View v = RepoCatalogDto.View.of(e);
+        assertThat(v.noteFolderPerTask()).isTrue();
+        assertThat(v.withoutRouteHint().noteFolderPerTask()).isTrue();
+        assertThat(v.withoutDeployConfig().noteFolderPerTask()).isTrue();
+    }
 }

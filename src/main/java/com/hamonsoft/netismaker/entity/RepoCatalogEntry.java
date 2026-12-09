@@ -91,6 +91,13 @@ public class RepoCatalogEntry {
     @Column(name = "note_folder", length = 500)
     private String noteFolder;
 
+    /**
+     * 공용 레포 표시 (스펙 2026-12-09 close-note-folder-per-task). 켜면 종료 때마다 작업 내용을 보고 노트 폴더를 고르고
+     * (카탈로그에 기록하지 않는다), {@link #noteFolder}는 고르지 못했을 때의 대체값이 된다.
+     */
+    @Column(name = "note_folder_per_task", nullable = false)
+    private boolean noteFolderPerTask;
+
     /** 구현 단계 DB 쓰기의 SQL 스크립트 폴더(레포 안 상대 경로, 스펙 2026-11-03 §6.6). null이면 기본 `db/symphony`. */
     @Column(name = "db_script_dir", length = 255)
     private String dbScriptDir;

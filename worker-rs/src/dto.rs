@@ -325,6 +325,10 @@ pub struct CloseContext {
     pub repo_description: Option<String>,
     #[serde(default)]
     pub note_folder: Option<String>,
+    /// A shared repo: claude picks the note folder from the task each close (the catalog folder is
+    /// only the fallback and is never recorded). Absent (the API omits it when off) = false.
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub note_folder_per_task: bool,
 }
 
 // Hand-written: the bodies are long free text; only their sizes are printed.
@@ -347,6 +351,7 @@ impl fmt::Debug for CloseContext {
             .field("repo_alias", &self.repo_alias)
             .field("repo_description", &len(&self.repo_description))
             .field("note_folder", &self.note_folder)
+            .field("note_folder_per_task", &self.note_folder_per_task)
             .finish()
     }
 }

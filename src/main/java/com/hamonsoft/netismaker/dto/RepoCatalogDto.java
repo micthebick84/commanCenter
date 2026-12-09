@@ -35,7 +35,9 @@ public class RepoCatalogDto {
             /** 질문 레포 추천용 키워드(관리자 입력). 일반 사용자 목록에서는 withoutRouteHint()로 비운다. */
             String routeHint,
             /** 배포 설정(관리자 입력). 일반 사용자 목록에서는 withoutDeployConfig()로 비운다. */
-            DeployConfig deployConfig
+            DeployConfig deployConfig,
+            /** 공용 레포 표시 — 켜면 종료 때마다 작업 내용을 보고 노트 폴더를 고른다(스펙 2026-12-09). */
+            boolean noteFolderPerTask
     ) {
         public static View of(RepoCatalogEntry e) {
             return new View(e.getId(), e.getAlias(), e.getGitUrl(), e.getHost(), e.getOwnerRepo(),
@@ -43,7 +45,7 @@ public class RepoCatalogDto {
                     e.getCreatedBy(), e.getCreatedAt(), e.getUpdatedAt(), e.isArtifactEnabled(), e.getArtifactPath(),
                     e.isPrebuildEnabled(), e.getPrebuildCommand(), e.getPrebuildArtifact(), e.getPrebuildToolchain(),
                     e.getNoteFolder(), e.isDbMigrationManaged(), e.getDbScriptDir(), e.isPatchEnabled(),
-                    e.getRouteHint(), e.getDeployConfig());
+                    e.getRouteHint(), e.getDeployConfig(), e.isNoteFolderPerTask());
         }
 
         /** 일반 사용자 목록용 — 관리자만 보는 추천 키워드를 비운 사본. */
@@ -51,7 +53,7 @@ public class RepoCatalogDto {
             return new View(id, alias, gitUrl, host, ownerRepo, defaultBranch, description, enabled,
                     createdBy, createdAt, updatedAt, artifactEnabled, artifactPath,
                     prebuildEnabled, prebuildCommand, prebuildArtifact, prebuildToolchain,
-                    noteFolder, dbMigrationManaged, dbScriptDir, patchEnabled, null, deployConfig);
+                    noteFolder, dbMigrationManaged, dbScriptDir, patchEnabled, null, deployConfig, noteFolderPerTask);
         }
 
         /** 일반 사용자 목록용 — 관리자만 보는 배포 설정을 비운 사본. */
@@ -59,7 +61,7 @@ public class RepoCatalogDto {
             return new View(id, alias, gitUrl, host, ownerRepo, defaultBranch, description, enabled,
                     createdBy, createdAt, updatedAt, artifactEnabled, artifactPath,
                     prebuildEnabled, prebuildCommand, prebuildArtifact, prebuildToolchain,
-                    noteFolder, dbMigrationManaged, dbScriptDir, patchEnabled, routeHint, null);
+                    noteFolder, dbMigrationManaged, dbScriptDir, patchEnabled, routeHint, null, noteFolderPerTask);
         }
 
         /** host/ownerRepo를 저장값 대신 현재 설정으로 재해석한 값으로 내보낸다(스펙 §3.3). */
@@ -69,7 +71,7 @@ public class RepoCatalogDto {
                     e.getCreatedBy(), e.getCreatedAt(), e.getUpdatedAt(), e.isArtifactEnabled(), e.getArtifactPath(),
                     e.isPrebuildEnabled(), e.getPrebuildCommand(), e.getPrebuildArtifact(), e.getPrebuildToolchain(),
                     e.getNoteFolder(), e.isDbMigrationManaged(), e.getDbScriptDir(), e.isPatchEnabled(),
-                    e.getRouteHint(), e.getDeployConfig());
+                    e.getRouteHint(), e.getDeployConfig(), e.isNoteFolderPerTask());
         }
     }
 
@@ -127,8 +129,22 @@ public class RepoCatalogDto {
             String routeHint,
 
             /** 배포 설정 (스펙 2026-11-24 §9). 수정 때 null이면 그대로, 비어 있으면 비움. */
-            DeployConfig deployConfig
+            DeployConfig deployConfig,
+
+            /** 공용 레포 표시 — 종료 때마다 노트 폴더를 작업별로 고른다 (스펙 2026-12-09). null이면 그대로 둔다(등록은 꺼짐). */
+            Boolean noteFolderPerTask
     ) {
+        /** 공용 레포 표시 칸 도입 전 17개 인자 — 기존 호출부·테스트 호환(표시 유지). */
+        public UpsertRequest(String alias, String gitUrl, String defaultBranch, String description, Boolean enabled,
+                             Boolean artifactEnabled, String artifactPath, Boolean prebuildEnabled,
+                             String prebuildCommand, String prebuildArtifact, String prebuildToolchain,
+                             String noteFolder, Boolean dbMigrationManaged, String dbScriptDir,
+                             Boolean patchEnabled, String routeHint, DeployConfig deployConfig) {
+            this(alias, gitUrl, defaultBranch, description, enabled, artifactEnabled, artifactPath,
+                    prebuildEnabled, prebuildCommand, prebuildArtifact, prebuildToolchain, noteFolder,
+                    dbMigrationManaged, dbScriptDir, patchEnabled, routeHint, deployConfig, null);
+        }
+
         /** 배포 설정 칸 도입 전 16개 인자 — 기존 호출부·테스트 호환(배포 설정 유지). */
         public UpsertRequest(String alias, String gitUrl, String defaultBranch, String description, Boolean enabled,
                              Boolean artifactEnabled, String artifactPath, Boolean prebuildEnabled,

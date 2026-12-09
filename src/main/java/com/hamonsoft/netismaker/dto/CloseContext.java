@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.hamonsoft.netismaker.entity.CloseStep;
 import com.hamonsoft.netismaker.entity.RepoCatalogEntry;
 import com.hamonsoft.netismaker.entity.Task;
@@ -37,8 +38,23 @@ public record CloseContext(
         /** 카탈로그 설명. 카탈로그가 없으면 null. */
         String repoDescription,
         /** 카탈로그의 노트 폴더. 비었거나 카탈로그가 없으면 null — 워커가 정한다. */
-        String noteFolder
+        String noteFolder,
+        /**
+         * 공용 레포 표시(스펙 2026-12-09 close-note-folder-per-task) — true면 워커가 카탈로그 노트 폴더를 앞세우지 않고
+         * 작업 제목·설명·계획을 보고 폴더를 고른다(카탈로그 값은 대체값, 카탈로그에 기록하지 않는다). 구버전 워커는 이 칸을 모른다.
+         * 꺼짐(false)이면 키를 내보내지 않는다 — 표시를 안 켠 레포의 claim 응답은 예전과 바이트까지 같다.
+         */
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean noteFolderPerTask
 ) {
+    /** 공용 레포 표시 도입 전 15개 인자 — 기존 테스트 호환. */
+    public CloseContext(String planMarkdown, String analysisMarkdown, String implementationTail, String mergeCommitSha,
+                        String deployUrl, OffsetDateTime deployedAt, List<HistoryLine> history, List<UsageLine> usage,
+                        String artifactName, Long artifactSizeBytes, boolean artifactSkipped, String taskUrl,
+                        String repoAlias, String repoDescription, String noteFolder) {
+        this(planMarkdown, analysisMarkdown, implementationTail, mergeCommitSha, deployUrl, deployedAt, history, usage,
+                artifactName, artifactSizeBytes, artifactSkipped, taskUrl, repoAlias, repoDescription, noteFolder, false);
+    }
+
     /** 노트 폴더 재료 도입 전 12개 인자 — 기존 테스트 호환. */
     public CloseContext(String planMarkdown, String analysisMarkdown, String implementationTail, String mergeCommitSha,
                         String deployUrl, OffsetDateTime deployedAt, List<HistoryLine> history, List<UsageLine> usage,
@@ -98,7 +114,8 @@ public record CloseContext(
                 taskUrl,
                 t.getRepoAlias(),
                 catalog == null ? null : catalog.getDescription(),
-                catalog == null ? null : catalog.getNoteFolder());
+                catalog == null ? null : catalog.getNoteFolder(),
+                catalog != null && catalog.isNoteFolderPerTask());
     }
 
     static String head(String s, int max) {

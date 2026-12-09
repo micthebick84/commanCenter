@@ -352,6 +352,21 @@ class WorkerRsCloseContractTest {
         contract.checkText("close-folder-prompt.txt", prompt.replace("\r\n", "\n"));
     }
 
+    /** 공용 레포용 폴더 고르기 프롬프트 — 같은 작업·같은 후보 셋(작업 제목·설명·계획 앞부분이 더해진다, 스펙 2026-12-09). */
+    @Test
+    void folderPromptPerTaskMatchesResolver() throws Exception {
+        WorkerTaskResponse task = WorkerTaskResponse.forClose(closeTask(), closeContext(null));
+        String prompt = (String) ReflectionTestUtils.invokeMethod(
+                Class.forName("com.hamonsoft.netismaker.workerdaemon.CloseNoteFolderResolver"), "renderPerTask",
+                task, List.of("HamonSoft/alpha", "HamonSoft/alpha/sub", "HamonSoft/beta"));
+        assertThat(prompt).contains("- 별칭: widgets\n").contains("- 경로: acme/widgets\n")
+                .contains("- 설명: 위젯 목록 서비스\n\n## 이번 작업\n").contains("- 제목: 위젯 목록 검색 추가\n")
+                .contains("- 설명: 목록 화면에 검색 상자를 추가합니다.\n")
+                .contains("- 확정 계획(앞부분): ## 계획\n목록 화면에 검색 상자를 붙인다.\n\n## 후보 폴더\n")
+                .endsWith("- HamonSoft/alpha\n- HamonSoft/alpha/sub\n- HamonSoft/beta\n");
+        contract.checkText("close-folder-prompt-per-task.txt", prompt.replace("\r\n", "\n"));
+    }
+
     // ---------- fixed texts ----------
 
     /**

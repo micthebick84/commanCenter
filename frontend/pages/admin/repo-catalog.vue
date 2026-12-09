@@ -35,6 +35,8 @@ interface RepoEntry {
   prebuildArtifact: string | null
   prebuildToolchain: string | null
   noteFolder: string | null
+  /** 여러 고객사가 함께 쓰는 공용 레포 — 종료 때 작업을 보고 노트 폴더를 고른다(스펙 2026-12-09). 옛 API 응답에는 없다 */
+  noteFolderPerTask?: boolean
   dbMigrationManaged: boolean
   dbScriptDir: string | null
   /** 배포 설정(DB 자리·변수) — 관리자 목록에서만 채워진다, 없으면 null */
@@ -124,6 +126,7 @@ const form = reactive({
   prebuildArtifact: '',
   prebuildToolchain: '',
   noteFolder: '',
+  noteFolderPerTask: false,
   dbMigrationManaged: false,
   dbScriptDir: '',
 })
@@ -134,6 +137,8 @@ watch(patchBlocked, (blocked) => {
 })
 // 수정 창을 열 때의 노트 폴더 — 바뀌었을 때만 보낸다(그 사이 첫 종료가 자동 기록한 값을 덮지 않게, 스펙 2026-10-28 close-note-folder §3-1)
 let originalNoteFolder = ''
+// '작업마다 정함'도 바꿨을 때만 보낸다(서버는 null이면 그대로 둔다 — 켜기/끄기 토글 같은 부분 바디가 이 칸을 건드리지 않게)
+let originalNoteFolderPerTask = false
 // DB 쓰기 두 칸도 같은 이유로 바꿨을 때만 보낸다(스펙 2026-11-03 task-type-db-write §6.6·§6.8 — 서버는 null이면 그대로 둔다)
 let originalDbMigrationManaged = false
 let originalDbScriptDir = ''
@@ -164,6 +169,7 @@ function openCreate() {
   form.prebuildArtifact = ''
   form.prebuildToolchain = ''
   form.noteFolder = ''
+  form.noteFolderPerTask = false
   form.dbMigrationManaged = false
   form.dbScriptDir = ''
   deployConfig.value = emptyDeployConfig()
@@ -189,6 +195,8 @@ function openEdit(e: RepoEntry) {
   form.prebuildToolchain = e.prebuildToolchain ?? ''
   form.noteFolder = e.noteFolder ?? ''
   originalNoteFolder = form.noteFolder
+  form.noteFolderPerTask = e.noteFolderPerTask ?? false
+  originalNoteFolderPerTask = form.noteFolderPerTask
   form.dbMigrationManaged = e.dbMigrationManaged ?? false
   form.dbScriptDir = e.dbScriptDir ?? ''
   originalDbMigrationManaged = form.dbMigrationManaged
@@ -226,6 +234,10 @@ async function submit() {
     // 등록은 비면 null, 수정은 바꿨을 때만(빈 문자열 = 비움 → 다음 종료 때 다시 정함)
     if (!editingId.value) body.noteFolder = form.noteFolder.trim() || null
     else if (form.noteFolder.trim() !== originalNoteFolder.trim()) body.noteFolder = form.noteFolder.trim()
+    // 작업마다 정함: 등록은 켰을 때만(예전 등록 바디 그대로), 수정은 바꿨을 때만
+    if (!editingId.value) {
+      if (form.noteFolderPerTask) body.noteFolderPerTask = true
+    } else if (form.noteFolderPerTask !== originalNoteFolderPerTask) body.noteFolderPerTask = form.noteFolderPerTask
     // DB 쓰기 칸: 등록은 기본값이 아닐 때만(예전 등록 바디 그대로), 수정은 바꿨을 때만(빈 폴더 = 기본 폴더로 되돌림)
     if (!editingId.value) {
       if (form.dbMigrationManaged) body.dbMigrationManaged = true
@@ -288,6 +300,12 @@ async function remove(e: RepoEntry) {
 const canSubmit = computed(
   () => !submitting.value && !!form.alias.trim() && !!form.gitUrl.trim(),
 )
+
+// 목록의 노트 폴더 줄 — '작업마다 정함'이면 카탈로그 값은 Claude가 못 정할 때의 대체 폴더다
+function noteFolderLabel(e: Pick<RepoEntry, 'noteFolder' | 'noteFolderPerTask'>): string {
+  if (e.noteFolderPerTask) return `작업마다 정함 (대체: ${e.noteFolder ?? '레포 별칭 폴더'})`
+  return e.noteFolder ?? '자동'
+}
 </script>
 
 <template>
@@ -394,7 +412,7 @@ const canSubmit = computed(
           <span>{{ e.defaultBranch ?? '기본 브랜치 자동 감지' }}</span>
         </div>
         <code class="text-grey-7 card-url">{{ e.gitUrl }}</code>
-        <div class="text-caption text-grey-7" data-test="catalog-note-folder">노트 폴더: {{ e.noteFolder ?? '자동' }}</div>
+        <div class="text-caption text-grey-7" data-test="catalog-note-folder">노트 폴더: {{ noteFolderLabel(e) }}</div>
         <div v-if="e.description" class="card-desc">{{ e.description }}</div>
         <template #actions>
           <q-btn
@@ -492,7 +510,7 @@ const canSubmit = computed(
             label="자동 마이그레이션"
             data-test="catalog-db-migration-chip"
           />
-          <div class="text-caption text-grey-7" data-test="catalog-note-folder">노트 폴더: {{ props.row.noteFolder ?? '자동' }}</div>
+          <div class="text-caption text-grey-7" data-test="catalog-note-folder">노트 폴더: {{ noteFolderLabel(props.row) }}</div>
         </q-td>
       </template>
       <template #body-cell-ownerRepo="props">
@@ -620,6 +638,15 @@ const canSubmit = computed(
           spellcheck="false"
           data-test="form-note-folder"
         />
+        <q-toggle
+          v-model="form.noteFolderPerTask"
+          label="노트 폴더: 작업마다 정함 (여러 고객사가 함께 쓰는 공용 레포)"
+          color="primary"
+          data-test="form-note-folder-per-task"
+        />
+        <div class="text-caption text-grey-7" data-test="form-note-folder-per-task-hint">
+          켜면 작업을 종료할 때마다 Claude가 작업의 제목·설명·계획을 보고 고객사·현장 폴더를 고르고, 맞는 폴더가 없으면 새로 만듭니다(위 폴더에는 기록하지 않습니다). 판단하지 못하면 위 '노트 폴더'(비어 있으면 레포 별칭 폴더)에 남깁니다.
+        </div>
         <q-toggle
           v-model="form.dbMigrationManaged"
           label="자동 마이그레이션 레포 (구현 단계에서 개발 DB에 직접 쓰지 않음)"

@@ -733,7 +733,7 @@ mod folder {
 
     #[test]
     fn folder_cases_replay() {
-        let cases = load_cases("close-folder.json", 64);
+        let cases = load_cases("close-folder.json", 108);
         let (mut replayed, mut skipped) = (0, 0);
         for c in &cases {
             if c.name == SKIPPED {
@@ -830,7 +830,7 @@ mod folder {
                 (got, want_error) => panic!("{}: got {got:?}, want error {want_error:?}", c.name),
             }
         }
-        assert_eq!((replayed, skipped), (63, 1));
+        assert_eq!((replayed, skipped), (107, 1));
     }
 
     #[derive(Deserialize)]
@@ -984,6 +984,85 @@ mod folder {
         assert_eq!(
             note::folder_prompt(&task, &candidates).replace("\r\n", "\n"),
             want.replace("\r\n", "\n")
+        );
+    }
+
+    /// The prompt of a shared repo: the same task and candidates, plus the task's title, description
+    /// and the head of its plan.
+    #[test]
+    fn per_task_folder_prompt_matches_the_contract_file() {
+        let task = claim(
+            r###"{"id":9000001,"kind":"CLOSE","title":"위젯 목록 검색 추가","githubRepo":"acme/widgets",
+                "description":"목록 화면에 검색 상자를 추가합니다.",
+                "closeContext":{"repoAlias":"widgets","repoDescription":"위젯 목록 서비스",
+                "planMarkdown":"## 계획\n목록 화면에 검색 상자를 붙인다.","noteFolderPerTask":true}}"###,
+        );
+        let candidates = ["HamonSoft/alpha", "HamonSoft/alpha/sub", "HamonSoft/beta"]
+            .map(str::to_string)
+            .to_vec();
+        let want = fs::read_to_string(format!(
+            "{}/contract/close-folder-prompt-per-task.txt",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap();
+        assert_eq!(
+            note::folder_prompt_per_task(&task, &candidates).replace("\r\n", "\n"),
+            want.replace("\r\n", "\n")
+        );
+    }
+
+    /// A shared repo asks claude even when the catalog has a folder; the answer is not recorded and
+    /// a failed run falls back to the catalog folder with its usage (the close goes on).
+    #[test]
+    fn per_task_pick_is_not_recorded_and_a_failed_run_falls_back() {
+        let task = claim(
+            r#"{"id":1,"kind":"CLOSE","title":"t","githubRepo":"acme/widgets",
+                "closeContext":{"repoAlias":"widgets","noteFolder":"HamonSoft/fallback",
+                "noteFolderPerTask":true}}"#,
+        );
+        let usage = serde_json::json!({"costUsd":"0.05","inputTokens":1200,"outputTokens":30,
+            "cacheCreationTokens":400,"cacheReadTokens":800});
+        let dirs = ["HamonSoft/alpha".to_string()];
+        let ok = run_folder(
+            &task,
+            "HamonSoft/netisMaker",
+            "sonnet",
+            &dirs,
+            &[],
+            Some((0, Some("HamonSoft/alpha".into()), None)),
+        );
+        assert!(ok.called);
+        let picked = ok.result.unwrap();
+        assert_eq!(picked.folder, "HamonSoft/alpha");
+        assert!(!picked.record);
+
+        let failed = run_folder(
+            &task,
+            "HamonSoft/netisMaker",
+            "sonnet",
+            &dirs,
+            &[],
+            Some((1, Some("rate limited".into()), Some(usage))),
+        );
+        let r = failed
+            .result
+            .expect("a failed pick must not fail the close");
+        assert_eq!(r.folder, "HamonSoft/fallback");
+        assert!(!r.record);
+        let u = r.usage.expect("the failed run is billed");
+        assert_eq!((u.input_tokens, u.output_tokens), (1200, 30));
+
+        // a catalog folder that is wrong still stops the close, shared repo or not
+        let bad = claim(
+            r#"{"id":1,"kind":"CLOSE","closeContext":{"noteFolder":"../x","noteFolderPerTask":true}}"#,
+        );
+        let run = run_folder(&bad, "HamonSoft/netisMaker", "sonnet", &dirs, &[], None);
+        assert!(!run.called);
+        assert!(
+            run.result
+                .unwrap_err()
+                .message
+                .starts_with("노트: 카탈로그 노트 폴더 값이 잘못됐습니다: ../x")
         );
     }
 }

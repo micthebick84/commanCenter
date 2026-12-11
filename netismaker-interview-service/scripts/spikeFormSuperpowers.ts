@@ -110,12 +110,16 @@ const APPROVE = '좋습니다, 그대로 진행해 주세요.';
 const FIRST_CHOICE = '첫 번째 안으로 해 주세요.';
 /** 승인을 묻는 턴 — 끝부분에 "진행해도 될까요"·"승인"·"이대로" 같은 말이 있다. */
 const APPROVAL = /(진행해도 될까요|진행할까요|승인|이대로|이 설계로|괜찮을까요|맞는지 봐 주세요|담고 있는지)/;
+/** 고르라는 질문 말투 — 끝부분에 "어느 쪽"·"어느 안"·"어느 방법" 등. */
+const WHICH = /어느\s*(쪽|안|방법|것|방식)/;
 /** 글에 안이 나열된 선택 질문 — A안·B안, 1안·2안, (가)·(나), 굵은 번호 항목 둘 이상. */
-const CHOICE_TEXT = /(A안[\s\S]*B안)|(1안[\s\S]*2안)|(\(가\)[\s\S]*\(나\))|(\n\s*1\.\s+\*\*[\s\S]*\n\s*2\.\s+\*\*)/;
+const CHOICE_TEXT = /(A안[\s\S]*B안)|(1안[\s\S]*2안)|(1번[\s\S]*2번)|(①[\s\S]*②)|(\(가\)[\s\S]*\(나\))|(\n\s*1\.\s+\*\*[\s\S]*\n\s*2\.\s+\*\*)/;
 
 function answerFor(content: string, surface: ExtractedForm['surface'], task: SpikeTask, state: { intentGiven: boolean }): [string, string] {
   if (surface) return ['form-first', composeFirstChoice(surface)];
   const tail = content.slice(-300);
+  // "어느 쪽으로 할까요? … 이대로 괜찮은지도" 같은 선택 질문이 승인 말투에 걸리지 않게 "어느 …"를 먼저 본다(2차 측정의 오분류 3건).
+  if (WHICH.test(tail) && CHOICE_TEXT.test(content)) return ['text-first', FIRST_CHOICE];
   if (APPROVAL.test(tail)) return ['approve', APPROVE];
   if (CHOICE_TEXT.test(content)) return ['text-first', FIRST_CHOICE];
   if (!state.intentGiven) {

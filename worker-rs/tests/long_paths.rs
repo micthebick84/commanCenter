@@ -11,6 +11,8 @@ mod common;
 
 use common::TempDir;
 use common::git::{Remote, git};
+use netis_worker_rs::claude::{apply_claude_env, claude_env};
+use netis_worker_rs::proc;
 use netis_worker_rs::repo::{GitCache, RepoRef};
 use netis_worker_rs::worktree::Worktrees;
 use std::path::{Path, PathBuf};
@@ -125,4 +127,58 @@ fn worker_git_checks_out_files_past_260_characters_without_global_config() {
         .create_for_deploy(&short, &fetched.dir, &key, "main", 7)
         .expect("create_for_deploy");
     assert_long(&dir.join(&file));
+
+    // 4. The git a claude session runs itself in its worktree: with the env the worker starts
+    //    claude with (`claude_env` — analysis, close note; `apply_claude_env` — Dockerfile run) it
+    //    sees and stages an edit to a long tracked file and a new long file. Plain git (this
+    //    process's env) gets them silently wrong: no edit in `status`, `Filename too long` on stderr.
+    let session = padded(scratch.path(), "d", &file);
+    std::fs::create_dir_all(session.join("deep")).unwrap();
+    git(&session, &["init", "-q", "-b", "main"]);
+    std::fs::write(session.join(&file), "long\n").unwrap();
+    git(&session, &["-c", "core.longpaths=true", "add", "."]);
+    git(
+        &session,
+        &["-c", "core.longpaths=true", "commit", "-q", "-m", "long"],
+    );
+    std::fs::write(session.join(&file), "changed\n").unwrap();
+    let added = format!("deep/{}.txt", "b".repeat(120));
+    std::fs::write(session.join(&added), "added\n").unwrap();
+    assert_eq!(len(&session.join(&added)), TOTAL);
+    let plain = run(
+        Command::new("git").args(["status", "--porcelain"]),
+        &session,
+    );
+    assert!(!plain.0.contains(&file), "{plain:?}");
+    assert!(plain.1.contains("Filename too long"), "{plain:?}");
+
+    let claude_git = |args: &[&str]| {
+        let mut cmd = Command::new("git");
+        cmd.env_clear().envs(claude_env(std::env::vars()));
+        cmd.args(args);
+        run(&mut cmd, &session)
+    };
+    let status = claude_git(&["status", "--porcelain"]);
+    assert!(!status.1.contains("Filename too long"), "{status:?}");
+    assert!(status.0.contains(&format!(" M {file}")), "{status:?}");
+    assert!(status.0.contains(&format!("?? {added}")), "{status:?}");
+
+    let mut add = Command::new("git");
+    apply_claude_env(&mut add, &proc::parent_env());
+    let add = run(add.args(["add", "-A"]), &session);
+    assert!(!add.1.contains("Filename too long"), "{add:?}");
+    let staged = claude_git(&["diff", "--cached", "--name-only"]);
+    let mut staged: Vec<&str> = staged.0.lines().collect();
+    staged.sort();
+    assert_eq!(staged, [file.as_str(), added.as_str()]);
+}
+
+/// Runs `cmd` in `dir`; (stdout, stderr). Git's long-path errors go to stderr while stdout is
+/// silently short, so the output is what gets checked.
+fn run(cmd: &mut Command, dir: &Path) -> (String, String) {
+    let out = cmd.current_dir(dir).output().expect("run git");
+    (
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
 }

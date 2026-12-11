@@ -253,14 +253,20 @@ public class ClaudeExecAdapter {
     }
 
     /**
-     * 자식 env = 워커 env − {@link StackSecretEnv#NAMES} + extraEnv(같은 키는 extraEnv가 이김).
+     * 자식 env = 워커 env − {@link StackSecretEnv#NAMES} + extraEnv(같은 키는 extraEnv가 이김) + git {@code core.longpaths=true}.
      * 구현 세션은 권한 우회로 돌아 printenv 한 번이면 env가 그대로 노출된다 — 스택 비밀은 넘기지 않는다.
+     * 세션(과 서브에이전트)이 worktree 안에서 직접 부르는 git도 260자를 넘는 경로에서 멈추거나 수정을 조용히 놓치지 않게
+     * 긴 경로 설정을 git 환경 설정으로 이어 붙인다({@link WorkerGit#addLongPathsEnv}) — 워커 자신의 git 앞 인자와 같은 값.
      * stderr는 따로 읽는다 — redirectErrorStream 쓰지 말 것.
      */
     static ProcessBuilder processBuilder(List<String> cmd, File workingDir, Map<String, String> extraEnv) {
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(workingDir);
         StackSecretEnv.strip(pb.environment());
         pb.environment().putAll(extraEnv);
+        if (!WorkerGit.addLongPathsEnv(pb.environment())) {
+            log.warn("{}={}를 git이 받지 않는 값이라 claude 자식 env에 core.longpaths를 붙이지 않았습니다 — 이 env의 git은 모두 실패합니다",
+                    WorkerGit.CONFIG_COUNT, pb.environment().get(WorkerGit.CONFIG_COUNT));
+        }
         return pb;
     }
 

@@ -15,7 +15,6 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -64,11 +63,8 @@ public class WorktreeService {
         ProcessRunner.Result run(File dir, String... args) throws IOException, InterruptedException;
     }
 
-    private static final WorktreeGit TARGET_GIT = (dir, args) -> {
-        List<String> cmd = new ArrayList<>(List.of("git"));
-        cmd.addAll(List.of(args));
-        return ProcessRunner.run(dir, cmd, GIT_TIMEOUT_SECONDS);
-    };
+    private static final WorktreeGit TARGET_GIT =
+            (dir, args) -> ProcessRunner.run(dir, WorkerGit.git(args), GIT_TIMEOUT_SECONDS);
     private static final WorktreeGit REF_GIT =
             (dir, args) -> GitRepoCache.runRefGit(dir, GitRepoCache.refGit(args), GIT_TIMEOUT_SECONDS);
 
@@ -141,14 +137,14 @@ public class WorktreeService {
         }
         // 같은 이름 브랜치가 캐시에 남아있으면 제거 (워크트리 없는 dangling 브랜치)
         try {
-            ProcessRunner.run(repoCacheDir, List.of("git", "branch", "-D", branchName),
+            ProcessRunner.run(repoCacheDir, WorkerGit.git("branch", "-D", branchName),
                     GIT_TIMEOUT_SECONDS);
         } catch (Exception ignore) {
             // 없으면 fail — 정상
         }
 
         ProcessRunner.requireSuccess(repoCacheDir,
-                List.of("git", "worktree", "add", "-b", branchName,
+                WorkerGit.git("worktree", "add", "-b", branchName,
                         worktreeDir.toString(), "origin/" + baseBranch),
                 GIT_TIMEOUT_SECONDS);
 
@@ -180,7 +176,7 @@ public class WorktreeService {
             removeWorktree(TARGET_GIT, repoCacheDir, worktreeDir, false);
         }
         ProcessRunner.requireSuccess(repoCacheDir,
-                List.of("git", "worktree", "add", "--force", "--detach",
+                WorkerGit.git("worktree", "add", "--force", "--detach",
                         worktreeDir.toString(), "origin/" + headBranch),
                 GIT_TIMEOUT_SECONDS);
         log.info("수정 회차 worktree 생성: task={} branch={} dir={}", taskId, headBranch, worktreeDir);
@@ -194,7 +190,7 @@ public class WorktreeService {
     public boolean ensureWorkerExcludes(File worktreeDir) {
         try {
             String raw = ProcessRunner.requireSuccess(worktreeDir,
-                    List.of("git", "rev-parse", "--git-path", "info/exclude"), GIT_TIMEOUT_SECONDS).trim();
+                    WorkerGit.git("rev-parse", "--git-path", "info/exclude"), GIT_TIMEOUT_SECONDS).trim();
             Path exclude = Path.of(raw);
             if (!exclude.isAbsolute()) exclude = worktreeDir.toPath().resolve(exclude);
             Files.createDirectories(exclude.getParent());
@@ -245,7 +241,7 @@ public class WorktreeService {
         }
 
         ProcessRunner.requireSuccess(repoCacheDir,
-                List.of("git", "worktree", "add", "--force", "--detach",
+                WorkerGit.git("worktree", "add", "--force", "--detach",
                         worktreeDir.toString(), "origin/" + headBranch),
                 GIT_TIMEOUT_SECONDS);
 
@@ -274,7 +270,7 @@ public class WorktreeService {
             removeWorktree(TARGET_GIT, repoCacheDir, worktreeDir, false);
         }
         ProcessRunner.requireSuccess(repoCacheDir,
-                List.of("git", "worktree", "add", "--force", "--detach",
+                WorkerGit.git("worktree", "add", "--force", "--detach",
                         worktreeDir.toString(), "origin/" + baseBranch),
                 GIT_TIMEOUT_SECONDS);
         log.info("design worktree 생성: task={} dir={}", taskId, worktreeDir);
@@ -302,7 +298,7 @@ public class WorktreeService {
             removeWorktree(TARGET_GIT, repoCacheDir, worktreeDir, false);
         }
         ProcessRunner.requireSuccess(repoCacheDir,
-                List.of("git", "worktree", "add", "--force", "--detach", worktreeDir.toString(), sha),
+                WorkerGit.git("worktree", "add", "--force", "--detach", worktreeDir.toString(), sha),
                 GIT_TIMEOUT_SECONDS);
         log.info("{} worktree 생성: sha={} dir={}", kind.dirName(taskId), sha.substring(0, 7), worktreeDir);
         return worktreeDir.toFile();
@@ -554,12 +550,12 @@ public class WorktreeService {
     private void deleteTaskBranches(File cacheDir, long taskId) throws IOException, InterruptedException {
         String base = "refs/heads/" + props.branchPrefix() + "task-" + taskId;
         String out = ProcessRunner.requireSuccess(cacheDir,
-                List.of("git", "for-each-ref", "--format=%(refname:short)", base, base + "-*"),
+                WorkerGit.git("for-each-ref", "--format=%(refname:short)", base, base + "-*"),
                 GIT_TIMEOUT_SECONDS);
         String exact = props.branchPrefix() + "task-" + taskId;
         for (String branch : out.lines().map(String::trim).filter(s -> !s.isEmpty()).toList()) {
             if (!branch.equals(exact) && !branch.startsWith(exact + "-")) continue;
-            ProcessRunner.Result r = ProcessRunner.run(cacheDir, List.of("git", "branch", "-D", branch),
+            ProcessRunner.Result r = ProcessRunner.run(cacheDir, WorkerGit.git("branch", "-D", branch),
                     GIT_TIMEOUT_SECONDS);
             if (r.exitCode() != 0) log.warn("로컬 브랜치 삭제 실패: {} ({})", branch, r.stdout().trim());
         }

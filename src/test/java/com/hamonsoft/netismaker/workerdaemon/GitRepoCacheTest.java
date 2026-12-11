@@ -216,14 +216,14 @@ class GitRepoCacheTest {
         assertThat(authUrl).isEqualTo("https://oauth2:glpat-SECRETTOKEN@gitlab.hamon.vip/g/p.git");
 
         assertThat(GitRepoCache.cloneArgs(authUrl, "main", "p"))
-                .containsSequence("git", "-c", "credential.helper=")
+                .containsSequence("git", "-c", "core.longpaths=true", "-c", "credential.helper=")
                 .contains(authUrl);
         assertThat(GitRepoCache.fetchArgs(authUrl, "main"))
-                .containsSequence("git", "-c", "credential.helper=")
+                .containsSequence("git", "-c", "core.longpaths=true", "-c", "credential.helper=")
                 .contains(authUrl)
                 .contains("+refs/heads/main:refs/remotes/origin/main");
         assertThat(GitRepoCache.fetchTrackingArgs(authUrl, "netismaker/task-1"))
-                .containsSequence("git", "-c", "credential.helper=")
+                .containsSequence("git", "-c", "core.longpaths=true", "-c", "credential.helper=")
                 .contains(authUrl)
                 .contains("netismaker/task-1:refs/remotes/origin/netismaker/task-1");
     }
@@ -239,7 +239,8 @@ class GitRepoCacheTest {
         RepoRef ref = RepoRef.fromSnapshot("g/p", "https://gitlab.hamon.vip/g/p.git");
 
         assertThat(GitRepoCache.scrubArgs(ref))
-                .containsExactly("git", "remote", "set-url", "origin", "https://gitlab.hamon.vip/g/p.git");
+                .containsExactly("git", "-c", "core.longpaths=true", "remote", "set-url", "origin",
+                        "https://gitlab.hamon.vip/g/p.git");
         assertThat(String.join(" ", GitRepoCache.scrubArgs(ref)))
                 .doesNotContain("oauth2:")
                 .doesNotContain("glpat-SECRETTOKEN")

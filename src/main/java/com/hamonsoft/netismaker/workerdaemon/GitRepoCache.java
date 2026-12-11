@@ -114,7 +114,7 @@ public class GitRepoCache {
                 // head 브랜치를 origin/<head> tracking ref로 명시적 fetch (단일 브랜치 클론 대비).
                 run(target.toFile(), fetchTrackingArgs(authUrl, headBranch));
             }
-            String sha = capture(target.toFile(), "git", "rev-parse", "HEAD").trim();
+            String sha = capture(target.toFile(), WorkerGit.git("rev-parse", "HEAD")).trim();
             return new CheckedOutRepo(target.toFile(), sha);
         });
     }
@@ -137,10 +137,10 @@ public class GitRepoCache {
             //    다른 브랜치면 "pathspec did not match"로 실패한다.
             //  - 로컬 브랜치를 만들거나 옮기면 그 브랜치를 점유한 worktree와 충돌한다.
             //  캐시는 HEAD sha와 작업 트리만 쓰인다(worktree는 origin/<base>에서 분기). --force가 reset --hard 몫.
-            run(target.toFile(), "git", "checkout", "--force", "--detach", "origin/" + branch);
+            run(target.toFile(), WorkerGit.git("checkout", "--force", "--detach", "origin/" + branch));
         }
 
-        String sha = capture(target.toFile(), "git", "rev-parse", "HEAD").trim();
+        String sha = capture(target.toFile(), WorkerGit.git("rev-parse", "HEAD")).trim();
         return new CheckedOutRepo(target.toFile(), sha);
     }
 
@@ -308,12 +308,12 @@ public class GitRepoCache {
     // ── git 인자 조립 (순수 함수 — 네트워크 없이 https 경로를 테스트로 가드) ──
 
     /**
-     * 토큰을 싣는 명령의 공통 prefix.
+     * 토큰을 싣는 명령의 공통 prefix({@link WorkerGit#PREFIX} 뒤).
      * {@code credential.helper=}(빈 값)은 헬퍼 목록을 비워 운영자 머신의
      * osxkeychain/manager가 인증 URL의 토큰을 저장하지 못하게 한다.
      */
     private static final java.util.List<String> GIT_NO_HELPER =
-            java.util.List.of("git", "-c", "credential.helper=");
+            WorkerGit.git("-c", "credential.helper=");
 
     private static java.util.List<String> git(String... args) {
         var cmd = new java.util.ArrayList<>(GIT_NO_HELPER);
@@ -336,7 +336,7 @@ public class GitRepoCache {
 
     /** origin 갱신. 반드시 평문 URL만 — 여기 토큰이 들어가면 config에 박힌다. */
     static java.util.List<String> setUrlArgs(String plainUrl) {
-        return java.util.List.of("git", "remote", "set-url", "origin", plainUrl);
+        return WorkerGit.git("remote", "set-url", "origin", plainUrl);
     }
 
     /** ensureFresh용 fetch. origin 이름 대신 인증 URL + 명시 refspec(단일 브랜치 shallow clone 대비). */
@@ -354,11 +354,11 @@ public class GitRepoCache {
     // ── 참조 repo git (스펙 2026-10-24 §6.2) — 자격증명 도우미·askpass·터미널 프롬프트 없이 ──
 
     /**
-     * 참조 git 명령의 앞 인자. {@code credential.helper=}(빈 값)은 운영자 PC의 도우미(GCM 등) 목록을 비우고
+     * 참조 git 명령의 앞 인자({@link WorkerGit#PREFIX} 뒤). {@code credential.helper=}(빈 값)은 운영자 PC의 도우미(GCM 등) 목록을 비우고
      * {@code core.askPass=}는 askpass를 끈다 — 토큰 없는 비공개 repo의 401에 대화상자를 띄운 채 멈추지 않게
      * (인터뷰 서비스 noPromptGit과 같은 규칙).
      */
-    static final List<String> REF_GIT_PREFIX = List.of("git", "-c", "credential.helper=", "-c", "core.askPass=");
+    static final List<String> REF_GIT_PREFIX = WorkerGit.git("-c", "credential.helper=", "-c", "core.askPass=");
     /** 참조 git에 얹는 env — 터미널 프롬프트와 GCM 대화상자를 끈다. */
     static final Map<String, String> REF_GIT_ENV = Map.of("GIT_TERMINAL_PROMPT", "0", "GCM_INTERACTIVE", "never");
     /** 참조 git에서 지우는 env(대소문자 무시) — 운영자 셸·IDE가 넣어 둔 askpass를 물려받지 않게. */
@@ -407,7 +407,7 @@ public class GitRepoCache {
     /** 참조 캐시의 origin 씻기 — 평문 URL 선택은 {@link #scrubArgs} 한 곳에 두고 앞 인자만 참조 git으로 바꾼다. */
     static List<String> refScrubArgs(RepoRef ref) {
         List<String> scrub = scrubArgs(ref);
-        return refGit(scrub.subList(1, scrub.size()).toArray(String[]::new));
+        return refGit(scrub.subList(WorkerGit.PREFIX.size(), scrub.size()).toArray(String[]::new));
     }
 
     /** 고정 커밋 하나만 받는다. refspec이 없어 ref는 아무것도 옮기지 않는다(FETCH_HEAD만). */
@@ -530,10 +530,6 @@ public class GitRepoCache {
         T run() throws IOException, InterruptedException;
     }
 
-    private void run(File dir, String... command) throws IOException, InterruptedException {
-        run(dir, java.util.List.of(command));
-    }
-
     /** 시간 상한·출력 수집은 ProcessRunner(응답 없는 clone/fetch도 상한에서 끊긴다), 실패 메시지는 마스킹한 출력. */
     private void run(File dir, java.util.List<String> command) throws IOException, InterruptedException {
         ProcessRunner.Result r = ProcessRunner.run(dir, command, GIT_TIMEOUT_SECONDS);
@@ -542,7 +538,7 @@ public class GitRepoCache {
         }
     }
 
-    private String capture(File dir, String... command) throws IOException, InterruptedException {
+    private String capture(File dir, java.util.List<String> command) throws IOException, InterruptedException {
         Process p = new ProcessBuilder(command).directory(dir).redirectErrorStream(false).start();
         StringBuilder out = new StringBuilder();
         try (BufferedReader br = new BufferedReader(

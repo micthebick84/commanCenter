@@ -1430,7 +1430,7 @@ fn worktree_add_failure_is_a_process_exception() {
     assert_eq!(run.r.status, "DEPLOY_FAILED");
     assert!(
         run.reason().starts_with(
-            "ProcessException: process failed (128): git worktree add --force --detach "
+            "ProcessException: process failed (128): git -c core.longpaths=true worktree add --force --detach "
         ),
         "{}",
         run.reason()

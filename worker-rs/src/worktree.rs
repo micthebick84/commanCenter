@@ -3,7 +3,7 @@
 //! implementation branches (Java `TaskCloser.cleanupLocal` → `WorktreeService.discard`), and the
 //! link-safe recursive delete they use.
 
-use crate::repo::GitCache;
+use crate::repo::{GitCache, git_argv, git_command};
 use crate::{log, proc};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -42,18 +42,14 @@ impl Worktrees {
                 ));
                 remove_worktree(cache, Some(repo_dir), &dir, false)?;
             }
-            let args: Vec<String> = [
-                "git",
+            let args = git_argv(&[
                 "worktree",
                 "add",
                 "--force",
                 "--detach",
                 &dir.to_string_lossy(),
                 &format!("origin/{head_branch}"),
-            ]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+            ]);
             let mut cmd = Command::new(&args[0]);
             cmd.current_dir(repo_dir).args(&args[1..]);
             let out = proc::run_merged(&mut cmd, cache.git_timeout, None)
@@ -163,16 +159,12 @@ fn delete_task_branches(
 ) -> Result<(), String> {
     let exact = format!("{branch_prefix}task-{task_id}");
     let base = format!("refs/heads/{exact}");
-    let args: Vec<String> = [
-        "git",
+    let args = git_argv(&[
         "for-each-ref",
         "--format=%(refname:short)",
         &base,
         &format!("{base}-*"),
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
+    ]);
     let mut cmd = Command::new(&args[0]);
     cmd.current_dir(cache_dir).args(&args[1..]);
     let out = proc::run_merged(&mut cmd, cache.git_timeout, None)
@@ -186,7 +178,7 @@ fn delete_task_branches(
         if branch != exact && !branch.starts_with(&dash) {
             continue;
         }
-        let mut cmd = Command::new("git");
+        let mut cmd = git_command();
         cmd.current_dir(cache_dir).args(["branch", "-D", branch]);
         match proc::run_merged(&mut cmd, cache.git_timeout, None) {
             Ok(o) if o.exit_code == 0 => {}
@@ -211,7 +203,7 @@ fn remove_worktree(
     if let Some(cache_dir) = cache_dir
         && std::fs::symlink_metadata(dir).is_ok()
     {
-        let mut cmd = Command::new("git");
+        let mut cmd = git_command();
         cmd.current_dir(cache_dir)
             .args(["worktree", "remove", "--force"])
             .arg(dir);
@@ -235,7 +227,7 @@ fn remove_worktree(
         }
     }
     if let (true, Some(cache_dir)) = (discard, cache_dir) {
-        let mut cmd = Command::new("git");
+        let mut cmd = git_command();
         cmd.current_dir(cache_dir).args(["worktree", "prune"]);
         proc::run_merged(&mut cmd, cache.git_timeout, None).map_err(|e| e.to_string())?;
     }

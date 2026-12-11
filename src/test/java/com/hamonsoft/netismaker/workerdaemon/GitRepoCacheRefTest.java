@@ -270,7 +270,7 @@ class GitRepoCacheRefTest {
         String[] prefix = GitRepoCache.REF_GIT_PREFIX.toArray(String[]::new);
 
         assertThat(GitRepoCache.REF_GIT_PREFIX)
-                .containsExactly("git", "-c", "credential.helper=", "-c", "core.askPass=");
+                .containsExactly("git", "-c", "core.longpaths=true", "-c", "credential.helper=", "-c", "core.askPass=");
         assertThat(GitRepoCache.REF_GIT_ENV)
                 .containsExactlyInAnyOrderEntriesOf(Map.of("GIT_TERMINAL_PROMPT", "0", "GCM_INTERACTIVE", "never"));
         assertThat(GitRepoCache.REF_GIT_ENV_REMOVED).isEqualTo(Set.of("GIT_ASKPASS", "SSH_ASKPASS"));

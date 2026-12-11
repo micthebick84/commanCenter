@@ -374,7 +374,7 @@ impl GitCache {
         }
         let ref_name = format!("refs/heads/{branch}");
         let auth = authenticated_url(r, self.github_pat.as_deref(), self.gitlab_token.as_deref());
-        let mut cmd = Command::new("git");
+        let mut cmd = git_command();
         cmd.current_dir(std::env::temp_dir())
             .args([
                 "-c",
@@ -446,10 +446,11 @@ impl GitCache {
         }
     }
 
-    /// Runs `git <args>` in `dir`; returns stdout. Errors are masked strings:
-    /// `process timeout (<n>s): <command>` or `git failed (<code>): <output>`.
+    /// Runs `git -c core.longpaths=true <args>` in `dir` ([`git_command`]); returns stdout.
+    /// Errors are masked strings: `process timeout (<n>s): <command>` or
+    /// `git failed (<code>): <output>`.
     fn git(&self, dir: &Path, args: &[&str]) -> Result<String, String> {
-        let mut cmd = Command::new("git");
+        let mut cmd = git_command();
         cmd.current_dir(dir).args(args);
         let out = proc::run(&mut cmd, None, self.git_timeout)
             .map_err(|e| mask::mask(&format!("git failed to start: {e}")))?;
@@ -457,7 +458,7 @@ impl GitCache {
             return Err(format!(
                 "process timeout ({}s): {}",
                 self.git_timeout.as_secs(),
-                mask::mask(&format!("git {}", args.join(" ")))
+                mask::mask(&git_argv(args).join(" "))
             ));
         }
         if out.exit_code != 0 {
@@ -466,6 +467,32 @@ impl GitCache {
         }
         Ok(out.stdout)
     }
+}
+
+/// What every worker git command puts right after `git` (Java `WorkerGit.PREFIX`, the interview
+/// service's `LONG_PATHS_GIT_PREFIX`). Git for Windows stops with `Filename too long` on a checkout
+/// path past 260 characters while `core.longpaths` is off (its default) — in clone and checkout,
+/// and in status, add and merge as well — and the worker's cache and worktree paths come within a
+/// few characters of that, so every call turns it on instead of relying on the operator PC's
+/// global git config. Other systems ignore the setting.
+pub const GIT_LONG_PATHS: [&str; 2] = ["-c", "core.longpaths=true"];
+
+/// `git` with [`GIT_LONG_PATHS`] already added: the only way worker code starts git (a source
+/// check in the tests keeps it so).
+pub fn git_command() -> Command {
+    let mut cmd = Command::new("git");
+    cmd.args(GIT_LONG_PATHS);
+    cmd
+}
+
+/// `git`, [`GIT_LONG_PATHS`], then `args`: the whole command as failure texts echo it (Java
+/// `WorkerGit.git`, same order).
+pub fn git_argv(args: &[&str]) -> Vec<String> {
+    std::iter::once("git")
+        .chain(GIT_LONG_PATHS)
+        .chain(args.iter().copied())
+        .map(str::to_string)
+        .collect()
 }
 
 /// `git failed (<code>): <masked output>`. Java merges stderr into stdout for these calls;

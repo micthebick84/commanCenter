@@ -7,7 +7,15 @@ import {
   interviewRefSection,
   refSection,
 } from '../src/runner/interviewRunner.js';
-import { FORM_GUIDE, MOCKUP_GUIDE, MOCKUP_RESTART_NOTE, SIMPLE_RESUME_PREFIX, processLine } from '../src/runner/interviewMode.js';
+import {
+  FORM_GUIDE,
+  FORM_GUIDE_SUPERPOWERS,
+  FORM_RESUME_NOTE_SUPERPOWERS,
+  MOCKUP_GUIDE,
+  MOCKUP_RESTART_NOTE,
+  SIMPLE_RESUME_PREFIX,
+  processLine,
+} from '../src/runner/interviewMode.js';
 import { extractForm as realExtractForm } from '../src/runner/formExtract.js';
 import { suggestSection } from '../src/sdk/suggestMcp.js';
 import { taskTypeGuide } from '../src/runner/kickoffByType.js';
@@ -2170,6 +2178,127 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
               expect(loggedLines(log).filter((l) => l.includes('폼 추출'))).toEqual([`[runner] 폼 추출: session=42 — ${expected}`]);
             }
             expect(warn).not.toHaveBeenCalled();
+          });
+        });
+
+        // ── 켬(superpowers) 인터뷰 입력 폼 — 별도 스위치·켬 전용 안내·매 resume 재안내 (스펙 2026-12-11 §5) ──────────
+        describe('켬 인터뷰 입력 폼 (스펙 2026-12-11)', () => {
+          /** 켬 질문의 실제 모양: 안 설명·추천은 본문, 끝에 선택 질문 하나. 본문 불릿은 헤더 앞이라 선택지가 아니다. */
+          const ON_FORM_TEXT =
+            '두 안이 있습니다.\n\n- A안은 체크박스입니다. 화면이 일관됩니다.\n- B안은 라디오입니다. 요건 문구와 같습니다.\n\n' +
+            '저는 B안을 추천합니다.\n\n**1. 어느 쪽으로 할까요?** `단일`\n- A안 — 체크박스\n- B안 — 라디오';
+          const ON_FORM_CONTENT = ON_FORM_TEXT.replace(' `단일`', '');
+          const SWITCH = { formSuperpowersEnabled: true } as const;
+          const bodyOf = (client: ReturnType<typeof makeClient>): Record<string, unknown> =>
+            client.postQuestion.mock.calls[0]![1] as Record<string, unknown>;
+
+          let log: ReturnType<typeof vi.spyOn>;
+          let warn: ReturnType<typeof vi.spyOn>;
+          beforeEach(() => {
+            log = vi.spyOn(console, 'log').mockImplementation(() => {});
+            warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+          });
+          afterEach(() => {
+            log.mockRestore();
+            warn.mockRestore();
+          });
+          const formLogs = (): string[] =>
+            log.mock.calls.map((c: unknown[]) => c.join(' ')).filter((l: string) => l.includes('폼 추출'));
+
+          it('켬 kickoff(칸 없음·true): 프롬프트 = 켬 골든 + FORM_GUIDE_SUPERPOWERS, 질문 보고는 표지를 지운 본문과 surface — 재요청 relay 없음', async () => {
+            for (const claim of [freshClaim, { ...freshClaim, superpowersEnabled: true }] as InterviewClaimResponse[]) {
+              const { fakeQuery, prompts } = capturingEach(said(ON_FORM_TEXT, { session: 'sess-1' }));
+              const client = await runOne(claim, fakeQuery, SWITCH);
+
+              // handoff·near-miss·계획 판정을 실제로 거쳐도 질문 하나로 끝난다(재요청 relay가 질문을 덮지 않는다)
+              expect(prompts).toEqual([KICKOFF_GOLDEN + FORM_GUIDE_SUPERPOWERS]);
+              expect(client.postPlan).not.toHaveBeenCalled();
+              expect(client.postQuestion).toHaveBeenCalledTimes(1);
+              const expected = realExtractForm(ON_FORM_TEXT);
+              expect(expected.surface).not.toBeNull();
+              expect(bodyOf(client)).toEqual(expect.objectContaining({
+                content: ON_FORM_CONTENT,
+                surface: expected.surface,
+                claudeSessionId: 'sess-1',
+                kind: 'question',
+              }));
+            }
+            expect(formLogs()).toEqual(['[runner] 폼 추출: session=42 — 성공(질문 1개)', '[runner] 폼 추출: session=42 — 성공(질문 1개)']);
+          });
+
+          it('켬 resume: 재안내 + 답변(재기동 턴이면 목업 메모 다음), 질문 보고에 surface', async () => {
+            const cases: Array<[string, InterviewClaimResponse, string]> = [
+              ['보통 resume', resumeClaim, FORM_RESUME_NOTE_SUPERPOWERS + resumeClaim.lastAnswer],
+              ['재기동 resume', restartedResume, MOCKUP_RESTART_NOTE + FORM_RESUME_NOTE_SUPERPOWERS + resumeClaim.lastAnswer],
+            ];
+            for (const [name, claim, prompt] of cases) {
+              const { fakeQuery, prompts } = capturingEach(said(ON_FORM_TEXT));
+              const client = await runOne(claim, fakeQuery, SWITCH);
+
+              expect(prompts, name).toEqual([prompt]);
+              expect(bodyOf(client).surface, name).toEqual(realExtractForm(ON_FORM_TEXT).surface);
+              expect(bodyOf(client).content, name).toBe(ON_FORM_CONTENT);
+            }
+          });
+
+          it('새 스위치 꺼짐(미지정·false, 간단 인터뷰 스위치만 켬 포함): 켬 골든·resume = 답변 그대로, 추출 없음', async () => {
+            for (const extra of [{}, { formSuperpowersEnabled: false }, { formEnabled: true }]) {
+              for (const claim of [freshClaim, resumeClaim]) {
+                const extractForm = vi.fn(realExtractForm);
+                const { fakeQuery, prompts } = capturingEach(said(ON_FORM_TEXT));
+                const client = await runOne(claim, fakeQuery, { ...extra, extractForm });
+
+                expect(prompts).toEqual([claim.claudeSessionId ? claim.lastAnswer : KICKOFF_GOLDEN]);
+                expect(bodyOf(client).content).toBe(ON_FORM_TEXT);
+                expect('surface' in bodyOf(client)).toBe(false);
+                expect(extractForm).not.toHaveBeenCalled();
+              }
+            }
+            expect(formLogs()).toEqual([]);
+          });
+
+          it('끔(간단 인터뷰)은 새 스위치만 켜서는 안내·추출이 없다', async () => {
+            const extractForm = vi.fn(realExtractForm);
+            const text = '**1. 인증은?** `단일`\n- 세션\n- JWT';
+            const { fakeQuery, prompts } = capturingEach(said(text, { session: 'sess-1' }));
+            const client = await runOne({ ...freshClaim, ...OFF }, fakeQuery, { ...SWITCH, extractForm });
+
+            expect(prompts).toHaveLength(1);
+            expect(prompts[0]).not.toContain('[질문 표기]');
+            expect(prompts[0]).not.toContain('[선택 질문 표기]');
+            expect(bodyOf(client).content).toBe(text);
+            expect('surface' in bodyOf(client)).toBe(false);
+            expect(extractForm).not.toHaveBeenCalled();
+          });
+
+          it('켬: 선택 질문이 없는 폼(모두 서술)은 버리고 표지만 지운다 — 섞이면(단일+서술) 폼은 그대로', async () => {
+            const onlyText = '**1. 이 기능을 왜 원하시나요?** `서술`';
+            const only = capturingEach(said(onlyText, { session: 'sess-1' }));
+            const c1 = await runOne(freshClaim, only.fakeQuery, SWITCH);
+            expect(bodyOf(c1).content).toBe('**1. 이 기능을 왜 원하시나요?**');
+            expect('surface' in bodyOf(c1)).toBe(false);
+            expect(formLogs()).toEqual(['[runner] 폼 추출: session=42 — 없음(선택 질문 없음)']);
+
+            const mixedText = '**1. 어느 쪽으로 할까요?** `단일`\n- A안\n- B안\n**2. 더 알려 주실 것이 있나요?** `서술`';
+            const mixed = capturingEach(said(mixedText, { session: 'sess-1' }));
+            const c2 = await runOne(freshClaim, mixed.fakeQuery, SWITCH);
+            expect(bodyOf(c2).surface).toEqual(realExtractForm(mixedText).surface);
+          });
+
+          it('켬 force-finish 문턱: 재요청 문구만(재안내 없음)', async () => {
+            const claim = { ...resumeClaim, turns: turns(19) };
+            const { fakeQuery, prompts } = capturingEach(said(QUESTION_TEXT));
+            await runOne(claim, fakeQuery, SWITCH);
+            expect(prompts).toEqual([buildPlanReformatSplice()]);
+          });
+
+          it('켬 계획 턴: postPlan만 부르고 추출은 돌지 않는다', async () => {
+            const extractForm = vi.fn(realExtractForm);
+            const { fakeQuery } = capturingEach(said(PLAN_TEXT, { session: 'sess-1' }));
+            const client = await runOne(freshClaim, fakeQuery, { ...SWITCH, extractForm });
+            expect(client.postPlan).toHaveBeenCalledTimes(1);
+            expect(client.postQuestion).not.toHaveBeenCalled();
+            expect(extractForm).not.toHaveBeenCalled();
           });
         });
       });

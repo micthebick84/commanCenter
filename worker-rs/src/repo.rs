@@ -477,6 +477,66 @@ impl GitCache {
 /// global git config. Other systems ignore the setting.
 pub const GIT_LONG_PATHS: [&str; 2] = ["-c", "core.longpaths=true"];
 
+/// Name and value of the setting in [`GIT_LONG_PATHS`] (Java `WorkerGit.LONG_PATHS_KEY`/`_VALUE`),
+/// also given to claude's children through [`long_paths_config_env`].
+pub const LONG_PATHS_KEY: &str = "core.longpaths";
+pub const LONG_PATHS_VALUE: &str = "true";
+
+/// git's environment config count (git 2.31+): git then reads `GIT_CONFIG_KEY_n` and
+/// `GIT_CONFIG_VALUE_n` from 0 (Java `WorkerGit.CONFIG_COUNT`).
+pub const GIT_CONFIG_COUNT: &str = "GIT_CONFIG_COUNT";
+
+/// How git reads `GIT_CONFIG_COUNT` (config.c, `strtoul`), Java `WorkerGit.configCount`: absent
+/// or empty is 0; leading whitespace and one sign are accepted; no digits or anything after them
+/// is rejected (`bogus count`); past `INT_MAX` is rejected (`too many entries` — `strtoul` reads
+/// `-1` as a huge number, `-0` is 0). `None` = rejected. The cases are in the contract file
+/// `claude-git-env.json`, checked against git 2.55.
+pub fn git_config_count(raw: Option<&str>) -> Option<u32> {
+    let raw = match raw {
+        None | Some("") => return Some(0),
+        Some(r) => r,
+    };
+    let rest = raw.trim_start_matches([' ', '\t', '\n', '\u{0B}', '\u{0C}', '\r']);
+    let (negative, rest) = match rest.as_bytes().first() {
+        Some(b'+') => (false, &rest[1..]),
+        Some(b'-') => (true, &rest[1..]),
+        _ => (false, rest),
+    };
+    if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let digits = rest.trim_start_matches('0');
+    if digits.is_empty() {
+        return Some(0);
+    }
+    if negative || digits.len() > 10 {
+        return None;
+    }
+    let value: u64 = digits.parse().ok()?;
+    u32::try_from(value).ok().filter(|v| *v <= i32::MAX as u32)
+}
+
+/// The three entries that add [`LONG_PATHS_KEY`]=[`LONG_PATHS_VALUE`] after `count` (the current
+/// `GIT_CONFIG_COUNT`, `None` when absent) existing ones — Java `WorkerGit.longPathsEnv`. Given
+/// to claude's children so the git a session runs itself in its worktree passes 260 characters
+/// as the worker's own git does ([`GIT_LONG_PATHS`]); like `-c`, it wins over the global and
+/// system config. `None` when git rejects `count`: such an env fails every git command anyway
+/// (`bogus count`), so it is neither fixed nor hidden.
+pub fn long_paths_config_env(count: Option<&str>) -> Option<Vec<(String, String)>> {
+    let n = git_config_count(count)?;
+    if n == i32::MAX as u32 {
+        return None; // one more entry and git rejects the count (too many entries)
+    }
+    Some(vec![
+        (GIT_CONFIG_COUNT.to_string(), (n + 1).to_string()),
+        (format!("GIT_CONFIG_KEY_{n}"), LONG_PATHS_KEY.to_string()),
+        (
+            format!("GIT_CONFIG_VALUE_{n}"),
+            LONG_PATHS_VALUE.to_string(),
+        ),
+    ])
+}
+
 /// `git` with [`GIT_LONG_PATHS`] already added: the only way worker code starts git (a source
 /// check in the tests keeps it so).
 pub fn git_command() -> Command {
@@ -506,6 +566,14 @@ fn git_failure_message(exit_code: i32, stdout: &str, stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_prefix_and_the_claude_env_turn_on_the_same_setting() {
+        assert_eq!(
+            GIT_LONG_PATHS[1],
+            format!("{LONG_PATHS_KEY}={LONG_PATHS_VALUE}")
+        );
+    }
 
     #[test]
     fn failure_message_masks_credentials_in_output() {

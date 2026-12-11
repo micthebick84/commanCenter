@@ -2,8 +2,13 @@
 
 mod common;
 
-use netis_worker_rs::claude::{build_args, child_env, iso_duration, parse_envelope, tail_utf16};
+use netis_worker_rs::claude::{
+    apply_claude_env, build_args, child_env, claude_env, iso_duration, parse_envelope, tail_utf16,
+};
 use netis_worker_rs::dto::Usage;
+use netis_worker_rs::repo::long_paths_config_env;
+use std::ffi::OsString;
+use std::process::Command;
 use std::time::Duration;
 
 fn s(v: &[&str]) -> Vec<String> {
@@ -184,6 +189,141 @@ fn child_env_drops_secret_names_case_insensitively_and_keeps_claude_vars() {
     assert_eq!(
         kept,
         s(&["CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "PATH"])
+    );
+}
+
+fn pairs(v: &[(&str, &str)]) -> Vec<(String, String)> {
+    v.iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+fn sorted(mut v: Vec<(String, String)>) -> Vec<(String, String)> {
+    v.sort();
+    v
+}
+
+/// Java `WorkerGit.longPathsEnv` over the same `GIT_CONFIG_COUNT` values (git 2.55 boundaries),
+/// written by `WorkerRsContractTest.claudeChildGitEnvMatchesJava`.
+#[test]
+fn long_paths_config_env_follows_the_java_contract() {
+    let cases: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../contract/claude-git-env.json")).unwrap();
+    assert!(cases.len() >= 20, "{}", cases.len());
+    for case in cases {
+        let count = case["count"].as_str();
+        let expected = case["env"].as_object().map(|m| {
+            sorted(
+                m.iter()
+                    .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+                    .collect(),
+            )
+        });
+        assert_eq!(
+            long_paths_config_env(count).map(sorted),
+            expected,
+            "count {count:?}"
+        );
+    }
+}
+
+#[test]
+fn claude_env_adds_long_paths_entry_zero_and_still_drops_secrets() {
+    let parent = pairs(&[("PATH", "/bin"), ("GITLAB_TOKEN", "t")]);
+    assert_eq!(
+        sorted(claude_env(parent.into_iter())),
+        sorted(pairs(&[
+            ("PATH", "/bin"),
+            ("GIT_CONFIG_COUNT", "1"),
+            ("GIT_CONFIG_KEY_0", "core.longpaths"),
+            ("GIT_CONFIG_VALUE_0", "true"),
+        ]))
+    );
+}
+
+#[test]
+fn claude_env_continues_after_the_parents_git_config() {
+    let parent = pairs(&[
+        ("GIT_CONFIG_COUNT", "2"),
+        ("GIT_CONFIG_KEY_0", "maintenance.auto"),
+        ("GIT_CONFIG_VALUE_0", "false"),
+        ("GIT_CONFIG_KEY_1", "core.longpaths"),
+        ("GIT_CONFIG_VALUE_1", "false"),
+    ]);
+    assert_eq!(
+        sorted(claude_env(parent.into_iter())),
+        sorted(pairs(&[
+            ("GIT_CONFIG_COUNT", "3"),
+            ("GIT_CONFIG_KEY_0", "maintenance.auto"),
+            ("GIT_CONFIG_VALUE_0", "false"),
+            ("GIT_CONFIG_KEY_1", "core.longpaths"),
+            ("GIT_CONFIG_VALUE_1", "false"),
+            ("GIT_CONFIG_KEY_2", "core.longpaths"),
+            ("GIT_CONFIG_VALUE_2", "true"),
+        ]))
+    );
+}
+
+#[test]
+fn claude_env_leaves_a_count_git_rejects_alone() {
+    let parent = pairs(&[
+        ("GIT_CONFIG_COUNT", "abc"),
+        ("GIT_CONFIG_KEY_0", "user.name"),
+    ]);
+    assert_eq!(claude_env(parent.clone().into_iter()), parent);
+}
+
+/// The Dockerfile run's env (`apply_claude_env`) gets the same entries; the git it starts reads
+/// both the parent's entry and the appended one (real git, every system).
+#[test]
+fn apply_claude_env_appends_entries_git_reads() {
+    let parent: Vec<(OsString, OsString)> = [
+        ("PATH", std::env::var("PATH").unwrap_or_default()),
+        ("GIT_CONFIG_COUNT", "1".into()),
+        ("GIT_CONFIG_KEY_0", "netis.parent".into()),
+        ("GIT_CONFIG_VALUE_0", "kept".into()),
+        ("GIT_CONFIG_NOSYSTEM", "1".into()),
+        ("WORKER_API_KEY", "secret".into()),
+    ]
+    .into_iter()
+    .map(|(k, v)| (OsString::from(k), OsString::from(v)))
+    .chain(
+        ["SYSTEMROOT", "HOME", "USERPROFILE"]
+            .into_iter()
+            .filter_map(|k| std::env::var_os(k).map(|v| (OsString::from(k), v))),
+    )
+    .collect();
+    let mut cmd = Command::new("git");
+    apply_claude_env(&mut cmd, &parent);
+    let env: Vec<(String, String)> = cmd
+        .get_envs()
+        .filter_map(|(k, v)| Some((k.to_str()?.to_string(), v?.to_str()?.to_string())))
+        .collect();
+    assert!(!env.iter().any(|(k, _)| k == "WORKER_API_KEY"), "{env:?}");
+    let out = cmd
+        .args([
+            "config",
+            "--show-origin",
+            "--get-regexp",
+            r"^(netis\.parent|core\.longpaths)$",
+        ])
+        .current_dir(std::env::temp_dir())
+        .output()
+        .expect("run git");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout} {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert!(
+        lines.contains(&"command line:\tnetis.parent kept"),
+        "{lines:?}"
+    );
+    assert!(
+        lines.contains(&"command line:\tcore.longpaths true"),
+        "{lines:?}"
     );
 }
 

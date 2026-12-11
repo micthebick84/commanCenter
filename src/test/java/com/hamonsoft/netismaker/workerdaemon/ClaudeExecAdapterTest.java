@@ -147,6 +147,41 @@ class ClaudeExecAdapterTest {
         assertThat(pb.environment()).containsEntry("GIT_AUTHOR_NAME", "netisMaker").containsKey("PATH");
     }
 
+    // 번호 잇기·COUNT 해석 규칙 자체는 WorkerGitLongPathsEnvTest, Windows 긴 경로는 ClaudeChildGitLongPathsTest가 본다.
+    @Test
+    void process_builder_appends_git_long_paths_after_the_git_config_it_was_given() {
+        ProcessBuilder pb = ClaudeExecAdapter.processBuilder(List.of("claude"), new java.io.File("."),
+                java.util.Map.of("GIT_CONFIG_COUNT", "1", "GIT_CONFIG_KEY_0", "netis.parent", "GIT_CONFIG_VALUE_0", "kept"));
+        assertThat(pb.environment())
+                .containsEntry("GIT_CONFIG_COUNT", "2")
+                .containsEntry("GIT_CONFIG_KEY_0", "netis.parent")
+                .containsEntry("GIT_CONFIG_VALUE_0", "kept")
+                .containsEntry("GIT_CONFIG_KEY_1", "core.longpaths")
+                .containsEntry("GIT_CONFIG_VALUE_1", "true");
+    }
+
+    @Test
+    void process_builder_leaves_a_git_config_count_git_rejects_alone() {
+        ProcessBuilder pb = ClaudeExecAdapter.processBuilder(List.of("claude"), new java.io.File("."),
+                java.util.Map.of("GIT_CONFIG_COUNT", "abc"));
+        assertThat(pb.environment()).containsEntry("GIT_CONFIG_COUNT", "abc")
+                .doesNotContainValue("core.longpaths");
+    }
+
+    /** 실제 git(모든 OS)이 그 env를 읽는다 — 앞 항목도 이어 붙인 긴 경로 설정도. */
+    @Test
+    void git_started_with_the_claude_child_env_reads_both_entries() throws Exception {
+        ProcessBuilder pb = ClaudeExecAdapter.processBuilder(
+                List.of("git", "config", "--show-origin", "--get-regexp", "^(netis\\.parent|core\\.longpaths)$"), new java.io.File("."),
+                java.util.Map.of("GIT_CONFIG_COUNT", "1", "GIT_CONFIG_KEY_0", "netis.parent", "GIT_CONFIG_VALUE_0", "kept"));
+        Process p = pb.redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        assertThat(p.exitValue()).as(out).isZero();
+        // 전역 설정(이 PC는 core.longpaths=true)이 아니라 env에서 온 값인지 — git은 env 설정의 출처를 "command line:"으로 보인다
+        assertThat(out.lines()).contains("command line:\tnetis.parent kept", "command line:\tcore.longpaths true");
+    }
+
     /** 2026-10-15 헤드리스 SDD 실측 결과 JSON — usage는 메인 세션 것뿐이고 modelUsage에 서브에이전트가 들어 있다. */
     @Test
     void parseEnvelope_sums_model_usage_so_subagent_tokens_count() {

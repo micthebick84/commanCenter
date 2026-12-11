@@ -6,6 +6,7 @@ use crate::dto::{McpSpec, Usage};
 use crate::log;
 use crate::mcp::{McpArgs, McpSupport};
 use crate::proc;
+use crate::repo;
 use serde_json::Value;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -93,6 +94,60 @@ pub fn child_env(parent: impl Iterator<Item = (String, String)>) -> Vec<(String,
     parent
         .filter(|(k, _)| !secret_env_names().iter().any(|n| n.eq_ignore_ascii_case(k)))
         .collect()
+}
+
+/// The env claude runs with (analysis, the close note): [`child_env`] plus git's long-paths
+/// setting as environment config entries ([`repo::long_paths_config_env`]) — Java
+/// `ClaudeExecAdapter.processBuilder`. The git a session runs itself in its worktree does not go
+/// through [`repo::GIT_LONG_PATHS`], and past 260 characters it stops or silently misses edits.
+/// An existing `GIT_CONFIG_COUNT` is continued, not overwritten; one git rejects leaves the env
+/// as it is (a warning).
+pub fn claude_env(parent: impl Iterator<Item = (String, String)>) -> Vec<(String, String)> {
+    let mut env = child_env(parent);
+    let count = env
+        .iter()
+        .find(|(k, _)| same_env_name(k, repo::GIT_CONFIG_COUNT))
+        .map(|(_, v)| v.clone());
+    let extra = long_paths_entries(count.as_deref());
+    env.retain(|(k, _)| !extra.iter().any(|(e, _)| same_env_name(k, e)));
+    env.extend(extra);
+    env
+}
+
+/// [`claude_env`] for the Dockerfile run, which hands the parent env over as OS strings
+/// ([`proc::apply_env`]: same-name entries are replaced). A count that is not even text turns
+/// into U+FFFD here, which git's rule rejects as well.
+pub fn apply_claude_env(cmd: &mut Command, parent: &[(OsString, OsString)]) {
+    let count = parent
+        .iter()
+        .find(|(k, _)| same_env_name(&k.to_string_lossy(), repo::GIT_CONFIG_COUNT))
+        .map(|(_, v)| v.to_string_lossy());
+    let extra = long_paths_entries(count.as_deref());
+    proc::apply_env(cmd, parent, secret_env_names(), &extra);
+}
+
+/// The entries to add after `count` (the current `GIT_CONFIG_COUNT`, `None` when absent); empty,
+/// with a warning, when git rejects it.
+fn long_paths_entries(count: Option<&str>) -> Vec<(String, String)> {
+    match repo::long_paths_config_env(count) {
+        Some(entries) => entries,
+        None => {
+            log::warn(&format!(
+                "{} is a value git does not accept, so core.longpaths was not added to claude's env - every git in that env fails",
+                repo::GIT_CONFIG_COUNT
+            ));
+            Vec::new()
+        }
+    }
+}
+
+/// Env names: case-insensitive on Windows (as the system and git there), exact elsewhere.
+fn same_env_name(a: &str, b: &str) -> bool {
+    if cfg!(windows) {
+        a.eq_ignore_ascii_case(b)
+    } else {
+        a == b
+    }
 }
 
 /// `java.time.Duration.toString`: `PT10M`, `PT30S`, `PT1H30M`, `PT1.5S`, `PT0S`.
@@ -295,7 +350,7 @@ impl ClaudeExec {
         mask: Option<&dyn Fn(&str) -> String>,
     ) -> Result<ExecResult, String> {
         let mut cmd = Command::new(&self.cli);
-        proc::apply_env(&mut cmd, parent_env, secret_env_names(), &[]);
+        apply_claude_env(&mut cmd, parent_env);
         cmd.args(skip_permissions_args(&self.mcp.base_args()))
             .current_dir(dir);
         self.run_command(cmd, prompt, timeout, mask)
@@ -333,7 +388,7 @@ impl ClaudeExec {
         cmd.args(no_tools_command_args(model))
             .current_dir(dir)
             .env_clear()
-            .envs(child_env(parent_env));
+            .envs(claude_env(parent_env));
         self.run_command(cmd, prompt, timeout, None)
     }
 
@@ -418,7 +473,7 @@ impl ClaudeExec {
         cmd.args(build_args(model, effort, mcp_args))
             .current_dir(dir)
             .env_clear()
-            .envs(child_env(parent_env));
+            .envs(claude_env(parent_env));
         self.run_command(cmd, prompt, timeout, None)
     }
 

@@ -117,6 +117,24 @@ class WorkerRsContractTest {
         checkJson("constants.json", c);
     }
 
+    /**
+     * claude 자식 env에 붙이는 git 긴 경로 설정 — {@code GIT_CONFIG_COUNT} 값마다 붙일 세 칸(거부면 null).
+     * Rust {@code repo::long_paths_config_env}가 같은 사례를 따른다(worker-rs/tests/claude.rs). 사례는 git 2.55로 확인한 경계값이다.
+     */
+    @Test
+    void claudeChildGitEnvMatchesJava() throws Exception {
+        Class<?> workerGit = Class.forName("com.hamonsoft.netismaker.workerdaemon.WorkerGit"); // 패키지 전용 클래스
+        ArrayNode cases = api.createArrayNode();
+        java.util.Arrays.asList(null, "", "0", "2", " 2", "\t2", "+1", "-0", "007", "2147483646",
+                "2 ", " ", "+", "-", "abc", "1.5", "-1", "2147483647", "2147483648", "99999999999999999999").forEach(count -> {
+            ObjectNode row = cases.addObject();
+            row.put("count", count);
+            Map<?, ?> env = ReflectionTestUtils.invokeMethod(workerGit, "longPathsEnv", count);
+            row.set("env", api.valueToTree(env));
+        });
+        checkJson("claude-git-env.json", cases);
+    }
+
     @Test
     void analysisPromptMatchesWorkerYml() throws Exception {
         String yml = Files.readString(Path.of("src", "main", "resources", "application-worker.yml"), StandardCharsets.UTF_8);

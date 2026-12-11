@@ -1,0 +1,122 @@
+[
+  {
+    "count": null,
+    "env": {
+      "GIT_CONFIG_COUNT": "1",
+      "GIT_CONFIG_KEY_0": "core.longpaths",
+      "GIT_CONFIG_VALUE_0": "true"
+    }
+  },
+  {
+    "count": "",
+    "env": {
+      "GIT_CONFIG_COUNT": "1",
+      "GIT_CONFIG_KEY_0": "core.longpaths",
+      "GIT_CONFIG_VALUE_0": "true"
+    }
+  },
+  {
+    "count": "0",
+    "env": {
+      "GIT_CONFIG_COUNT": "1",
+      "GIT_CONFIG_KEY_0": "core.longpaths",
+      "GIT_CONFIG_VALUE_0": "true"
+    }
+  },
+  {
+    "count": "2",
+    "env": {
+      "GIT_CONFIG_COUNT": "3",
+      "GIT_CONFIG_KEY_2": "core.longpaths",
+      "GIT_CONFIG_VALUE_2": "true"
+    }
+  },
+  {
+    "count": " 2",
+    "env": {
+      "GIT_CONFIG_COUNT": "3",
+      "GIT_CONFIG_KEY_2": "core.longpaths",
+      "GIT_CONFIG_VALUE_2": "true"
+    }
+  },
+  {
+    "count": "\t2",
+    "env": {
+      "GIT_CONFIG_COUNT": "3",
+      "GIT_CONFIG_KEY_2": "core.longpaths",
+      "GIT_CONFIG_VALUE_2": "true"
+    }
+  },
+  {
+    "count": "+1",
+    "env": {
+      "GIT_CONFIG_COUNT": "2",
+      "GIT_CONFIG_KEY_1": "core.longpaths",
+      "GIT_CONFIG_VALUE_1": "true"
+    }
+  },
+  {
+    "count": "-0",
+    "env": {
+      "GIT_CONFIG_COUNT": "1",
+      "GIT_CONFIG_KEY_0": "core.longpaths",
+      "GIT_CONFIG_VALUE_0": "true"
+    }
+  },
+  {
+    "count": "007",
+    "env": {
+      "GIT_CONFIG_COUNT": "8",
+      "GIT_CONFIG_KEY_7": "core.longpaths",
+      "GIT_CONFIG_VALUE_7": "true"
+    }
+  },
+  {
+    "count": "2147483646",
+    "env": {
+      "GIT_CONFIG_COUNT": "2147483647",
+      "GIT_CONFIG_KEY_2147483646": "core.longpaths",
+      "GIT_CONFIG_VALUE_2147483646": "true"
+    }
+  },
+  {
+    "count": "2 ",
+    "env": null
+  },
+  {
+    "count": " ",
+    "env": null
+  },
+  {
+    "count": "+",
+    "env": null
+  },
+  {
+    "count": "-",
+    "env": null
+  },
+  {
+    "count": "abc",
+    "env": null
+  },
+  {
+    "count": "1.5",
+    "env": null
+  },
+  {
+    "count": "-1",
+    "env": null
+  },
+  {
+    "count": "2147483647",
+    "env": null
+  },
+  {
+    "count": "2147483648",
+    "env": null
+  },
+  {
+    "count": "99999999999999999999",
+    "env": null
+  }
+]

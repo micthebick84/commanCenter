@@ -126,6 +126,15 @@ const defaultOps: RepoOps = {
 const NO_PROMPT_GIT_PREFIX: readonly string[] = ['-c', 'credential.helper=', '-c', 'core.askPass='];
 
 /**
+ * Windows 경로 한도(260자)를 넘는 파일도 꺼내게 하는 인자. Git for Windows는 `core.longpaths`가 꺼져 있으면(기본값) 체크아웃 폴더와
+ * 레포 안 경로를 합쳐 260자를 넘는 파일에서 `Filename too long`으로 체크아웃을 멈춘다 — 2026-12-11 질문 세션 #81은 체크아웃 폴더
+ * 앞부분이 106자(`…/interviews/_gitlab/<평탄화 경로>/session-81/`), 레포의 업로드 동영상 경로가 154자라 clone이 "checkout failed"로
+ * 끝나 답변에 실패했다. 운영자 PC의 전역 git 설정에 기대지 않고 모든 호출(clone·fetch 뒤 reset 포함 — 그래서 앞 턴이 남긴 반쯤 꺼낸
+ * 체크아웃도 다음 턴에 마저 꺼낸다)에 단다. 다른 OS의 git은 이 키를 쓰지 않아 무시된다.
+ */
+const LONG_PATHS_GIT_PREFIX: readonly string[] = ['-c', 'core.longpaths=true'];
+
+/**
  * 자식에게서 지울 askpass 프로그램 변수. git은 `GIT_ASKPASS` 변수 → `core.askPass` 설정 → `SSH_ASKPASS` 변수 순으로 찾으므로
  * (git의 `git_prompt`), 변수가 남아 있으면 `-c core.askPass=`가 있어도 운영자 PC의 프로그램이 먼저 뜬다.
  */
@@ -148,15 +157,15 @@ export function noPromptGitEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.Pr
 }
 
 /**
- * 운영자 PC의 자격증명 도우미·askpass·터미널 프롬프트 없이 도는 git 호출 — 대상·참조의 모든 git 호출이 같은 앞 인자·환경·중단 신호를
- * 달고 나가도록 여기 한 곳을 거친다. 돌려주는 함수는 `ops.run`·`ops.output`에 그대로 펼쳐 넘길 `[명령, 인자, 옵션]`을 만든다.
- * 환경은 이 함수를 부를 때(= 체크아웃 하나에) 한 번만 만든다.
+ * 운영자 PC의 자격증명 도우미·askpass·터미널 프롬프트 없이, 긴 경로를 켜고 도는 git 호출 — 대상·참조의 모든 git 호출이 같은 앞 인자·
+ * 환경·중단 신호를 달고 나가도록 여기 한 곳을 거친다. 돌려주는 함수는 `ops.run`·`ops.output`에 그대로 펼쳐 넘길 `[명령, 인자, 옵션]`을
+ * 만든다. 환경은 이 함수를 부를 때(= 체크아웃 하나에) 한 번만 만든다.
  */
 function noPromptGit(signal: AbortSignal | undefined): (args: string[], cwd?: string) => [string, string[], GitCallOptions] {
   const env = noPromptGitEnv();
   return (args, cwd) => [
     'git',
-    [...NO_PROMPT_GIT_PREFIX, ...args],
+    [...NO_PROMPT_GIT_PREFIX, ...LONG_PATHS_GIT_PREFIX, ...args],
     { ...(cwd === undefined ? {} : { cwd }), env, ...(signal ? { signal } : {}) },
   ];
 }

@@ -24,8 +24,11 @@ import type {
   WorkerQuestionRequest,
 } from '../src/types.js';
 
-/** 대상·참조의 모든 git 호출이 하위 명령 앞에 달고 가는 인자 — 운영자 PC의 자격증명 도우미(GCM)와 askpass를 끈다. */
-const NO_PROMPT_GIT_PREFIX = ['-c', 'credential.helper=', '-c', 'core.askPass='];
+/**
+ * 대상·참조의 모든 git 호출이 하위 명령 앞에 달고 가는 인자 — 운영자 PC의 자격증명 도우미(GCM)와 askpass를 끄고,
+ * Windows 경로 한도(260자)를 넘는 파일도 꺼내게 한다.
+ */
+const GIT_PREFIX = ['-c', 'credential.helper=', '-c', 'core.askPass=', '-c', 'core.longpaths=true'];
 
 type GitCallOptionsLike = { cwd?: string; signal?: AbortSignal; env?: NodeJS.ProcessEnv };
 /** 목 git 호출의 세 번째 인자(옵션). */
@@ -43,8 +46,8 @@ function expectPromptsOff(env: NodeJS.ProcessEnv | undefined): void {
 function gitCommandLines(run: ReturnType<typeof vi.fn>): string[] {
   return run.mock.calls.map((c) => {
     const args = c[1] as string[];
-    expect(args.slice(0, NO_PROMPT_GIT_PREFIX.length)).toEqual(NO_PROMPT_GIT_PREFIX);
-    return [c[0], ...args.slice(NO_PROMPT_GIT_PREFIX.length)].join(' ');
+    expect(args.slice(0, GIT_PREFIX.length)).toEqual(GIT_PREFIX);
+    return [c[0], ...args.slice(GIT_PREFIX.length)].join(' ');
   });
 }
 
@@ -62,7 +65,7 @@ describe('ensureRepo', () => {
     );
     expect(run).toHaveBeenCalledWith(
       'git',
-      [...NO_PROMPT_GIT_PREFIX, 'clone', '--depth', '1', '--branch', 'main', 'https://github.com/acme/widgets.git', '/wd/session-42'],
+      [...GIT_PREFIX, 'clone', '--depth', '1', '--branch', 'main', 'https://github.com/acme/widgets.git', '/wd/session-42'],
       expect.any(Object),
     );
   });
@@ -96,12 +99,12 @@ describe('ensureRepo', () => {
     );
     expect(run).toHaveBeenCalledWith(
       'git',
-      [...NO_PROMPT_GIT_PREFIX, 'clone', '--depth', '1', '--branch', 'develop', 'https://oauth2:glpat-B@gitlab.hamon.vip/g/sub/p.git', '/wd/s1'],
+      [...GIT_PREFIX, 'clone', '--depth', '1', '--branch', 'develop', 'https://oauth2:glpat-B@gitlab.hamon.vip/g/sub/p.git', '/wd/s1'],
       expect.any(Object),
     );
     expect(run).toHaveBeenCalledWith(
       'git',
-      [...NO_PROMPT_GIT_PREFIX, 'remote', 'set-url', 'origin', 'https://gitlab.hamon.vip/g/sub/p.git'],
+      [...GIT_PREFIX, 'remote', 'set-url', 'origin', 'https://gitlab.hamon.vip/g/sub/p.git'],
       expect.objectContaining({ cwd: '/wd/s1' }),
     );
   });
@@ -272,7 +275,7 @@ const callOrder = (fn: { mock: { invocationCallOrder: number[] } }, index: numbe
 
 /** run 호출들의 git 하위 명령(clone·remote·fetch…) — 앞의 공통 인자(-c …)는 건너뛴다. */
 const gitSubcommands = (run: FakeRefOps['run']): string[] =>
-  run.mock.calls.map((c) => (c[1] as string[])[NO_PROMPT_GIT_PREFIX.length]!);
+  run.mock.calls.map((c) => (c[1] as string[])[GIT_PREFIX.length]!);
 
 describe('ensureRefRepos', () => {
   afterEach(() => {
@@ -292,7 +295,7 @@ describe('ensureRefRepos', () => {
       [
         'git',
         [
-          ...NO_PROMPT_GIT_PREFIX,
+          ...GIT_PREFIX,
           'clone',
           '--depth',
           '1',
@@ -305,7 +308,7 @@ describe('ensureRefRepos', () => {
       ],
       [
         'git',
-        [...NO_PROMPT_GIT_PREFIX, 'remote', 'set-url', 'origin', 'https://github.com/acme/legacy.git'],
+        [...GIT_PREFIX, 'remote', 'set-url', 'origin', 'https://github.com/acme/legacy.git'],
         refOpts('/r/_refs/5/12.part'),
       ],
     ]);
@@ -316,7 +319,7 @@ describe('ensureRefRepos', () => {
     expect(callOrder(ops.rm, 1)).toBeLessThan(callOrder(ops.run, 0));
     expect(callOrder(ops.run, 1)).toBeLessThan(callOrder(ops.rename, 0));
     expect(callOrder(ops.rename, 0)).toBeLessThan(callOrder(ops.output, 0));
-    expect(ops.output).toHaveBeenCalledWith('git', [...NO_PROMPT_GIT_PREFIX, 'rev-parse', 'HEAD'], refOpts('/r/_refs/5/12'));
+    expect(ops.output).toHaveBeenCalledWith('git', [...GIT_PREFIX, 'rev-parse', 'HEAD'], refOpts('/r/_refs/5/12'));
     expect(result).toEqual([{ ref, sha: SHA_A, error: null }]);
   });
 
@@ -335,7 +338,7 @@ describe('ensureRefRepos', () => {
       1,
       'git',
       [
-        ...NO_PROMPT_GIT_PREFIX,
+        ...GIT_PREFIX,
         'clone',
         '--depth',
         '1',
@@ -349,7 +352,7 @@ describe('ensureRefRepos', () => {
     expect(ops.run).toHaveBeenNthCalledWith(
       2,
       'git',
-      [...NO_PROMPT_GIT_PREFIX, 'remote', 'set-url', 'origin', 'https://gitlab.hamon.vip/g/sub/p.git'],
+      [...GIT_PREFIX, 'remote', 'set-url', 'origin', 'https://gitlab.hamon.vip/g/sub/p.git'],
       refOpts('/r/_refs/5/12.part'),
     );
   });
@@ -365,8 +368,8 @@ describe('ensureRefRepos', () => {
     expect(ops.rm).not.toHaveBeenCalled();
     expect(ops.rename).not.toHaveBeenCalled();
     expect(ops.output.mock.calls).toEqual([
-      ['git', [...NO_PROMPT_GIT_PREFIX, 'rev-parse', '--symbolic-full-name', 'HEAD'], refOpts('/r/_refs/5/12')],
-      ['git', [...NO_PROMPT_GIT_PREFIX, 'rev-parse', 'HEAD'], refOpts('/r/_refs/5/12')],
+      ['git', [...GIT_PREFIX, 'rev-parse', '--symbolic-full-name', 'HEAD'], refOpts('/r/_refs/5/12')],
+      ['git', [...GIT_PREFIX, 'rev-parse', 'HEAD'], refOpts('/r/_refs/5/12')],
     ]);
     expect(result).toEqual([{ ref, sha: SHA_B, error: null }]);
   });
@@ -382,7 +385,7 @@ describe('ensureRefRepos', () => {
     expect(ops.run).toHaveBeenNthCalledWith(
       1,
       'git',
-      [...NO_PROMPT_GIT_PREFIX, 'clone', '--depth', '1', '--branch', 'release/6.5', 'https://github.com/acme/legacy.git', '/r/_refs/5/12.part'],
+      [...GIT_PREFIX, 'clone', '--depth', '1', '--branch', 'release/6.5', 'https://github.com/acme/legacy.git', '/r/_refs/5/12.part'],
       refOpts(),
     );
     expect(ops.rename).toHaveBeenCalledWith('/r/_refs/5/12.part', '/r/_refs/5/12');
@@ -548,11 +551,11 @@ describe('ensureRefRepos', () => {
       expect(calls).toHaveLength(3);
       for (const call of calls) {
         expect(call[0]).toBe('git');
-        expect((call[1] as string[]).slice(0, NO_PROMPT_GIT_PREFIX.length)).toEqual(NO_PROMPT_GIT_PREFIX);
+        expect((call[1] as string[]).slice(0, GIT_PREFIX.length)).toEqual(GIT_PREFIX);
         expectPromptsOff(optsOf(call).env);
       }
       expect(gitSubcommands(ops.run)).toEqual(['clone', 'remote']);
-      expect((ops.output.mock.calls[0]![1] as string[]).slice(NO_PROMPT_GIT_PREFIX.length)).toEqual(['rev-parse', 'HEAD']);
+      expect((ops.output.mock.calls[0]![1] as string[]).slice(GIT_PREFIX.length)).toEqual(['rev-parse', 'HEAD']);
     });
 
     it('does the same on the reuse path (both rev-parse calls)', async () => {
@@ -564,10 +567,10 @@ describe('ensureRefRepos', () => {
       expect(ops.output).toHaveBeenCalledTimes(2);
       for (const call of ops.output.mock.calls) {
         expect(call[0]).toBe('git');
-        expect((call[1] as string[]).slice(0, NO_PROMPT_GIT_PREFIX.length)).toEqual(NO_PROMPT_GIT_PREFIX);
+        expect((call[1] as string[]).slice(0, GIT_PREFIX.length)).toEqual(GIT_PREFIX);
         expectPromptsOff(optsOf(call).env);
       }
-      expect(ops.output.mock.calls.map((c) => (c[1] as string[]).slice(NO_PROMPT_GIT_PREFIX.length))).toEqual([
+      expect(ops.output.mock.calls.map((c) => (c[1] as string[]).slice(GIT_PREFIX.length))).toEqual([
         ['rev-parse', '--symbolic-full-name', 'HEAD'],
         ['rev-parse', 'HEAD'],
       ]);
@@ -582,7 +585,7 @@ describe('ensureRefRepos', () => {
       const calls = [...ops.run.mock.calls, ...ops.output.mock.calls];
       expect(calls).toHaveLength(4);
       for (const call of calls) {
-        expect((call[1] as string[]).slice(0, NO_PROMPT_GIT_PREFIX.length)).toEqual(NO_PROMPT_GIT_PREFIX);
+        expect((call[1] as string[]).slice(0, GIT_PREFIX.length)).toEqual(GIT_PREFIX);
         expectPromptsOff(optsOf(call).env);
       }
     });
@@ -1306,6 +1309,71 @@ describe('ensureRepo with the default ops (real git, local file:// origin)', () 
     expect(existsSync(join(input.workDir, 'b.txt'))).toBe(true);
   }, 30_000);
 });
+
+// Windows 경로 한도(260자): Git for Windows는 `core.longpaths`가 꺼져 있으면 전체 경로가 260자를 넘는 파일을 꺼내지 못한다
+// (`Filename too long` → "Clone succeeded, but checkout failed"). 2026-12-11 질문 세션 #81이 이것으로 답변에 실패했다 — 체크아웃 폴더
+// 앞부분이 106자, 레포의 업로드 동영상 경로가 154자였다. 이 PC의 전역·시스템 git 설정이 결과를 가리지 않게 둘 다 비우고 본다(빈 전역
+// 설정 파일 + `GIT_CONFIG_NOSYSTEM`). 다른 OS의 git에는 이 한도가 없어 Windows에서만 돈다.
+describe.runIf(process.platform === 'win32')(
+  'ensureRepo with the default ops — a file whose checkout path passes 260 characters (Windows, real git, local file:// origin)',
+  () => {
+    let work: string;
+    let origin: string;
+    /** 레포 안 경로(159자) — 원본 폴더에서는 260자 안이고, 체크아웃 폴더와 합치면 넘는다. */
+    const longFile = `deep/${'a'.repeat(150)}.txt`;
+
+    beforeEach(() => {
+      work = mkdtempSync(join(tmpdir(), 'ensurerepo-long-'));
+      const emptyGlobal = join(work, 'empty.gitconfig');
+      writeFileSync(emptyGlobal, '');
+      vi.stubEnv('GIT_CONFIG_GLOBAL', emptyGlobal);
+      vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+      vi.stubEnv('LC_ALL', 'C'); // git 메시지를 영어로 고정한다
+      origin = join(work, 'origin');
+      mkdirSync(join(origin, 'deep'), { recursive: true });
+      git(origin, 'init', '-q', '-b', 'main');
+      writeFileSync(join(origin, longFile), 'long\n');
+      git(origin, 'add', '-A');
+      git(origin, 'commit', '-q', '-m', 'long');
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      rmSync(work, { recursive: true, force: true });
+    });
+
+    /** 그 파일의 전체 경로가 정확히 270자가 되도록 앞에 폴더 하나를 끼운 체크아웃 입력. */
+    const targetIn = (session: string): RepoInput => {
+      const pad = 'p'.repeat(1 + 270 - join(work, 'p', session, longFile).length);
+      return {
+        githubRepo: 'acme/widgets',
+        githubBranch: 'main',
+        workDir: join(work, pad, session),
+        gitUrl: pathToFileURL(origin).href,
+        repoHost: 'github',
+      };
+    };
+
+    it('checks the file out in a fresh clone', async () => {
+      const input = targetIn('session-1');
+      expect(join(input.workDir, longFile)).toHaveLength(270);
+
+      await ensureRepo(input);
+
+      expect(readFileSync(join(input.workDir, longFile), 'utf8')).toMatch(/^long\r?\n$/);
+    }, 30_000);
+
+    it('finishes the checkout on the next turn when an earlier clone left a .git whose checkout failed (session #81)', async () => {
+      const input = targetIn('session-81');
+      // 고치기 전 러너가 남긴 폴더: clone은 됐지만 그 파일을 꺼내지 못했다
+      expect(() => git(work, 'clone', '-q', '--depth', '1', input.gitUrl!, input.workDir)).toThrow(/Filename too long/);
+      expect(existsSync(join(input.workDir, '.git'))).toBe(true);
+
+      await ensureRepo(input);
+
+      expect(readFileSync(join(input.workDir, longFile), 'utf8')).toMatch(/^long\r?\n$/);
+    }, 30_000);
+  },
+);
 
 describe('ensureRefRepos with the default ops (real git, local file:// origin)', () => {
   let work: string;

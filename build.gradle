@@ -101,6 +101,17 @@ tasks.named('test') {
     environment 'GIT_CONFIG_KEY_1', 'gc.auto'
     environment 'GIT_CONFIG_VALUE_1', '0'
 
+    // 운영자 PC의 전역·시스템 git 설정이 시험 결과를 가리지 않게, 시험 JVM과 그 자식 git은 둘 다 읽지 않는다(빈 전역 설정 파일 +
+    // GIT_CONFIG_NOSYSTEM). 특히 이 PC는 전역 core.longpaths=true(2026-12-11)라 그대로 두면 Windows 긴 경로 시험(GitLongPathsTest)이
+    // 고치기 전에도 통과한다 — 인터뷰 서비스 repoPrepare.test.ts와 같은 방식.
+    def emptyGitConfig = layout.buildDirectory.file('tmp/test-git/empty.gitconfig').get().asFile
+    environment 'GIT_CONFIG_GLOBAL', emptyGitConfig.absolutePath
+    environment 'GIT_CONFIG_NOSYSTEM', '1'
+    doFirst {
+        emptyGitConfig.parentFile.mkdirs()
+        emptyGitConfig.text = ''
+    }
+
     minHeapSize = "256m"
     maxHeapSize = "1024m"
     jvmArgs = ['-XX:+UseSerialGC', '-XX:MaxMetaspaceSize=256m']

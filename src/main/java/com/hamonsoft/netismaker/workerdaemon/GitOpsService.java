@@ -50,7 +50,7 @@ public class GitOpsService {
     /** 변경 없음을 명시적으로 알리고 싶을 때 (전체 흐름을 단계적으로 분리할 수 있게). */
     public boolean hasChanges(File worktreeDir) throws IOException, InterruptedException {
         String porcelain = ProcessRunner.requireSuccess(worktreeDir,
-                List.of("git", "status", "--porcelain"), GIT_TIMEOUT_SECONDS);
+                WorkerGit.git("status", "--porcelain"), GIT_TIMEOUT_SECONDS);
         return !porcelain.isBlank();
     }
 
@@ -64,7 +64,7 @@ public class GitOpsService {
      */
     public void forceAdd(File worktreeDir, String relPath) throws IOException, InterruptedException {
         ProcessRunner.requireSuccess(worktreeDir,
-                List.of("git", "add", "-f", "--", relPath), GIT_TIMEOUT_SECONDS);
+                WorkerGit.git("add", "-f", "--", relPath), GIT_TIMEOUT_SECONDS);
     }
 
     /**
@@ -168,9 +168,8 @@ public class GitOpsService {
 
     private void commitAll(File worktreeDir, String message) throws IOException, InterruptedException {
         ProcessRunner.requireSuccess(worktreeDir,
-                List.of("git", "add", "-A"), GIT_TIMEOUT_SECONDS);
-        List<String> commitCmd = List.of(
-                "git",
+                WorkerGit.git("add", "-A"), GIT_TIMEOUT_SECONDS);
+        List<String> commitCmd = WorkerGit.git(
                 "-c", "user.name=" + props.gitUserName(),
                 "-c", "user.email=" + props.gitUserEmail(),
                 "commit", "-m", message
@@ -182,7 +181,7 @@ public class GitOpsService {
         try {
             // credential.helper=(빈 값): 운영자 머신의 헬퍼가 인증 URL의 토큰을 저장하지 못하게 한다.
             ProcessRunner.requireSuccess(worktreeDir,
-                    List.of("git", "-c", "credential.helper=",
+                    WorkerGit.git("-c", "credential.helper=",
                             "push", remotes.authenticatedUrl(ref),
                             "HEAD:refs/heads/" + branchName),
                     GIT_TIMEOUT_SECONDS);
@@ -210,7 +209,7 @@ public class GitOpsService {
         if (!Files.exists(dir.toPath().resolve(".git"), LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("git 작업 폴더가 아님(.git 없음): " + dir);
         }
-        String out = ProcessRunner.requireSuccess(dir, List.of("git", "rev-parse", "HEAD"), GIT_TIMEOUT_SECONDS);
+        String out = ProcessRunner.requireSuccess(dir, WorkerGit.git("rev-parse", "HEAD"), GIT_TIMEOUT_SECONDS);
         return out.lines().map(String::strip).filter(GitRepoCache::isFullSha).reduce((a, b) -> b)
                 .orElseThrow(() -> new IOException("HEAD 커밋을 읽지 못했습니다: " + GitRemotes.mask(out.strip())));
     }
@@ -222,7 +221,7 @@ public class GitOpsService {
     public List<String> parents(File dir, String sha) throws IOException, InterruptedException {
         requireFullSha(sha);
         String out = ProcessRunner.requireSuccess(dir,
-                List.of("git", "rev-list", "--parents", "-n", "1", sha), GIT_TIMEOUT_SECONDS);
+                WorkerGit.git("rev-list", "--parents", "-n", "1", sha), GIT_TIMEOUT_SECONDS);
         String line = out.lines().map(String::strip).filter(l -> l.startsWith(sha.toLowerCase(java.util.Locale.ROOT)))
                 .findFirst().orElseThrow(() -> new IOException("커밋의 부모를 읽지 못했습니다: " + GitRemotes.mask(out.strip())));
         String[] tokens = line.split("\\s+");
@@ -239,7 +238,7 @@ public class GitOpsService {
         requireFullSha(before);
         requireFullSha(after);
         String out = ProcessRunner.requireSuccess(dir,
-                List.of("git", "diff", "--name-status", before, after), GIT_TIMEOUT_SECONDS);
+                WorkerGit.git("diff", "--name-status", before, after), GIT_TIMEOUT_SECONDS);
         return out.lines().filter(l -> !l.isBlank()).toList();
     }
 
@@ -287,7 +286,7 @@ public class GitOpsService {
 
     private static int commitsSince(File worktreeDir, String baseSha) throws IOException, InterruptedException {
         String out = ProcessRunner.requireSuccess(worktreeDir,
-                List.of("git", "rev-list", "--count", baseSha + "..HEAD"), GIT_TIMEOUT_SECONDS).trim();
+                WorkerGit.git("rev-list", "--count", baseSha + "..HEAD"), GIT_TIMEOUT_SECONDS).trim();
         return Integer.parseInt(out);
     }
 

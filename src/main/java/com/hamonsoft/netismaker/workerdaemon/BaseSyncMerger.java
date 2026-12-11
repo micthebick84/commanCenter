@@ -61,7 +61,7 @@ public class BaseSyncMerger {
 
     public Started start(File worktreeDir, String baseRef) throws IOException, InterruptedException {
         int anc = ProcessRunner.run(worktreeDir,
-                List.of("git", "merge-base", "--is-ancestor", baseRef, "HEAD"), TIMEOUT).exitCode();
+                WorkerGit.git("merge-base", "--is-ancestor", baseRef, "HEAD"), TIMEOUT).exitCode();
         if (anc == 0) return new Started(Outcome.UP_TO_DATE, List.of(), List.of(), List.of(), "");
         if (anc != 1) throw new IOException("git merge-base 실패 (" + anc + ")");
 
@@ -132,20 +132,20 @@ public class BaseSyncMerger {
      */
     public String commitMerge(File worktreeDir, List<String> conflicted, String message, String tipSha, String baseRef)
             throws IOException, InterruptedException {
-        int mergeHead = ProcessRunner.run(worktreeDir, List.of("git", "rev-parse", "-q", "--verify", "MERGE_HEAD"), TIMEOUT)
+        int mergeHead = ProcessRunner.run(worktreeDir, WorkerGit.git("rev-parse", "-q", "--verify", "MERGE_HEAD"), TIMEOUT)
                 .exitCode();
         if (mergeHead != 0 || !sameSha(revParse(worktreeDir, "HEAD"), tipSha)) {
             throw new NotMergingException("병합 상태가 아님 — 병합이 취소됐거나 다른 커밋이 만들어짐");
         }
         if (!conflicted.isEmpty()) {
-            List<String> add = new ArrayList<>(List.of("git", "--literal-pathspecs", "add", "-A", "--"));
+            List<String> add = new ArrayList<>(WorkerGit.git("--literal-pathspecs", "add", "-A", "--"));
             add.addAll(conflicted);
             ProcessRunner.requireSuccess(worktreeDir, add, TIMEOUT);
         }
         ProcessRunner.requireSuccess(worktreeDir, withIdentity("commit", "--no-edit", "-m", message), TIMEOUT);
         String head = GitOpsService.revParseHead(worktreeDir);
         boolean baseMerged = ProcessRunner.run(worktreeDir,
-                List.of("git", "merge-base", "--is-ancestor", baseRef, "HEAD"), TIMEOUT).exitCode() == 0;
+                WorkerGit.git("merge-base", "--is-ancestor", baseRef, "HEAD"), TIMEOUT).exitCode() == 0;
         if (!sameSha(revParse(worktreeDir, "HEAD^1"), tipSha) || !baseMerged) {
             throw new NotMergingException("병합 커밋 확인 실패 — 기준 브랜치가 반영되지 않음");
         }
@@ -153,7 +153,7 @@ public class BaseSyncMerger {
     }
 
     private static String revParse(File dir, String rev) throws IOException, InterruptedException {
-        return ProcessRunner.requireSuccess(dir, List.of("git", "rev-parse", rev), TIMEOUT).trim();
+        return ProcessRunner.requireSuccess(dir, WorkerGit.git("rev-parse", rev), TIMEOUT).trim();
     }
 
     private static boolean sameSha(String a, String b) {
@@ -163,7 +163,7 @@ public class BaseSyncMerger {
     // ── 내부 ──
 
     private List<String> withIdentity(String... args) {
-        List<String> cmd = new ArrayList<>(List.of("git",
+        List<String> cmd = new ArrayList<>(WorkerGit.git(
                 "-c", "user.name=" + props.gitUserName(),
                 "-c", "user.email=" + props.gitUserEmail()));
         cmd.addAll(List.of(args));
@@ -176,7 +176,7 @@ public class BaseSyncMerger {
 
     /** 바이너리 판정 — numstat의 추가·삭제가 {@code -}이거나 작업 트리 파일 앞 8000바이트에 NUL. */
     private static boolean isBinary(File dir, String path) throws IOException, InterruptedException {
-        Out numstat = gitOut(dir, List.of("git", "--literal-pathspecs", "diff", "--numstat", "--", path));
+        Out numstat = gitOut(dir, WorkerGit.git("--literal-pathspecs", "diff", "--numstat", "--", path));
         if (numstat.exit == 0 && numstat.text.lines().anyMatch(l -> l.startsWith("-\t-\t"))) return true;
         Path file = dir.toPath().resolve(path);
         if (!Files.isRegularFile(file)) return false;
@@ -234,7 +234,7 @@ public class BaseSyncMerger {
     }
 
     private static List<String> nulList(File dir, String... args) throws IOException, InterruptedException {
-        List<String> cmd = new ArrayList<>(List.of("git", "--literal-pathspecs"));
+        List<String> cmd = new ArrayList<>(WorkerGit.git("--literal-pathspecs"));
         cmd.addAll(List.of(args));
         Out out = gitOut(dir, cmd);
         if (out.exit != 0) throw new IOException("git " + args[0] + " 실패 (" + out.exit + ")");

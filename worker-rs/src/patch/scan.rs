@@ -155,8 +155,30 @@ impl Scanner {
         let wanted: BTreeSet<JavaString> = paths.iter().map(|p| JavaString(p.clone())).collect();
         for p in &wanted {
             check_name(p.as_str())?;
+            // Java's `root.resolve(p)` parses p as a Windows path there and throws before anything is written; Rust
+            // would write such a name somewhere else (`a:b` as an alternate data stream, `x ` as `x`).
+            if cfg!(windows)
+                && let Some(message) = windows_path_problem(p.as_str())
+            {
+                return Err(ScanError::Other {
+                    class: "InvalidPathException",
+                    message,
+                });
+            }
             if !normalize(&root.join(p.as_str())).starts_with(&root) {
                 return Err(bad_name(p.as_str()));
+            }
+        }
+        // Java fails a NUL step only when it copies (an IOException); Rust would write to the device and report success.
+        // Checked after every path passed the checks above, so it never hides a failure Java throws first.
+        if cfg!(windows) {
+            for p in &wanted {
+                if names_nul_device(&root, p.as_str()) {
+                    return Err(ScanError::Io(format!(
+                        "{}: NUL 장치 이름이라 파일로 쓸 수 없습니다",
+                        p.as_str()
+                    )));
+                }
             }
         }
         let lookup: HashSet<&str> = wanted.iter().map(JavaString::as_str).collect();
@@ -461,6 +483,55 @@ fn drive_like(n: &str) -> bool {
     starts && !chars.any(|c| matches!(c, '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}'))
 }
 
+/// Java `WindowsPathParser.parse` as `Path.resolve(String)` runs it on Windows: the `InvalidPathException` message for the
+/// first character a Windows path cannot hold (below U+0020 or one of `<>:"|?*`) or the first step ending in a space,
+/// scanning left to right; `None` when the parser accepts `p`. `/` and `\` both separate steps. A leading drive (`C:`,
+/// `C:/`) is the parser's root and is not scanned. Indexes count UTF-16 units, like Java's.
+fn windows_path_problem(p: &str) -> Option<String> {
+    let chars: Vec<char> = p.chars().collect();
+    let root = match chars.as_slice() {
+        [d, ':', '/' | '\\', ..] if d.is_ascii_alphabetic() => 3,
+        [d, ':', ..] if d.is_ascii_alphabetic() => 2,
+        _ => 0,
+    };
+    let mut at = 0;
+    let mut last = '\0';
+    for (i, &c) in chars.iter().enumerate() {
+        let here = at;
+        at += c.len_utf16();
+        if i < root {
+            continue;
+        }
+        if c == '/' || c == '\\' {
+            if last == ' ' {
+                return Some(format!("Trailing char < > at index {}: {p}", here - 1));
+            }
+        } else if c < ' ' || "<>:\"|?*".contains(c) {
+            return Some(format!("Illegal char <{c}> at index {here}: {p}"));
+        } else {
+            last = c;
+        }
+    }
+    (last == ' ').then(|| format!("Trailing char < > at index {}: {p}", at - 1))
+}
+
+/// Whether `p` under `root`, normalized, has a step Windows opens as the NUL device: `nul` in any case, trailing dots and
+/// spaces ignored (`NUL`, `nul.`, `Nul .`). Measured on Windows 11 with JDK 21: only NUL fails in Java; `CON`, `AUX`,
+/// `COM1`, `nul.txt` … are written as ordinary files by both Java and Rust.
+fn names_nul_device(root: &Path, p: &str) -> bool {
+    let target = normalize(&root.join(p));
+    let Ok(rel) = target.strip_prefix(root) else {
+        return false;
+    };
+    rel.components().any(|c| match c {
+        Component::Normal(step) => step
+            .to_string_lossy()
+            .trim_end_matches(['.', ' '])
+            .eq_ignore_ascii_case("nul"),
+        _ => false,
+    })
+}
+
 /// Java `Path.normalize`: `.` dropped and `..` folded into its parent, without touching the file system. A `..` at the
 /// root stays at the root.
 fn normalize(p: &Path) -> PathBuf {
@@ -479,4 +550,72 @@ fn normalize(p: &Path) -> PathBuf {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Expected texts are what JDK 21 on Windows printed for `root.resolve(p)` (2026-12-15 probe).
+    #[test]
+    fn windows_path_problem_follows_the_jdk_parser() {
+        let rejected = [
+            ("a/b:c", "Illegal char <:> at index 3: a/b:c"),
+            ("a/x /y", "Trailing char < > at index 3: a/x /y"),
+            ("a/b?c", "Illegal char <?> at index 3: a/b?c"),
+            ("a\\b:c", "Illegal char <:> at index 3: a\\b:c"),
+            ("a/b\tc", "Illegal char <\t> at index 3: a/b\tc"),
+            ("C:\nx", "Illegal char <\n> at index 2: C:\nx"),
+            ("a/x  ", "Trailing char < > at index 4: a/x  "),
+            ("a//b ", "Trailing char < > at index 4: a//b "),
+            ("a/<b>", "Illegal char <<> at index 2: a/<b>"),
+            ("a/\"q\"", "Illegal char <\"> at index 2: a/\"q\""),
+            ("a/b|c", "Illegal char <|> at index 3: a/b|c"),
+            ("a/b*c", "Illegal char <*> at index 3: a/b*c"),
+            ("a/nul ", "Trailing char < > at index 5: a/nul "),
+            ("a/C:x10", "Illegal char <:> at index 3: a/C:x10"),
+            ("a/f11::$DATA", "Illegal char <:> at index 5: a/f11::$DATA"),
+            ("a/x12 . . ", "Trailing char < > at index 9: a/x12 . . "),
+            // indexes count UTF-16 units: the emoji takes two
+            ("😀/b:c", "Illegal char <:> at index 4: 😀/b:c"),
+        ];
+        for (p, message) in rejected {
+            assert_eq!(windows_path_problem(p).as_deref(), Some(message), "{p:?}");
+        }
+        let accepted = [
+            "a\\b",
+            "a/b\u{85}c",
+            "a/ x",
+            "a/x.",
+            "a/NUL .txt",
+            "a/",
+            "C:\u{2028}x",
+            "C:/\u{2028}x",
+        ];
+        for p in accepted {
+            assert_eq!(windows_path_problem(p), None, "{p:?}");
+        }
+    }
+
+    #[test]
+    fn nul_device_steps() {
+        let root = Path::new("/r");
+        for p in [
+            "a/NUL", "a/nul.", "a/Nul", "a/NUL .", "a/nul..", "NUL/x", "a/NUL. .",
+        ] {
+            assert!(names_nul_device(root, p), "{p:?}");
+        }
+        for p in [
+            "a/nul.txt",
+            "a/NUL .txt",
+            "a/CON",
+            "a/COM1",
+            "a/AUX",
+            "NUL/../x",
+            "a/NUL/../y",
+            "a/nulx",
+        ] {
+            assert!(!names_nul_device(root, p), "{p:?}");
+        }
+    }
 }

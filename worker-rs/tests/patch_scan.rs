@@ -164,6 +164,14 @@ fn files_under(dir: &Path) -> Vec<(String, String)> {
     out
 }
 
+/// Extract failures that come during or after the walk and so may leave files copied before them: a wanted path the
+/// walk never meets (checked after it), a bad entry name further on, a second war of the same name.
+const WRITES_BEFORE_FAILING: &[&str] = &[
+    "extract/single-missing-and-present",
+    "extract/dotdot-entry-in-artifact",
+    "extract/dupwar",
+];
+
 #[test]
 fn extract_matches_java() {
     let cases = cases_of("extract", 27);
@@ -189,6 +197,16 @@ fn extract_matches_java() {
         if expected.get("error").is_some() {
             let err = got.expect_err(name);
             check_failure(name, &err, expected);
+            // Java copies during the walk and finds "not found" only after it, so a failure in or after the walk
+            // keeps what it wrote before; every other failure comes before anything is written.
+            let written: Vec<String> = files_under(&dest).into_iter().map(|(p, _)| p).collect();
+            assert!(
+                written.iter().all(|p| paths.contains(p)),
+                "{name}: wrote {written:?}"
+            );
+            if !WRITES_BEFORE_FAILING.contains(&name) {
+                assert!(written.is_empty(), "{name}: wrote {written:?}");
+            }
             failed += 1;
             continue;
         }
@@ -370,4 +388,54 @@ fn nested_jars_are_hashed_by_entry_content() {
     // a .txt is hashed by its bytes
     assert_eq!(hash("lib/c.txt"), hex(&Sha256::digest(&jar_a)));
     assert_ne!(hash("lib/a.jar"), hash("lib/c.txt"));
+}
+
+/// On Windows, Java's `root.resolve(p)` refuses a name with `:`, `?`, … or a step ending in a space
+/// (`InvalidPathException`, not an IOException) before anything is written, and a NUL step fails when copied (an
+/// IOException). Rust std would write the first kind somewhere else (`a/b:c` → `a\b` plus an alternate data stream,
+/// `a/x /y` → `a\x\y`) and the NUL one to the device, reporting success. The bad path sorts after a good one here, so
+/// an empty destination shows the check came before the walk.
+#[cfg(windows)]
+#[test]
+fn windows_rejects_what_java_cannot_write() {
+    let tmp = TempDir::new("patch-windows-names");
+    let scanner = Scanner::new(Ignore::new(&[]));
+    let rejected: [(&str, Option<&str>); 4] = [
+        ("a/b:c", Some("Illegal char <:> at index 3: a/b:c")),
+        ("a/x /y", Some("Trailing char < > at index 3: a/x /y")),
+        ("a/b?c", Some("Illegal char <?> at index 3: a/b?c")),
+        ("a/NUL", None),
+    ];
+    for (i, (bad, java_message)) in rejected.into_iter().enumerate() {
+        let war = tmp.path().join(format!("app{i}.war"));
+        fs::write(&war, zip_bytes(&[("a/a.txt", b"good"), (bad, b"bad")])).unwrap();
+        let dest = tmp.path().join(format!("out{i}"));
+        fs::create_dir_all(&dest).unwrap();
+        let got = scanner.extract(&war, &["a/a.txt".to_string(), bad.to_string()], &dest);
+        match (java_message, got) {
+            (Some(message), Err(ScanError::Other { class, message: m })) => {
+                assert_eq!(class, "InvalidPathException", "{bad:?}");
+                assert_eq!(m, message, "{bad:?}");
+            }
+            (None, Err(ScanError::Io(m))) => assert!(m.starts_with("a/NUL: "), "{m}"),
+            (_, other) => panic!("{bad:?}: {other:?}"),
+        }
+        assert_eq!(files_under(&dest), Vec::new(), "{bad:?}");
+        assert_eq!(fs::read_dir(&dest).unwrap().count(), 0, "{bad:?}");
+    }
+    // still written, as by Java: CON, COM1 and nul.txt are ordinary files there
+    let war = tmp.path().join("ok.war");
+    let names = ["a/CON", "a/COM1", "a/nul.txt"];
+    fs::write(
+        &war,
+        zip_bytes(&[("a/CON", b"1"), ("a/COM1", b"2"), ("a/nul.txt", b"3")]),
+    )
+    .unwrap();
+    let dest = tmp.path().join("out-ok");
+    fs::create_dir_all(&dest).unwrap();
+    let wanted: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+    scanner.extract(&war, &wanted, &dest).expect("extract");
+    for (name, body) in names.iter().zip([b"1", b"2", b"3"]) {
+        assert_eq!(fs::read(dest.join(name)).unwrap(), body, "{name}");
+    }
 }

@@ -1,0 +1,19 @@
+{
+  "ignoreDefault": [
+    "META-INF/MANIFEST.MF",
+    "META-INF/maven/**"
+  ],
+  "uploadTimeoutSeconds": 600,
+  "keepManifests": 20,
+  "reasonTailUnits": 1500,
+  "detailUnits": 300,
+  "shaDepth": 2,
+  "branchDepth": 50,
+  "manifestsDir": "patch-manifests",
+  "workDir": "patch",
+  "envIgnore": "CLOSE_PATCH_IGNORE",
+  "envUploadTimeout": "CLOSE_PATCH_UPLOAD_TIMEOUT",
+  "zipInfoEntry": "PATCH-INFO.txt",
+  "zipDeletedEntry": "DELETED.txt",
+  "zipPatchPrefix": "patch/"
+}

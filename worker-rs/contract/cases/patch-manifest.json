@@ -1,0 +1,554 @@
+[
+  {
+    "name": "key/basic",
+    "input": {
+      "fn": "key",
+      "command": "mvn -o -q package",
+      "toolchain": "jdk8-maven",
+      "artifact": "target/*.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": "4595c04316f6a161b6c799b19f588a0602ca43564f2b88e05564f89e04352e94"
+  },
+  {
+    "name": "key/toolchain-null",
+    "input": {
+      "fn": "key",
+      "command": "mvn -o -q package",
+      "toolchain": null,
+      "artifact": "target/*.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": "614cd6f775808791489139e1913daaa243bae861822563bef0a312bcbf5549cc"
+  },
+  {
+    "name": "key/command-null",
+    "input": {
+      "fn": "key",
+      "command": null,
+      "toolchain": "jdk8-maven",
+      "artifact": "target/*.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": "c2af8074ff0be2a36a7e9461c310410ae9f2ca1f43e5eadf5e1e4dad8e846503"
+  },
+  {
+    "name": "key/artifact-null",
+    "input": {
+      "fn": "key",
+      "command": "mvn -o -q package",
+      "toolchain": "jdk8-maven",
+      "artifact": null,
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": "fd04e90c03a371e87af5f22369984d522cd0d5460a7a4e2fc646dbded33ef32f"
+  },
+  {
+    "name": "key/all-null-ignore-null",
+    "input": {
+      "fn": "key",
+      "command": null,
+      "toolchain": null,
+      "artifact": null,
+      "ignore": null
+    },
+    "expected": "3f3d99ddf6bd9685f215a27e9341973ec916bfcb15841c49f5c71e29c6b81e03"
+  },
+  {
+    "name": "key/all-null-ignore-empty",
+    "input": {
+      "fn": "key",
+      "command": null,
+      "toolchain": null,
+      "artifact": null,
+      "ignore": [ ]
+    },
+    "expected": "3f3d99ddf6bd9685f215a27e9341973ec916bfcb15841c49f5c71e29c6b81e03"
+  },
+  {
+    "name": "key/ignore-empty",
+    "input": {
+      "fn": "key",
+      "command": "mvn -o -q package",
+      "toolchain": "jdk8-maven",
+      "artifact": "target/*.war",
+      "ignore": [ ]
+    },
+    "expected": "c5b6a0a61ed631f925479fc354ca6485cf1e70a5b95b2a1301b319ff05d3b1bd"
+  },
+  {
+    "name": "key/ignore-single",
+    "input": {
+      "fn": "key",
+      "command": "mvn -o -q package",
+      "toolchain": "jdk8-maven",
+      "artifact": "target/*.war",
+      "ignore": [
+        "a/**"
+      ]
+    },
+    "expected": "7149464970a95f8793746e9e19b60ded1594c162918d2acdb2616bfa61b8050e"
+  },
+  {
+    "name": "key/ignore-comma-joined-equals-two-entries",
+    "input": {
+      "fn": "key",
+      "command": "mvn -o -q package",
+      "toolchain": "jdk8-maven",
+      "artifact": "target/*.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF,META-INF/maven/**"
+      ]
+    },
+    "expected": "4595c04316f6a161b6c799b19f588a0602ca43564f2b88e05564f89e04352e94"
+  },
+  {
+    "name": "key/ignore-order-matters",
+    "input": {
+      "fn": "key",
+      "command": "mvn -o -q package",
+      "toolchain": "jdk8-maven",
+      "artifact": "target/*.war",
+      "ignore": [
+        "META-INF/maven/**",
+        "META-INF/MANIFEST.MF"
+      ]
+    },
+    "expected": "b3716e4fc87b081f56140efc9369f4c917afc22e9e2e1b4ac411f2c072b5f005"
+  },
+  {
+    "name": "key/literal-null-text-equals-null",
+    "input": {
+      "fn": "key",
+      "command": "null",
+      "toolchain": "null",
+      "artifact": "null",
+      "ignore": [ ]
+    },
+    "expected": "3f3d99ddf6bd9685f215a27e9341973ec916bfcb15841c49f5c71e29c6b81e03"
+  },
+  {
+    "name": "key/empty-strings",
+    "input": {
+      "fn": "key",
+      "command": "",
+      "toolchain": "",
+      "artifact": "",
+      "ignore": [ ]
+    },
+    "expected": "6a3cf5192354f71615ac51034b3e97c20eda99643fcaf5bbe6d41ad59bd12167"
+  },
+  {
+    "name": "key/hangul",
+    "input": {
+      "fn": "key",
+      "command": "빌드 명령 -P한글",
+      "toolchain": "jdk8-maven",
+      "artifact": "대상/*.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": "eee0c786c73b682c83a800106b11487dbdb5ea79893eb78371dfab7817d7d0c4"
+  },
+  {
+    "name": "key/newline-in-command",
+    "input": {
+      "fn": "key",
+      "command": "a\nb",
+      "toolchain": "t",
+      "artifact": "x",
+      "ignore": [ ]
+    },
+    "expected": "b0940f8a285082e093d1c95807bcc1c4fb81c26e4e3be756d2981769ef807135"
+  },
+  {
+    "name": "key/separator-shift-command-newline-toolchain",
+    "input": {
+      "fn": "key",
+      "command": "a",
+      "toolchain": "b\nc",
+      "artifact": "d",
+      "ignore": [ ]
+    },
+    "expected": "cf2c7f63055d2e84af6e3f01ac1bb7fce598d20cf213fab2b56b8e8047b46ced"
+  },
+  {
+    "name": "key/separator-shift-command-with-newline",
+    "input": {
+      "fn": "key",
+      "command": "a\nb",
+      "toolchain": "c",
+      "artifact": "d",
+      "ignore": [ ]
+    },
+    "expected": "cf2c7f63055d2e84af6e3f01ac1bb7fce598d20cf213fab2b56b8e8047b46ced"
+  },
+  {
+    "name": "file/github-style-repo-key",
+    "input": {
+      "fn": "file",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    "expected": "acme+widgets/0123456789abcdef0123456789abcdef01234567-0123456789abcdef.json"
+  },
+  {
+    "name": "file/gitlab-style-repo-key",
+    "input": {
+      "fn": "file",
+      "repoKey": "_gitlab/group+sub/widgets",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    "expected": "_gitlab+group+sub+widgets/0123456789abcdef0123456789abcdef01234567-0123456789abcdef.json"
+  },
+  {
+    "name": "file/deep-repo-key",
+    "input": {
+      "fn": "file",
+      "repoKey": "a/b/c/d",
+      "commit": "89abcdef0123456789abcdef0123456789abcdef",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    "expected": "a+b+c+d/89abcdef0123456789abcdef0123456789abcdef-0123456789abcdef.json"
+  },
+  {
+    "name": "file/key-exactly-16",
+    "input": {
+      "fn": "file",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": "0123456789abcdef"
+    },
+    "expected": "acme+widgets/0123456789abcdef0123456789abcdef01234567-0123456789abcdef.json"
+  },
+  {
+    "name": "file/key-17-cut-to-16",
+    "input": {
+      "fn": "file",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": "0123456789abcdefX"
+    },
+    "expected": "acme+widgets/0123456789abcdef0123456789abcdef01234567-0123456789abcdef.json"
+  },
+  {
+    "name": "file/key-shorter-than-16",
+    "input": {
+      "fn": "file",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": "abc"
+    },
+    "expected": "acme+widgets/0123456789abcdef0123456789abcdef01234567-abc.json"
+  },
+  {
+    "name": "file/key-empty",
+    "input": {
+      "fn": "file",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": ""
+    },
+    "expected": "acme+widgets/0123456789abcdef0123456789abcdef01234567-.json"
+  },
+  {
+    "name": "file/repo-key-without-slash",
+    "input": {
+      "fn": "file",
+      "repoKey": "widgets",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    "expected": "widgets/0123456789abcdef0123456789abcdef01234567-0123456789abcdef.json"
+  },
+  {
+    "name": "file/repo-key-with-hangul",
+    "input": {
+      "fn": "file",
+      "repoKey": "고객/위젯",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    "expected": "고객+위젯/0123456789abcdef0123456789abcdef01234567-0123456789abcdef.json"
+  },
+  {
+    "name": "saveLoad/roundtrip",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "tree": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "b/y.txt": "h2",
+          "a/x.jar": "h1",
+          "a😀": "h3",
+          "aＡ": "h4"
+        }
+      }
+    },
+    "expected": {
+      "file": "acme+widgets/0123456789abcdef0123456789abcdef01234567-0123456789abcdef.json",
+      "storedJson": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a/x.jar": "h1",
+          "a😀": "h3",
+          "aＡ": "h4",
+          "b/y.txt": "h2"
+        }
+      },
+      "loaded": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a/x.jar": "h1",
+          "a😀": "h3",
+          "aＡ": "h4",
+          "b/y.txt": "h2"
+        }
+      }
+    }
+  },
+  {
+    "name": "saveLoad/invalid-uppercase-commit",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789ABCDEF0123456789ABCDEF01234567",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "tree": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a": "h1"
+        }
+      }
+    },
+    "expected": {
+      "fileWritten": false,
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/invalid-short-commit",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789abcdef0123456789abcdef0123456",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "tree": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a": "h1"
+        }
+      }
+    },
+    "expected": {
+      "fileWritten": false,
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/invalid-long-commit",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "0123456789abcdef0123456789abcdef012345670",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "tree": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a": "h1"
+        }
+      }
+    },
+    "expected": {
+      "fileWritten": false,
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/invalid-non-hex-commit",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "gggggggggggggggggggggggggggggggggggggggg",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "tree": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a": "h1"
+        }
+      }
+    },
+    "expected": {
+      "fileWritten": false,
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/invalid-empty-commit",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "tree": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a": "h1"
+        }
+      }
+    },
+    "expected": {
+      "fileWritten": false,
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-missing-file",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": null
+    },
+    "expected": {
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-corrupt-json",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": "{not json"
+    },
+    "expected": {
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-empty-file",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": ""
+    },
+    "expected": {
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-missing-shape",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": "{\"hashes\":{\"a\":\"h\"}}"
+    },
+    "expected": {
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-missing-hashes",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": "{\"shape\":\"single:war\"}"
+    },
+    "expected": {
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-null-shape",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": "{\"shape\":null,\"hashes\":{}}"
+    },
+    "expected": {
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-json-array",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": "[]"
+    },
+    "expected": {
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-unknown-field",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": "{\"shape\":\"single:war\",\"hashes\":{},\"extra\":1}"
+    },
+    "expected": {
+      "loaded": false
+    }
+  },
+  {
+    "name": "saveLoad/load-minimal-valid-json",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": "acme/widgets",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "fileContent": "{\"shape\":\"single:war\",\"hashes\":{}}"
+    },
+    "expected": {
+      "loaded": true
+    }
+  },
+  {
+    "name": "saveLoad/null-repo-key-or-key-is-ignored",
+    "input": {
+      "fn": "saveLoad",
+      "repoKey": null,
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "key": null
+    },
+    "expected": {
+      "loaded": false,
+      "fileWritten": false
+    }
+  }
+]

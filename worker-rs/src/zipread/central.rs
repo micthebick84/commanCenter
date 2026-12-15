@@ -231,7 +231,8 @@ fn init_cen<R: Read + Seek>(r: &mut R, end: &End) -> Result<Vec<CentralEntry>, Z
             "invalid END header (bad central directory size)",
         ));
     }
-    let cenpos = end.endpos - end.cenlen;
+    // Java's long arithmetic: a negative zip64 size wraps here and fails one of the checks below.
+    let cenpos = end.endpos.wrapping_sub(end.cenlen);
     // Position of the first local header, allowing for a stub before the archive.
     let locpos = cenpos.wrapping_sub(end.cenoff);
     if locpos < 0 {
@@ -452,6 +453,9 @@ impl<R: Read + Seek> RawEntry<'_, R> {
             // Java returns 0 for a remaining size it cannot narrow; the caller sees it as the end.
             return Ok(0);
         }
+        // A negative zip64 size can narrow to more than the buffer holds (Java then throws an unchecked
+        // IndexOutOfBoundsException); read what fits instead.
+        let len = (len as usize).min(buf.len());
         if self.at != Some(self.pos) {
             let start = u64::try_from(self.pos)
                 .map_err(|_| ZipError::new(JavaClass::IoException, "negative seek offset"))?;
@@ -459,10 +463,10 @@ impl<R: Read + Seek> RawEntry<'_, R> {
                 .seek(SeekFrom::Start(start))
                 .map_err(ZipError::from)?;
         }
-        let n = read_some(self.r, &mut buf[..len as usize]).map_err(ZipError::from)?;
-        self.at = Some(self.pos + n as i64);
-        self.pos += n as i64;
-        self.rem -= n as i64;
+        let n = read_some(self.r, &mut buf[..len]).map_err(ZipError::from)?;
+        self.pos = self.pos.wrapping_add(n as i64);
+        self.rem = self.rem.wrapping_sub(n as i64);
+        self.at = Some(self.pos);
         Ok(n)
     }
 }

@@ -815,3 +815,92 @@ fn central_reads_fail_like_java() {
     comment[n - 2..].copy_from_slice(&10u16.to_le_bytes());
     assert_eq!(central_err(&comment).java_class(), "EOFException");
 }
+
+// ---- crafted zip64 values: no panic, Java's long arithmetic ----
+
+/// One STORED entry whose central record says "compressed size in the zip64 block" and puts a negative long there
+/// (the extra-field check only looks at the compressed size when the block is 16 bytes or more).
+fn negative_zip64_csize(data: &[u8]) -> Vec<u8> {
+    let name = b"n.bin";
+    let mut out = Vec::new();
+    out.extend(0x0403_4b50u32.to_le_bytes());
+    out.extend([45, 0, 0, 8, 0, 0, 0, 0, 0, 0]); // version, flags (UTF-8), STORED, time, date
+    out.extend(crc32(data).to_le_bytes());
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend((name.len() as u16).to_le_bytes());
+    out.extend(0u16.to_le_bytes());
+    out.extend(name);
+    out.extend(data);
+    let cen_off = out.len();
+    out.extend(0x0201_4b50u32.to_le_bytes());
+    out.extend([45, 0, 45, 0, 0, 8, 0, 0, 0, 0, 0, 0]); // made by, needed, flags, STORED, time, date
+    out.extend(crc32(data).to_le_bytes());
+    out.extend(u32::MAX.to_le_bytes()); // compressed size: see the zip64 block
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend((name.len() as u16).to_le_bytes());
+    out.extend(12u16.to_le_bytes()); // extra length
+    out.extend([0u8; 10]); // comment length, disk, internal and external attributes
+    out.extend(0u32.to_le_bytes()); // local header offset
+    out.extend(name);
+    out.extend(1u16.to_le_bytes());
+    out.extend(8u16.to_le_bytes());
+    out.extend(0x8000_0000_0000_0010u64.to_le_bytes());
+    let cen_len = out.len() - cen_off;
+    out.extend(0x0605_4b50u32.to_le_bytes());
+    out.extend([0, 0, 0, 0, 1, 0, 1, 0]);
+    out.extend((cen_len as u32).to_le_bytes());
+    out.extend((cen_off as u32).to_le_bytes());
+    out.extend(0u16.to_le_bytes());
+    out
+}
+
+/// A zip64 END record whose central directory size is `i64::MIN` (the plain END record holds the magic values, so
+/// the double-check passes).
+fn negative_zip64_cen_size() -> Vec<u8> {
+    let mut out = b"junk".to_vec();
+    out.extend(0x0606_4b50u32.to_le_bytes());
+    out.extend(44u64.to_le_bytes());
+    out.extend([45, 0, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // made by, needed, disk, disk with the directory
+    out.extend(0u64.to_le_bytes()); // entries on this disk
+    out.extend(0u64.to_le_bytes()); // entries
+    out.extend(0x8000_0000_0000_0000u64.to_le_bytes()); // directory size
+    out.extend(0u64.to_le_bytes()); // directory offset
+    out.extend(0x0706_4b50u32.to_le_bytes());
+    out.extend(0u32.to_le_bytes());
+    out.extend(4u64.to_le_bytes()); // where the zip64 END record is
+    out.extend(1u32.to_le_bytes());
+    out.extend(0x0605_4b50u32.to_le_bytes());
+    out.extend([0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF]);
+    out.extend(u32::MAX.to_le_bytes());
+    out.extend(u32::MAX.to_le_bytes());
+    out.extend(0u16.to_le_bytes());
+    out
+}
+
+/// JDK 21 on the same bytes (jshell, 2026-12-15): `ZipFile` reads the first 16 bytes of the first archive and stops,
+/// and refuses the second with `ZipException` (bad central directory offset).
+#[test]
+fn crafted_zip64_values_do_not_panic() {
+    // The negative size narrows to 16: Java reads 16 bytes and stops; a small buffer reads them in pieces.
+    let data = noise(32, 9);
+    for chunk in [8192, 4, 1] {
+        let mut z = CentralZip::open(Cursor::new(negative_zip64_csize(&data))).unwrap();
+        let mut r = z.reader(0).unwrap();
+        let mut got: Vec<u8> = Vec::new();
+        let mut buf = vec![0u8; chunk];
+        loop {
+            let n = r.read(&mut buf).unwrap();
+            if n == 0 {
+                break;
+            }
+            got.extend(&buf[..n]);
+        }
+        assert_eq!(got, data[..16], "buffer of {chunk}");
+    }
+    // The negative directory size wraps the directory position below zero: "bad central directory offset".
+    assert_eq!(
+        central_err(&negative_zip64_cen_size()).java_class(),
+        "ZipException"
+    );
+}

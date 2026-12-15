@@ -1,0 +1,1206 @@
+[
+  {
+    "name": "scan/abs-drive.war",
+    "input": {
+      "fn": "scan",
+      "file": "abs-drive.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "압축 항목 경로가 잘못됐습니다: C:x",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "scan/abs.war",
+    "input": {
+      "fn": "scan",
+      "file": "abs.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "압축 항목 경로가 잘못됐습니다: /x",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "scan/bundle.zip",
+    "input": {
+      "fn": "scan",
+      "file": "bundle.zip",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "bundle:[app1.war, app2.war]",
+      "order": [
+        "app1/WEB-INF/web.xml",
+        "app1/index.jsp",
+        "app2/WEB-INF/web.xml",
+        "app2/index.jsp",
+        "readme.txt"
+      ],
+      "hashes": {
+        "app1/WEB-INF/web.xml": "08ada253da7f5a4abdba742ff2c4c0df5c7dc2512f6a5222deff3fe6c6770151",
+        "app1/index.jsp": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed",
+        "app2/WEB-INF/web.xml": "ab888a691c326bbbc25fb767feef9e43d042ea0e4aa9c8ec753068eaef3a94d1",
+        "app2/index.jsp": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+        "readme.txt": "0633c22c59eb81c17bc69a1e3ffcc68c3f6b956adc72748b5aff116c6eaee554"
+      }
+    }
+  },
+  {
+    "name": "scan/case.war",
+    "input": {
+      "fn": "scan",
+      "file": "case.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "대소문자만 다른 경로가 있습니다: Dir/A.txt / dir/a.txt",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "scan/dotdot.war",
+    "input": {
+      "fn": "scan",
+      "file": "dotdot.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "압축 항목 경로가 잘못됐습니다: ../x",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "scan/dupwar.zip",
+    "input": {
+      "fn": "scan",
+      "file": "dupwar.zip",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "묶음 안에 같은 이름의 war가 둘 이상 있습니다: app.war",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "scan/name-euckr.war",
+    "input": {
+      "fn": "scan",
+      "file": "name-euckr.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "invalid CEN header (bad entry name or comment)",
+      "kind": "io",
+      "exception": "ZipException"
+    }
+  },
+  {
+    "name": "scan/nested-allignored.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-allignored.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-badcrc.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-badcrc.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "invalid entry CRC (expected 0x4d13841 but got 0xfb2ec7be)",
+      "kind": "io",
+      "exception": "ZipException"
+    }
+  },
+  {
+    "name": "scan/nested-badsize.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-badsize.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "invalid entry size (expected 30007 but got 30000 bytes)",
+      "kind": "io",
+      "exception": "ZipException"
+    }
+  },
+  {
+    "name": "scan/nested-dd.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-dd.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "dd0f8c0645dacbb0fc3011fca432021645003ca0b63bd5f4e92162bc0d68a5d2"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-diff-a.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-diff-a.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "feb9bb25ce88e984fe110000d3815f1b844aa2200334376739a100b7ebf1241c"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-diff-b.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-diff-b.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "1ec4af633ef74f8df597618776a51737076b7e2de492fa1976ff0dc176b11b38"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-dup.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-dup.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "d0048fccdbc2aaabd1d8b975dd5b93efec62d7c9b98b056f2724c19e0d4a2f92"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-empty.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-empty.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-notzip.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-notzip.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "7501a6005d2666b2af31abe0a73d69b67983fa969cf6872fa42763180ed237a3"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-prefixed.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-prefixed.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "9239335e1783d1b7b13f9f854ebf9c5e834f84b317ac6c4a72e49b05a5d99276"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-stored-dd.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-stored-dd.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "only DEFLATED entries can have EXT descriptor",
+      "kind": "io",
+      "exception": "ZipException"
+    }
+  },
+  {
+    "name": "scan/nested-time-a.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-time-a.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "9249ac089edbec6fee62b760f9ec8576692ad622a9f11cb2655e68d388ea12fb"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-time-b.war",
+    "input": {
+      "fn": "scan",
+      "file": "nested-time-b.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "9249ac089edbec6fee62b760f9ec8576692ad622a9f11cb2655e68d388ea12fb"
+      }
+    }
+  },
+  {
+    "name": "scan/notzip.jar",
+    "input": {
+      "fn": "scan",
+      "file": "notzip.jar",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "zip END header not found",
+      "kind": "io",
+      "exception": "ZipException"
+    }
+  },
+  {
+    "name": "scan/outer-empty.zip",
+    "input": {
+      "fn": "scan",
+      "file": "outer-empty.zip",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "bundle:[]",
+      "order": [ ],
+      "hashes": { }
+    }
+  },
+  {
+    "name": "scan/outer-prefixed.war",
+    "input": {
+      "fn": "scan",
+      "file": "outer-prefixed.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/web.xml",
+        "index.jsp"
+      ],
+      "hashes": {
+        "WEB-INF/web.xml": "c65c921df6a1d39644381b914feb9894d05aa473d4254b8ed4b09c7001b13aa0",
+        "index.jsp": "085cc47abbbda5efbbe9d44bc32a1cb9586109677f7db4f5c36a662ecd0d6572"
+      }
+    }
+  },
+  {
+    "name": "scan/overlap.war",
+    "input": {
+      "fn": "scan",
+      "file": "overlap.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "패치 경로가 겹칩니다: a.txt",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "scan/single.jar",
+    "input": {
+      "fn": "scan",
+      "file": "single.jar",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:jar",
+      "order": [
+        "app/Main.class",
+        "app/util/Helper.class"
+      ],
+      "hashes": {
+        "app/Main.class": "17ab370c8c4acebf3ac18de004d3d50e5b40e4b6b415193f90a77a7174d6ce25",
+        "app/util/Helper.class": "506ad13b41b1632541d3ebe61c504c25d33e1c5b9c42a0d6054587fc8a920a81"
+      }
+    }
+  },
+  {
+    "name": "scan/single.war",
+    "input": {
+      "fn": "scan",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/a.jar",
+        "WEB-INF/web.xml",
+        "index.jsp"
+      ],
+      "hashes": {
+        "WEB-INF/lib/a.jar": "9249ac089edbec6fee62b760f9ec8576692ad622a9f11cb2655e68d388ea12fb",
+        "WEB-INF/web.xml": "c65c921df6a1d39644381b914feb9894d05aa473d4254b8ed4b09c7001b13aa0",
+        "index.jsp": "beb6d42e2e372ff35ff73af2a4bd53d0e440f07180b89ea67136a92c8f80a8ba"
+      }
+    }
+  },
+  {
+    "name": "scan/utf16-order.war",
+    "input": {
+      "fn": "scan",
+      "file": "utf16-order.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "a.txt",
+        "a😀.txt",
+        "aＡ.txt"
+      ],
+      "hashes": {
+        "a.txt": "c543ece81605c7d202121c62080a0db4020fc2c75bfac35d101d7f3e93c93949",
+        "a😀.txt": "4030f0c0b99ba5e189b6fe295448a8ca31ca589a55930175de18032545c11501",
+        "aＡ.txt": "39ecd459f143d7522ebfbb82080d3cc071c2fb5cf88763738cbc74f9f541142b"
+      }
+    }
+  },
+  {
+    "name": "scan/x.tar.gz",
+    "input": {
+      "fn": "scan",
+      "file": "x.tar.gz",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "tar.gz 묶음은 부분 패치를 지원하지 않습니다",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "scan/x.txt",
+    "input": {
+      "fn": "scan",
+      "file": "x.txt",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "error": "지원하지 않는 산출물 형식입니다: x.txt",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "scan/zip64.war",
+    "input": {
+      "fn": "scan",
+      "file": "zip64.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/web.xml",
+        "index.jsp"
+      ],
+      "hashes": {
+        "WEB-INF/web.xml": "c65c921df6a1d39644381b914feb9894d05aa473d4254b8ed4b09c7001b13aa0",
+        "index.jsp": "aff8aded85fc5f03d36a9dd67f40bdad23d44a9e4120e5f54b2929421013b26d"
+      }
+    }
+  },
+  {
+    "name": "scan/single.war/no-ignore",
+    "input": {
+      "fn": "scan",
+      "file": "single.war",
+      "ignore": [ ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/g/a/pom.xml",
+        "WEB-INF/lib/a.jar",
+        "WEB-INF/web.xml",
+        "index.jsp"
+      ],
+      "hashes": {
+        "META-INF/MANIFEST.MF": "51b6d211a461039ad64b8b09eabb809673e8affd06b605f5efefa6b5ebe2f742",
+        "META-INF/maven/g/a/pom.xml": "618a333ca21cdc97fc758355c6127cb83ae2a1b0c892a8b7a1b726b02d378a54",
+        "WEB-INF/lib/a.jar": "fa4846fbaa4ace64b54816c8bca44c8a71791904dd2f0061a736538df95eab3b",
+        "WEB-INF/web.xml": "c65c921df6a1d39644381b914feb9894d05aa473d4254b8ed4b09c7001b13aa0",
+        "index.jsp": "beb6d42e2e372ff35ff73af2a4bd53d0e440f07180b89ea67136a92c8f80a8ba"
+      }
+    }
+  },
+  {
+    "name": "scan/nested-allignored.war/no-ignore",
+    "input": {
+      "fn": "scan",
+      "file": "nested-allignored.war",
+      "ignore": [ ]
+    },
+    "expected": {
+      "shape": "single:war",
+      "order": [
+        "WEB-INF/lib/x.jar"
+      ],
+      "hashes": {
+        "WEB-INF/lib/x.jar": "74f4eec1300c92cfb912b721e4c4a4234b8767f8fdea9443e061b0d06936bc80"
+      }
+    }
+  },
+  {
+    "name": "scan/bundle.zip/ignore-readme",
+    "input": {
+      "fn": "scan",
+      "file": "bundle.zip",
+      "ignore": [
+        "readme.txt",
+        "**/web.xml"
+      ]
+    },
+    "expected": {
+      "shape": "bundle:[app1.war, app2.war]",
+      "order": [
+        "app1/index.jsp",
+        "app2/index.jsp"
+      ],
+      "hashes": {
+        "app1/index.jsp": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed",
+        "app2/index.jsp": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+      }
+    }
+  },
+  {
+    "name": "scan/single.jar/ignore-star",
+    "input": {
+      "fn": "scan",
+      "file": "single.jar",
+      "ignore": [
+        "app/*.class",
+        "META-INF/**"
+      ]
+    },
+    "expected": {
+      "shape": "single:jar",
+      "order": [
+        "app/util/Helper.class"
+      ],
+      "hashes": {
+        "app/util/Helper.class": "506ad13b41b1632541d3ebe61c504c25d33e1c5b9c42a0d6054587fc8a920a81"
+      }
+    }
+  },
+  {
+    "name": "extract/single-two-files",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "index.jsp",
+        "WEB-INF/lib/a.jar"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "WEB-INF/lib/a.jar",
+          "sha256": "4c177cdd8b36c697da72e98e2bee7c205810168f3a92f151bd8b42b27ed3c860"
+        },
+        {
+          "path": "index.jsp",
+          "sha256": "beb6d42e2e372ff35ff73af2a4bd53d0e440f07180b89ea67136a92c8f80a8ba"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/single-nested-jar-only",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "WEB-INF/lib/a.jar"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "WEB-INF/lib/a.jar",
+          "sha256": "4c177cdd8b36c697da72e98e2bee7c205810168f3a92f151bd8b42b27ed3c860"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/single-no-paths",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [ ]
+    },
+    "expected": {
+      "files": [ ]
+    }
+  },
+  {
+    "name": "extract/single-missing",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "missing.txt"
+      ]
+    },
+    "expected": {
+      "error": "패치 항목을 찾지 못했습니다: missing.txt",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/single-missing-and-present",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "index.jsp",
+        "zzz.txt"
+      ]
+    },
+    "expected": {
+      "error": "패치 항목을 찾지 못했습니다: zzz.txt",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/single-dotdot-path",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "../x"
+      ]
+    },
+    "expected": {
+      "error": "압축 항목 경로가 잘못됐습니다: ../x",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/single-abs-path",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "/etc/x"
+      ]
+    },
+    "expected": {
+      "error": "압축 항목 경로가 잘못됐습니다: /etc/x",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/single-ignored-entry",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "META-INF/MANIFEST.MF"
+      ]
+    },
+    "expected": {
+      "error": "패치 항목을 찾지 못했습니다: META-INF/MANIFEST.MF",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/single-dir-entry",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "WEB-INF"
+      ]
+    },
+    "expected": {
+      "error": "패치 항목을 찾지 못했습니다: WEB-INF",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/single-backslash-path",
+    "input": {
+      "fn": "extract",
+      "file": "single.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "WEB-INF\\web.xml"
+      ]
+    },
+    "expected": {
+      "error": "패치 항목을 찾지 못했습니다: WEB-INF\\web.xml",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/jar",
+    "input": {
+      "fn": "extract",
+      "file": "single.jar",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "app/Main.class",
+        "app/util/Helper.class"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "app/Main.class",
+          "sha256": "17ab370c8c4acebf3ac18de004d3d50e5b40e4b6b415193f90a77a7174d6ce25"
+        },
+        {
+          "path": "app/util/Helper.class",
+          "sha256": "506ad13b41b1632541d3ebe61c504c25d33e1c5b9c42a0d6054587fc8a920a81"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/bundle-war-entries",
+    "input": {
+      "fn": "extract",
+      "file": "bundle.zip",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "app1/index.jsp",
+        "app2/WEB-INF/web.xml",
+        "readme.txt"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "app1/index.jsp",
+          "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+        },
+        {
+          "path": "app2/WEB-INF/web.xml",
+          "sha256": "ab888a691c326bbbc25fb767feef9e43d042ea0e4aa9c8ec753068eaef3a94d1"
+        },
+        {
+          "path": "readme.txt",
+          "sha256": "0633c22c59eb81c17bc69a1e3ffcc68c3f6b956adc72748b5aff116c6eaee554"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/bundle-unknown-war-prefix",
+    "input": {
+      "fn": "extract",
+      "file": "bundle.zip",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "nothere/x"
+      ]
+    },
+    "expected": {
+      "error": "패치 항목을 찾지 못했습니다: nothere/x",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/bundle-plain-file-only",
+    "input": {
+      "fn": "extract",
+      "file": "bundle.zip",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "readme.txt"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "readme.txt",
+          "sha256": "0633c22c59eb81c17bc69a1e3ffcc68c3f6b956adc72748b5aff116c6eaee554"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/overlap-first-copy-wins",
+    "input": {
+      "fn": "extract",
+      "file": "overlap.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "a.txt"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "a.txt",
+          "sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/case-war",
+    "input": {
+      "fn": "extract",
+      "file": "case.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "Dir/A.txt"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "Dir/A.txt",
+          "sha256": "aee610558292023758a4229ddcf75f167c9904313a83cf795232ed7f7e2131c9"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/dotdot-entry-in-artifact",
+    "input": {
+      "fn": "extract",
+      "file": "dotdot.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "ok.txt"
+      ]
+    },
+    "expected": {
+      "error": "압축 항목 경로가 잘못됐습니다: ../x",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/dupwar",
+    "input": {
+      "fn": "extract",
+      "file": "dupwar.zip",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "app/index.jsp"
+      ]
+    },
+    "expected": {
+      "error": "묶음 안에 같은 이름의 war가 둘 이상 있습니다: app.war",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/nested-prefixed-jar-bytes",
+    "input": {
+      "fn": "extract",
+      "file": "nested-prefixed.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "WEB-INF/lib/x.jar"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "WEB-INF/lib/x.jar",
+          "sha256": "9239335e1783d1b7b13f9f854ebf9c5e834f84b317ac6c4a72e49b05a5d99276"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/outer-prefixed",
+    "input": {
+      "fn": "extract",
+      "file": "outer-prefixed.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "index.jsp"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "index.jsp",
+          "sha256": "085cc47abbbda5efbbe9d44bc32a1cb9586109677f7db4f5c36a662ecd0d6572"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/outer-empty",
+    "input": {
+      "fn": "extract",
+      "file": "outer-empty.zip",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [ ]
+    },
+    "expected": {
+      "files": [ ]
+    }
+  },
+  {
+    "name": "extract/euckr-ascii-entry",
+    "input": {
+      "fn": "extract",
+      "file": "name-euckr.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "ok.txt"
+      ]
+    },
+    "expected": {
+      "error": "invalid CEN header (bad entry name or comment)",
+      "kind": "io",
+      "exception": "ZipException"
+    }
+  },
+  {
+    "name": "extract/utf16-order",
+    "input": {
+      "fn": "extract",
+      "file": "utf16-order.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "a.txt",
+        "aＡ.txt",
+        "a😀.txt"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "a.txt",
+          "sha256": "c543ece81605c7d202121c62080a0db4020fc2c75bfac35d101d7f3e93c93949"
+        },
+        {
+          "path": "a😀.txt",
+          "sha256": "4030f0c0b99ba5e189b6fe295448a8ca31ca589a55930175de18032545c11501"
+        },
+        {
+          "path": "aＡ.txt",
+          "sha256": "39ecd459f143d7522ebfbb82080d3cc071c2fb5cf88763738cbc74f9f541142b"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/zip64",
+    "input": {
+      "fn": "extract",
+      "file": "zip64.war",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "index.jsp",
+        "WEB-INF/web.xml"
+      ]
+    },
+    "expected": {
+      "files": [
+        {
+          "path": "WEB-INF/web.xml",
+          "sha256": "c65c921df6a1d39644381b914feb9894d05aa473d4254b8ed4b09c7001b13aa0"
+        },
+        {
+          "path": "index.jsp",
+          "sha256": "aff8aded85fc5f03d36a9dd67f40bdad23d44a9e4120e5f54b2929421013b26d"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract/unsupported-extension",
+    "input": {
+      "fn": "extract",
+      "file": "x.txt",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "a"
+      ]
+    },
+    "expected": {
+      "error": "지원하지 않는 산출물 형식입니다: x.txt",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/tar-gz",
+    "input": {
+      "fn": "extract",
+      "file": "x.tar.gz",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "a"
+      ]
+    },
+    "expected": {
+      "error": "tar.gz 묶음은 부분 패치를 지원하지 않습니다",
+      "kind": "patch"
+    }
+  },
+  {
+    "name": "extract/not-a-zip",
+    "input": {
+      "fn": "extract",
+      "file": "notzip.jar",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ],
+      "paths": [
+        "a"
+      ]
+    },
+    "expected": {
+      "error": "zip END header not found",
+      "kind": "io",
+      "exception": "ZipException"
+    }
+  }
+]

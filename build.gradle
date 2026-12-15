@@ -81,6 +81,8 @@ tasks.named('test') {
 
     // worker-rs 계약 골든 파일 다시 쓰기(WorkerRsContractTest) — -Dcontract.update=true
     systemProperty 'contract.update', System.getProperty('contract.update', 'false')
+    // 부분 패치 zip 고정 입력(worker-rs/contract/patch-fixtures) 다시 만들기(PatchFixtureGenerator) — -Dcontract.fixtures=true
+    systemProperty 'contract.fixtures', System.getProperty('contract.fixtures', 'false')
     inputs.dir('worker-rs/contract').optional()   // 계약 파일만 바뀌어도 시험을 다시 돈다
     inputs.dir('usage-rs/contract').optional()    // usage-rs 계약 파일(UsageRsContractTest·UsageRsCasesTest)도 같다
 

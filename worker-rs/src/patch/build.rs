@@ -17,22 +17,22 @@ use std::time::Duration;
 
 use crate::api::ApiClient;
 use crate::artifact::{sha256_hex, upload_failure};
-use crate::close::{hide_token_values, work_dir};
+use crate::close::work_dir;
 use crate::config::{ClosePatchConfig, Toolchain};
 use crate::contract::{patch_constants, patch_text};
 use crate::dto::{ClosePatchSpec, PrebuildSpec, TaskClaim};
 use crate::log;
-use crate::mask::mask_note;
+use crate::mask::{hide_token_values, mask_note};
 use crate::patch::base;
 use crate::patch::diff;
 use crate::patch::glob::Ignore;
 use crate::patch::info::{PatchInfoDoc, now_seoul};
-use crate::patch::javastr::{head_utf16, java_is_blank, java_strip, tail_utf16};
+use crate::patch::javastr::{head_utf16, java_is_blank, java_strip, java_trim, tail_utf16};
 use crate::patch::manifest::{self, ManifestStore};
 use crate::patch::scan::{ScanError, Scanner};
 use crate::patch::zipwrite;
 use crate::prebuild;
-use crate::repo::{GitCache, RepoRef};
+use crate::repo::{GitCache, Host, RepoRef};
 use crate::worktree::{PatchKind, Worktrees, delete_tree};
 
 /// Java `PatchBuilder.Outcome`: `empty` — the two builds do not differ, nothing was uploaded; `file_count` — the files
@@ -46,7 +46,7 @@ pub struct Outcome {
 /// What the step borrows; every field is something the close already holds.
 pub struct PatchDeps<'a> {
     pub api: &'a ApiClient,
-    /// The shared repository cache (also gives the cache tokens that are masked).
+    /// The shared repository cache.
     pub cache: &'a GitCache,
     pub worktrees: &'a Worktrees,
     /// The pre-build toolchains (`DeployConfig.toolchains`).
@@ -60,21 +60,17 @@ pub struct PatchDeps<'a> {
     pub repos_dir: &'a Path,
     /// Ignore globs, upload time limit and hash lists kept per repository.
     pub cfg: &'a ClosePatchConfig,
-    /// The configured tokens besides the cache's own, replaced literally in every reason, log line and the
-    /// `PATCH-INFO.txt` command line, as the close reasons are. The close (Task 10) passes
-    /// `&[deps.cfg.gitlab_token.as_deref(), deps.cfg.github_pat.as_deref()]` — the same two `close.rs` `hide_tokens`
-    /// reads from `CloseConfig`; the cache tokens (`GitCache.gitlab_token`, `github_pat`) are added here from `cache`.
+    /// The configured tokens, replaced literally in every reason, log line and the `PATCH-INFO.txt` command line, as
+    /// the close reasons are. The close passes its own list (`close.rs` `close_tokens`: the close settings' GitLab and
+    /// GitHub tokens, then the cache's), so the step hides exactly what the close reasons hide.
     pub tokens: &'a [Option<&'a str>],
 }
 
 impl PatchDeps<'_> {
-    /// The mask of every close reason (`close.rs` `mask_reason`): the configured tokens replaced literally (these
-    /// `tokens`, then the cache's), then URL credentials and bare tokens.
+    /// The mask of every close reason (`close.rs` `mask_reason`): the configured tokens replaced literally, then URL
+    /// credentials and bare tokens.
     fn mask(&self, text: &str) -> String {
-        let mut tokens = self.tokens.to_vec();
-        tokens.push(self.cache.gitlab_token.as_deref());
-        tokens.push(self.cache.github_pat.as_deref());
-        mask_note(&hide_token_values(text, &tokens))
+        mask_note(&hide_token_values(text, self.tokens))
     }
 
     /// Java `PatchBuilder.detail`: the message masked, then cut to 300 UTF-16 units (no strip). Masking comes first
@@ -87,6 +83,36 @@ impl PatchDeps<'_> {
     fn io_failure(&self, message: &str) -> String {
         format!("{}{}", patch_text("부분 패치 실패: "), self.detail(message))
     }
+}
+
+/// Java `TaskCloser.requirePatchReady`, before the merge of a close whose patch is pending (`MERGED` not done yet), in
+/// Java's order: a rebase merge outside GitLab (`merge_method`, compared ignoring case: no merge commit to find the
+/// "before" side by), a blank build command, a toolchain this worker does not have. A missing or blank toolchain name
+/// passes (the build runs without one); a name is looked up trimmed (Java `toolchainConfigured`) and named as the claim
+/// wrote it. Java's first check (the builder beans are missing) has no Rust case: the step is always here.
+pub fn require_ready(
+    spec: &ClosePatchSpec,
+    merge_method: &str,
+    repo: &RepoRef,
+    toolchains: &BTreeMap<String, Toolchain>,
+) -> Result<(), String> {
+    if merge_method.eq_ignore_ascii_case(patch_text("rebase")) && repo.host != Host::Gitlab {
+        return Err(patch_text("부분 패치는 rebase 병합을 지원하지 않습니다").to_string());
+    }
+    if spec.command.as_deref().is_none_or(java_is_blank) {
+        return Err(patch_text("부분 패치 빌드 명령이 비어 있습니다").to_string());
+    }
+    if let Some(name) = spec.toolchain.as_deref().filter(|n| !java_is_blank(n))
+        && !toolchains
+            .get(java_trim(name))
+            .is_some_and(|t| !java_is_blank(&t.java_home))
+    {
+        return Err(format!(
+            "{}{name}",
+            patch_text("부분 패치 빌드 도구가 워커에 설정되지 않았습니다: ")
+        ));
+    }
+    Ok(())
 }
 
 /// Runs the step for a close whose claim carries `closePatch`. `merge_sha` is the merge commit of the close (`None` or

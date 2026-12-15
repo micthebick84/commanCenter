@@ -43,6 +43,22 @@ pub fn mask_note(text: &str) -> String {
     mask_bare_tokens(&mask(text))
 }
 
+/// Configured tokens shorter than this are not replaced literally (they would hide words).
+const TOKEN_MIN_UTF16: usize = 8;
+
+/// Each token of `tokens` (in order) replaced literally by `***`; a missing one, or one shorter than
+/// [`TOKEN_MIN_UTF16`] UTF-16 units, is skipped (F10: older tokens have no recognisable shape). Shared by the close
+/// reasons and the partial patch step.
+pub fn hide_token_values(text: &str, tokens: &[Option<&str>]) -> String {
+    let mut out = text.to_string();
+    for token in tokens.iter().copied().flatten() {
+        if token.encode_utf16().count() >= TOKEN_MIN_UTF16 {
+            out = out.replace(token, "***");
+        }
+    }
+    out
+}
+
 /// Secret values shorter than this (UTF-16 units) are not masked: they would hide ordinary words.
 const SECRET_MIN_UTF16: usize = 6;
 const SECRET_REPLACEMENT: &str = "•••";

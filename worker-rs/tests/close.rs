@@ -52,9 +52,6 @@ const BUNDLE: &str = "/opt/netis-artifact/widgets-bundle.zip";
 const ARTIFACT_NAME: &str = "widgets-task-9000001-0123456.zip";
 const NOTE_BODY: &str = "## 작업 요약\n위젯 목록에 검색 상자를 붙였다.\n";
 const NOTE_PATH: &str = "HamonSoft/widgets/위젯-목록-검색-추가-작업9000001-2026-12-01.md";
-/// The exact refusal text of the Global Constraints.
-const PATCH_TEXT: &str =
-    "부분 패치는 이 워커가 처리하지 않습니다 — 종료를 Java 워커로 되돌리고 재시도하세요";
 
 // short request labels (GitLab paths are relative to the project)
 const MR: &str = "GET /merge_requests/7";
@@ -686,33 +683,47 @@ fn missing_vault_fails_before_merge() {
 }
 
 #[test]
-fn patch_claim_refused_before_anything() {
-    assert_eq!(close::PATCH_REFUSED, PATCH_TEXT);
-    // refused even before the vault check, and while MERGED is already done
-    for progress_done in [None, Some("MERGED")] {
-        let mut env = Env::new(Script::default());
-        env.vault = None;
-        let mut task = env.claim("claim-close-patch.json");
-        task.close_progress = progress_done.map(str::to_string);
-        let result = env.run(&task);
-        assert_eq!(failed(&result), PATCH_TEXT, "{progress_done:?}");
-        assert_eq!(result.usage, None);
-        env.assert_untouched("patch claim");
-    }
-
-    // a keep-branch close carrying a patch order is refused too, before the remote branch
-    // check and the undeploy
+fn patch_claim_checks_vault_then_patch_before_merge() {
+    // the vault check comes first (Java `requireVault`, then `requirePatchReady`)
     let mut env = Env::new(Script::default());
     env.vault = None;
+    let result = env.run(&env.claim("claim-close-patch.json"));
+    assert_eq!(
+        failed(&result),
+        "노트: CLOSE_OBSIDIAN_VAULT_DIR 미설정 — 워커 public.env에 볼트 경로를 넣고 재시도하세요"
+    );
+    assert_eq!(result.usage, None);
+    env.assert_untouched("patch claim, vault unset");
+
+    // then the patch readiness, before the merge: the golden order's toolchain is not set up here
+    let env = Env::new(Script::default());
+    let result = env.run(&env.claim("claim-close-patch.json"));
+    assert_eq!(
+        failed(&result),
+        "부분 패치 빌드 도구가 워커에 설정되지 않았습니다: jdk8-maven"
+    );
+    assert_eq!(result.usage, None);
+    env.assert_untouched("patch claim, toolchain missing");
+
+    // a keep-branch close carrying a patch order ignores it (Java `patchPending = !keep && …`)
+    // and ends as the keep-branch close does
+    let remote = Remote::new();
+    git(&remote.work, &["checkout", "-b", HEAD_BRANCH]);
+    git(&remote.work, &["push", "origin", HEAD_BRANCH]);
+    let env = Env::new(Script::default());
     let mut task = golden_claim("claim-close-keep-branch.json");
+    task.git_url = Some(remote.url());
     task.close_patch = golden_claim("claim-close-patch.json").close_patch;
     assert!(task.close_patch.is_some() && task.close_keep_branch == Some(true));
     let result = env.run(&task);
-    assert_eq!(failed(&result), PATCH_TEXT);
-    assert_eq!(result.usage, None);
-    env.assert_untouched("keep-branch patch claim");
+    assert_closed(&result);
+    assert!(env.gitlab_labels().is_empty(), "{:?}", env.labels());
+    assert_eq!(
+        env.labels(),
+        strings(&[&progress("UNDEPLOYED"), &progress("NOTE_WRITTEN")])
+    );
 
-    // a patch already built (by a Java worker) is not in the way
+    // a patch already built is not in the way
     let env = Env::new(Script::default());
     let mut task = env.claim("claim-close-patch.json");
     task.close_progress = Some("MERGED,PATCH_BUILT".into());
@@ -1588,8 +1599,8 @@ struct NeverDeployedInput {
 // ---- carry rule ----------------------------------------------------------------------------------
 
 /// Every fixed literal of `src/close.rs` that goes through `close_text(...)` is a contract text.
-/// Korean literals outside it are only the Rust-only texts (partial-patch and test-only refusals,
-/// the panic prefix, the missing-head cause) and log lines.
+/// Korean literals outside it are only the Rust-only texts (the test-only refusal, the panic
+/// prefix, the missing-head cause) and log lines.
 #[test]
 fn every_fixed_literal_is_a_contract_text() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/close.rs");
@@ -1607,7 +1618,6 @@ fn every_fixed_literal_is_a_contract_text() {
     let korean = Regex::new(r#""[^"\n]*[\u{AC00}-\u{D7A3}][^"\n]*""#).unwrap();
     // exact literals, so a new fixed text cannot slip past close_text by resembling one of these
     let rust_only = [
-        close::PATCH_REFUSED,
         "시험 전용 설정 CLOSE_TEST_ONLY_PROJECT={allowed}: 다른 레포({}) 종료는 하지 않습니다",
         "head 브랜치 정보 없음",
         "처리 중 예외: panic: {message}",

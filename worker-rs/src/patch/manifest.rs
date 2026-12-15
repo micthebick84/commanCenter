@@ -79,7 +79,7 @@ impl ManifestStore {
         if !valid_commit(commit) {
             return None;
         }
-        let file = self.dir.join(Self::file_name(repo_key, commit, key));
+        let file = self.checked_path(repo_key, commit, key)?;
         if !file.is_file() {
             return None;
         }
@@ -104,10 +104,29 @@ impl ManifestStore {
         if !valid_commit(commit) {
             return;
         }
-        let file = self.dir.join(Self::file_name(repo_key, commit, key));
+        let Some(file) = self.checked_path(repo_key, commit, key) else {
+            log::warn("패치 해시 목록 보관 건너뜀: 레포 키가 안전하지 않습니다");
+            return;
+        };
         if let Err(e) = self.write_and_prune(&file, tree) {
             log::warn(&format!("패치 해시 목록 보관 실패(무시): {e}"));
         }
+    }
+
+    /// The file of a list, or `None` when the repo key could lead out of the store folder (empty, leading `/`, a
+    /// `\` or `:`, an empty, `.` or `..` step) — a cache miss, never a write or prune elsewhere.
+    fn checked_path(&self, repo_key: &str, commit: &str, key: &str) -> Option<PathBuf> {
+        let bad_step = |s: &str| s.is_empty() || s == "." || s == "..";
+        if repo_key.is_empty()
+            || key.contains(['/', '\\'])
+            || repo_key.starts_with('/')
+            || repo_key.contains(['\\', ':'])
+            || repo_key.split('/').any(bad_step)
+        {
+            return None;
+        }
+        let file = self.dir.join(Self::file_name(repo_key, commit, key));
+        file.starts_with(&self.dir).then_some(file)
     }
 
     fn write_and_prune(&self, file: &Path, tree: &PatchTree) -> std::io::Result<()> {

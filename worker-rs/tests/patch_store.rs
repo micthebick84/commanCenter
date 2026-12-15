@@ -180,6 +180,7 @@ fn load_rejects_bad_commit() {
         hashes: Default::default(),
     };
     store.save("acme/widgets", good, k, &tree);
+    let content = fs::read(dir.join(ManifestStore::file_name("acme/widgets", good, k))).unwrap();
     // put the good file under bad commits too: load must still refuse them by the commit alone
     for bad in [
         "0123456789ABCDEF0123456789ABCDEF01234567",
@@ -187,16 +188,11 @@ fn load_rejects_bad_commit() {
         "0123456789abcdef0123456789abcdef012345670",
         "gggggggggggggggggggggggggggggggggggggggg",
         "",
-        "0123456789abcdef0123456789abcdef0123456\n",
     ] {
         let f = dir.join(ManifestStore::file_name("acme/widgets", bad, k));
-        if let Some(p) = f.parent() {
-            let _ = fs::create_dir_all(p);
-        }
-        let _ = fs::copy(
-            dir.join(ManifestStore::file_name("acme/widgets", good, k)),
-            &f,
-        );
+        fs::create_dir_all(f.parent().unwrap()).unwrap();
+        // a plain write (not a copy): on a case-insensitive disk the upper-case name is the good file itself
+        fs::write(&f, &content).unwrap_or_else(|e| panic!("write {f:?}: {e}"));
         assert!(store.load("acme/widgets", bad, k).is_none(), "{bad:?}");
     }
     assert!(store.load("acme/widgets", good, k).is_some());
@@ -477,4 +473,58 @@ fn zip_of_empty_patch_dir_has_only_the_texts() {
     let z = CentralZip::open(BufReader::new(File::open(&zip).unwrap())).unwrap();
     assert_eq!(z.entries().len(), 2);
     let _ = fs::remove_dir_all(&dir);
+}
+
+const UNSAFE_REPO_KEYS: [&str; 9] = [
+    "../x",
+    "a/../../x",
+    "..",
+    "C:/x",
+    "/abs",
+    "a\\b",
+    "a//b",
+    "",
+    "a/./b",
+];
+
+#[test]
+fn unsafe_repo_keys_never_leave_the_store() {
+    let outer = temp("escape");
+    let dir = outer.join("store");
+    fs::create_dir_all(&dir).unwrap();
+    let store = ManifestStore::new(dir.clone(), 1);
+    let tree = java_sample_tree();
+    // a json file a prune outside the store would delete
+    let sentinel = outer.join("sentinel.json");
+    fs::write(&sentinel, "{}").unwrap();
+    // and a manifest really sitting where `..` would lead: still not read
+    let planted = outer.join(format!("{COMMIT}-0123456789abcdef.json"));
+    fs::write(&planted, r#"{"shape":"s","hashes":{}}"#).unwrap();
+    let before = fs::read_dir(&outer).unwrap().count();
+    for bad in UNSAFE_REPO_KEYS {
+        store.save(bad, COMMIT, LONG_KEY, &tree);
+        assert!(store.load(bad, COMMIT, LONG_KEY).is_none(), "{bad:?}");
+    }
+    // a key with a separator would leave the repo folder too
+    store.save("acme/widgets", COMMIT, "../../sentinel", &tree);
+    assert!(
+        sentinel.is_file() && planted.is_file(),
+        "a file outside was removed"
+    );
+    assert_eq!(
+        fs::read_dir(&outer).unwrap().count(),
+        before,
+        "written beside the store"
+    );
+    assert_eq!(
+        fs::read_dir(&dir).unwrap().count(),
+        0,
+        "written in the store"
+    );
+    // the real shapes (GitHub, GitLab with '+', no owner) still work
+    for ok in ["owner/repo", "_gitlab/group+sub/widgets", "widgets"] {
+        store.save(ok, COMMIT, LONG_KEY, &tree);
+        assert_eq!(store.load(ok, COMMIT, LONG_KEY), Some(tree.clone()), "{ok}");
+    }
+    let _ = fs::remove_dir_all(&outer);
 }

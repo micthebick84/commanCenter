@@ -312,6 +312,31 @@ fn nested_jar_lines_sort_in_java_order() {
     assert_ne!(got, hex(&Sha256::digest(code_point_order.as_bytes())));
 }
 
+/// Java's drive check is `matches("^[A-Za-z]:.*")`, whose `.` stops at a line terminator: `C:` followed by one is an
+/// ordinary relative name, kept in the tree. No committed fixture has such a name.
+#[test]
+fn drive_check_stops_at_line_terminators() {
+    let tmp = TempDir::new("patch-drive-terminator");
+    let scanner = Scanner::new(Ignore::new(&[]));
+    for name in ["C:\nx", "C:x\r", "d:\u{2028}", "Z:a\u{85}b"] {
+        let war = tmp.path().join("app.war");
+        fs::write(&war, zip_bytes(&[(name, b"body")])).unwrap();
+        let tree = scanner
+            .scan(&war)
+            .unwrap_or_else(|e| panic!("{name:?}: {e}"));
+        let keys: Vec<&str> = tree.hashes.keys().map(|k| k.as_str()).collect();
+        assert_eq!(keys, [name], "{name:?}");
+    }
+    let war = tmp.path().join("app.war");
+    fs::write(&war, zip_bytes(&[("C:x\ty", b"body")])).unwrap();
+    assert_eq!(
+        scanner.scan(&war),
+        Err(ScanError::Patch(
+            "압축 항목 경로가 잘못됐습니다: C:x\ty".into()
+        ))
+    );
+}
+
 /// A nested jar's hash covers every byte when the jar has no entries Java can read, and only the entry lines when it
 /// has some: a war holding the same jar twice under two names gets two equal hashes, and an uppercase `.JAR` is a jar.
 #[test]

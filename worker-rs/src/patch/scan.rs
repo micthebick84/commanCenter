@@ -64,7 +64,8 @@ impl From<io::Error> for ScanError {
     }
 }
 
-/// The message; a non-IO failure as `<class>: <message>` (Java `Throwable.toString`).
+/// For logs and tests only: the message, a non-IO failure as `<simple class>: <message>`. Not a Java text — a failure
+/// reason is built from the variants (Java `PatchBuilder.detail` differs).
 impl fmt::Display for ScanError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

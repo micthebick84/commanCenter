@@ -4,7 +4,7 @@
 //! The cache folder is shared with the Java worker, so folder keys, the `<key>.lock`
 //! and `<key>.last-used` files, and the git commands match the Java code.
 
-use crate::{log, mask, proc};
+use crate::{contract, log, mask, proc};
 use regex::Regex;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
@@ -39,7 +39,7 @@ fn origin_pattern() -> &'static Regex {
 }
 
 /// Java `GitRepoCache.isFullSha`: 40 or 64 hex digits.
-fn is_full_sha(s: &str) -> bool {
+pub(crate) fn is_full_sha(s: &str) -> bool {
     matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
@@ -128,6 +128,54 @@ pub fn authenticated_url(
         }
     }
     r.git_url.clone()
+}
+
+/// Fixed texts of the patch git calls. They are Java literals of `GitRepoCache`/`GitOpsService`
+/// that `contract/patch-texts.json` does not list yet, so they are plain constants here and not
+/// `contract::patch_text` calls (`tests/patch_cases.rs` demands every `patch_text` literal in
+/// `src/` be in that file).
+pub const PATCH_BAD_MERGE_SHA: &str = "병합 커밋 정보가 올바르지 않습니다";
+pub const PATCH_NO_BASE_BRANCH: &str = "기준 브랜치 정보가 없습니다";
+pub const PATCH_FETCH_FAILED: &str = "병합 커밋을 받지 못했습니다";
+pub const PATCH_BAD_COMMIT: &str = "커밋 정보가 올바르지 않습니다";
+const PATCH_PARENTS_UNREADABLE: &str = "커밋의 부모를 읽지 못했습니다: ";
+
+/// Java `REF_NAMESPACE`: where a fallback fetch puts a branch, apart from `refs/remotes/origin/*`.
+pub const REF_NAMESPACE: &str = "refs/netis-refs/";
+
+/// Exit code and joined output of a git call ([`GitCache::run_ref_git`]).
+struct RefGitOutput {
+    exit_code: i32,
+    output: String,
+}
+
+/// Java `refCloneArgs`: single-branch shallow clone for a cache that does not exist yet.
+fn ref_clone_args(auth_url: &str, branch: &str, dir_name: &str) -> Vec<String> {
+    ["clone", "--depth=1", "--branch", branch, auth_url, dir_name]
+        .map(str::to_string)
+        .to_vec()
+}
+
+/// Java `refGit("fetch", "--no-tags", "--depth=<n>", url, sha)`: no refspec, so no ref moves.
+fn ref_fetch_sha_args(auth_url: &str, sha: &str, depth: u32) -> Vec<String> {
+    vec![
+        "fetch".to_string(),
+        "--no-tags".to_string(),
+        format!("--depth={depth}"),
+        auth_url.to_string(),
+        sha.to_string(),
+    ]
+}
+
+/// Java `refFetchBranchArgs`: the branch into [`REF_NAMESPACE`] down to `depth` commits.
+fn ref_fetch_branch_args(auth_url: &str, branch: &str, depth: u32) -> Vec<String> {
+    vec![
+        "fetch".to_string(),
+        "--no-tags".to_string(),
+        format!("--depth={depth}"),
+        auth_url.to_string(),
+        format!("+refs/heads/{branch}:{REF_NAMESPACE}{branch}"),
+    ]
 }
 
 #[derive(Debug, Clone)]
@@ -257,6 +305,192 @@ impl GitCache {
             dir: target,
             commit_sha,
         })
+    }
+
+    // ---- close partial patch: merge commit fetch, parents, diff ---------------------------------
+
+    /// Brings the merge commit `after_sha` and its parent into the cache for the partial patch
+    /// (Java `GitRepoCache.fetchPatchCommits`) and returns the cache folder. Takes the repo lock
+    /// itself. A missing cache is made with the single-branch shallow clone of `base_branch`.
+    ///
+    /// 1. `fetch --depth=2 <url> <sha>`; when the server refuses it, or the commit is still
+    ///    missing,
+    /// 2. `fetch --depth=50 <url> +refs/heads/<base>:refs/netis-refs/<base>` (a namespace of its
+    ///    own),
+    /// 3. a commit that is still missing is `병합 커밋을 받지 못했습니다` (the masked git output
+    ///    goes to a warning).
+    ///
+    /// `refs/remotes/origin/*` and the cache `HEAD` are not touched, so other tasks of the same
+    /// repo keep their base. Every git call carries no credential helper, no askpass and no
+    /// terminal prompt; the token only travels in the transport URL.
+    ///
+    /// Errors: [`PATCH_BAD_MERGE_SHA`] (not a full sha), [`PATCH_NO_BASE_BRANCH`] (blank branch),
+    /// [`PATCH_FETCH_FAILED`], a lock timeout, or a masked `git failed (<code>): <output>` /
+    /// `process timeout (<n>s): <command>` of the clone and the origin scrub.
+    pub fn fetch_patch_commits(
+        &self,
+        r: &RepoRef,
+        base_branch: &str,
+        after_sha: &str,
+    ) -> Result<PathBuf, String> {
+        if !is_full_sha(after_sha) {
+            return Err(PATCH_BAD_MERGE_SHA.to_string());
+        }
+        if is_blank(base_branch) {
+            return Err(PATCH_NO_BASE_BRANCH.to_string());
+        }
+        let commit = after_sha.to_lowercase();
+        self.with_repo_lock(&r.local_key(), || {
+            self.do_fetch_patch_commits(r, base_branch, &commit)
+        })
+    }
+
+    fn do_fetch_patch_commits(
+        &self,
+        r: &RepoRef,
+        base_branch: &str,
+        commit: &str,
+    ) -> Result<PathBuf, String> {
+        let target = self.repos_dir.join(r.local_key());
+        let parent = target
+            .parent()
+            .ok_or_else(|| "repo cache path has no parent".to_string())?
+            .to_path_buf();
+        std::fs::create_dir_all(&parent).map_err(|e| format!("{e}"))?;
+        let dir_name = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| "repo cache path has no name".to_string())?
+            .to_string();
+        let auth = authenticated_url(r, self.github_pat.as_deref(), self.gitlab_token.as_deref());
+
+        if !target.join(".git").exists() {
+            self.require_ref_git(&parent, ref_clone_args(&auth, base_branch, &dir_name))?;
+        }
+        self.require_ref_git(
+            &target,
+            ["remote", "set-url", "origin", r.git_url.as_str()]
+                .map(str::to_string)
+                .to_vec(),
+        )?;
+
+        // Fetch even when the cache has it: a shallow boundary may have hidden the parent.
+        let constants = contract::patch_constants();
+        let mut last = self.run_ref_git(
+            &target,
+            ref_fetch_sha_args(&auth, commit, constants.sha_depth),
+        )?;
+        if last.exit_code != 0 || !self.has_commit(&target, commit)? {
+            last = self.run_ref_git(
+                &target,
+                ref_fetch_branch_args(&auth, base_branch, constants.branch_depth),
+            )?;
+        }
+        if !self.has_commit(&target, commit)? {
+            log::warn(&format!(
+                "패치 병합 커밋 받기 실패: {} (exit={}) {}",
+                &commit[..7],
+                last.exit_code,
+                self.masked_cut(&last.output, 500)
+            ));
+            return Err(PATCH_FETCH_FAILED.to_string());
+        }
+        Ok(target)
+    }
+
+    /// `git cat-file -e <commit>^{commit}`.
+    fn has_commit(&self, dir: &Path, commit: &str) -> Result<bool, String> {
+        let out = self.run_ref_git(
+            dir,
+            vec![
+                "cat-file".to_string(),
+                "-e".to_string(),
+                format!("{commit}^{{commit}}"),
+            ],
+        )?;
+        Ok(out.exit_code == 0)
+    }
+
+    /// Java `runRefGit`: git without a credential helper, askpass or terminal prompt, started
+    /// only through [`git_command`]. Stdout and stderr are joined into `output`. A git that
+    /// cannot start, or runs out of time, is an error with a masked text.
+    fn run_ref_git(&self, dir: &Path, args: Vec<String>) -> Result<RefGitOutput, String> {
+        let mut cmd = git_command();
+        cmd.current_dir(dir)
+            .args(["-c", "credential.helper=", "-c", "core.askPass="])
+            .args(&args)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GCM_INTERACTIVE", "never")
+            .env_remove("GIT_ASKPASS")
+            .env_remove("SSH_ASKPASS");
+        let out = proc::run(&mut cmd, None, self.git_timeout)
+            .map_err(|e| mask::mask(&format!("git failed to start: {e}")))?;
+        if out.timed_out {
+            let shown: Vec<&str> = args.iter().map(String::as_str).collect();
+            return Err(format!(
+                "process timeout ({}s): {}",
+                self.git_timeout.as_secs(),
+                mask::mask(&git_argv(&shown).join(" "))
+            ));
+        }
+        Ok(RefGitOutput {
+            exit_code: out.exit_code,
+            output: format!("{}{}", out.stdout, out.stderr),
+        })
+    }
+
+    /// Java `requireRefGit`: [`GitCache::run_ref_git`], and a non-zero exit is a masked
+    /// `git failed (<code>): <output>`.
+    fn require_ref_git(&self, dir: &Path, args: Vec<String>) -> Result<String, String> {
+        let out = self.run_ref_git(dir, args)?;
+        if out.exit_code != 0 {
+            return Err(git_failure_message(out.exit_code, &out.output, ""));
+        }
+        Ok(out.output)
+    }
+
+    /// The parents of a commit (Java `GitOpsService.parents`): `git rev-list --parents -n 1
+    /// <sha>` from the second column on (a root commit has none, a merge commit two, first
+    /// parent first). Errors: [`PATCH_BAD_COMMIT`] when `sha` is not a full sha, a masked git
+    /// failure, or `커밋의 부모를 읽지 못했습니다: <masked output>`.
+    pub fn parents(&self, dir: &Path, sha: &str) -> Result<Vec<String>, String> {
+        if !is_full_sha(sha) {
+            return Err(PATCH_BAD_COMMIT.to_string());
+        }
+        let out = self.git(dir, &["rev-list", "--parents", "-n", "1", sha])?;
+        let lower = sha.to_lowercase();
+        let Some(line) = out.lines().map(str::trim).find(|l| l.starts_with(&lower)) else {
+            return Err(format!(
+                "{PATCH_PARENTS_UNREADABLE}{}",
+                mask::mask(out.trim())
+            ));
+        };
+        Ok(line
+            .split_whitespace()
+            .skip(1)
+            .filter(|t| is_full_sha(t))
+            .map(str::to_string)
+            .collect())
+    }
+
+    /// `git diff --name-status <before> <after>` lines as they come, blank lines left out
+    /// (Java `GitOpsService.diffNameStatus`; stdout only). Errors: [`PATCH_BAD_COMMIT`] when
+    /// either is not a full sha, or a masked git failure.
+    pub fn diff_name_status(
+        &self,
+        dir: &Path,
+        before: &str,
+        after: &str,
+    ) -> Result<Vec<String>, String> {
+        if !is_full_sha(before) || !is_full_sha(after) {
+            return Err(PATCH_BAD_COMMIT.to_string());
+        }
+        let out = self.git(dir, &["diff", "--name-status", before, after])?;
+        Ok(out
+            .lines()
+            .filter(|l| !is_blank(l))
+            .map(str::to_string)
+            .collect())
     }
 
     fn acquire(&self, lock: &File, key: &str) -> Result<(), String> {
@@ -420,6 +654,16 @@ impl GitCache {
     /// <output>` for a failed git, `<branch> (<cause>)` otherwise): URL credentials, bare tokens
     /// and the configured tokens themselves are hidden, and the text is cut to 300 UTF-16 units.
     fn tip_failure_line(&self, branch: &str, exit_code: Option<i32>, why: &str) -> String {
+        let cut = self.masked_cut(why, 300);
+        match exit_code {
+            Some(code) => format!("원격 브랜치 끝을 읽지 못함: {branch} (exit={code}) {cut}"),
+            None => format!("원격 브랜치 끝을 읽지 못함: {branch} ({cut})"),
+        }
+    }
+
+    /// Java `GitRemotes.maskAndCut`: the configured tokens themselves, URL credentials and bare
+    /// tokens are hidden, then the trimmed text is cut to `limit` UTF-16 units (`…` after a cut).
+    fn masked_cut(&self, why: &str, limit: usize) -> String {
         let mut text = why.to_string();
         for token in [self.github_pat.as_deref(), self.gitlab_token.as_deref()]
             .into_iter()
@@ -434,16 +678,13 @@ impl GitCache {
         let mut units = 0;
         for ch in text.chars() {
             units += ch.len_utf16();
-            if units > 300 {
+            if units > limit {
                 cut.push('…');
                 break;
             }
             cut.push(ch);
         }
-        match exit_code {
-            Some(code) => format!("원격 브랜치 끝을 읽지 못함: {branch} (exit={code}) {cut}"),
-            None => format!("원격 브랜치 끝을 읽지 못함: {branch} ({cut})"),
-        }
+        cut
     }
 
     /// Runs `git -c core.longpaths=true <args>` in `dir` ([`git_command`]); returns stdout.

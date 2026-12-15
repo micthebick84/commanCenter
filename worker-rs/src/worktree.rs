@@ -3,7 +3,7 @@
 //! implementation branches (Java `TaskCloser.cleanupLocal` → `WorktreeService.discard`), and the
 //! link-safe recursive delete they use.
 
-use crate::repo::{GitCache, git_argv, git_command};
+use crate::repo::{GitCache, PATCH_BAD_COMMIT, git_argv, git_command, is_full_sha};
 use crate::{log, proc};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -42,30 +42,76 @@ impl Worktrees {
                 ));
                 remove_worktree(cache, Some(repo_dir), &dir, false)?;
             }
-            let args = git_argv(&[
-                "worktree",
-                "add",
-                "--force",
-                "--detach",
-                &dir.to_string_lossy(),
-                &format!("origin/{head_branch}"),
-            ]);
-            let mut cmd = Command::new(&args[0]);
-            cmd.current_dir(repo_dir).args(&args[1..]);
-            let out = proc::run_merged(&mut cmd, cache.git_timeout, None)
-                .map_err(|e| proc::ProcError::from(e).to_string())?;
-            if out.timed_out {
-                return Err(
-                    proc::ProcError::timeout(cache.git_timeout.as_secs(), &args).to_string()
-                );
-            }
-            proc::require_success(&args, &out).map_err(|e| e.to_string())?;
+            add_detached(cache, repo_dir, &dir, &format!("origin/{head_branch}"))?;
             log::info(&format!(
                 "deploy worktree 생성: task={task_id} branch={head_branch} dir={}",
                 dir.display()
             ));
             Ok(dir)
         })
+    }
+
+    /// `<root>/<local_key>/patch-before-<task_id>` or `patch-after-<task_id>`.
+    pub fn patch_dir(&self, local_key: &str, kind: PatchKind, task_id: i64) -> PathBuf {
+        self.root
+            .join(local_key)
+            .join(format!("{}{task_id}", kind.prefix()))
+    }
+
+    /// A detached worktree of one commit, for the partial patch's "before" and "after" builds
+    /// (Java `WorktreeService.createAtCommit`). Same lock and `worktree add --force --detach`
+    /// as [`Worktrees::create_for_deploy`], with the sha as the target; an existing folder is
+    /// warned about and removed first (idempotent). The commit must already be in the cache
+    /// ([`GitCache::fetch_patch_commits`]). Holds the repo lock. `repo_dir` is the cache folder.
+    ///
+    /// Errors: [`PATCH_BAD_COMMIT`] when `sha` is not a full sha, a lock timeout, an I/O text,
+    /// or the git text of the add (`git failed (<code>): ...`, `process timeout ...`).
+    pub fn create_at_commit(
+        &self,
+        cache: &GitCache,
+        repo_dir: &Path,
+        local_key: &str,
+        kind: PatchKind,
+        task_id: i64,
+        sha: &str,
+    ) -> Result<PathBuf, String> {
+        if !is_full_sha(sha) {
+            return Err(PATCH_BAD_COMMIT.to_string());
+        }
+        cache.with_repo_lock(local_key, || {
+            let dir = self.patch_dir(local_key, kind, task_id);
+            if let Some(parent) = dir.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            if std::fs::symlink_metadata(&dir).is_ok() {
+                log::warn(&format!(
+                    "기존 {}{task_id} worktree 발견, 강제 제거: {}",
+                    kind.prefix(),
+                    dir.display()
+                ));
+                remove_worktree(cache, Some(repo_dir), &dir, false)?;
+            }
+            add_detached(cache, repo_dir, &dir, sha)?;
+            log::info(&format!(
+                "{}{task_id} worktree 생성: sha={} dir={}",
+                kind.prefix(),
+                &sha[..7],
+                dir.display()
+            ));
+            Ok(dir)
+        })
+    }
+
+    /// Best effort removal of a patch worktree ([`Worktrees::discard_deploy`] for a patch kind).
+    pub fn discard_patch(
+        &self,
+        cache: &GitCache,
+        repo_dir: &Path,
+        local_key: &str,
+        kind: PatchKind,
+        task_id: i64,
+    ) {
+        self.discard_kind(cache, repo_dir, local_key, kind.prefix(), task_id, None);
     }
 
     /// Best effort cleanup after a deploy: `git worktree remove --force`, then a recursive delete
@@ -138,6 +184,44 @@ impl Worktrees {
             )),
         }
     }
+}
+
+/// Which of the two partial patch builds a worktree is for (Java `WorktreeKind.PATCH_BEFORE` /
+/// `PATCH_AFTER`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PatchKind {
+    Before,
+    After,
+}
+
+impl PatchKind {
+    /// The folder prefix, taken from [`KIND_PREFIXES`].
+    fn prefix(self) -> &'static str {
+        match self {
+            PatchKind::Before => KIND_PREFIXES[3],
+            PatchKind::After => KIND_PREFIXES[4],
+        }
+    }
+}
+
+/// `git worktree add --force --detach <dir> <target>` in the cache folder.
+fn add_detached(cache: &GitCache, repo_dir: &Path, dir: &Path, target: &str) -> Result<(), String> {
+    let args = git_argv(&[
+        "worktree",
+        "add",
+        "--force",
+        "--detach",
+        &dir.to_string_lossy(),
+        target,
+    ]);
+    let mut cmd = Command::new(&args[0]);
+    cmd.current_dir(repo_dir).args(&args[1..]);
+    let out = proc::run_merged(&mut cmd, cache.git_timeout, None)
+        .map_err(|e| proc::ProcError::from(e).to_string())?;
+    if out.timed_out {
+        return Err(proc::ProcError::timeout(cache.git_timeout.as_secs(), &args).to_string());
+    }
+    proc::require_success(&args, &out).map_err(|e| e.to_string())
 }
 
 /// Folder prefixes of the Java `WorktreeKind` values, in its order.

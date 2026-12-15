@@ -26,3 +26,4 @@ pub mod repo;
 pub mod report;
 pub mod runner;
 pub mod worktree;
+pub mod zipread;

@@ -19,7 +19,9 @@
 //! Stdout is a human summary: the shape, the counts and the listed paths (at most `MAX_LISTED` lines, then a tail with
 //! the number left out).
 
+use std::ffi::OsString;
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -43,24 +45,34 @@ enum Parsed {
     Help,
 }
 
-fn parse(args: impl Iterator<Item = String>) -> Result<Parsed, String> {
+/// Paths stay OS strings (a file name need not be Unicode); only the  globs must be text.
+fn parse(args: impl Iterator<Item = OsString>) -> Result<Parsed, String> {
     let mut positional = Vec::new();
     let mut ignore = None;
     let mut out = None;
     let mut args = args;
+    let glob_text = |v: OsString| {
+        v.into_string()
+            .map_err(|_| "the --ignore value is not valid UTF-8".to_string())
+    };
     while let Some(arg) = args.next() {
-        if arg == "-h" || arg == "--help" {
+        // an argument that is not Unicode can only be a path
+        let Some(text) = arg.to_str() else {
+            positional.push(PathBuf::from(arg));
+            continue;
+        };
+        if text == "-h" || text == "--help" {
             return Ok(Parsed::Help);
-        } else if arg == "--ignore" {
-            ignore = Some(args.next().ok_or("--ignore needs a value")?);
-        } else if let Some(v) = arg.strip_prefix("--ignore=") {
+        } else if text == "--ignore" {
+            ignore = Some(glob_text(args.next().ok_or("--ignore needs a value")?)?);
+        } else if let Some(v) = text.strip_prefix("--ignore=") {
             ignore = Some(v.to_string());
-        } else if arg == "--out" {
+        } else if text == "--out" {
             out = Some(PathBuf::from(args.next().ok_or("--out needs a folder")?));
-        } else if let Some(v) = arg.strip_prefix("--out=") {
+        } else if let Some(v) = text.strip_prefix("--out=") {
             out = Some(PathBuf::from(v));
-        } else if arg.starts_with("--") {
-            return Err(format!("unknown option: {arg}"));
+        } else if text.starts_with("--") {
+            return Err(one_line(&format!("unknown option: {text}")));
         } else {
             positional.push(PathBuf::from(arg));
         }
@@ -69,6 +81,10 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Parsed, String> {
         .try_into()
         .map_err(|_| "exactly two artifact paths are needed".to_string())?;
     Ok(Parsed::Run(Args { a, b, ignore, out }))
+}
+
+fn one_line(s: &str) -> String {
+    s.replace(['\n', '\r'], " ")
 }
 
 fn json_text(s: &str) -> String {
@@ -125,6 +141,17 @@ fn summary(a: &PatchTree, delta: &PatchDelta) -> String {
     text
 }
 
+/// Writes the summary. A closed or broken stdout (`| head -0`) must not change the result; any other write error is an
+/// error.
+fn emit(out: &mut impl Write, text: &str) -> Result<(), String> {
+    match out.write_all(text.as_bytes()) {
+        Err(e) if e.kind() != io::ErrorKind::BrokenPipe => {
+            Err(format!("cannot write the summary: {e}"))
+        }
+        _ => Ok(()),
+    }
+}
+
 fn run(args: Args) -> Result<bool, String> {
     let env = std::env::var("PATCH_CHECK_IGNORE").ok();
     let globs = parse_ignore_env(args.ignore.as_deref().or(env.as_deref()));
@@ -141,27 +168,52 @@ fn run(args: Args) -> Result<bool, String> {
     if let Some(dir) = &args.out {
         dump(dir, &a, &b, &delta)?;
     }
-    print!("{}", summary(&a, &delta));
+    emit(&mut io::stdout().lock(), &summary(&a, &delta))?;
     Ok(delta.is_empty())
 }
 
 fn main() -> ExitCode {
-    match parse(std::env::args().skip(1)) {
+    match parse(std::env::args_os().skip(1)) {
         Ok(Parsed::Help) => {
-            println!("{USAGE}");
+            let _ = writeln!(io::stdout().lock(), "{USAGE}");
             ExitCode::SUCCESS
         }
         Ok(Parsed::Run(args)) => match run(args) {
             Ok(true) => ExitCode::SUCCESS,
             Ok(false) => ExitCode::from(1),
             Err(e) => {
-                eprintln!("netis-patch-check: {}", e.replace('\n', " "));
+                let _ = writeln!(io::stderr().lock(), "netis-patch-check: {}", one_line(&e));
                 ExitCode::from(2)
             }
         },
         Err(e) => {
-            eprintln!("netis-patch-check: {e}\n{USAGE}");
+            let _ = writeln!(io::stderr().lock(), "netis-patch-check: {e}\n{USAGE}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Failing(io::ErrorKind);
+
+    impl Write for Failing {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(self.0.into())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_broken_pipe_is_ignored_and_other_write_errors_are_errors() {
+        assert_eq!(emit(&mut Failing(io::ErrorKind::BrokenPipe), "x"), Ok(()));
+        assert!(emit(&mut Failing(io::ErrorKind::PermissionDenied), "x").is_err());
+        let mut ok = Vec::new();
+        assert_eq!(emit(&mut ok, "x"), Ok(()));
+        assert_eq!(ok, b"x");
     }
 }

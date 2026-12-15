@@ -196,3 +196,75 @@ fn ignore_flag_wins_over_the_env_var_and_hides_the_difference() {
     // blank behaves like CLOSE_PATCH_IGNORE: the contract default
     assert_eq!(with(None, Some("  ,")), 1);
 }
+
+#[cfg(unix)]
+#[test]
+fn non_utf8_ignore_value_exits_2_without_a_panic() {
+    use std::os::unix::ffi::OsStrExt;
+    let a = fixture("nested-diff-a.war");
+    let o = Command::new(env!("CARGO_BIN_EXE_netis-patch-check"))
+        .arg(&a)
+        .arg(&a)
+        .arg("--ignore")
+        .arg(std::ffi::OsStr::from_bytes(b"\xff\xfe"))
+        .env_remove("PATCH_CHECK_IGNORE")
+        .output()
+        .unwrap();
+    assert_eq!(code(&o), 2);
+    assert!(!String::from_utf8_lossy(&o.stderr).contains("panicked"));
+}
+
+#[cfg(unix)]
+#[test]
+fn non_utf8_path_is_a_scan_error_not_a_panic() {
+    use std::os::unix::ffi::OsStrExt;
+    let a = fixture("nested-diff-a.war");
+    let o = Command::new(env!("CARGO_BIN_EXE_netis-patch-check"))
+        .arg(&a)
+        .arg(std::ffi::OsStr::from_bytes(b"/no/such/\xff.war"))
+        .env_remove("PATCH_CHECK_IGNORE")
+        .output()
+        .unwrap();
+    assert_eq!(code(&o), 2);
+    assert!(!String::from_utf8_lossy(&o.stderr).contains("panicked"));
+}
+
+#[test]
+fn unknown_option_message_stays_one_line() {
+    let a = fixture("nested-diff-a.war");
+    let o = run(&[a.to_str().unwrap(), a.to_str().unwrap(), "--bad\nopt"]);
+    assert_eq!(code(&o), 2);
+    let err = String::from_utf8(o.stderr).unwrap();
+    // the message line plus the usage line, and the option name did not add a line of its own
+    assert_eq!(err.trim_end().lines().count(), 2, "{err}");
+}
+
+/// stdout is a pipe whose read end is closed right after the spawn: the diff result (1) still counts, and the dump is
+/// written; the write error is not a panic (101).
+#[test]
+fn closed_stdout_keeps_the_diff_result() {
+    use std::process::Stdio;
+    let out_dir = TempDir::new("patch-check-closed-stdout");
+    let a = fixture("nested-diff-a.war");
+    let b = fixture("nested-diff-b.war");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_netis-patch-check"))
+        .arg(&a)
+        .arg(&b)
+        .arg("--out")
+        .arg(out_dir.path())
+        .env_remove("PATCH_CHECK_IGNORE")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let o = child.wait_with_output().unwrap();
+    assert_eq!(
+        code(&o),
+        1,
+        "stderr: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert!(!String::from_utf8_lossy(&o.stderr).contains("panicked"));
+    assert!(out_dir.path().join("delta.json").is_file());
+}

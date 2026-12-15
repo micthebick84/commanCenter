@@ -79,8 +79,8 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN
 
 **켜는 순서**(진행 중인 종료가 없을 때, 사용자 승인으로):
 
-1. 병합 뒤 이 PC Rust 워커를 재기동한다(`stop-public.ps1 -Only worker-rs` → 작업 스케줄러). 기동 로그와 claim URL에 `closePatch`가 있는지 본다(`…&kinds=…&supports=closeKeepBranch,deployOverrides,closePatch`). API·Java 워커는 바꿀 것이 없다(API가 이미 `closePatch` 가드를 갖고 있다).
-2. 켤 레포마다 같은 커밋을 두 번 빌드해 `netis-patch-check <A> <B>`(`worker-rs`의 실행 파일, `cargo run --release --locked --bin netis-patch-check -- <A> <B>`)로 비교한다. 종료 코드 0 = 차이 없음, 1 = 차이(`--ignore`로 무시 패턴을 시험해 보고 `CLOSE_PATCH_IGNORE`에 더한다), 2 = 오류. 빌드는 레포 캐시·`~/.m2`·`public.env` 툴체인을 읽기만 하고 산출물·worktree는 임시 폴더에 둔다.
+1. 병합 뒤 이 PC Rust 워커를 재기동한다(`stop-public.ps1 -Only worker-rs` → 작업 스케줄러). 기동 로그 `worker-rs started: id=… kinds=…`에 `CLOSE`가 있는지 본다 — `CLOSE`를 맡은 Rust 워커는 claim마다 `supports`에 `closePatch`를 싣는다(`…&supports=closeKeepBranch,deployOverrides,closePatch`, 시험 `close_runner.rs`가 고정; claim URL은 워커·API 어느 로그에도 찍히지 않는다). API·Java 워커는 바꿀 것이 없다(API가 이미 `closePatch` 가드를 갖고 있다).
+2. 켤 레포마다 같은 커밋을 운영자가 두 번 빌드하고(카탈로그 미리 빌드 명령 그대로, 임시 폴더에 꺼낸 두 체크아웃에서 — 레포 캐시·`~/.m2`·`public.env` 툴체인은 읽기만 한다) 두 산출물을 `netis-patch-check <A> <B>`로 비교한다(`worker-rs`의 실행 파일, `cargo run --release --locked --bin netis-patch-check -- <A> <B>` — 빌드는 하지 않고 비교만 한다). 종료 코드 0 = 차이 없음, 1 = 차이(`--ignore`로 무시 패턴을 시험해 보고 `CLOSE_PATCH_IGNORE`에 더한다), 2 = 오류.
 3. `public.env`에 `CLOSE_PATCH_ENABLED=true`를 넣고 API를 재기동한다(`stop-public.ps1 -Only api` → 작업 스케줄러).
 4. 첫 패치 종료는 관리자가 지켜본다: 진행 보고 `MERGED`(`baseSha`) → `PATCH_BUILT` → 배포 중지 → …, 작업 상세의 `부분 패치` 내려받기 또는 `변경 없음`, Rust 워커 로그의 `부분 패치:` 줄.
 5. 되돌리기: 스위치 줄을 지우고 API를 재기동한다. 패치 모드가 이미 정해진 종료대기·종료실패는 그대로 Rust가 처리하거나 관리자가 `패치 없이 마무리`로 끝낸다. 종료 자체를 Java로 되돌리는 것은 위 "되돌리기"이고, Java 워커도 `closePatch`를 알리므로 패치 종료는 남은 단계부터 이어진다.

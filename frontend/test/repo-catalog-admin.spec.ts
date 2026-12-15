@@ -271,6 +271,72 @@ describe('admin/repo-catalog', () => {
     w.unmount()
   })
 
+  describe('부분 패치 전역 스위치 꺼짐 안내', () => {
+    const NOTICE = '전역 스위치(CLOSE_PATCH_ENABLED)가 꺼져 있어 지금은 효과가 없습니다'
+    const listNotice = (w: any) => w.findAll('[data-test="catalog-patch-switch-off"]')
+    const formNotice = () => document.querySelector('[data-test="form-patch-switch-off"]')
+
+    async function mountWithSwitch(rows: any[], sw: unknown) {
+      useApiMock.mockResolvedValueOnce(rows) // load()
+      if (sw instanceof Error) useApiMock.mockRejectedValueOnce(sw)
+      else useApiMock.mockResolvedValueOnce(sw) // 스위치 조회
+      const w = mount(PageWrapper, { attachTo: document.body })
+      await flushPromises()
+      return w
+    }
+
+    it('마운트 때 스위치를 한 번만 조회한다', async () => {
+      const w = await mountWithSwitch([prebuildRow], { enabled: false })
+      const calls = useApiMock.mock.calls.filter((c) => c[0] === '/api/admin/repo-catalog/close-patch-switch')
+      expect(calls).toHaveLength(1)
+      w.unmount()
+    })
+
+    it('꺼져 있으면 patchEnabled 행의 칩 옆에만 안내가 보인다', async () => {
+      const w = await mountWithSwitch(
+        [{ ...prebuildRow, patchEnabled: true }, { ...prebuildRow, id: 12, alias: '패치 꺼짐', patchEnabled: false }],
+        { enabled: false })
+      const notes = listNotice(w)
+      expect(notes).toHaveLength(1)
+      expect(notes[0].text()).toBe(NOTICE)
+      w.unmount()
+    })
+
+    it('꺼져 있고 수정 창의 체크가 켜져 있으면 체크 옆에 안내가 보이고, 내리면 사라진다', async () => {
+      const w = await mountWithSwitch([{ ...prebuildRow, patchEnabled: true }], { enabled: false })
+      await openEditOf(w)
+      expect(formNotice()?.textContent?.trim()).toBe(NOTICE)
+      patchEl().click()
+      await flushPromises()
+      expect(formNotice()).toBeNull()
+      w.unmount()
+    })
+
+    it('켜져 있으면 어디에도 안내가 없다', async () => {
+      const w = await mountWithSwitch([{ ...prebuildRow, patchEnabled: true }], { enabled: true })
+      expect(listNotice(w)).toHaveLength(0)
+      await openEditOf(w)
+      expect(formNotice()).toBeNull()
+      w.unmount()
+    })
+
+    it('조회가 실패하면 안내를 그리지 않는다', async () => {
+      const w = await mountWithSwitch([{ ...prebuildRow, patchEnabled: true }], new Error('boom'))
+      expect(listNotice(w)).toHaveLength(0)
+      await openEditOf(w)
+      expect(formNotice()).toBeNull()
+      w.unmount()
+    })
+
+    it('꺼져 있어도 체크가 꺼진 행에는 안내가 없다', async () => {
+      const w = await mountWithSwitch([{ ...prebuildRow, patchEnabled: false }], { enabled: false })
+      expect(listNotice(w)).toHaveLength(0)
+      await openEditOf(w)
+      expect(formNotice()).toBeNull()
+      w.unmount()
+    })
+  })
+
   const noteRow = {
     id: 11, alias: '동부병원 대시보드', gitUrl: 'https://gitlab.hamon.vip/a/b.git', host: 'gitlab',
     ownerRepo: 'a/b', defaultBranch: null, description: null, enabled: true,

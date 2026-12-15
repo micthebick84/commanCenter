@@ -64,4 +64,18 @@ class RepoCatalogSecuritySurfaceTest {
                         .content("{\"alias\":\"X\",\"gitUrl\":\"owner/repo\"}"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void close_patch_switch_forbidden_for_non_admin() throws Exception {
+        mvc.perform(get("/api/admin/repo-catalog/close-patch-switch").with(userJwt()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void close_patch_switch_visible_to_admin() throws Exception {
+        mvc.perform(get("/api/admin/repo-catalog/close-patch-switch").with(adminJwt()))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.enabled").isBoolean());
+    }
 }

@@ -2,6 +2,7 @@ package com.hamonsoft.netismaker.controller;
 
 import com.hamonsoft.netismaker.dto.RepoCatalogDto;
 import com.hamonsoft.netismaker.entity.RepoCatalogEntry;
+import com.hamonsoft.netismaker.service.ClosePatchProperties;
 import com.hamonsoft.netismaker.service.RepoCatalogService;
 import jakarta.validation.Valid;
 import org.springframework.context.annotation.Profile;
@@ -11,6 +12,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  *  레포 카탈로그 API.
@@ -21,6 +23,7 @@ import java.util.List;
  *   PUT    /api/admin/repo-catalog/{id}    — ADMIN (수정)
  *   DELETE /api/admin/repo-catalog/{id}    — ADMIN (삭제)
  *   POST   /api/admin/repo-catalog/{id}/check — ADMIN (라이브 ls-remote 도달성 확인)
+ *   GET    /api/admin/repo-catalog/close-patch-switch — ADMIN (부분 패치 전역 스위치 상태 {"enabled":bool})
  *
  *  사용자가 작업/인터뷰 등록 시 활성 카탈로그에서 선택, 선택 항목은 owner/repo·git_url·alias 스냅샷으로 박제.
  */
@@ -29,9 +32,11 @@ import java.util.List;
 public class RepoCatalogController {
 
     private final RepoCatalogService service;
+    private final ClosePatchProperties closePatch;
 
-    public RepoCatalogController(RepoCatalogService service) {
+    public RepoCatalogController(RepoCatalogService service, ClosePatchProperties closePatch) {
         this.service = service;
+        this.closePatch = closePatch;
     }
 
     @GetMapping("/api/repo-catalog")
@@ -76,5 +81,12 @@ public class RepoCatalogController {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public RepoCatalogDto.CheckResult check(@PathVariable Long id) {
         return service.check(id);
+    }
+
+    /** 카탈로그 화면이 "부분 패치 만들기"가 지금 효과가 있는지 안내하려고 읽는다 */
+    @GetMapping("/api/admin/repo-catalog/close-patch-switch")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public Map<String, Boolean> closePatchSwitch() {
+        return Map.of("enabled", closePatch.enabled());
     }
 }

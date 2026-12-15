@@ -31,6 +31,12 @@ name = "fake-gh"
 path = "src/bin/fake_gh.rs"
 required-features = ["test-bins"]
 
+# Operator tool: scans two builds of one commit and reports how they differ (see src/bin/patch_check.rs). No feature gate:
+# it is used on real artifacts before partial patches are switched on, long after the Java worker is gone.
+[[bin]]
+name = "netis-patch-check"
+path = "src/bin/patch_check.rs"
+
 [features]
 test-bins = []
 

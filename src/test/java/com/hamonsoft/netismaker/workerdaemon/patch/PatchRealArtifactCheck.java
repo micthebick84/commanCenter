@@ -1,12 +1,17 @@
 package com.hamonsoft.netismaker.workerdaemon.patch;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,6 +23,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * PATCH_CHECK_A=경로1 PATCH_CHECK_B=경로2 [PATCH_CHECK_IGNORE=glob1,glob2] \
  *   ./gradlew test --tests '*PatchRealArtifactCheck'
  * </pre>
+ *
+ * 선택 환경변수 PATCH_CHECK_DUMP=폴더가 있으면 비교 전에 그 폴더(없으면 만든다)에 세 파일을 쓴다. Rust 도구
+ * netis-patch-check --out 이 쓰는 것과 JSON 값이 같다(키 순서·공백은 달라도 된다):
+ * a.json·b.json = 해시 목록 저장 모양 {"shape":"single:war","hashes":{"경로":"sha256",…}}(PatchManifestStore.Stored와 같은
+ * ObjectMapper·같은 모양), delta.json = {"added":[…],"changed":[…],"deleted":[…]}(각 목록은 오름차순).
+ * 없으면 동작은 지금과 같다.
  */
 @EnabledIfEnvironmentVariable(named = "PATCH_CHECK_A", matches = ".+")
 class PatchRealArtifactCheck {
@@ -29,9 +40,37 @@ class PatchRealArtifactCheck {
         Path b = Path.of(requireB());
         PatchScanner scanner = new PatchScanner(ignoreGlobs());
 
-        PatchDelta delta = PatchDiff.diff(scanner.scan(a), scanner.scan(b));
+        PatchTree treeA = scanner.scan(a);
+        PatchTree treeB = scanner.scan(b);
+        PatchDelta delta = PatchDiff.diff(treeA, treeB);
+        dumpIfRequested(treeA, treeB, delta);
 
         assertThat(delta.isEmpty()).as(() -> describe(delta)).isTrue();
+    }
+
+    private static void dumpIfRequested(PatchTree a, PatchTree b, PatchDelta delta) throws Exception {
+        String dump = System.getenv("PATCH_CHECK_DUMP");
+        if (dump == null || dump.isBlank()) {
+            return;
+        }
+        Path dir = Path.of(dump);
+        Files.createDirectories(dir);
+        ObjectMapper mapper = new ObjectMapper();
+        mapper.writeValue(dir.resolve("a.json").toFile(), stored(a));
+        mapper.writeValue(dir.resolve("b.json").toFile(), stored(b));
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("added", delta.added());
+        d.put("changed", delta.changed());
+        d.put("deleted", delta.deleted());
+        mapper.writeValue(dir.resolve("delta.json").toFile(), d);
+    }
+
+    /** PatchManifestStore.Stored와 같은 JSON: shape, hashes(경로 오름차순). */
+    private static Map<String, Object> stored(PatchTree tree) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("shape", tree.shape());
+        m.put("hashes", new TreeMap<>(tree.hashes()));
+        return m;
     }
 
     private static String requireB() {

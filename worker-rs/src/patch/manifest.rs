@@ -152,7 +152,7 @@ impl ManifestStore {
 }
 
 /// Compact `{"shape":…,"hashes":{…}}` like Jackson, with the paths in Java (UTF-16) order; non-ASCII text stays raw.
-fn render(tree: &PatchTree) -> String {
+pub fn render(tree: &PatchTree) -> String {
     let text = |s: &str| serde_json::to_string(s).expect("a string always serializes");
     let hashes: Vec<String> = tree
         .hashes

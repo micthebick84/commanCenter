@@ -81,7 +81,23 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+
+// 부분 패치 전역 스위치(CLOSE_PATCH_ENABLED) — 꺼져 있으면 레포의 "부분 패치 만들기"가 효과가 없다.
+// 조회 실패·응답 전에는 false로 두어 안내를 그리지 않는다(잘못된 경고보다 없음)
+const patchSwitchOff = ref(false)
+async function loadPatchSwitch() {
+  try {
+    const res = await useApi<{ enabled: boolean }>('/api/admin/repo-catalog/close-patch-switch')
+    patchSwitchOff.value = res?.enabled === false
+  } catch {
+    patchSwitchOff.value = false
+  }
+}
+const PATCH_SWITCH_OFF_TEXT = '전역 스위치(CLOSE_PATCH_ENABLED)가 꺼져 있어 지금은 효과가 없습니다'
+onMounted(() => {
+  load()
+  loadPatchSwitch()
+})
 
 async function check(e: RepoEntry) {
   checkingIds.value.add(e.id)
@@ -392,6 +408,11 @@ function noteFolderLabel(e: Pick<RepoEntry, 'noteFolder' | 'noteFolderPerTask'>)
             class="q-ma-none"
             data-test="catalog-patch-chip"
           />
+          <span
+            v-if="e.patchEnabled && patchSwitchOff"
+            class="text-caption text-grey-7"
+            data-test="catalog-patch-switch-off"
+          >{{ PATCH_SWITCH_OFF_TEXT }}</span>
           <q-chip
             v-if="e.dbMigrationManaged"
             size="sm"
@@ -501,6 +522,11 @@ function noteFolderLabel(e: Pick<RepoEntry, 'noteFolder' | 'noteFolderPerTask'>)
             label="부분 패치"
             data-test="catalog-patch-chip"
           />
+          <span
+            v-if="props.row.patchEnabled && patchSwitchOff"
+            class="text-caption text-grey-7"
+            data-test="catalog-patch-switch-off"
+          >{{ PATCH_SWITCH_OFF_TEXT }}</span>
           <q-chip
             v-if="props.row.dbMigrationManaged"
             size="sm"
@@ -722,6 +748,9 @@ function noteFolderLabel(e: Pick<RepoEntry, 'noteFolder' | 'noteFolderPerTask'>)
           :disable="patchBlocked"
           data-test="form-patch-enabled"
         />
+        <div v-if="form.patchEnabled && patchSwitchOff" class="text-caption text-grey-7" data-test="form-patch-switch-off">
+          {{ PATCH_SWITCH_OFF_TEXT }}
+        </div>
         <div class="text-caption text-grey-7">
           종료 때 병합 전·후 빌드 결과를 비교해 바뀐 파일만 담은 패치 파일(zip)을 만들어 보관합니다.
           <span v-if="patchBlocked" data-test="form-patch-hint">미리 빌드 명령이 있어야 켤 수 있습니다</span>

@@ -140,7 +140,7 @@ const QUESTION = {
 }
 // 2·3은 질문의 참조 — 5(인증 서버)는 일부러 빼서 등록 창 프리필의 "카탈로그에 없는 참조" 알림 경로도 지난다
 const REPOS = [
-  { id: 1, alias: 'Widgets', gitUrl: 'https://github.com/acme/widgets', host: 'github', ownerRepo: 'acme/widgets', defaultBranch: 'main', description: null, enabled: true, createdBy: 'admin', createdAt: NOW, updatedAt: NOW, deployConfig: null },
+  { id: 1, alias: 'Widgets', gitUrl: 'https://github.com/acme/widgets', host: 'github', ownerRepo: 'acme/widgets', defaultBranch: 'main', description: null, enabled: true, createdBy: 'admin', createdAt: NOW, updatedAt: NOW, deployConfig: null, patchEnabled: true },
   { id: 2, alias: '옛앱', gitUrl: 'https://gitlab.example/legacy/app', host: 'gitlab', ownerRepo: null, defaultBranch: 'release/6.5', description: null, enabled: true, createdBy: 'admin', createdAt: NOW, updatedAt: NOW, deployConfig: null },
   { id: 3, alias: '공통 UI', gitUrl: 'https://gitlab.example/shared/ui', host: 'gitlab', ownerRepo: null, defaultBranch: 'main', description: null, enabled: true, createdBy: 'admin', createdAt: NOW, updatedAt: NOW, deployConfig: null },
 ]
@@ -222,6 +222,8 @@ function apiResponse(path) {
   if (path === '/api/usage/summary') return USAGE_SUMMARY
   if (path === '/api/queue/stats') return { avgDurationMs: null }
   if (path === '/api/repo-catalog' || path === '/api/admin/repo-catalog') return REPOS
+  // 부분 패치 전역 스위치 꺼짐 안내(카탈로그 화면) — 꺼짐으로 답해 안내 경로도 그린다
+  if (path === '/api/admin/repo-catalog/close-patch-switch') return { enabled: false }
   if (path === '/api/repos/branches') return { repo: 'acme/widgets', defaultBranch: 'main', branches: [{ name: 'main', sha: 'abc123' }], fetchedAt: NOW }
   if (path === '/api/mcp-catalog' || path === '/api/admin/mcp-catalog') return MCPS
   if (path === '/api/workers/health') return WORKERS

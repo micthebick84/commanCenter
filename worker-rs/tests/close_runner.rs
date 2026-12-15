@@ -8,8 +8,7 @@ mod common;
 use common::TempDir;
 use common::deploy::fake_deploy_config;
 use common::http::{FakeServer, Recorded};
-use netis_worker_rs::close::PATCH_REFUSED;
-use netis_worker_rs::config::{CloseConfig, Config, DnsConfig};
+use netis_worker_rs::config::{CloseConfig, ClosePatchConfig, Config, DnsConfig};
 use netis_worker_rs::runner::{
     self, CLOSE_WITHOUT_VAULT_WARNING, Level, RunOptions, StartupLine, Timings,
     close_vault_not_a_folder_warning, startup_lines, supports_for,
@@ -35,6 +34,7 @@ fn close_config(vault: Option<PathBuf>) -> CloseConfig {
         github_pat: None,
         test_only_project: None,
         branch_prefix: "netismaker/".into(),
+        patch: ClosePatchConfig::default(),
     }
 }
 
@@ -148,7 +148,7 @@ fn first_claim_url(kinds: &[&str]) -> String {
 #[test]
 fn supports_tokens_follow_kinds() {
     let k = |kinds: &[&str]| kinds.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    // the four combinations of DEPLOY and CLOSE; closePatch never
+    // the four combinations of DEPLOY and CLOSE; closePatch with CLOSE, last (Java's order)
     assert_eq!(supports_for(&k(&["ANALYSIS"])), Vec::<&str>::new());
     assert_eq!(
         supports_for(&k(&["ANALYSIS", "UNDEPLOY"])),
@@ -158,19 +158,14 @@ fn supports_tokens_follow_kinds() {
         supports_for(&k(&["ANALYSIS", "DEPLOY", "UNDEPLOY"])),
         ["deployOverrides"]
     );
-    assert_eq!(supports_for(&k(&["CLOSE"])), ["closeKeepBranch"]);
+    assert_eq!(
+        supports_for(&k(&["CLOSE"])),
+        ["closeKeepBranch", "closePatch"]
+    );
     assert_eq!(
         supports_for(&k(&["DEPLOY", "CLOSE"])),
-        ["closeKeepBranch", "deployOverrides"]
+        ["closeKeepBranch", "deployOverrides", "closePatch"]
     );
-    for kinds in [
-        &["ANALYSIS"][..],
-        &["DEPLOY"],
-        &["CLOSE"],
-        &["ANALYSIS", "DEPLOY", "UNDEPLOY", "CLOSE"],
-    ] {
-        assert!(!supports_for(&k(kinds)).contains(&"closePatch"));
-    }
     // and on the wire
     let base = "/worker/next-task?workerId=w-close&kinds=";
     assert_eq!(first_claim_url(&["ANALYSIS"]), format!("{base}ANALYSIS"));
@@ -180,11 +175,11 @@ fn supports_tokens_follow_kinds() {
     );
     assert_eq!(
         first_claim_url(&["CLOSE"]),
-        format!("{base}CLOSE&supports=closeKeepBranch")
+        format!("{base}CLOSE&supports=closeKeepBranch,closePatch")
     );
     assert_eq!(
         first_claim_url(&["DEPLOY", "CLOSE"]),
-        format!("{base}DEPLOY,CLOSE&supports=closeKeepBranch,deployOverrides")
+        format!("{base}DEPLOY,CLOSE&supports=closeKeepBranch,deployOverrides,closePatch")
     );
 }
 
@@ -302,8 +297,8 @@ fn serve_once(claim: Value) -> FakeServer {
 
 #[test]
 fn close_kind_dispatches_to_close_flow() {
-    // a partial-patch claim is refused by the close flow before anything is done, and the
-    // refusal is reported as the close failure
+    // a partial-patch claim without a build command is refused by the close flow before anything
+    // is done (the patch readiness check), and the refusal is reported as the close failure
     let server = serve_once(close_claim(true));
     let root = TempDir::new("close-runner-dispatch");
     let running = Running::start(config(&root, &server, &["CLOSE"], true));
@@ -318,7 +313,10 @@ fn close_kind_dispatches_to_close_flow() {
         .unwrap();
     let body: Value = serde_json::from_str(&result.body).unwrap();
     assert_eq!(body["status"], "CLOSE_FAILED", "{body}");
-    assert_eq!(body["failureReason"], PATCH_REFUSED, "{body}");
+    assert_eq!(
+        body["failureReason"], "부분 패치 빌드 명령이 비어 있습니다",
+        "{body}"
+    );
     // nothing irreversible was asked for: no progress report, no host call
     assert!(
         reqs.iter().all(|r| !r.url.contains("close-progress")),
@@ -621,7 +619,7 @@ fn one_close_runs_through_the_run_loop() {
         .unwrap();
     assert_eq!(
         claim_url,
-        "/worker/next-task?workerId=w-close&kinds=CLOSE&supports=closeKeepBranch"
+        "/worker/next-task?workerId=w-close&kinds=CLOSE&supports=closeKeepBranch,closePatch"
     );
     let result: Value =
         serde_json::from_str(&reqs.iter().find(|r| r.url == result_url).unwrap().body).unwrap();

@@ -1,0 +1,356 @@
+[
+  {
+    "name": "diff/mixed-added-changed-deleted",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": {
+          "WEB-INF/lib/a.jar": "h1",
+          "WEB-INF/lib/gone.jar": "h2",
+          "index.jsp": "h3",
+          "same.txt": "h4"
+        }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": {
+          "WEB-INF/lib/a.jar": "h1x",
+          "z/new.txt": "h5",
+          "index.jsp": "h3",
+          "same.txt": "h4",
+          "b/new.txt": "h6"
+        }
+      }
+    },
+    "expected": {
+      "added": [
+        "b/new.txt",
+        "z/new.txt"
+      ],
+      "changed": [
+        "WEB-INF/lib/a.jar"
+      ],
+      "deleted": [
+        "WEB-INF/lib/gone.jar"
+      ]
+    }
+  },
+  {
+    "name": "diff/no-change",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:jar",
+        "hashes": {
+          "a": "h1",
+          "b": "h2"
+        }
+      },
+      "after": {
+        "shape": "single:jar",
+        "hashes": {
+          "b": "h2",
+          "a": "h1"
+        }
+      }
+    },
+    "expected": {
+      "added": [ ],
+      "changed": [ ],
+      "deleted": [ ]
+    }
+  },
+  {
+    "name": "diff/both-empty",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": { }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": { }
+      }
+    },
+    "expected": {
+      "added": [ ],
+      "changed": [ ],
+      "deleted": [ ]
+    }
+  },
+  {
+    "name": "diff/everything-added",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": { }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": {
+          "b": "1",
+          "a": "2"
+        }
+      }
+    },
+    "expected": {
+      "added": [
+        "a",
+        "b"
+      ],
+      "changed": [ ],
+      "deleted": [ ]
+    }
+  },
+  {
+    "name": "diff/everything-deleted",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": {
+          "b": "1",
+          "a": "2"
+        }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": { }
+      }
+    },
+    "expected": {
+      "added": [ ],
+      "changed": [ ],
+      "deleted": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  {
+    "name": "diff/shape-mismatch-war-vs-jar",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": {
+          "a": "1"
+        }
+      },
+      "after": {
+        "shape": "single:jar",
+        "hashes": {
+          "a": "1"
+        }
+      }
+    },
+    "expected": {
+      "error": "패치 전·후 빌드 결과의 구성이 다릅니다"
+    }
+  },
+  {
+    "name": "diff/shape-mismatch-bundle-members",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a/x": "1"
+        }
+      },
+      "after": {
+        "shape": "bundle:[a.war, c.war]",
+        "hashes": {
+          "a/x": "1"
+        }
+      }
+    },
+    "expected": {
+      "error": "패치 전·후 빌드 결과의 구성이 다릅니다"
+    }
+  },
+  {
+    "name": "diff/shape-match-bundle",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a/x": "1",
+          "b/y": "2"
+        }
+      },
+      "after": {
+        "shape": "bundle:[a.war, b.war]",
+        "hashes": {
+          "a/x": "2",
+          "b/y": "2",
+          "b/z": "3"
+        }
+      }
+    },
+    "expected": {
+      "added": [
+        "b/z"
+      ],
+      "changed": [
+        "a/x"
+      ],
+      "deleted": [ ]
+    }
+  },
+  {
+    "name": "diff/hash-compare-is-case-sensitive",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": {
+          "a": "ABC"
+        }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": {
+          "a": "abc"
+        }
+      }
+    },
+    "expected": {
+      "added": [ ],
+      "changed": [
+        "a"
+      ],
+      "deleted": [ ]
+    }
+  },
+  {
+    "name": "diff/utf16-order-added",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": { }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": {
+          "aＡ": "1111111111111111111111111111111111111111111111111111111111111111",
+          "a😀": "1111111111111111111111111111111111111111111111111111111111111111",
+          "a": "1111111111111111111111111111111111111111111111111111111111111111",
+          "a": "1111111111111111111111111111111111111111111111111111111111111111",
+          "a퟿": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      }
+    },
+    "expected": {
+      "added": [
+        "a",
+        "a퟿",
+        "a😀",
+        "a",
+        "aＡ"
+      ],
+      "changed": [ ],
+      "deleted": [ ]
+    }
+  },
+  {
+    "name": "diff/utf16-order-changed",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": {
+          "aＡ": "1",
+          "a😀": "1",
+          "a": "1"
+        }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": {
+          "aＡ": "2",
+          "a😀": "2",
+          "a": "2"
+        }
+      }
+    },
+    "expected": {
+      "added": [ ],
+      "changed": [
+        "a😀",
+        "a",
+        "aＡ"
+      ],
+      "deleted": [ ]
+    }
+  },
+  {
+    "name": "diff/utf16-order-deleted",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": {
+          "a😀": "1",
+          "aＡ": "1",
+          "a": "1",
+          "한글": "1",
+          "abc": "1"
+        }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": { }
+      }
+    },
+    "expected": {
+      "added": [ ],
+      "changed": [ ],
+      "deleted": [
+        "abc",
+        "a😀",
+        "a",
+        "aＡ",
+        "한글"
+      ]
+    }
+  },
+  {
+    "name": "diff/uppercase-sorts-before-lowercase-and-slash-before-dot",
+    "input": {
+      "fn": "diff",
+      "before": {
+        "shape": "single:war",
+        "hashes": { }
+      },
+      "after": {
+        "shape": "single:war",
+        "hashes": {
+          "a.b": "1",
+          "a/b": "1",
+          "B": "1",
+          "a": "1",
+          "A": "1",
+          "a-b": "1"
+        }
+      }
+    },
+    "expected": {
+      "added": [
+        "A",
+        "B",
+        "a",
+        "a-b",
+        "a.b",
+        "a/b"
+      ],
+      "changed": [ ],
+      "deleted": [ ]
+    }
+  }
+]

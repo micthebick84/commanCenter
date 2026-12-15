@@ -432,13 +432,13 @@ class WorkerRsCloseContractTest {
 
     /**
      * step(라벨, …)의 라벨 — 예기치 못한 오류 사유는 "<라벨> 실패: …", 인터럽트는 "<라벨> 중단됨"이고 진행 보고는
-     * "진행 보고(<단계>)" 모양이다. 부분 패치 단계는 Rust가 처리하지 않아 뺐다.
+     * "진행 보고(<단계>)" 모양이다. 부분 패치 단계("부분 패치")는 뺐다 — 그 문구는 patch-texts.json(WorkerRsPatchContractTest)이 지킨다.
      */
     private static final List<String> STEP_LABELS = List.of("병합", "배포 중지", "브랜치 삭제", "브랜치 삭제 전 target 옮기기", "노트 생성", "노트 저장");
 
     /**
      * 일부러 뺀 것(소스 여섯 파일 + MergeRequestCloser를 훑어 확인했다): ① log.*에만 쓰이는 문구(이미 병합됨 — 성공 처리, 브랜치 이미 없음 등)와
-     * {} 자리표시자가 든 것 ② 부분 패치 문구(TaskCloser의 "부분 패치…" — Rust는 부분 패치를 처리하지 않고 자기 거부 문구를 쓴다)
+     * {} 자리표시자가 든 것 ② 부분 패치 문구(TaskCloser의 "부분 패치…" — patch-texts.json(WorkerRsPatchContractTest)이 지키고 worker-rs/tests/patch_texts.rs가 Rust 소스와 대조한다)
      * ③ "산출물: 워커에 산출물 업로더가 없습니다"(Java 빈 연결 오류, Rust에 해당 없음) ④ 이스케이프가 든 리터럴(frontmatter의
      * "tags:\n  - netismaker/작업종료\n", 폴더 프롬프트의 "\n\n## 후보 폴더\n", 각 "\n" 이음) — 구조는 cases/close-note-writer.json·
      * close-folder-prompt.txt가 고정한다 ⑤ 폴더 프롬프트 줄("- 별칭: " 등) — close-folder-prompt.txt가 고정한다.

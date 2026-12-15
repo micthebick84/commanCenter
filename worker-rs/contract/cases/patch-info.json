@@ -1,0 +1,383 @@
+[
+  {
+    "name": "infoText/full-fraction-zero",
+    "input": {
+      "fn": "infoText",
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "repoAlias": "widgets",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 0,
+        "offset": "+09:00"
+      },
+      "command": "mvn -o -q package",
+      "delta": {
+        "added": [
+          "WEB-INF/classes/new.class",
+          "z/added.txt"
+        ],
+        "changed": [
+          "WEB-INF/lib/a.jar",
+          "index.jsp"
+        ],
+        "deleted": [
+          "WEB-INF/lib/gone.jar"
+        ]
+      },
+      "sourceChanges": [
+        "M\tsrc/Main.java",
+        "A\tsrc/New.java",
+        "D\tsrc/Old.java"
+      ]
+    },
+    "expected": "작업: #9000001 위젯 목록 검색 추가\n레포: widgets\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00+09:00\n빌드 명령: mvn -o -q package\n추가 2 · 변경 2 · 삭제 1\n[추가]\nWEB-INF/classes/new.class\nz/added.txt\n[변경]\nWEB-INF/lib/a.jar\nindex.jsp\n[삭제]\nWEB-INF/lib/gone.jar\n[소스 변경(참고)]\nM\tsrc/Main.java\nA\tsrc/New.java\nD\tsrc/Old.java\n"
+  },
+  {
+    "name": "infoText/full-fraction-trailing-zero",
+    "input": {
+      "fn": "infoText",
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "repoAlias": "widgets",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 120000000,
+        "offset": "+09:00"
+      },
+      "command": "mvn -o -q package",
+      "delta": {
+        "added": [
+          "WEB-INF/classes/new.class",
+          "z/added.txt"
+        ],
+        "changed": [
+          "WEB-INF/lib/a.jar",
+          "index.jsp"
+        ],
+        "deleted": [
+          "WEB-INF/lib/gone.jar"
+        ]
+      },
+      "sourceChanges": [
+        "M\tsrc/Main.java",
+        "A\tsrc/New.java",
+        "D\tsrc/Old.java"
+      ]
+    },
+    "expected": "작업: #9000001 위젯 목록 검색 추가\n레포: widgets\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00.12+09:00\n빌드 명령: mvn -o -q package\n추가 2 · 변경 2 · 삭제 1\n[추가]\nWEB-INF/classes/new.class\nz/added.txt\n[변경]\nWEB-INF/lib/a.jar\nindex.jsp\n[삭제]\nWEB-INF/lib/gone.jar\n[소스 변경(참고)]\nM\tsrc/Main.java\nA\tsrc/New.java\nD\tsrc/Old.java\n"
+  },
+  {
+    "name": "infoText/full-fraction-nine-digits",
+    "input": {
+      "fn": "infoText",
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "repoAlias": "widgets",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 123456789,
+        "offset": "+09:00"
+      },
+      "command": "mvn -o -q package",
+      "delta": {
+        "added": [
+          "WEB-INF/classes/new.class",
+          "z/added.txt"
+        ],
+        "changed": [
+          "WEB-INF/lib/a.jar",
+          "index.jsp"
+        ],
+        "deleted": [
+          "WEB-INF/lib/gone.jar"
+        ]
+      },
+      "sourceChanges": [
+        "M\tsrc/Main.java",
+        "A\tsrc/New.java",
+        "D\tsrc/Old.java"
+      ]
+    },
+    "expected": "작업: #9000001 위젯 목록 검색 추가\n레포: widgets\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00.123456789+09:00\n빌드 명령: mvn -o -q package\n추가 2 · 변경 2 · 삭제 1\n[추가]\nWEB-INF/classes/new.class\nz/added.txt\n[변경]\nWEB-INF/lib/a.jar\nindex.jsp\n[삭제]\nWEB-INF/lib/gone.jar\n[소스 변경(참고)]\nM\tsrc/Main.java\nA\tsrc/New.java\nD\tsrc/Old.java\n"
+  },
+  {
+    "name": "infoText/full-fraction-one-digit",
+    "input": {
+      "fn": "infoText",
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "repoAlias": "widgets",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 500000000,
+        "offset": "+09:00"
+      },
+      "command": "mvn -o -q package",
+      "delta": {
+        "added": [
+          "WEB-INF/classes/new.class",
+          "z/added.txt"
+        ],
+        "changed": [
+          "WEB-INF/lib/a.jar",
+          "index.jsp"
+        ],
+        "deleted": [
+          "WEB-INF/lib/gone.jar"
+        ]
+      },
+      "sourceChanges": [
+        "M\tsrc/Main.java",
+        "A\tsrc/New.java",
+        "D\tsrc/Old.java"
+      ]
+    },
+    "expected": "작업: #9000001 위젯 목록 검색 추가\n레포: widgets\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00.5+09:00\n빌드 명령: mvn -o -q package\n추가 2 · 변경 2 · 삭제 1\n[추가]\nWEB-INF/classes/new.class\nz/added.txt\n[변경]\nWEB-INF/lib/a.jar\nindex.jsp\n[삭제]\nWEB-INF/lib/gone.jar\n[소스 변경(참고)]\nM\tsrc/Main.java\nA\tsrc/New.java\nD\tsrc/Old.java\n"
+  },
+  {
+    "name": "infoText/full-fraction-one-nano",
+    "input": {
+      "fn": "infoText",
+      "taskId": 9000001,
+      "title": "위젯 목록 검색 추가",
+      "repoAlias": "widgets",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 1,
+        "offset": "+09:00"
+      },
+      "command": "mvn -o -q package",
+      "delta": {
+        "added": [
+          "WEB-INF/classes/new.class",
+          "z/added.txt"
+        ],
+        "changed": [
+          "WEB-INF/lib/a.jar",
+          "index.jsp"
+        ],
+        "deleted": [
+          "WEB-INF/lib/gone.jar"
+        ]
+      },
+      "sourceChanges": [
+        "M\tsrc/Main.java",
+        "A\tsrc/New.java",
+        "D\tsrc/Old.java"
+      ]
+    },
+    "expected": "작업: #9000001 위젯 목록 검색 추가\n레포: widgets\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00.000000001+09:00\n빌드 명령: mvn -o -q package\n추가 2 · 변경 2 · 삭제 1\n[추가]\nWEB-INF/classes/new.class\nz/added.txt\n[변경]\nWEB-INF/lib/a.jar\nindex.jsp\n[삭제]\nWEB-INF/lib/gone.jar\n[소스 변경(참고)]\nM\tsrc/Main.java\nA\tsrc/New.java\nD\tsrc/Old.java\n"
+  },
+  {
+    "name": "infoText/empty-sections-and-null-source-changes",
+    "input": {
+      "fn": "infoText",
+      "taskId": 7,
+      "title": "Hangul 제목",
+      "repoAlias": "alias",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 0,
+        "offset": "+09:00"
+      },
+      "command": "mvn -P dev package",
+      "delta": {
+        "added": [ ],
+        "changed": [ ],
+        "deleted": [ ]
+      },
+      "sourceChanges": null
+    },
+    "expected": "작업: #7 Hangul 제목\n레포: alias\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00+09:00\n빌드 명령: mvn -P dev package\n추가 0 · 변경 0 · 삭제 0\n[추가]\n(없음)\n[변경]\n(없음)\n[삭제]\n(없음)\n[소스 변경(참고)]\n(없음)\n"
+  },
+  {
+    "name": "infoText/empty-sections-and-empty-source-changes",
+    "input": {
+      "fn": "infoText",
+      "taskId": 7,
+      "title": "t",
+      "repoAlias": "alias",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 0,
+        "offset": "+09:00"
+      },
+      "command": "c",
+      "delta": {
+        "added": [ ],
+        "changed": [ ],
+        "deleted": [ ]
+      },
+      "sourceChanges": [ ]
+    },
+    "expected": "작업: #7 t\n레포: alias\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00+09:00\n빌드 명령: c\n추가 0 · 변경 0 · 삭제 0\n[추가]\n(없음)\n[변경]\n(없음)\n[삭제]\n(없음)\n[소스 변경(참고)]\n(없음)\n"
+  },
+  {
+    "name": "infoText/only-deleted",
+    "input": {
+      "fn": "infoText",
+      "taskId": 8,
+      "title": "삭제만",
+      "repoAlias": "alias",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 0,
+        "offset": "+09:00"
+      },
+      "command": "c",
+      "delta": {
+        "added": [ ],
+        "changed": [ ],
+        "deleted": [
+          "a.txt",
+          "b.txt"
+        ]
+      },
+      "sourceChanges": [ ]
+    },
+    "expected": "작업: #8 삭제만\n레포: alias\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00+09:00\n빌드 명령: c\n추가 0 · 변경 0 · 삭제 2\n[추가]\n(없음)\n[변경]\n(없음)\n[삭제]\na.txt\nb.txt\n[소스 변경(참고)]\n(없음)\n"
+  },
+  {
+    "name": "infoText/only-added-with-hangul-paths",
+    "input": {
+      "fn": "infoText",
+      "taskId": 9,
+      "title": "추가만",
+      "repoAlias": "widgets",
+      "beforeSha": "fedcba9876543210fedcba9876543210fedcba98",
+      "afterSha": "00112233445566778899aabbccddeeff00112233",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 0,
+        "offset": "+09:00"
+      },
+      "command": "c",
+      "delta": {
+        "added": [
+          "WEB-INF/classes/한글.class"
+        ],
+        "changed": [ ],
+        "deleted": [ ]
+      },
+      "sourceChanges": [
+        "A\tsrc/한글.java"
+      ]
+    },
+    "expected": "작업: #9 추가만\n레포: widgets\n패치 전 커밋: fedcba9876543210fedcba9876543210fedcba98\n패치 후 커밋: 00112233445566778899aabbccddeeff00112233\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00+09:00\n빌드 명령: c\n추가 1 · 변경 0 · 삭제 0\n[추가]\nWEB-INF/classes/한글.class\n[변경]\n(없음)\n[삭제]\n(없음)\n[소스 변경(참고)]\nA\tsrc/한글.java\n"
+  },
+  {
+    "name": "infoText/title-with-special-characters",
+    "input": {
+      "fn": "infoText",
+      "taskId": 10,
+      "title": "제목 ‘따옴표’ & <태그> \"쌍따옴표\"",
+      "repoAlias": "widgets",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 0,
+        "offset": "+09:00"
+      },
+      "command": "echo \"hi\" && make",
+      "delta": {
+        "added": [
+          "WEB-INF/classes/new.class",
+          "z/added.txt"
+        ],
+        "changed": [
+          "WEB-INF/lib/a.jar",
+          "index.jsp"
+        ],
+        "deleted": [
+          "WEB-INF/lib/gone.jar"
+        ]
+      },
+      "sourceChanges": [ ]
+    },
+    "expected": "작업: #10 제목 ‘따옴표’ & <태그> \"쌍따옴표\"\n레포: widgets\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00+09:00\n빌드 명령: echo \"hi\" && make\n추가 2 · 변경 2 · 삭제 1\n[추가]\nWEB-INF/classes/new.class\nz/added.txt\n[변경]\nWEB-INF/lib/a.jar\nindex.jsp\n[삭제]\nWEB-INF/lib/gone.jar\n[소스 변경(참고)]\n(없음)\n"
+  },
+  {
+    "name": "infoText/source-change-lines-kept-as-given",
+    "input": {
+      "fn": "infoText",
+      "taskId": 11,
+      "title": "t",
+      "repoAlias": "r",
+      "beforeSha": "0123456789abcdef0123456789abcdef01234567",
+      "afterSha": "89abcdef0123456789abcdef0123456789abcdef",
+      "createdAt": {
+        "epochSecond": 1797294600,
+        "nano": 0,
+        "offset": "+09:00"
+      },
+      "command": "c",
+      "delta": {
+        "added": [
+          "WEB-INF/classes/new.class",
+          "z/added.txt"
+        ],
+        "changed": [
+          "WEB-INF/lib/a.jar",
+          "index.jsp"
+        ],
+        "deleted": [
+          "WEB-INF/lib/gone.jar"
+        ]
+      },
+      "sourceChanges": [
+        "R100\told.txt\tnew.txt",
+        "  leading space",
+        ""
+      ]
+    },
+    "expected": "작업: #11 t\n레포: r\n패치 전 커밋: 0123456789abcdef0123456789abcdef01234567\n패치 후 커밋: 89abcdef0123456789abcdef0123456789abcdef\n※ 이 패치는 '패치 전' 커밋 상태의 배포본에만 적용한다.\n만든 시각: 2026-12-15T09:30:00+09:00\n빌드 명령: c\n추가 2 · 변경 2 · 삭제 1\n[추가]\nWEB-INF/classes/new.class\nz/added.txt\n[변경]\nWEB-INF/lib/a.jar\nindex.jsp\n[삭제]\nWEB-INF/lib/gone.jar\n[소스 변경(참고)]\nR100\told.txt\tnew.txt\n  leading space\n\n"
+  },
+  {
+    "name": "deletedText/empty",
+    "input": {
+      "fn": "deletedText",
+      "deleted": [ ]
+    },
+    "expected": "(없음)\n"
+  },
+  {
+    "name": "deletedText/one",
+    "input": {
+      "fn": "deletedText",
+      "deleted": [
+        "a/b.txt"
+      ]
+    },
+    "expected": "a/b.txt\n"
+  },
+  {
+    "name": "deletedText/several-in-given-order",
+    "input": {
+      "fn": "deletedText",
+      "deleted": [
+        "b.txt",
+        "a.txt",
+        "한글/파일.txt"
+      ]
+    },
+    "expected": "b.txt\na.txt\n한글/파일.txt\n"
+  }
+]

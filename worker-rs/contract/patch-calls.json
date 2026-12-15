@@ -1,0 +1,49 @@
+{
+  "upload": {
+    "method": "PUT",
+    "path": "/worker/tasks/9000001/patch",
+    "query": {
+      "workerId": "w-1",
+      "fileCount": "3"
+    },
+    "headers": {
+      "X-Artifact-Sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "Content-Type": "application/octet-stream"
+    },
+    "secretHeaderNames": [
+      "X-Worker-API-Key"
+    ],
+    "bodyBytes": 12,
+    "bodyDescription": "원시 파일 본문 — 계약에는 길이만 기록한다. Content-Type이 application/octet-stream이 아니면 API가 415로 거절한다",
+    "response": {
+      "name": "20261215_위젯-검색.zip",
+      "sizeBytes": 12,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fileCount": 3
+    }
+  },
+  "uploadRejected": {
+    "status": 413,
+    "responseBody": "{\"message\":\"too large\"}",
+    "errorMessage": "서버 응답 413: {\"message\":\"too large\"}",
+    "errorMessageRule": "\"서버 응답 <상태>: <본문을 가린 뒤 300 UTF-16 단위까지>\" — 부분 패치는 이 문구 앞에 \"부분 패치: 업로드 실패 — \"을 붙인다"
+  },
+  "lookup": {
+    "method": "GET",
+    "path": "/worker/tasks/9000001/patch",
+    "query": { },
+    "headers": { },
+    "secretHeaderNames": [
+      "X-Worker-API-Key"
+    ],
+    "bodyBytes": 0,
+    "response": {
+      "name": "20261215_위젯-검색.zip",
+      "sizeBytes": 12,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fileCount": 3
+    },
+    "notFoundStatus": 404,
+    "notFoundMeans": "보관된 패치 없음"
+  }
+}

@@ -1,0 +1,158 @@
+[
+  {
+    "name": "ignore/null",
+    "input": {
+      "fn": "ignore",
+      "ignore": null
+    },
+    "expected": [
+      "META-INF/MANIFEST.MF",
+      "META-INF/maven/**"
+    ]
+  },
+  {
+    "name": "ignore/empty-list",
+    "input": {
+      "fn": "ignore",
+      "ignore": [ ]
+    },
+    "expected": [
+      "META-INF/MANIFEST.MF",
+      "META-INF/maven/**"
+    ]
+  },
+  {
+    "name": "ignore/only-blank",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        "  "
+      ]
+    },
+    "expected": [
+      "META-INF/MANIFEST.MF",
+      "META-INF/maven/**"
+    ]
+  },
+  {
+    "name": "ignore/only-empty-strings",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        "",
+        ""
+      ]
+    },
+    "expected": [
+      "META-INF/MANIFEST.MF",
+      "META-INF/maven/**"
+    ]
+  },
+  {
+    "name": "ignore/trimmed-and-empty-dropped",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        " a/** ",
+        ""
+      ]
+    },
+    "expected": [
+      "a/**"
+    ]
+  },
+  {
+    "name": "ignore/null-element-dropped",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        null,
+        "x/**",
+        null
+      ]
+    },
+    "expected": [
+      "x/**"
+    ]
+  },
+  {
+    "name": "ignore/order-and-duplicates-kept",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        "b",
+        "a",
+        "b"
+      ]
+    },
+    "expected": [
+      "b",
+      "a",
+      "b"
+    ]
+  },
+  {
+    "name": "ignore/inner-spaces-kept",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        "a b/**",
+        "\tc\t"
+      ]
+    },
+    "expected": [
+      "a b/**",
+      "c"
+    ]
+  },
+  {
+    "name": "ignore/default-spelled-out",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/maven/**"
+      ]
+    },
+    "expected": [
+      "META-INF/MANIFEST.MF",
+      "META-INF/maven/**"
+    ]
+  },
+  {
+    "name": "ignore/full-width-space-is-trimmed",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        "\u3000a\u3000"
+      ]
+    },
+    "expected": [
+      "\u3000a\u3000"
+    ]
+  },
+  {
+    "name": "ignore/nbsp-is-not-trimmed",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        "\u00a0a\u00a0"
+      ]
+    },
+    "expected": [
+      "\u00a0a\u00a0"
+    ]
+  },
+  {
+    "name": "ignore/control-characters-are-trimmed",
+    "input": {
+      "fn": "ignore",
+      "ignore": [
+        "\u0001a\u001F"
+      ]
+    },
+    "expected": [
+      "a"
+    ]
+  }
+]

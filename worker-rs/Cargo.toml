@@ -31,6 +31,12 @@ name = "fake-gh"
 path = "src/bin/fake_gh.rs"
 required-features = ["test-bins"]
 
+# Operator tool: scans two builds of one commit and reports how they differ (see src/bin/patch_check.rs). No feature gate:
+# it is used on real artifacts before partial patches are switched on, long after the Java worker is gone.
+[[bin]]
+name = "netis-patch-check"
+path = "src/bin/patch_check.rs"
+
 [features]
 test-bins = []
 
@@ -54,6 +60,9 @@ native-tls = "=0.2.14"
 sha2 = "0.10"
 # zip stays on 2.x: 3.x pulls windows-sys 0.61 transitively (needs dlltool/as); deflate-miniz is pure-Rust deflate, no C.
 zip = { version = "2.4.2", default-features = false, features = ["deflate-miniz"] }
+# Raw inflate and CRC-32 for src/zipread (reads archives the way Java ZipFile/ZipInputStream do). Already in the lock
+# through zip's deflate-miniz; rust_backend only (miniz_oxide, pure Rust) — never a C zlib or zlib-ng feature.
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 
 # Windows-only; second half of the windows-sys 0.59 pin explained above (keep the two together).
 [target.'cfg(windows)'.dependencies]

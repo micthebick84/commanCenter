@@ -144,8 +144,8 @@ fn retry_claim_carries_progress_and_merge_commit() {
 fn patch_claim_only_shows_that_a_patch_was_ordered() {
     let c = claim(include_str!("../contract/claim-close-patch.json"));
     let patch = c.close_patch.expect("closePatch present");
-    // opaque: kept as it came, never interpreted
-    assert_eq!(patch["toolchain"], "jdk8-maven");
+    // parsed into the typed order
+    assert_eq!(patch.toolchain.as_deref(), Some("jdk8-maven"));
 }
 
 #[test]
@@ -280,7 +280,7 @@ fn progress_omits_what_it_does_not_carry() {
     );
     let body = serde_json::to_value(CloseProgressRequest::merged("w-1", None)).unwrap();
     assert_eq!(body, json!({"workerId": "w-1", "step": "MERGED"}));
-    // the partial-patch fields are never sent
+    // the plain MERGED report carries no partial-patch fields (`merged_with_base` and `patch_built` do)
     for key in ["baseSha", "patchEmpty", "patchFileCount"] {
         assert!(body.get(key).is_none());
     }

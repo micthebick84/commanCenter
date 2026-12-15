@@ -754,3 +754,42 @@ pub fn run_masked(
         delivery_name,
     })
 }
+
+/// Builds for the partial patch and returns the file to compare, without staging anything
+/// (Java `DeployPrebuilder.buildOnly`): the command runs like [`run_masked`]; then the one regular
+/// file directly below `.netis-artifact/` wins (two or more is the delivery error of
+/// [`stage_delivery`]; no folder or an empty one falls through), else the catalog pattern
+/// ([`resolve_artifact`]). Nothing is copied to `.netis-prebuild/`, so the "before" and "after"
+/// worktrees stay as they are. Every failure after the command carries the output tail; a missing
+/// toolchain is `미리 빌드 도구 '<name>'가 이 워커에 설정되지 않음` as in [`run`].
+pub fn build_only(
+    spec: &PrebuildSpec,
+    worktree: &Path,
+    toolchains: &BTreeMap<String, Toolchain>,
+    timeout: Duration,
+    parent_env: &[(String, String)],
+    mask: &dyn Fn(&str) -> String,
+    sink: &mut dyn FnMut(&str),
+) -> Result<PathBuf, PrebuildError> {
+    let buf = execute(spec, worktree, toolchains, timeout, parent_env, mask, sink)?;
+    let delivery = if is_dir_no_follow(&worktree.join(DELIVERY_SOURCE_DIR)) {
+        let names = delivery_files(worktree).map_err(|m| PrebuildError::with_tail(m, &buf))?;
+        match names.as_slice() {
+            [] => None,
+            [one] => Some(one.clone()),
+            many => {
+                return Err(PrebuildError::with_tail(
+                    delivery_error(&format!("여러 개: {}", list_names(many))),
+                    &buf,
+                ));
+            }
+        }
+    } else {
+        None
+    };
+    match delivery {
+        Some(name) => Ok(worktree.join(DELIVERY_SOURCE_DIR).join(name)),
+        None => resolve_artifact(worktree, &spec.artifact)
+            .map_err(|m| PrebuildError::with_tail(m, &buf)),
+    }
+}

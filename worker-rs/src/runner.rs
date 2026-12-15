@@ -41,8 +41,11 @@ use std::time::{Duration, Instant};
 /// `WorkerHttpClient.SUPPORTS` minus the tokens of kinds this program does not implement).
 const DEPLOY_SUPPORTS: &str = "deployOverrides";
 /// Capability of a worker that takes `CLOSE`: it knows the close without a merge (keeps the
-/// branch). `closePatch` is never sent - this worker does not build partial patches.
+/// branch).
 const CLOSE_SUPPORTS: &str = "closeKeepBranch";
+/// Capability of a worker that takes `CLOSE`: it builds the partial patch of a close
+/// (`close::process_close` with `patch::build`), so the API may hand it a close with `closePatch`.
+pub const PATCH_SUPPORTS: &str = "closePatch";
 
 const REPLAY_MAX_ATTEMPTS: u32 = 3;
 const HOSTNAME_MAX_UNITS: usize = 100;
@@ -334,8 +337,7 @@ impl DeployRuntime {
 }
 
 /// The `supports` tokens of the claim URL: what this worker's configured kinds can do. Java's
-/// order in `WorkerHttpClient.SUPPORTS` (`closeKeepBranch` before `deployOverrides`); never
-/// `closePatch`.
+/// order in `WorkerHttpClient.SUPPORTS` (`closeKeepBranch`, `deployOverrides`, `closePatch`).
 pub fn supports_for(kinds: &[String]) -> Vec<&'static str> {
     let has = |k: &str| kinds.iter().any(|x| x == k);
     let mut tokens = Vec::new();
@@ -344,6 +346,9 @@ pub fn supports_for(kinds: &[String]) -> Vec<&'static str> {
     }
     if has("DEPLOY") {
         tokens.push(DEPLOY_SUPPORTS);
+    }
+    if has("CLOSE") {
+        tokens.push(PATCH_SUPPORTS);
     }
     tokens
 }

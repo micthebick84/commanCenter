@@ -1,0 +1,773 @@
+[
+  {
+    "name": "glob/double-star-slash-prefix",
+    "input": {
+      "fn": "glob",
+      "pattern": "**/x",
+      "names": [
+        "x",
+        "a/x",
+        "a/b/x",
+        "ax",
+        "a/xx",
+        "/x",
+        "x/",
+        "a/x/y",
+        "",
+        "X"
+      ]
+    },
+    "expected": [
+      {
+        "name": "x",
+        "matches": true
+      },
+      {
+        "name": "a/x",
+        "matches": true
+      },
+      {
+        "name": "a/b/x",
+        "matches": true
+      },
+      {
+        "name": "ax",
+        "matches": false
+      },
+      {
+        "name": "a/xx",
+        "matches": false
+      },
+      {
+        "name": "/x",
+        "matches": true
+      },
+      {
+        "name": "x/",
+        "matches": false
+      },
+      {
+        "name": "a/x/y",
+        "matches": false
+      },
+      {
+        "name": "",
+        "matches": false
+      },
+      {
+        "name": "X",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/slash-double-star-suffix",
+    "input": {
+      "fn": "glob",
+      "pattern": "a/**",
+      "names": [
+        "a/",
+        "a/b",
+        "a/b/c",
+        "a",
+        "ab/c",
+        "b/a/c",
+        "A/b",
+        "a/b\r",
+        "a/b\n"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a/",
+        "matches": true
+      },
+      {
+        "name": "a/b",
+        "matches": true
+      },
+      {
+        "name": "a/b/c",
+        "matches": true
+      },
+      {
+        "name": "a",
+        "matches": false
+      },
+      {
+        "name": "ab/c",
+        "matches": false
+      },
+      {
+        "name": "b/a/c",
+        "matches": false
+      },
+      {
+        "name": "A/b",
+        "matches": false
+      },
+      {
+        "name": "a/b\r",
+        "matches": false
+      },
+      {
+        "name": "a/b\n",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/star-extension",
+    "input": {
+      "fn": "glob",
+      "pattern": "*.jar",
+      "names": [
+        "x.jar",
+        "a/x.jar",
+        ".jar",
+        "x.JAR",
+        "x.jar2",
+        "xjar",
+        "lib.jar"
+      ]
+    },
+    "expected": [
+      {
+        "name": "x.jar",
+        "matches": true
+      },
+      {
+        "name": "a/x.jar",
+        "matches": false
+      },
+      {
+        "name": ".jar",
+        "matches": true
+      },
+      {
+        "name": "x.JAR",
+        "matches": false
+      },
+      {
+        "name": "x.jar2",
+        "matches": false
+      },
+      {
+        "name": "xjar",
+        "matches": false
+      },
+      {
+        "name": "lib.jar",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "name": "glob/meta-inf-maven",
+    "input": {
+      "fn": "glob",
+      "pattern": "META-INF/maven/**",
+      "names": [
+        "META-INF/maven/a/pom.xml",
+        "META-INF/maven/",
+        "META-INF/maven",
+        "META-INF/MANIFEST.MF",
+        "META-INF/mavenx/a",
+        "x/META-INF/maven/a",
+        "meta-inf/maven/a"
+      ]
+    },
+    "expected": [
+      {
+        "name": "META-INF/maven/a/pom.xml",
+        "matches": true
+      },
+      {
+        "name": "META-INF/maven/",
+        "matches": true
+      },
+      {
+        "name": "META-INF/maven",
+        "matches": false
+      },
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "matches": false
+      },
+      {
+        "name": "META-INF/mavenx/a",
+        "matches": false
+      },
+      {
+        "name": "x/META-INF/maven/a",
+        "matches": false
+      },
+      {
+        "name": "meta-inf/maven/a",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/exact-manifest",
+    "input": {
+      "fn": "glob",
+      "pattern": "META-INF/MANIFEST.MF",
+      "names": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/MANIFESTxMF",
+        "META-INF/manifest.mf",
+        "a/META-INF/MANIFEST.MF"
+      ]
+    },
+    "expected": [
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "matches": true
+      },
+      {
+        "name": "META-INF/MANIFESTxMF",
+        "matches": false
+      },
+      {
+        "name": "META-INF/manifest.mf",
+        "matches": false
+      },
+      {
+        "name": "a/META-INF/MANIFEST.MF",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/regex-specials",
+    "input": {
+      "fn": "glob",
+      "pattern": "a+b(1).txt",
+      "names": [
+        "a+b(1).txt",
+        "aab(1).txt",
+        "a+b1.txt",
+        "a+b(1)xtxt",
+        "ab(1).txt"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a+b(1).txt",
+        "matches": true
+      },
+      {
+        "name": "aab(1).txt",
+        "matches": false
+      },
+      {
+        "name": "a+b1.txt",
+        "matches": false
+      },
+      {
+        "name": "a+b(1)xtxt",
+        "matches": false
+      },
+      {
+        "name": "ab(1).txt",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/more-regex-specials",
+    "input": {
+      "fn": "glob",
+      "pattern": "x[0]{2}^$|?.\\y",
+      "names": [
+        "x[0]{2}^$|?.\\y",
+        "x0",
+        "x[0]{2}^$|?.y"
+      ]
+    },
+    "expected": [
+      {
+        "name": "x[0]{2}^$|?.\\y",
+        "matches": true
+      },
+      {
+        "name": "x0",
+        "matches": false
+      },
+      {
+        "name": "x[0]{2}^$|?.y",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/question-mark-is-literal",
+    "input": {
+      "fn": "glob",
+      "pattern": "a?b",
+      "names": [
+        "a?b",
+        "axb",
+        "ab"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a?b",
+        "matches": true
+      },
+      {
+        "name": "axb",
+        "matches": false
+      },
+      {
+        "name": "ab",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/double-star-in-the-middle",
+    "input": {
+      "fn": "glob",
+      "pattern": "a/**/b",
+      "names": [
+        "a/b",
+        "a/x/b",
+        "a/x/y/b",
+        "a/xb",
+        "a/b/c",
+        "ab",
+        "a//b"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a/b",
+        "matches": true
+      },
+      {
+        "name": "a/x/b",
+        "matches": true
+      },
+      {
+        "name": "a/x/y/b",
+        "matches": true
+      },
+      {
+        "name": "a/xb",
+        "matches": false
+      },
+      {
+        "name": "a/b/c",
+        "matches": false
+      },
+      {
+        "name": "ab",
+        "matches": false
+      },
+      {
+        "name": "a//b",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "name": "glob/double-star-without-slash",
+    "input": {
+      "fn": "glob",
+      "pattern": "a**z",
+      "names": [
+        "az",
+        "a/z",
+        "abcz",
+        "a/b/z",
+        "abc"
+      ]
+    },
+    "expected": [
+      {
+        "name": "az",
+        "matches": true
+      },
+      {
+        "name": "a/z",
+        "matches": true
+      },
+      {
+        "name": "abcz",
+        "matches": true
+      },
+      {
+        "name": "a/b/z",
+        "matches": true
+      },
+      {
+        "name": "abc",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/double-star-alone",
+    "input": {
+      "fn": "glob",
+      "pattern": "**",
+      "names": [
+        "",
+        "a",
+        "a/b/c",
+        "a\rb",
+        "a\nb"
+      ]
+    },
+    "expected": [
+      {
+        "name": "",
+        "matches": true
+      },
+      {
+        "name": "a",
+        "matches": true
+      },
+      {
+        "name": "a/b/c",
+        "matches": true
+      },
+      {
+        "name": "a\rb",
+        "matches": false
+      },
+      {
+        "name": "a\nb",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/star-does-not-cross-slash",
+    "input": {
+      "fn": "glob",
+      "pattern": "*",
+      "names": [
+        "",
+        "a",
+        "a/b",
+        "/",
+        ".hidden",
+        "a\rb"
+      ]
+    },
+    "expected": [
+      {
+        "name": "",
+        "matches": true
+      },
+      {
+        "name": "a",
+        "matches": true
+      },
+      {
+        "name": "a/b",
+        "matches": false
+      },
+      {
+        "name": "/",
+        "matches": false
+      },
+      {
+        "name": ".hidden",
+        "matches": true
+      },
+      {
+        "name": "a\rb",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "name": "glob/star-in-segment",
+    "input": {
+      "fn": "glob",
+      "pattern": "a/*/c",
+      "names": [
+        "a/b/c",
+        "a//c",
+        "a/b/d/c",
+        "a/c",
+        "a/b\r/c"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a/b/c",
+        "matches": true
+      },
+      {
+        "name": "a//c",
+        "matches": true
+      },
+      {
+        "name": "a/b/d/c",
+        "matches": false
+      },
+      {
+        "name": "a/c",
+        "matches": false
+      },
+      {
+        "name": "a/b\r/c",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "name": "glob/triple-star",
+    "input": {
+      "fn": "glob",
+      "pattern": "***",
+      "names": [
+        "",
+        "a",
+        "a/b"
+      ]
+    },
+    "expected": [
+      {
+        "name": "",
+        "matches": true
+      },
+      {
+        "name": "a",
+        "matches": true
+      },
+      {
+        "name": "a/b",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "name": "glob/line-terminators-after-double-star",
+    "input": {
+      "fn": "glob",
+      "pattern": "a/**",
+      "names": [
+        "a/b\r",
+        "a/b\n",
+        "a/b\r\n",
+        "a/\u0085x",
+        "a/\u2028x",
+        "a/\u2029x",
+        "a/b\u000Bc",
+        "a/b\fc"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a/b\r",
+        "matches": false
+      },
+      {
+        "name": "a/b\n",
+        "matches": false
+      },
+      {
+        "name": "a/b\r\n",
+        "matches": false
+      },
+      {
+        "name": "a/\u0085x",
+        "matches": false
+      },
+      {
+        "name": "a/\u2028x",
+        "matches": false
+      },
+      {
+        "name": "a/\u2029x",
+        "matches": false
+      },
+      {
+        "name": "a/b\u000Bc",
+        "matches": true
+      },
+      {
+        "name": "a/b\fc",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "name": "glob/line-terminators-in-double-star-slash",
+    "input": {
+      "fn": "glob",
+      "pattern": "**/x",
+      "names": [
+        "a\r/x",
+        "a\n/x",
+        "a\u0085/x",
+        "a\u2028/x",
+        "a/b\rc/x",
+        "x",
+        "\r/x"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a\r/x",
+        "matches": false
+      },
+      {
+        "name": "a\n/x",
+        "matches": false
+      },
+      {
+        "name": "a\u0085/x",
+        "matches": false
+      },
+      {
+        "name": "a\u2028/x",
+        "matches": false
+      },
+      {
+        "name": "a/b\rc/x",
+        "matches": false
+      },
+      {
+        "name": "x",
+        "matches": true
+      },
+      {
+        "name": "\r/x",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/line-terminator-in-name-for-star",
+    "input": {
+      "fn": "glob",
+      "pattern": "*.jar",
+      "names": [
+        "a\r.jar",
+        "a\n.jar",
+        "\r.jar"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a\r.jar",
+        "matches": true
+      },
+      {
+        "name": "a\n.jar",
+        "matches": true
+      },
+      {
+        "name": "\r.jar",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "name": "glob/unicode-and-hangul",
+    "input": {
+      "fn": "glob",
+      "pattern": "lib/한글/*.jar",
+      "names": [
+        "lib/한글/a.jar",
+        "lib/한글/",
+        "lib/한글/a/b.jar",
+        "lib/한/a.jar"
+      ]
+    },
+    "expected": [
+      {
+        "name": "lib/한글/a.jar",
+        "matches": true
+      },
+      {
+        "name": "lib/한글/",
+        "matches": false
+      },
+      {
+        "name": "lib/한글/a/b.jar",
+        "matches": false
+      },
+      {
+        "name": "lib/한/a.jar",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/case-sensitive",
+    "input": {
+      "fn": "glob",
+      "pattern": "A/**",
+      "names": [
+        "A/b",
+        "a/b"
+      ]
+    },
+    "expected": [
+      {
+        "name": "A/b",
+        "matches": true
+      },
+      {
+        "name": "a/b",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/leading-slash-pattern",
+    "input": {
+      "fn": "glob",
+      "pattern": "/a/**",
+      "names": [
+        "/a/b",
+        "a/b"
+      ]
+    },
+    "expected": [
+      {
+        "name": "/a/b",
+        "matches": true
+      },
+      {
+        "name": "a/b",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "name": "glob/surrogate-pair-literal",
+    "input": {
+      "fn": "glob",
+      "pattern": "a😀/*",
+      "names": [
+        "a😀/x",
+        "a😁/x",
+        "a😀/"
+      ]
+    },
+    "expected": [
+      {
+        "name": "a😀/x",
+        "matches": false
+      },
+      {
+        "name": "a😁/x",
+        "matches": false
+      },
+      {
+        "name": "a😀/",
+        "matches": false
+      }
+    ]
+  }
+]

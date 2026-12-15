@@ -1,0 +1,1135 @@
+[
+  {
+    "name": "read/abs-drive.war",
+    "input": {
+      "fn": "read",
+      "file": "abs-drive.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "ok.txt",
+            "dir": false
+          },
+          {
+            "name": "C:x",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "ok.txt",
+            "dir": false,
+            "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+          },
+          {
+            "name": "C:x",
+            "dir": false,
+            "sha256": "7062520c5a0ea9deac825278c9f4f0cbad48864b2c7d0c7f1ebccdb752afb058"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/abs.war",
+    "input": {
+      "fn": "read",
+      "file": "abs.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "ok.txt",
+            "dir": false
+          },
+          {
+            "name": "/x",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "ok.txt",
+            "dir": false,
+            "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+          },
+          {
+            "name": "/x",
+            "dir": false,
+            "sha256": "78da4a596a88bc5114f071ba590793bf3b37329d761230f33129983a747f414e"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/bundle.zip",
+    "input": {
+      "fn": "read",
+      "file": "bundle.zip"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "app1.war",
+            "dir": false
+          },
+          {
+            "name": "sub/app2.war",
+            "dir": false
+          },
+          {
+            "name": "readme.txt",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "app1.war",
+            "dir": false,
+            "sha256": "e8b8fa51d912bf5907fa0b663d3f46237efe1b1eabfd0a8a26db6113998cc5fd"
+          },
+          {
+            "name": "sub/app2.war",
+            "dir": false,
+            "sha256": "a70d25fc51aceec2c78420af1da2317d80d55e2482b8b09672e5e3d016d96ed8"
+          },
+          {
+            "name": "readme.txt",
+            "dir": false,
+            "sha256": "0633c22c59eb81c17bc69a1e3ffcc68c3f6b956adc72748b5aff116c6eaee554"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/case.war",
+    "input": {
+      "fn": "read",
+      "file": "case.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "Dir/A.txt",
+            "dir": false
+          },
+          {
+            "name": "dir/a.txt",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "Dir/A.txt",
+            "dir": false,
+            "sha256": "aee610558292023758a4229ddcf75f167c9904313a83cf795232ed7f7e2131c9"
+          },
+          {
+            "name": "dir/a.txt",
+            "dir": false,
+            "sha256": "8c6fb1e9e37a1aea1d308c785192e1a17d71cef08c7f50a68d2e0ab292b2e7f4"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/dotdot.war",
+    "input": {
+      "fn": "read",
+      "file": "dotdot.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "ok.txt",
+            "dir": false
+          },
+          {
+            "name": "../x",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "ok.txt",
+            "dir": false,
+            "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+          },
+          {
+            "name": "../x",
+            "dir": false,
+            "sha256": "b3140286ac71ad2acf69681f4f2a907b0b83d8edfbffdd4e0a38c05a23180495"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/dupwar.zip",
+    "input": {
+      "fn": "read",
+      "file": "dupwar.zip"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "a/app.war",
+            "dir": false
+          },
+          {
+            "name": "b/app.war",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "a/app.war",
+            "dir": false,
+            "sha256": "e8b8fa51d912bf5907fa0b663d3f46237efe1b1eabfd0a8a26db6113998cc5fd"
+          },
+          {
+            "name": "b/app.war",
+            "dir": false,
+            "sha256": "a70d25fc51aceec2c78420af1da2317d80d55e2482b8b09672e5e3d016d96ed8"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/inner-badcrc.jar",
+    "input": {
+      "fn": "read",
+      "file": "inner-badcrc.jar"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "p/A.class",
+            "dir": false
+          },
+          {
+            "name": "p/B.class",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "p/A.class",
+            "dir": false,
+            "sha256": null
+          }
+        ],
+        "end": "error:ZipException",
+        "message": "invalid entry CRC (expected 0x4d13841 but got 0xfb2ec7be)"
+      }
+    }
+  },
+  {
+    "name": "read/inner-badsize.jar",
+    "input": {
+      "fn": "read",
+      "file": "inner-badsize.jar"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "p/A.class",
+            "dir": false
+          },
+          {
+            "name": "p/B.class",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "p/A.class",
+            "dir": false,
+            "sha256": null
+          }
+        ],
+        "end": "error:ZipException",
+        "message": "invalid entry size (expected 30007 but got 30000 bytes)"
+      }
+    }
+  },
+  {
+    "name": "read/inner-dd.jar",
+    "input": {
+      "fn": "read",
+      "file": "inner-dd.jar"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "p/Big.class",
+            "dir": false
+          },
+          {
+            "name": "p/Small.class",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "p/Big.class",
+            "dir": false,
+            "sha256": "a6a9a0919595ab04bca01cc7a96007f2d0254ac49aaf92ba7a6671ce4e0dfeda"
+          },
+          {
+            "name": "p/Small.class",
+            "dir": false,
+            "sha256": "043a718774c572bd8a25adbeb1bfcd5c0256ae11cecf9f9c3f925d0e52beaf89"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/inner-dup.jar",
+    "input": {
+      "fn": "read",
+      "file": "inner-dup.jar"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "p/A.class",
+            "dir": false
+          },
+          {
+            "name": "p/A.class",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "p/A.class",
+            "dir": false,
+            "sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+          },
+          {
+            "name": "p/A.class",
+            "dir": false,
+            "sha256": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/inner-empty.jar",
+    "input": {
+      "fn": "read",
+      "file": "inner-empty.jar"
+    },
+    "expected": {
+      "central": {
+        "entries": [ ]
+      },
+      "stream": {
+        "entries": [ ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/inner-prefixed.jar",
+    "input": {
+      "fn": "read",
+      "file": "inner-prefixed.jar"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "p/A.class",
+            "dir": false
+          },
+          {
+            "name": "p/B.class",
+            "dir": false
+          },
+          {
+            "name": "META-INF/MANIFEST.MF",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [ ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/inner-stored-dd.jar",
+    "input": {
+      "fn": "read",
+      "file": "inner-stored-dd.jar"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "p/A.class",
+            "dir": false
+          },
+          {
+            "name": "p/B.class",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [ ],
+        "end": "error:ZipException",
+        "message": "only DEFLATED entries can have EXT descriptor"
+      }
+    }
+  },
+  {
+    "name": "read/name-euckr.war",
+    "input": {
+      "fn": "read",
+      "file": "name-euckr.war"
+    },
+    "expected": {
+      "central": {
+        "error": "ZipException",
+        "message": "invalid CEN header (bad entry name or comment)"
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "ok.txt",
+            "dir": false,
+            "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+          }
+        ],
+        "end": "error:IllegalArgumentException",
+        "message": "malformed input off : 5, length : 1"
+      }
+    }
+  },
+  {
+    "name": "read/nested-allignored.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-allignored.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "a87f542b7308d98b03ae0c9435f8189d9868d7d63313d247281e1d69b119ad4d"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-badcrc.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-badcrc.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "3e5d3e7e59a7b01a4d2501407ea9c28d6d0faf68d6c3f8c3ee76f126ea67497a"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-badsize.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-badsize.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "c00694b3e8d901eec354e73b4c3f1e5c46555ba10eb18a585774a6a6cb0d9f6a"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-dd.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-dd.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "340f298195be490e4c089b332abfff783d61eff32286dde1bee6b7db93200a4c"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-diff-a.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-diff-a.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "2fecce33fd737b7c20adf389f8a977440b94ef6abbe38ab58216354001415bd8"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-diff-b.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-diff-b.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "a30a948aa700c9c83d6c29c540773464cca1a703e0f619c0f80e55cfa90a7632"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-dup.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-dup.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "4653e9433c3690bf8b670c7247acd31258156a0b9652887f0c2fc30ce7d65997"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-empty.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-empty.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-notzip.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-notzip.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "7501a6005d2666b2af31abe0a73d69b67983fa969cf6872fa42763180ed237a3"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-prefixed.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-prefixed.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "9239335e1783d1b7b13f9f854ebf9c5e834f84b317ac6c4a72e49b05a5d99276"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-stored-dd.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-stored-dd.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "7a384bf0e367babc926dc2c071869502407effb11ea3b8aad99ea122fdb17947"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-time-a.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-time-a.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "4c177cdd8b36c697da72e98e2bee7c205810168f3a92f151bd8b42b27ed3c860"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/nested-time-b.war",
+    "input": {
+      "fn": "read",
+      "file": "nested-time-b.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "WEB-INF/lib/x.jar",
+            "dir": false,
+            "sha256": "2b468aeca1160e67cc8805db45e0f0863a8e631f15f9b5b6affd134c4b2c20ab"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/notzip.jar",
+    "input": {
+      "fn": "read",
+      "file": "notzip.jar"
+    },
+    "expected": {
+      "central": {
+        "error": "ZipException",
+        "message": "zip END header not found"
+      },
+      "stream": {
+        "entries": [ ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/outer-empty.zip",
+    "input": {
+      "fn": "read",
+      "file": "outer-empty.zip"
+    },
+    "expected": {
+      "central": {
+        "entries": [ ]
+      },
+      "stream": {
+        "entries": [ ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/outer-prefixed.war",
+    "input": {
+      "fn": "read",
+      "file": "outer-prefixed.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "index.jsp",
+            "dir": false
+          },
+          {
+            "name": "WEB-INF/web.xml",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [ ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/overlap.war",
+    "input": {
+      "fn": "read",
+      "file": "overlap.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "a.txt",
+            "dir": false
+          },
+          {
+            "name": "a.txt",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "a.txt",
+            "dir": false,
+            "sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+          },
+          {
+            "name": "a.txt",
+            "dir": false,
+            "sha256": "16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/single.jar",
+    "input": {
+      "fn": "read",
+      "file": "single.jar"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "app/Main.class",
+            "dir": false
+          },
+          {
+            "name": "app/util/Helper.class",
+            "dir": false
+          },
+          {
+            "name": "META-INF/MANIFEST.MF",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "app/Main.class",
+            "dir": false,
+            "sha256": "17ab370c8c4acebf3ac18de004d3d50e5b40e4b6b415193f90a77a7174d6ce25"
+          },
+          {
+            "name": "app/util/Helper.class",
+            "dir": false,
+            "sha256": "506ad13b41b1632541d3ebe61c504c25d33e1c5b9c42a0d6054587fc8a920a81"
+          },
+          {
+            "name": "META-INF/MANIFEST.MF",
+            "dir": false,
+            "sha256": "51b6d211a461039ad64b8b09eabb809673e8affd06b605f5efefa6b5ebe2f742"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/single.war",
+    "input": {
+      "fn": "read",
+      "file": "single.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "index.jsp",
+            "dir": false
+          },
+          {
+            "name": "WEB-INF/",
+            "dir": true
+          },
+          {
+            "name": "WEB-INF/web.xml",
+            "dir": false
+          },
+          {
+            "name": "WEB-INF/lib/a.jar",
+            "dir": false
+          },
+          {
+            "name": "META-INF/MANIFEST.MF",
+            "dir": false
+          },
+          {
+            "name": "META-INF/maven/g/a/pom.xml",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "index.jsp",
+            "dir": false,
+            "sha256": "beb6d42e2e372ff35ff73af2a4bd53d0e440f07180b89ea67136a92c8f80a8ba"
+          },
+          {
+            "name": "WEB-INF/",
+            "dir": true,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "name": "WEB-INF/web.xml",
+            "dir": false,
+            "sha256": "c65c921df6a1d39644381b914feb9894d05aa473d4254b8ed4b09c7001b13aa0"
+          },
+          {
+            "name": "WEB-INF/lib/a.jar",
+            "dir": false,
+            "sha256": "4c177cdd8b36c697da72e98e2bee7c205810168f3a92f151bd8b42b27ed3c860"
+          },
+          {
+            "name": "META-INF/MANIFEST.MF",
+            "dir": false,
+            "sha256": "51b6d211a461039ad64b8b09eabb809673e8affd06b605f5efefa6b5ebe2f742"
+          },
+          {
+            "name": "META-INF/maven/g/a/pom.xml",
+            "dir": false,
+            "sha256": "618a333ca21cdc97fc758355c6127cb83ae2a1b0c892a8b7a1b726b02d378a54"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/utf16-order.war",
+    "input": {
+      "fn": "read",
+      "file": "utf16-order.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "aＡ.txt",
+            "dir": false
+          },
+          {
+            "name": "a😀.txt",
+            "dir": false
+          },
+          {
+            "name": "a.txt",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "aＡ.txt",
+            "dir": false,
+            "sha256": "39ecd459f143d7522ebfbb82080d3cc071c2fb5cf88763738cbc74f9f541142b"
+          },
+          {
+            "name": "a😀.txt",
+            "dir": false,
+            "sha256": "4030f0c0b99ba5e189b6fe295448a8ca31ca589a55930175de18032545c11501"
+          },
+          {
+            "name": "a.txt",
+            "dir": false,
+            "sha256": "c543ece81605c7d202121c62080a0db4020fc2c75bfac35d101d7f3e93c93949"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/x.tar.gz",
+    "input": {
+      "fn": "read",
+      "file": "x.tar.gz"
+    },
+    "expected": {
+      "central": {
+        "error": "ZipException",
+        "message": "zip END header not found"
+      },
+      "stream": {
+        "entries": [ ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/x.txt",
+    "input": {
+      "fn": "read",
+      "file": "x.txt"
+    },
+    "expected": {
+      "central": {
+        "error": "ZipException",
+        "message": "zip END header not found"
+      },
+      "stream": {
+        "entries": [ ],
+        "end": "ok"
+      }
+    }
+  },
+  {
+    "name": "read/zip64.war",
+    "input": {
+      "fn": "read",
+      "file": "zip64.war"
+    },
+    "expected": {
+      "central": {
+        "entries": [
+          {
+            "name": "index.jsp",
+            "dir": false
+          },
+          {
+            "name": "WEB-INF/web.xml",
+            "dir": false
+          }
+        ]
+      },
+      "stream": {
+        "entries": [
+          {
+            "name": "index.jsp",
+            "dir": false,
+            "sha256": "aff8aded85fc5f03d36a9dd67f40bdad23d44a9e4120e5f54b2929421013b26d"
+          },
+          {
+            "name": "WEB-INF/web.xml",
+            "dir": false,
+            "sha256": "c65c921df6a1d39644381b914feb9894d05aa473d4254b8ed4b09c7001b13aa0"
+          }
+        ],
+        "end": "ok"
+      }
+    }
+  }
+]

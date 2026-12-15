@@ -4,8 +4,8 @@
 //! No error value or log line ever contains the API key.
 
 use crate::dto::{
-    ActiveTask, ArtifactInfo, CloseProgressRequest, DeployLogChunk, Heartbeat, ResultRequest,
-    StartupRequest, TaskClaim,
+    ActiveTask, ArtifactInfo, CloseProgressRequest, DeployLogChunk, Heartbeat, PatchInfo,
+    ResultRequest, StartupRequest, TaskClaim,
 };
 use crate::log;
 use crate::mask::{mask, mask_note};
@@ -349,6 +349,53 @@ impl ApiClient {
             .map_err(|e| ApiError::Transport(e.to_string()))?;
         let reply = Self::require_success(Self::read_reply(resp)?)?;
         parse_artifact(&reply.body)
+    }
+}
+
+impl ApiClient {
+    /// The stored partial patch of the task; `None` for 404 (nothing stored) or an empty body.
+    pub fn current_patch(&self, task_id: i64) -> Result<Option<PatchInfo>, ApiError> {
+        let reply = self.get(&format!("/worker/tasks/{task_id}/patch"))?;
+        if reply.status == 404 {
+            return Ok(None);
+        }
+        let reply = Self::require_success(reply)?;
+        if reply.body.trim().is_empty() {
+            return Ok(None);
+        }
+        serde_json::from_str::<PatchInfo>(&reply.body)
+            .map(Some)
+            .map_err(|e| ApiError::Transport(format!("invalid patch body: {}", parse_failure(&e))))
+    }
+
+    /// Uploads the patch zip (`PUT /worker/tasks/{id}/patch?workerId=..&fileCount=..`): the raw bytes
+    /// of `body` are streamed as `application/octet-stream` with the file's SHA-256 in
+    /// `X-Artifact-Sha256`. `timeout` bounds the whole request. Errors are as for
+    /// [`ApiClient::put_artifact`] (masked, cut body); the answer body is not needed.
+    pub fn put_patch(
+        &self,
+        task_id: i64,
+        file_count: u64,
+        sha256: &str,
+        body: &mut dyn Read,
+        timeout: Duration,
+    ) -> Result<(), ApiError> {
+        let path = format!(
+            "/worker/tasks/{task_id}/patch?workerId={}&fileCount={file_count}",
+            encode_component(&self.worker_id)
+        );
+        let resp = self
+            .agent
+            .put(self.url(&path))
+            .config()
+            .timeout_global(Some(timeout))
+            .build()
+            .header("X-Worker-API-Key", &self.api_key)
+            .header("X-Artifact-Sha256", sha256)
+            .header("Content-Type", "application/octet-stream")
+            .send(ureq::SendBody::from_reader(body))
+            .map_err(|e| ApiError::Transport(e.to_string()))?;
+        Self::require_success(Self::read_reply(resp)?).map(|_| ())
     }
 }
 

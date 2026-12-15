@@ -1,15 +1,20 @@
-//! Task close (Java `TaskCloser.process`): merge, undeploy, delivery artifact, note, branch
-//! cleanup and local cleanup, each step reported to the API, in Java's order and with Java's
+//! Task close (Java `TaskCloser.process`): merge, partial patch, undeploy, delivery artifact, note,
+//! branch cleanup and local cleanup, each step reported to the API, in Java's order and with Java's
 //! skipping of the steps the claim's `closeProgress` says are done. A failure stops the close;
 //! the steps after it are left for the retry.
 //!
 //! Before the first irreversible step (the merge, then the undeploy), and before anything else:
-//! - a partial-patch order that is not built yet is refused (this worker does not build patches;
-//!   Global Constraints text);
 //! - with `CLOSE_TEST_ONLY_PROJECT` set, another repository is refused (isolated runs only);
-//! - Java's pre-checks: the vault while the note is still to be written, the task branch on the
-//!   remote for a keep-branch close whose undeploy is still to come;
+//! - Java's pre-checks: the vault while the note is still to be written, the partial patch's
+//!   readiness ([`patch::build::require_ready`]) while the patch is pending and the merge is still
+//!   to come, the task branch on the remote for a keep-branch close whose undeploy is still to come;
 //! - a blank head sha is refused before the merge is called (Java would send it on).
+//!
+//! The partial patch (Java `patchPending`) is pending when the close merges (not keep-branch), the
+//! claim carries `closePatch` and `PATCH_BUILT` is not done. Then the base branch tip is read before
+//! the merge and goes with `MERGED` (unless it is the merge commit itself), and the patch step
+//! ([`patch::build::build`]) runs between `MERGED` and the undeploy. A close without a pending
+//! patch takes none of these branches: the same calls and the same progress bodies as before.
 //!
 //! Failure reasons: a refusal of the host (`CloseError::Refused`, `closer_for` included), the
 //! artifact step's reasons and the note folder's are used as they are; anything unexpected is
@@ -34,8 +39,10 @@ use crate::docker::Docker;
 use crate::dto::{
     ArtifactInfo, CloseContext, CloseProgressRequest, CloseStep, ResultRequest, TaskClaim, Usage,
 };
-use crate::mask::mask_note;
+use crate::mask::{hide_token_values, mask_note};
 use crate::parser::java_is_whitespace;
+use crate::patch;
+use crate::patch::build::PatchDeps;
 use crate::repo::{GitCache, RepoRef};
 use crate::worktree::{Worktrees, remove_dir_no_follow};
 use crate::{log, note};
@@ -74,14 +81,8 @@ pub fn seoul_date(at: time::OffsetDateTime) -> time::Date {
         .date()
 }
 
-/// Refusal of a partial-patch close (Global Constraints, Rust only: Java builds the patch).
-pub const PATCH_REFUSED: &str =
-    "부분 패치는 이 워커가 처리하지 않습니다 — 종료를 Java 워커로 되돌리고 재시도하세요";
-
 /// Claude output kept in a failed note generation, in UTF-16 units (Java `substring(0, 300)`).
 const NOTE_FAILURE_UNITS: usize = 300;
-/// Configured tokens shorter than this are not replaced literally (they would hide words).
-const TOKEN_MIN_UTF16: usize = 8;
 
 /// `<repos_dir sibling close>/task-<id>` (Java `Paths.get(reposDir).resolveSibling("close")`):
 /// where the artifact is copied to and claude runs for the note.
@@ -217,21 +218,38 @@ fn cut_utf16(s: &str, max: usize) -> &str {
     s
 }
 
-/// The configured tokens replaced literally (F10: older tokens have no recognisable shape).
-fn hide_tokens(text: &str, deps: &CloseDeps) -> String {
-    let tokens = [
+/// The configured tokens every close text hides, in this order: the close settings' GitLab and
+/// GitHub tokens, then the repository cache's. The close reasons and the partial patch step
+/// ([`PatchDeps::tokens`]) use this one list.
+fn close_tokens<'d>(deps: &'d CloseDeps) -> [Option<&'d str>; 4] {
+    [
         deps.cfg.gitlab_token.as_deref(),
         deps.cfg.github_pat.as_deref(),
         deps.cache.gitlab_token.as_deref(),
         deps.cache.github_pat.as_deref(),
-    ];
-    let mut out = text.to_string();
-    for token in tokens.into_iter().flatten() {
-        if token.encode_utf16().count() >= TOKEN_MIN_UTF16 {
-            out = out.replace(token, "***");
-        }
+    ]
+}
+
+/// The configured tokens replaced literally (F10: older tokens have no recognisable shape).
+fn hide_tokens(text: &str, deps: &CloseDeps) -> String {
+    hide_token_values(text, &close_tokens(deps))
+}
+
+/// What the partial patch step borrows from the close: the API, the repository cache and the
+/// worktrees, the deploy settings' pre-build toolchains, time limit and parent environment, the
+/// patch settings, and the close's token list ([`close_tokens`]).
+fn patch_deps<'a>(deps: &'a CloseDeps, tokens: &'a [Option<&'a str>]) -> PatchDeps<'a> {
+    PatchDeps {
+        api: deps.api,
+        cache: deps.cache,
+        worktrees: deps.worktrees,
+        toolchains: &deps.deploy.cfg.toolchains,
+        prebuild_timeout: deps.deploy.cfg.prebuild_timeout,
+        parent_env: deps.deploy.parent_env,
+        repos_dir: deps.repos_dir,
+        cfg: &deps.cfg.patch,
+        tokens,
     }
-    out
 }
 
 /// Every text that leaves the close: configured tokens, URL credentials, bare tokens.
@@ -267,9 +285,6 @@ pub fn process_close(task: &TaskClaim, deps: &CloseDeps) -> ResultRequest {
 /// it, a panic included.
 fn close(task: &TaskClaim, deps: &CloseDeps, usage: &mut Option<Usage>) -> Result<(), Failed> {
     let done = CloseStep::parse(task.close_progress.as_deref().unwrap_or(""));
-    if task.close_patch.is_some() && !done.contains(&CloseStep::PatchBuilt) {
-        return Err(Failed::new(PATCH_REFUSED));
-    }
     let repo = RepoRef::from_snapshot(&task.github_repo, task.git_url.as_deref());
     if let Some(allowed) = deps
         .cfg
@@ -288,10 +303,27 @@ fn close(task: &TaskClaim, deps: &CloseDeps, usage: &mut Option<Usage>) -> Resul
         .close_context
         .as_ref()
         .and_then(|c| c.merge_commit_sha.clone());
+    // Java `patchPending`: a keep-branch close ignores the order (nothing is merged to compare)
+    let patch = task
+        .close_patch
+        .as_ref()
+        .filter(|_| !keep && !done.contains(&CloseStep::PatchBuilt));
 
     // the vault first: a missing setting must not be found only after the (irreversible) merge
     if !done.contains(&CloseStep::NoteWritten) {
         require_vault(deps.cfg)?;
+    }
+    // the patch next, for the same reason; after MERGED the step itself fails instead (as in Java)
+    if let Some(spec) = patch
+        && !done.contains(&CloseStep::Merged)
+    {
+        patch::build::require_ready(
+            spec,
+            &deps.cfg.merge_method,
+            &repo,
+            &deps.deploy.cfg.toolchains,
+        )
+        .map_err(Failed::new)?;
     }
     // keep-branch: the task branch must still be on the remote before the (irreversible) undeploy
     if keep && !done.contains(&CloseStep::Undeployed) {
@@ -301,6 +333,9 @@ fn close(task: &TaskClaim, deps: &CloseDeps, usage: &mut Option<Usage>) -> Resul
         let Some(pr) = task.pr_number else {
             return Err(Failed::new(close_text("PR 번호가 없어 병합할 수 없습니다")));
         };
+        // Java: the base branch tip before the merge, `null` when it cannot be read
+        let mut base_sha =
+            patch.and_then(|_| deps.cache.remote_branch_tip(&repo, &task.github_branch));
         let closer = closer_for(deps.closers, &repo).map_err(closer_failure(StepLabel::Merge))?;
         let head = pinned_head(task)?;
         let merged = closer
@@ -309,10 +344,31 @@ fn close(task: &TaskClaim, deps: &CloseDeps, usage: &mut Option<Usage>) -> Resul
         if merged.is_some() {
             merge_sha = merged;
         }
+        // merged earlier and cut off before MERGED: the tip read is the merge commit, not the base
+        if base_sha.is_some() && base_sha == merge_sha {
+            base_sha = None;
+        }
+        let report = match base_sha {
+            Some(base) => CloseProgressRequest::merged_with_base(
+                deps.worker_id,
+                merge_sha.as_deref(),
+                Some(base),
+            ),
+            None => CloseProgressRequest::merged(deps.worker_id, merge_sha.as_deref()),
+        };
+        progress(task, deps, report)?;
+    }
+    if patch.is_some() {
+        let outcome = patch::build::build(
+            &patch_deps(deps, &close_tokens(deps)),
+            task,
+            merge_sha.as_deref(),
+        )
+        .map_err(Failed::new)?;
         progress(
             task,
             deps,
-            CloseProgressRequest::merged(deps.worker_id, merge_sha.as_deref()),
+            CloseProgressRequest::patch_built(deps.worker_id, outcome.empty, outcome.file_count),
         )?;
     }
     if !done.contains(&CloseStep::Undeployed) {

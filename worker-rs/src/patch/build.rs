@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use crate::api::ApiClient;
 use crate::artifact::{sha256_hex, upload_failure};
-use crate::close::work_dir;
+use crate::close::{hide_token_values, work_dir};
 use crate::config::{ClosePatchConfig, Toolchain};
 use crate::contract::{patch_constants, patch_text};
 use crate::dto::{ClosePatchSpec, PrebuildSpec, TaskClaim};
@@ -34,10 +34,6 @@ use crate::patch::zipwrite;
 use crate::prebuild;
 use crate::repo::{GitCache, RepoRef};
 use crate::worktree::{PatchKind, Worktrees, delete_tree};
-
-/// Configured tokens shorter than this (UTF-16 units) are not replaced: the same bound as the close reasons
-/// (`close.rs`), so a short value does not hide ordinary words.
-const TOKEN_MIN_UTF16: usize = 8;
 
 /// Java `PatchBuilder.Outcome`: `empty` — the two builds do not differ, nothing was uploaded; `file_count` — the files
 /// in the stored patch (0 when empty).
@@ -64,26 +60,21 @@ pub struct PatchDeps<'a> {
     pub repos_dir: &'a Path,
     /// Ignore globs, upload time limit and hash lists kept per repository.
     pub cfg: &'a ClosePatchConfig,
-    /// The configured tokens besides the cache's own (`CloseConfig.gitlab_token`, `github_pat`): replaced literally
-    /// in every reason and log line, as the close reasons are.
+    /// The configured tokens besides the cache's own, replaced literally in every reason, log line and the
+    /// `PATCH-INFO.txt` command line, as the close reasons are. The close (Task 10) passes
+    /// `&[deps.cfg.gitlab_token.as_deref(), deps.cfg.github_pat.as_deref()]` — the same two `close.rs` `hide_tokens`
+    /// reads from `CloseConfig`; the cache tokens (`GitCache.gitlab_token`, `github_pat`) are added here from `cache`.
     pub tokens: &'a [Option<&'a str>],
 }
 
 impl PatchDeps<'_> {
-    /// The mask of every close reason (`close.rs` `mask_reason`): the configured tokens replaced literally, then URL
-    /// credentials and bare tokens.
+    /// The mask of every close reason (`close.rs` `mask_reason`): the configured tokens replaced literally (these
+    /// `tokens`, then the cache's), then URL credentials and bare tokens.
     fn mask(&self, text: &str) -> String {
-        let cache = [
-            self.cache.gitlab_token.as_deref(),
-            self.cache.github_pat.as_deref(),
-        ];
-        let mut out = text.to_string();
-        for token in self.tokens.iter().copied().chain(cache).flatten() {
-            if token.encode_utf16().count() >= TOKEN_MIN_UTF16 {
-                out = out.replace(token, "***");
-            }
-        }
-        mask_note(&out)
+        let mut tokens = self.tokens.to_vec();
+        tokens.push(self.cache.gitlab_token.as_deref());
+        tokens.push(self.cache.github_pat.as_deref());
+        mask_note(&hide_token_values(text, &tokens))
     }
 
     /// Java `PatchBuilder.detail`: the message masked, then cut to 300 UTF-16 units (no strip). Masking comes first
@@ -301,7 +292,9 @@ impl Step<'_, '_> {
             before,
             after: merge.to_string(),
             created_at,
-            command: spec.command.clone().unwrap_or_default(),
+            // Java writes this line raw; the spec forbids secrets in PATCH-INFO.txt, so it is masked like a reason
+            // (R16). The hash-list key above and the build itself still use the raw command.
+            command: d.mask(spec.command.as_deref().unwrap_or_default()),
             delta,
             source_changes,
         };

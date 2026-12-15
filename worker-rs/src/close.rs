@@ -219,14 +219,22 @@ fn cut_utf16(s: &str, max: usize) -> &str {
 
 /// The configured tokens replaced literally (F10: older tokens have no recognisable shape).
 fn hide_tokens(text: &str, deps: &CloseDeps) -> String {
-    let tokens = [
-        deps.cfg.gitlab_token.as_deref(),
-        deps.cfg.github_pat.as_deref(),
-        deps.cache.gitlab_token.as_deref(),
-        deps.cache.github_pat.as_deref(),
-    ];
+    hide_token_values(
+        text,
+        &[
+            deps.cfg.gitlab_token.as_deref(),
+            deps.cfg.github_pat.as_deref(),
+            deps.cache.gitlab_token.as_deref(),
+            deps.cache.github_pat.as_deref(),
+        ],
+    )
+}
+
+/// Each token of `tokens` (in order) replaced literally by `***`; a missing one, or one shorter than
+/// [`TOKEN_MIN_UTF16`] UTF-16 units, is skipped. Shared by the close reasons and the partial patch step.
+pub(crate) fn hide_token_values(text: &str, tokens: &[Option<&str>]) -> String {
     let mut out = text.to_string();
-    for token in tokens.into_iter().flatten() {
+    for token in tokens.iter().copied().flatten() {
         if token.encode_utf16().count() >= TOKEN_MIN_UTF16 {
             out = out.replace(token, "***");
         }

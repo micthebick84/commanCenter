@@ -460,6 +460,47 @@ fn changed_build_uploads_zip() {
     assert!(!fx.task_dir(7).exists(), "empty close/task-7 left");
 }
 
+/// R16: the `빌드 명령:` line of PATCH-INFO.txt is masked (Java writes it raw); the rest of the command is unchanged,
+/// and the hash list is still keyed by the raw command.
+#[test]
+fn patch_info_command_is_masked() {
+    let fx = Fx::new("pb-info-mask");
+    let m = merge(&fx.remote, "feature", Some(BASE), Some(FEATURE));
+    let api = Api::start(NOT_STORED, STORED_OK);
+    let base = fx.build_command();
+    let cmd = format!("{base} && echo https://user:secret@host.example/x.git {CONFIG_TOKEN}");
+    let task = fx.task(8, Some(&m.before), &cmd);
+
+    let out = fx.run(&api, &task, Some(&m.merge)).unwrap();
+    assert_eq!(
+        out,
+        Outcome {
+            empty: false,
+            file_count: 2
+        }
+    );
+    // the raw command ran on both sides
+    assert_eq!(fx.builds(), vec![m.before.clone(), m.merge.clone()]);
+
+    let puts = api.puts();
+    assert_eq!(puts.len(), 1, "{puts:?}");
+    let entries = zip_entries(&puts[0].body);
+    assert_eq!(entries[0].0, "PATCH-INFO.txt");
+    let info = &entries[0].1;
+    assert!(
+        info.contains(&format!(
+            "빌드 명령: {base} && echo https://***@host.example/x.git ***\n"
+        )),
+        "{info}"
+    );
+    assert!(!info.contains("secret"), "{info}");
+    assert!(!info.contains(CONFIG_TOKEN), "{info}");
+
+    // the hash list key is the raw command
+    assert!(fx.manifest_file(&m.merge, &cmd).is_file());
+    fx.assert_cleaned(8);
+}
+
 #[test]
 fn no_change_reports_empty_without_upload() {
     let fx = Fx::new("pb-empty");

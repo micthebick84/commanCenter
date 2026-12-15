@@ -570,7 +570,7 @@ fn fixed_literals_are_contract_texts() {
 mod folder {
     use super::*;
     use netis_worker_rs::claude::{ClaudeExec, no_tools_command_args};
-    use netis_worker_rs::config::CloseConfig;
+    use netis_worker_rs::config::{CloseConfig, ClosePatchConfig};
     use netis_worker_rs::mcp::McpSupport;
     use netis_worker_rs::note::StepFailure;
     use std::time::Duration;
@@ -599,6 +599,7 @@ mod folder {
             github_pat: None,
             test_only_project: None,
             branch_prefix: "netismaker/".into(),
+            patch: ClosePatchConfig::default(),
         }
     }
 

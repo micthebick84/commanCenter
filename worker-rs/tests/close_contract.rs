@@ -144,8 +144,8 @@ fn retry_claim_carries_progress_and_merge_commit() {
 fn patch_claim_only_shows_that_a_patch_was_ordered() {
     let c = claim(include_str!("../contract/claim-close-patch.json"));
     let patch = c.close_patch.expect("closePatch present");
-    // opaque: kept as it came, never interpreted
-    assert_eq!(patch["toolchain"], "jdk8-maven");
+    // parsed into the typed order
+    assert_eq!(patch.toolchain.as_deref(), Some("jdk8-maven"));
 }
 
 #[test]

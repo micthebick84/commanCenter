@@ -9,7 +9,7 @@ use common::TempDir;
 use common::deploy::fake_deploy_config;
 use common::http::{FakeServer, Recorded};
 use netis_worker_rs::close::PATCH_REFUSED;
-use netis_worker_rs::config::{CloseConfig, Config, DnsConfig};
+use netis_worker_rs::config::{CloseConfig, ClosePatchConfig, Config, DnsConfig};
 use netis_worker_rs::runner::{
     self, CLOSE_WITHOUT_VAULT_WARNING, Level, RunOptions, StartupLine, Timings,
     close_vault_not_a_folder_warning, startup_lines, supports_for,
@@ -35,6 +35,7 @@ fn close_config(vault: Option<PathBuf>) -> CloseConfig {
         github_pat: None,
         test_only_project: None,
         branch_prefix: "netismaker/".into(),
+        patch: ClosePatchConfig::default(),
     }
 }
 

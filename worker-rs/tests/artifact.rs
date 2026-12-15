@@ -8,7 +8,7 @@ use common::TempDir;
 use common::deploy::fake_deploy_config;
 use netis_worker_rs::api::{ApiClient, ApiError};
 use netis_worker_rs::artifact::{self, DockerOut, DockerRun};
-use netis_worker_rs::config::CloseConfig;
+use netis_worker_rs::config::{CloseConfig, ClosePatchConfig};
 use netis_worker_rs::contract::has_close_text;
 use netis_worker_rs::docker::Docker;
 use netis_worker_rs::dto::TaskClaim;
@@ -400,6 +400,7 @@ fn cfg(copy: Duration, upload: Duration) -> CloseConfig {
         github_pat: None,
         test_only_project: None,
         branch_prefix: "netismaker/".into(),
+        patch: ClosePatchConfig::default(),
     }
 }
 

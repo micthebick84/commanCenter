@@ -178,6 +178,30 @@ pub struct CloseConfig {
     /// set value is used as it is (not trimmed). The prefix of the local task branches the close
     /// deletes together with the task worktrees.
     pub branch_prefix: String,
+    /// Partial-patch settings (Java `ClosePatchWorkerProperties`).
+    pub patch: ClosePatchConfig,
+}
+
+/// Partial-patch close settings; the defaults come from the shared contract constants.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClosePatchConfig {
+    /// `CLOSE_PATCH_IGNORE`: entries left out of the before/after comparison (globs).
+    pub ignore: Vec<String>,
+    /// `CLOSE_PATCH_UPLOAD_TIMEOUT`: bound of the patch zip upload.
+    pub upload_timeout: Duration,
+    /// Hash lists kept per repository (no env in Java either).
+    pub keep_manifests: usize,
+}
+
+impl Default for ClosePatchConfig {
+    fn default() -> ClosePatchConfig {
+        let k = contract::patch_constants();
+        ClosePatchConfig {
+            ignore: k.ignore_default.clone(),
+            upload_timeout: Duration::from_secs(k.upload_timeout_seconds),
+            keep_manifests: k.keep_manifests,
+        }
+    }
 }
 
 // Hand-written: the tokens are never printed.
@@ -197,6 +221,9 @@ impl std::fmt::Debug for CloseConfig {
             .field("github_pat", &hidden(&self.github_pat))
             .field("test_only_project", &self.test_only_project)
             .field("branch_prefix", &self.branch_prefix)
+            .field("patch_ignore", &self.patch.ignore)
+            .field("patch_upload_timeout", &self.patch.upload_timeout)
+            .field("patch_keep_manifests", &self.patch.keep_manifests)
             .finish()
     }
 }
@@ -250,6 +277,15 @@ fn close_from_env(env: &HashMap<String, String>) -> Result<CloseConfig, String> 
         github_pat: get(env, "GITHUB_PAT").map(str::to_string),
         test_only_project: get(env, "CLOSE_TEST_ONLY_PROJECT").map(str::to_string),
         branch_prefix: branch_prefix(env),
+        patch: ClosePatchConfig {
+            ignore: crate::patch::glob::parse_ignore_env(get(env, "CLOSE_PATCH_IGNORE")),
+            upload_timeout: duration_or_default(
+                env,
+                "CLOSE_PATCH_UPLOAD_TIMEOUT",
+                ClosePatchConfig::default().upload_timeout,
+            )?,
+            keep_manifests: ClosePatchConfig::default().keep_manifests,
+        },
     })
 }
 

@@ -19,7 +19,7 @@ use netis_worker_rs::close::{self, CloseDeps};
 use netis_worker_rs::closer::{
     CloseError, Closer, GitLabCloser, conflict_refused, head_mismatch_hint,
 };
-use netis_worker_rs::config::CloseConfig;
+use netis_worker_rs::config::{CloseConfig, ClosePatchConfig};
 use netis_worker_rs::contract::has_close_text;
 use netis_worker_rs::deploy::{self, DeployDeps};
 use netis_worker_rs::docker::Docker;
@@ -263,6 +263,7 @@ impl Env {
                 github_pat: None,
                 test_only_project: None,
                 branch_prefix: "netismaker/".into(),
+                patch: ClosePatchConfig::default(),
             },
             root,
             server,

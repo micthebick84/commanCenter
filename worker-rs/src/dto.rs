@@ -186,10 +186,9 @@ pub struct TaskClaim {
     pub close_context: Option<CloseContext>,
     #[serde(default)]
     pub close_artifact: Option<CloseArtifactSpec>,
-    /// CLOSE: a partial-patch order. Only its presence matters here: this worker does not build
-    /// patches, so the content is kept as opaque JSON and never read.
+    /// CLOSE: a partial-patch order (Java `ClosePatchSpec`); `Debug` of the claim shows only that it exists.
     #[serde(default)]
-    pub close_patch: Option<serde_json::Value>,
+    pub close_patch: Option<ClosePatchSpec>,
     #[serde(default)]
     pub close_keep_branch: Option<bool>,
 }
@@ -415,8 +414,41 @@ impl fmt::Display for CloseStep {
     }
 }
 
-/// Step-finished report (`POST /worker/tasks/{id}/close-progress`). The partial-patch fields of
-/// the Java record (`baseSha`, `patchEmpty`, `patchFileCount`) are never sent by this worker.
+/// The partial-patch order of a close claim (`closePatch`): the pre-build command, toolchain and
+/// artifact path of the catalog and the base branch tip read by the API. Unknown fields are ignored.
+/// `Debug` prints no values: the command may carry paths or credentials.
+#[derive(Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClosePatchSpec {
+    #[serde(default)]
+    pub command: Option<String>,
+    #[serde(default)]
+    pub toolchain: Option<String>,
+    #[serde(default)]
+    pub artifact: Option<String>,
+    #[serde(default)]
+    pub base_sha: Option<String>,
+}
+
+impl fmt::Debug for ClosePatchSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ClosePatchSpec").finish_non_exhaustive()
+    }
+}
+
+/// A stored partial patch (lookup answer; same JSON as Java `PatchInfo`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PatchInfo {
+    pub name: String,
+    pub size_bytes: i64,
+    pub sha256: String,
+    pub file_count: i64,
+}
+
+/// Step-finished report (`POST /worker/tasks/{id}/close-progress`). The partial-patch fields
+/// (`baseSha`, `patchEmpty`, `patchFileCount`) are only set by [`CloseProgressRequest::merged_with_base`]
+/// and [`CloseProgressRequest::patch_built`]; every other report omits them.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CloseProgressRequest {
@@ -428,6 +460,13 @@ pub struct CloseProgressRequest {
     pub note_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note_folder: Option<String>,
+    /// MERGED of a patch close: the base branch tip read before the merge.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_sha: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patch_empty: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patch_file_count: Option<u64>,
 }
 
 impl CloseProgressRequest {
@@ -439,6 +478,30 @@ impl CloseProgressRequest {
             merge_commit_sha: None,
             note_path: None,
             note_folder: None,
+            base_sha: None,
+            patch_empty: None,
+            patch_file_count: None,
+        }
+    }
+
+    /// MERGED of a patch close: the merge commit and the base branch tip (`None` = not sent).
+    pub fn merged_with_base(
+        worker_id: &str,
+        merge_commit_sha: Option<&str>,
+        base_sha: Option<String>,
+    ) -> CloseProgressRequest {
+        CloseProgressRequest {
+            base_sha,
+            ..CloseProgressRequest::merged(worker_id, merge_commit_sha)
+        }
+    }
+
+    /// PATCH_BUILT: whether the patch is empty and how many files it holds.
+    pub fn patch_built(worker_id: &str, empty: bool, file_count: u64) -> CloseProgressRequest {
+        CloseProgressRequest {
+            patch_empty: Some(empty),
+            patch_file_count: Some(file_count),
+            ..CloseProgressRequest::step(worker_id, CloseStep::PatchBuilt)
         }
     }
 

@@ -553,6 +553,29 @@ class WorkerRsPatchCasesTest {
         assertThat(c.expected("saveLoad/roundtrip").get("storedJson").size()).isEqualTo(2);
     }
 
+    /**
+     * Java가 PatchManifestStore.save로 실제로 쓴 파일 그대로(worker-rs/contract/patch-manifest-java.json) — Rust load가 읽어야 한다.
+     * 경로에 U+FF21(BMP 끝쪽)과 보조 문자(U+1F600)를 넣어 UTF-16 순서(보조 문자가 먼저)도 함께 본다.
+     */
+    @Test
+    void patchManifestJavaFile() throws Exception {
+        Class<?> storeClass = Class.forName(PKG + "PatchManifestStore");
+        Constructor<?> ctor = storeClass.getDeclaredConstructor(Path.class, int.class);
+        ctor.setAccessible(true);
+        Method save = storeClass.getDeclaredMethod("save", String.class, String.class, String.class, PatchTree.class);
+        save.setAccessible(true);
+        Path dir = tmp.resolve("java-manifest");
+        Object store = ctor.newInstance(dir, 20);
+        String longKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        PatchTree sample = tree("bundle:[a.war, b.war]", map("b/y.txt", "h2", "a/x.jar", "h1", "a\uD83D\uDE00", "h3",
+                "a\uFF21", "h4", "한글/파일.txt", "h5"));
+        save.invoke(store, "acme/widgets", SHA_A, longKey, sample);
+        Path written = dir.resolve("acme+widgets").resolve(SHA_A + "-0123456789abcdef.json");
+        String text = new String(Files.readAllBytes(written), StandardCharsets.UTF_8);
+        assertThat(text).startsWith("{\"shape\":\"bundle:[a.war, b.war]\",\"hashes\":{\"a/x.jar\":\"h1\",");
+        contract.checkText("patch-manifest-java.json", text);
+    }
+
     // ================= patch-info.json =================
 
     @Test

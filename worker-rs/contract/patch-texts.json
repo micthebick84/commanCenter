@@ -309,6 +309,31 @@
       "file": "workerdaemon/patch/PatchBuilder.java",
       "text": "patch.zip",
       "count": 1
+    },
+    {
+      "file": "workerdaemon/GitRepoCache.java",
+      "text": "병합 커밋 정보가 올바르지 않습니다",
+      "count": 1
+    },
+    {
+      "file": "workerdaemon/GitRepoCache.java",
+      "text": "기준 브랜치 정보가 없습니다",
+      "count": 2
+    },
+    {
+      "file": "workerdaemon/GitRepoCache.java",
+      "text": "병합 커밋을 받지 못했습니다",
+      "count": 2
+    },
+    {
+      "file": "workerdaemon/WorktreeService.java",
+      "text": "커밋 정보가 올바르지 않습니다",
+      "count": 1
+    },
+    {
+      "file": "workerdaemon/GitOpsService.java",
+      "text": "커밋의 부모를 읽지 못했습니다: ",
+      "count": 1
     }
   ]
 }

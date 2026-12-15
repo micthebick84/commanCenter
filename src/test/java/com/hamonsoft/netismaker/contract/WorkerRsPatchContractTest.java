@@ -58,6 +58,9 @@ class WorkerRsPatchContractTest {
     private static final String BUILDER = "workerdaemon/patch/PatchBuilder.java";
     private static final String ZIP = "workerdaemon/patch/PatchZipWriter.java";
     private static final String CLOSER = "workerdaemon/TaskCloser.java";
+    private static final String CACHE = "workerdaemon/GitRepoCache.java";
+    private static final String WORKTREES = "workerdaemon/WorktreeService.java";
+    private static final String GIT_OPS = "workerdaemon/GitOpsService.java";
 
     private static final String PATCH_PKG = "com.hamonsoft.netismaker.workerdaemon.patch.";
 
@@ -186,6 +189,12 @@ class WorkerRsPatchContractTest {
             {BUILDER, "task-"},
             {BUILDER, "patch"},
             {BUILDER, "patch.zip"},
+            // --- 패치용 git 받기·부모·diff·커밋 지정 worktree (GitRepoCache·GitOpsService·WorktreeService) ---
+            {CACHE, "병합 커밋 정보가 올바르지 않습니다"},
+            {CACHE, "기준 브랜치 정보가 없습니다"},
+            {CACHE, "병합 커밋을 받지 못했습니다"},
+            {WORKTREES, "커밋 정보가 올바르지 않습니다"},
+            {GIT_OPS, "커밋의 부모를 읽지 못했습니다: "},
     };
 
     // ---------- constants ----------

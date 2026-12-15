@@ -3,8 +3,8 @@
 //! implementation branches (Java `TaskCloser.cleanupLocal` → `WorktreeService.discard`), and the
 //! link-safe recursive delete they use.
 
-use crate::repo::{GitCache, PATCH_BAD_COMMIT, git_argv, git_command, is_full_sha};
-use crate::{log, proc};
+use crate::repo::{GitCache, git_argv, git_command, is_full_sha};
+use crate::{contract, log, proc};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -64,7 +64,7 @@ impl Worktrees {
     /// warned about and removed first (idempotent). The commit must already be in the cache
     /// ([`GitCache::fetch_patch_commits`]). Holds the repo lock. `repo_dir` is the cache folder.
     ///
-    /// Errors: [`PATCH_BAD_COMMIT`] when `sha` is not a full sha, a lock timeout, an I/O text,
+    /// Errors: `커밋 정보가 올바르지 않습니다` when `sha` is not a full sha, a lock timeout, an I/O text,
     /// or the git text of the add (`git failed (<code>): ...`, `process timeout ...`).
     pub fn create_at_commit(
         &self,
@@ -76,7 +76,7 @@ impl Worktrees {
         sha: &str,
     ) -> Result<PathBuf, String> {
         if !is_full_sha(sha) {
-            return Err(PATCH_BAD_COMMIT.to_string());
+            return Err(contract::patch_text("커밋 정보가 올바르지 않습니다").to_string());
         }
         cache.with_repo_lock(local_key, || {
             let dir = self.patch_dir(local_key, kind, task_id);

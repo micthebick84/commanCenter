@@ -130,16 +130,6 @@ pub fn authenticated_url(
     r.git_url.clone()
 }
 
-/// Fixed texts of the patch git calls. They are Java literals of `GitRepoCache`/`GitOpsService`
-/// that `contract/patch-texts.json` does not list yet, so they are plain constants here and not
-/// `contract::patch_text` calls (`tests/patch_cases.rs` demands every `patch_text` literal in
-/// `src/` be in that file).
-pub const PATCH_BAD_MERGE_SHA: &str = "병합 커밋 정보가 올바르지 않습니다";
-pub const PATCH_NO_BASE_BRANCH: &str = "기준 브랜치 정보가 없습니다";
-pub const PATCH_FETCH_FAILED: &str = "병합 커밋을 받지 못했습니다";
-pub const PATCH_BAD_COMMIT: &str = "커밋 정보가 올바르지 않습니다";
-const PATCH_PARENTS_UNREADABLE: &str = "커밋의 부모를 읽지 못했습니다: ";
-
 /// Java `REF_NAMESPACE`: where a fallback fetch puts a branch, apart from `refs/remotes/origin/*`.
 pub const REF_NAMESPACE: &str = "refs/netis-refs/";
 
@@ -324,8 +314,8 @@ impl GitCache {
     /// repo keep their base. Every git call carries no credential helper, no askpass and no
     /// terminal prompt; the token only travels in the transport URL.
     ///
-    /// Errors: [`PATCH_BAD_MERGE_SHA`] (not a full sha), [`PATCH_NO_BASE_BRANCH`] (blank branch),
-    /// [`PATCH_FETCH_FAILED`], a lock timeout, or a masked `git failed (<code>): <output>` /
+    /// Errors: `병합 커밋 정보가 올바르지 않습니다` (not a full sha), `기준 브랜치 정보가 없습니다` (blank branch),
+    /// `병합 커밋을 받지 못했습니다`, a lock timeout, or a masked `git failed (<code>): <output>` /
     /// `process timeout (<n>s): <command>` of the clone and the origin scrub.
     pub fn fetch_patch_commits(
         &self,
@@ -334,10 +324,10 @@ impl GitCache {
         after_sha: &str,
     ) -> Result<PathBuf, String> {
         if !is_full_sha(after_sha) {
-            return Err(PATCH_BAD_MERGE_SHA.to_string());
+            return Err(contract::patch_text("병합 커밋 정보가 올바르지 않습니다").to_string());
         }
         if is_blank(base_branch) {
-            return Err(PATCH_NO_BASE_BRANCH.to_string());
+            return Err(contract::patch_text("기준 브랜치 정보가 없습니다").to_string());
         }
         let commit = after_sha.to_lowercase();
         self.with_repo_lock(&r.local_key(), || {
@@ -393,7 +383,7 @@ impl GitCache {
                 last.exit_code,
                 self.masked_cut(&last.output, 500)
             ));
-            return Err(PATCH_FETCH_FAILED.to_string());
+            return Err(contract::patch_text("병합 커밋을 받지 못했습니다").to_string());
         }
         Ok(target)
     }
@@ -451,17 +441,18 @@ impl GitCache {
 
     /// The parents of a commit (Java `GitOpsService.parents`): `git rev-list --parents -n 1
     /// <sha>` from the second column on (a root commit has none, a merge commit two, first
-    /// parent first). Errors: [`PATCH_BAD_COMMIT`] when `sha` is not a full sha, a masked git
+    /// parent first). Errors: `커밋 정보가 올바르지 않습니다` when `sha` is not a full sha, a masked git
     /// failure, or `커밋의 부모를 읽지 못했습니다: <masked output>`.
     pub fn parents(&self, dir: &Path, sha: &str) -> Result<Vec<String>, String> {
         if !is_full_sha(sha) {
-            return Err(PATCH_BAD_COMMIT.to_string());
+            return Err(contract::patch_text("커밋 정보가 올바르지 않습니다").to_string());
         }
         let out = self.git(dir, &["rev-list", "--parents", "-n", "1", sha])?;
         let lower = sha.to_lowercase();
         let Some(line) = out.lines().map(str::trim).find(|l| l.starts_with(&lower)) else {
             return Err(format!(
-                "{PATCH_PARENTS_UNREADABLE}{}",
+                "{}{}",
+                contract::patch_text("커밋의 부모를 읽지 못했습니다: "),
                 mask::mask(out.trim())
             ));
         };
@@ -474,7 +465,7 @@ impl GitCache {
     }
 
     /// `git diff --name-status <before> <after>` lines as they come, blank lines left out
-    /// (Java `GitOpsService.diffNameStatus`; stdout only). Errors: [`PATCH_BAD_COMMIT`] when
+    /// (Java `GitOpsService.diffNameStatus`; stdout only). Errors: `커밋 정보가 올바르지 않습니다` when
     /// either is not a full sha, or a masked git failure.
     pub fn diff_name_status(
         &self,
@@ -483,7 +474,7 @@ impl GitCache {
         after: &str,
     ) -> Result<Vec<String>, String> {
         if !is_full_sha(before) || !is_full_sha(after) {
-            return Err(PATCH_BAD_COMMIT.to_string());
+            return Err(contract::patch_text("커밋 정보가 올바르지 않습니다").to_string());
         }
         let out = self.git(dir, &["diff", "--name-status", before, after])?;
         Ok(out

@@ -20,6 +20,7 @@ pub mod mcp;
 pub mod note;
 pub mod overrides;
 pub mod parser;
+pub mod patch;
 pub mod prebuild;
 pub mod proc;
 pub mod repo;

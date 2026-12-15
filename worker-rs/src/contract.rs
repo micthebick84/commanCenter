@@ -9,6 +9,8 @@ pub const DOCKERFILE_PROMPT: &str = include_str!("../contract/dockerfile-prompt.
 const CONSTANTS_JSON: &str = include_str!("../contract/constants.json");
 const DEPLOY_TEXTS_JSON: &str = include_str!("../contract/deploy-texts.json");
 const CLOSE_TEXTS_JSON: &str = include_str!("../contract/close-texts.json");
+const PATCH_TEXTS_JSON: &str = include_str!("../contract/patch-texts.json");
+const PATCH_CONSTANTS_JSON: &str = include_str!("../contract/patch-constants.json");
 
 /// Task kinds this program can process.
 pub const IMPLEMENTED_KINDS: &[&str] = &["ANALYSIS", "DEPLOY", "UNDEPLOY", "CLOSE"];
@@ -164,6 +166,67 @@ pub fn close_text(text: &str) -> &str {
         .unwrap_or(text)
 }
 
+/// Fixed texts of the close partial patch (`patch-texts.json`): every literal fragment of the Java patch code, each
+/// with its source file and how often it occurs there (same shape as the close texts).
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub struct PatchTexts {
+    pub fragments: Vec<CloseFragment>,
+}
+
+pub fn patch_texts() -> &'static PatchTexts {
+    static T: OnceLock<PatchTexts> = OnceLock::new();
+    T.get_or_init(|| {
+        serde_json::from_str(PATCH_TEXTS_JSON).expect("embedded patch-texts.json is valid")
+    })
+}
+
+/// Whether `text` is a patch text of the contract (exact match).
+pub fn has_patch_text(text: &str) -> bool {
+    patch_texts().fragments.iter().any(|f| f.text == text)
+}
+
+/// The contract's copy of a patch text. Never panics: a text the contract does not have comes back unchanged, like
+/// [`close_text`]. Tests check the literals the code uses with [`has_patch_text`].
+pub fn patch_text(text: &str) -> &str {
+    patch_texts()
+        .fragments
+        .iter()
+        .find(|f| f.text == text)
+        .map(|f| f.text.as_str())
+        .unwrap_or(text)
+}
+
+/// Values of the close partial patch shared with Java (`patch-constants.json`): defaults of
+/// `ClosePatchWorkerProperties`, the cut limits of the failure reasons, fetch depths, folder and zip entry names.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PatchConstants {
+    /// `ClosePatchWorkerProperties.DEFAULT_IGNORE`.
+    pub ignore_default: Vec<String>,
+    pub upload_timeout_seconds: u64,
+    pub keep_manifests: usize,
+    /// UTF-16 units of a build output tail kept in a failure reason.
+    pub reason_tail_units: usize,
+    /// UTF-16 units of an exception message kept in a failure reason.
+    pub detail_units: usize,
+    pub sha_depth: u32,
+    pub branch_depth: u32,
+    pub manifests_dir: String,
+    pub work_dir: String,
+    pub env_ignore: String,
+    pub env_upload_timeout: String,
+    pub zip_info_entry: String,
+    pub zip_deleted_entry: String,
+    pub zip_patch_prefix: String,
+}
+
+pub fn patch_constants() -> &'static PatchConstants {
+    static C: OnceLock<PatchConstants> = OnceLock::new();
+    C.get_or_init(|| {
+        serde_json::from_str(PATCH_CONSTANTS_JSON).expect("embedded patch-constants.json is valid")
+    })
+}
+
 /// Env names removed from child processes and never logged.
 pub fn secret_env_names() -> &'static [String] {
     &constants().secret_env_names
@@ -262,5 +325,22 @@ mod tests {
         for k in IMPLEMENTED_KINDS {
             assert!(known_kinds().iter().any(|n| n == k));
         }
+    }
+
+    #[test]
+    fn patch_texts_and_constants_load() {
+        assert!(!PATCH_TEXTS_JSON.contains('\r'));
+        assert!(!PATCH_CONSTANTS_JSON.contains('\r'));
+        assert!(patch_texts().fragments.len() > 40);
+        assert!(has_patch_text("single:war"));
+        assert!(!has_patch_text("single:ear"));
+        let c = patch_constants();
+        assert_eq!(
+            c.ignore_default,
+            ["META-INF/MANIFEST.MF", "META-INF/maven/**"]
+        );
+        assert_eq!(c.env_ignore, "CLOSE_PATCH_IGNORE");
+        assert_eq!(c.reason_tail_units, 1500);
+        assert_eq!(c.detail_units, 300);
     }
 }

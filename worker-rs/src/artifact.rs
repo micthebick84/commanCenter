@@ -20,6 +20,7 @@ use crate::dto::{ArtifactInfo, TaskClaim};
 use crate::log;
 use crate::mask::mask_note;
 use crate::parser::java_is_whitespace;
+use crate::patch::javastr::head_utf16;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::Read;
@@ -97,7 +98,7 @@ fn publish_with(
             return Err(format!(
                 "{}{}",
                 close_text("산출물: 보관 여부 조회 실패: "),
-                cut_utf16(&mask_note(&e.to_string()), ERROR_BODY_UNITS)
+                head_utf16(&mask_note(&e.to_string()), ERROR_BODY_UNITS)
             ));
         }
     }
@@ -215,11 +216,11 @@ pub fn upload_failure(e: &ApiError, timeout: Duration) -> String {
             let text = format!(
                 "{}{status}: {}",
                 close_text("서버 응답 "),
-                cut_utf16(&mask_note(body), ERROR_BODY_UNITS)
+                head_utf16(&mask_note(body), ERROR_BODY_UNITS)
             );
             java_strip(&text).to_string()
         }
-        ApiError::Transport(msg) => cut_utf16(&mask_note(msg.trim()), ERROR_BODY_UNITS),
+        ApiError::Transport(msg) => head_utf16(&mask_note(msg.trim()), ERROR_BODY_UNITS),
     }
 }
 
@@ -612,16 +613,4 @@ fn tail(s: &str) -> String {
 /// Why a call failed: the message, stripped and masked (Java `detail`).
 fn detail(message: &str) -> String {
     mask_note(java_strip(message))
-}
-
-/// The first `max` UTF-16 units of `s` (a split surrogate pair is dropped).
-fn cut_utf16(s: &str, max: usize) -> String {
-    let mut units = 0;
-    for (idx, ch) in s.char_indices() {
-        units += ch.len_utf16();
-        if units > max {
-            return s[..idx].to_string();
-        }
-    }
-    s.to_string()
 }

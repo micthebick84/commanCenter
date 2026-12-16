@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   FORM_GUIDE,
+  FORM_GUIDE_SUPERPOWERS,
+  FORM_RESUME_NOTE_SUPERPOWERS,
   MOCKUP_GUIDE,
   MOCKUP_RESTART_NOTE,
   SIMPLE_RESUME_PREFIX,
@@ -138,6 +140,41 @@ describe('FORM_GUIDE — 간단 인터뷰 kickoff 끝의 질문 표기 절 (스�
     expect(r.surface).not.toBeNull();
     expect(r.reason).toBeNull();
     expect(r.questions).toBe(3);
+  });
+});
+
+describe('FORM_GUIDE_SUPERPOWERS·FORM_RESUME_NOTE_SUPERPOWERS — 켬 인터뷰의 선택 질문 표기 (스펙 2026-12-11 §5.2)', () => {
+  it('kickoff 안내는 앞에 빈 줄과 제목 줄이 있고 끝 줄바꿈은 없다(FORM_GUIDE와 같은 규칙)', () => {
+    expect(FORM_GUIDE_SUPERPOWERS.startsWith('\n\n[선택 질문 표기]\n')).toBe(true);
+    expect(FORM_GUIDE_SUPERPOWERS.endsWith('\n')).toBe(false);
+  });
+
+  it('kickoff 안내는 선택 질문에만 쓰라고 하고 짧은 이름·본문 설명·물음표·한 질문을 알린다', () => {
+    for (const s of ['`단일`', '`복수`', '2~8개', '열린 질문', '승인', '물음표', '한 번에 한 질문', '마크다운', '질문을 늘리지 않습니다']) {
+      expect(FORM_GUIDE_SUPERPOWERS).toContain(s);
+    }
+    // 간단 인터뷰 안내의 "최대 5개"·서술 표지는 켬에 없다(한 번에 한 질문·열린 질문은 표기 없이)
+    expect(FORM_GUIDE_SUPERPOWERS).not.toContain('최대 5개');
+    expect(FORM_GUIDE_SUPERPOWERS).not.toContain('`서술`');
+  });
+
+  it('kickoff 안내 자체가 파서가 받는 표기다 — 예시 선택 질문 1개를 폼으로 읽는다', () => {
+    const r = extractForm(FORM_GUIDE_SUPERPOWERS);
+    expect(r.reason).toBeNull();
+    expect(r.questions).toBe(1);
+    const comps = r.surface!.createSurface.components as Array<Record<string, unknown>>;
+    expect(comps.filter((x) => x.component === 'ChoicePicker')).toHaveLength(1);
+  });
+
+  it('resume 재안내는 혼자서 표기를 정의하는 한 단락이고 끝에 빈 줄이 있다(MOCKUP_RESTART_NOTE와 같은 규칙)', () => {
+    expect(FORM_RESUME_NOTE_SUPERPOWERS.endsWith('\n\n')).toBe(true);
+    expect(FORM_RESUME_NOTE_SUPERPOWERS.trimEnd().includes('\n')).toBe(false);
+    // 측정(스펙 §8 1차)에서 표기 안내가 선택 질문을 늘렸다 — 묻는 기준은 그대로라는 문장이 kickoff·resume 둘 다에 있어야 한다
+    for (const s of ['`단일`', '`복수`', '2~8개', '열린 질문', '물음표', '질문을 늘리지 않습니다']) {
+      expect(FORM_RESUME_NOTE_SUPERPOWERS).toContain(s);
+    }
+    // 재안내 안의 예시가 질문 헤더로 읽히지 않는다(한 줄 안에 들어 있다)
+    expect(extractForm(FORM_RESUME_NOTE_SUPERPOWERS).questions).toBe(0);
   });
 });
 

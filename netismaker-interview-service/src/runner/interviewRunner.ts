@@ -21,6 +21,8 @@ import { relay } from './messageRelay.js';
 import { kickoffLead, taskTypeGuide, writableDbLine } from './kickoffByType.js';
 import {
   FORM_GUIDE,
+  FORM_GUIDE_SUPERPOWERS,
+  FORM_RESUME_NOTE_SUPERPOWERS,
   MOCKUP_GUIDE,
   MOCKUP_RESTART_NOTE,
   SIMPLE_RESUME_PREFIX,
@@ -103,6 +105,12 @@ export interface RunnerDeps {
    * (켬 인터뷰·QUESTION 세션은 그대로).
    */
   formEnabled?: boolean;
+  /**
+   * 켬(superpowers) 인터뷰 입력 폼 켜짐 (config `formSuperpowersEnabled` = env INTERVIEW_FORM_SUPERPOWERS_ENABLED, 스펙 2026-12-11 §5.1).
+   * `formEnabled`와 독립이고 기본 꺼짐 — 꺼지면 켬 kickoff·resume 프롬프트와 질문 보고 바디가 지금과 바이트까지 같다. 켜면 켬 INTERVIEW 턴에서
+   * kickoff 끝에 `FORM_GUIDE_SUPERPOWERS`, resume마다 답변 앞에 `FORM_RESUME_NOTE_SUPERPOWERS`가 붙고 질문 보고에 폼이 실린다.
+   */
+  formSuperpowersEnabled?: boolean;
   /** 테스트용 주입 — 기본 formExtract.extractForm (질문 보고의 질문 표기 → 표지 제거 본문 + A2UI surface). */
   extractForm?: (text: string) => ExtractedForm;
 }
@@ -202,11 +210,13 @@ function attachmentSection(claim: InterviewClaimResponse, superpowers = true): s
  *  - resume: 재기동으로 되돌린 턴이면(`resumedAfterRestart(claim.turns)`) 참조 절 뒤·답변 바로 앞에 `MOCKUP_RESTART_NOTE`. 그 밖의 resume은 답변 그대로.
  * 입력 폼의 질문 표기 절(`FORM_GUIDE`, 스펙 2026-12-03 §5.2)은 `kickoffTail`로 받아 kickoff의 맨 끝(마지막 줄·목업 지시 뒤)에만 붙인다 —
  * 호출자가 끔 인터뷰이고 폼이 켜졌을 때만 넘기며, 안 넘기면(꺼짐) kickoff도 resume도 지금과 바이트까지 같다.
+ * 켬 인터뷰의 폼(스펙 2026-12-11 §5.2)은 `kickoffTail`로 `FORM_GUIDE_SUPERPOWERS`를, `resumeOnly`로 `FORM_RESUME_NOTE_SUPERPOWERS`를 받는다 —
+ * `resumeOnly`는 resume 턴의 답변 바로 앞(재기동 목업 메모·끔 접두 뒤)에 붙고, 안 넘기면 resume은 지금과 같다.
  * superpowers 켬/끔은 인자로 받지 않고 claim에서 직접 읽는다.
  */
 async function* promptFor(
   claim: InterviewClaimResponse,
-  prefixes: { everyTurn?: string; kickoffOnly?: string; kickoffTail?: string } = {},
+  prefixes: { everyTurn?: string; kickoffOnly?: string; kickoffTail?: string; resumeOnly?: string } = {},
 ): AsyncIterable<UserTurn> {
   const everyTurn = prefixes.everyTurn ?? '';
   const superpowers = superpowersOn(claim);
@@ -231,7 +241,7 @@ async function* promptFor(
   } else {
     // 켬: 재기동으로 되돌린 턴을 다시 돌리면 끊긴 턴이 올린 목업은 API가 버렸다 — 답변 바로 앞에서 알린다.
     const restartNote = superpowers && resumedAfterRestart(claim.turns) ? MOCKUP_RESTART_NOTE : '';
-    yield userTurn(everyTurn + (superpowers ? restartNote : SIMPLE_RESUME_PREFIX) + (claim.lastAnswer ?? ''));
+    yield userTurn(everyTurn + (superpowers ? restartNote : SIMPLE_RESUME_PREFIX) + (prefixes.resumeOnly ?? '') + (claim.lastAnswer ?? ''));
   }
 }
 
@@ -452,6 +462,11 @@ async function* questionPromptFor(claim: InterviewClaimResponse, prefix = ''): A
  * The repo is (re)prepared at claim.workDir before EVERY turn — fresh or resume — because
  * options.resume is cwd-pinned to that checkout (spike 02).
  */
+/** 폼에 선택 질문(`단일`·`복수` = `ChoicePicker`)이 하나라도 있나 — 켬 인터뷰는 선택 질문 없는 폼을 버린다(스펙 2026-12-11 §5.3). */
+function hasChoicePicker(surface: NonNullable<ExtractedForm['surface']>): boolean {
+  return surface.createSurface.components.some((c) => c.component === 'ChoicePicker');
+}
+
 export class InterviewRunner {
   private readonly ensureRepo: (input: RepoInput) => Promise<void>;
   private readonly ensureRefRepos: NonNullable<RunnerDeps['ensureRefRepos']>;
@@ -648,9 +663,10 @@ export class InterviewRunner {
       //  - 계획 보고에 Claude 세션 id(`claudeSessionId`) — 첫 턴에 바로 계획을 낸 세션도 "계획 고쳐 달라기"가 같은 대화를 잇도록
       const on = superpowersOn(claim);
       const resume = !!claim.claudeSessionId;
-      // 입력 폼(스펙 2026-12-03 §5·§8): 끔 인터뷰에서 env가 켜졌을 때만. kickoff에는 질문 표기 절이 붙고, 질문 보고(kickoff·resume 모두)에서
-      // 폼을 추출한다. 켬 인터뷰와 QUESTION 세션(위에서 이미 분기)은 이 값을 보지 않는다.
-      const formOn = this.deps.formEnabled === true && !on;
+      // 입력 폼: 끔 인터뷰는 `formEnabled`(스펙 2026-12-03 §5·§8), 켬 인터뷰는 `formSuperpowersEnabled`(스펙 2026-12-11 §5.1) — 서로 독립이다.
+      // 끔은 kickoff에 질문 표기 절, 켬은 kickoff에 선택 질문 표기 안내 + resume마다 재안내가 붙고, 둘 다 질문 보고(kickoff·resume)에서 폼을
+      // 추출한다(켬은 선택 질문이 없는 폼을 버린다). QUESTION 세션(위에서 이미 분기)은 이 값을 보지 않는다.
+      const formOn = on ? this.deps.formSuperpowersEnabled === true : this.deps.formEnabled === true;
 
       // 작업 DB MCP(스펙 2026-10-14 §5): 질문 세션과 같은 내장 서버. 턴마다 새로 만들고 finally에서 닫는다.
       const db = (this.deps.createDbMcp ?? createDbMcp)(claim);
@@ -691,7 +707,8 @@ export class InterviewRunner {
               : promptFor(claim, {
                   everyTurn: interviewRefPrefix(refs, claim.refsCleared === true),
                   kickoffOnly: dbSection(db),
-                  kickoffTail: formOn ? FORM_GUIDE : '',
+                  kickoffTail: formOn ? (on ? FORM_GUIDE_SUPERPOWERS : FORM_GUIDE) : '',
+                  resumeOnly: formOn && on ? FORM_RESUME_NOTE_SUPERPOWERS : '',
                 }),
           options,
         });
@@ -838,7 +855,7 @@ export class InterviewRunner {
         }
 
         // 입력 폼: 질문 보고의 최종 텍스트(재요청 뒤라면 그 응답)에서만 추출한다 — 계획 턴·버려진 초안에는 돌지 않는다.
-        const form = formOn ? this.extractQuestionForm(claim.sessionId, assistantText) : { content: assistantText, surface: null };
+        const form = formOn ? this.extractQuestionForm(claim.sessionId, assistantText, on) : { content: assistantText, surface: null };
         await this.client.postQuestion(claim.sessionId, {
           content: form.content,
           claudeSessionId: sessionId,
@@ -864,18 +881,28 @@ export class InterviewRunner {
    * 간단 인터뷰 질문 보고의 입력 폼 추출 (스펙 2026-12-03 §7 러너) — 표지를 지운 본문과 폼(없으면 null)을 돌려준다.
    * 폼은 덤이라 추출기가 던져도 턴을 실패시키지 않는다 — 경고만 남기고 원문 그대로(폼 없음) 보고한다(§5.3 "예외는 모두 잡는다").
    * 결과는 한 줄 로그(성공·없음·규칙 위반과 사유)로 남겨 운영에서 모델의 표기 준수를 본다(§8).
+   * `requireChoice`(켬 인터뷰, 스펙 2026-12-11 §5.3)면 선택 질문(`ChoicePicker`)이 하나도 없는 폼(모두 `서술`)은 버린다 — 입력창과 겹치는 글 칸뿐이라
+   * 이득이 없다. 표지는 지운 본문을 돌려주고 로그는 `없음(선택 질문 없음)`.
    */
-  private extractQuestionForm(sessionId: number, text: string): { content: string; surface: ExtractedForm['surface'] } {
+  private extractQuestionForm(
+    sessionId: number,
+    text: string,
+    requireChoice = false,
+  ): { content: string; surface: ExtractedForm['surface'] } {
     try {
       const form = (this.deps.extractForm ?? defaultExtractForm)(text);
-      const outcome = form.surface
+      const noChoice = requireChoice && form.surface !== null && !hasChoicePicker(form.surface);
+      const surface = noChoice ? null : form.surface;
+      const outcome = surface
         ? `성공(질문 ${form.questions}개)`
-        : form.questions === 0
-          ? `없음(${form.reason})`
-          : `규칙 위반(${form.reason})`;
+        : noChoice
+          ? '없음(선택 질문 없음)'
+          : form.questions === 0
+            ? `없음(${form.reason})`
+            : `규칙 위반(${form.reason})`;
       // eslint-disable-next-line no-console
       console.log(`[runner] 폼 추출: session=${sessionId} — ${outcome}`);
-      return { content: form.content, surface: form.surface };
+      return { content: form.content, surface };
     } catch (e) {
       // eslint-disable-next-line no-console
       console.warn(`[runner] 폼 추출 실패: session=${sessionId} — ${e instanceof Error ? e.message : String(e)}`);

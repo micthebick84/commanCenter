@@ -30,6 +30,11 @@ export interface Config {
    * 질문 보고에서 폼(`surface`)을 추출한다. 'true'(대소문자·앞뒤 공백 무시)만 켜고 그 밖의 값은 모두 꺼짐이다.
    */
   formEnabled: boolean;
+  /**
+   * 켬(superpowers) 인터뷰의 입력 폼(INTERVIEW_FORM_SUPERPOWERS_ENABLED, 기본 꺼짐 — 스펙 2026-12-11 §5.1). `formEnabled`와 독립이다.
+   * 켜면 켬 kickoff에 선택 질문 표기 안내가, 켬 resume마다 재안내가 붙고 질문 보고에서 폼을 추출한다. 'true'(대소문자·앞뒤 공백 무시)만 켠다.
+   */
+  formSuperpowersEnabled: boolean;
 }
 
 function req(env: Record<string, string | undefined>, key: string): string {
@@ -104,5 +109,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     workerHeartbeatIntervalMs: posNum(env, 'WORKER_HEARTBEAT_INTERVAL_MS', 20_000),
     claudeAuthCheckIntervalMs: posNum(env, 'CLAUDE_AUTH_CHECK_INTERVAL_MS', 300_000),
     formEnabled: env.INTERVIEW_FORM_ENABLED?.trim().toLowerCase() === 'true',
+    formSuperpowersEnabled: env.INTERVIEW_FORM_SUPERPOWERS_ENABLED?.trim().toLowerCase() === 'true',
   };
 }

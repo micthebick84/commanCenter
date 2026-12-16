@@ -24,7 +24,7 @@
 - 기능이 꺼져 있으면 프롬프트·SDK 옵션·보고 바디·API 응답이 지금과 바이트까지 같다.
 
 **비목표 (이번 범위 밖)**
-- 켬(brainstorming) 인터뷰, 질문 세션(QUESTION), 계획 고쳐 달라기, 구현·디자인·배포·종료 단계의 폼.
+- 켬(brainstorming) 인터뷰, 질문 세션(QUESTION), 계획 고쳐 달라기, 구현·디자인·배포·종료 단계의 폼. (켬 인터뷰는 2026-12-11에 별도 스위치로 붙였다 — `2026-12-11-interview-form-superpowers-design.md`.)
 - 폼 값을 구조화된 필드로 서버·에이전트에 보내는 것(`AnswerRequest` 변경). 이번에는 글로 합쳐 보낸다.
 - A2UI 전체 프로토콜: 양방향 함수 호출, `updateComponents`·`updateDataModel` 스트리밍, 한 화면에 여러 surface, 템플릿 children, `@checks`·`@call`·`formatString`.
 - 외부 A2UI 에이전트·클라이언트 연동, A2A·AG-UI 등 전송 계층.

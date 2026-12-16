@@ -125,4 +125,17 @@ describe('loadConfig', () => {
       expect(loadConfig({ ...base, INTERVIEW_FORM_ENABLED: off }).formEnabled).toBe(false);
     }
   });
+
+  it('formSuperpowersEnabled는 INTERVIEW_FORM_SUPERPOWERS_ENABLED가 true일 때만 켜지고 간단 인터뷰 스위치와 독립이다 (스펙 2026-12-11 §5.1)', () => {
+    expect(loadConfig(base).formSuperpowersEnabled).toBe(false);
+    for (const on of ['true', 'TRUE', 'True', ' true ']) {
+      const o = loadConfig({ ...base, INTERVIEW_FORM_SUPERPOWERS_ENABLED: on });
+      expect(o.formSuperpowersEnabled).toBe(true);
+      expect(o.formEnabled).toBe(false);
+    }
+    for (const off of ['false', '1', '', 'yes', 'on']) {
+      expect(loadConfig({ ...base, INTERVIEW_FORM_SUPERPOWERS_ENABLED: off }).formSuperpowersEnabled).toBe(false);
+    }
+    expect(loadConfig({ ...base, INTERVIEW_FORM_ENABLED: 'true' }).formSuperpowersEnabled).toBe(false);
+  });
 });

@@ -184,6 +184,8 @@ fn callback_gets_each_line_once() {
         script(serde_json::json!([
             {"stream": "out", "text": "a\r\nb\n\nc"},
             {"stream": "err", "text": "e1\ne2\n", "sleepMs": 100},
+            // keeps the child (and so its stdout) open: without it the EOF that completes "c" races "e2"
+            {"stream": "err", "text": "", "sleepMs": 250},
         ])),
     );
     let (out, lines) = run_collect(&mut cmd, 30);

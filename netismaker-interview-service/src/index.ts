@@ -34,6 +34,7 @@ async function main(): Promise<void> {
     refTimeoutMs: cfg.refTimeoutMs,
     gitTokens: { githubPat: cfg.githubPat, gitlabToken: cfg.gitlabToken },
     formEnabled: cfg.formEnabled,
+    formSuperpowersEnabled: cfg.formSuperpowersEnabled,
   });
   const loop = new ClaimLoop(client, runner, {
     pollIntervalMs: cfg.claimPollIntervalMs,
@@ -58,7 +59,7 @@ async function main(): Promise<void> {
 
   // eslint-disable-next-line no-console
   console.log(
-    `[interview-service] worker=${cfg.workerId} concurrency=${cfg.concurrency} cli=${claudeCliPath} mcps=[${Object.keys(mcpsBase).join(', ')}] polling ${cfg.apiBaseUrl} git=[${cfg.githubPat ? 'github' : ''}${cfg.gitlabToken ? ' gitlab' : ''}]`,
+    `[interview-service] worker=${cfg.workerId} concurrency=${cfg.concurrency} cli=${claudeCliPath} mcps=[${Object.keys(mcpsBase).join(', ')}] polling ${cfg.apiBaseUrl} git=[${cfg.githubPat ? 'github' : ''}${cfg.gitlabToken ? ' gitlab' : ''}] form=[${cfg.formEnabled ? 'simple' : ''}${cfg.formSuperpowersEnabled ? ' superpowers' : ''}]`,
   );
   workerHeartbeat.start();
   await loop.start();

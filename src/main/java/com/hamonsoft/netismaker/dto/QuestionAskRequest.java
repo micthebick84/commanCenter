@@ -35,12 +35,21 @@ public record QuestionAskRequest(
          * 이번 질문과 함께 받아들이는 제안 id (스펙 2026-11-22 §6.3). null/빈 목록 = 받아들이는 것 없음 - 남은 PENDING 제안은
          * 지나감(SUPERSEDED)이 된다. 붙이는 것은 위 dbConnectionIds·refRepos이고, 이 칸은 제안 기록용이다.
          */
-        List<Long> acceptSuggestionIds
+        List<Long> acceptSuggestionIds,
+        /** 대화 중 배포 작업 변경 — mcpCatalogIds와 같은 규칙: null = 유지, 빈 리스트 = 전부 해제, 최대 2개. 검증은 세션 요청자 기준. */
+        List<Long> deployTaskIds
 ) {
+    /** 배포 작업 변경 없이 — 기존 호출처/테스트 호환. */
+    public QuestionAskRequest(String answer, Integer replyToSeq, String model, String effort,
+                              List<Long> mcpCatalogIds, List<Long> dbConnectionIds, List<RefRepoInput> refRepos,
+                              List<Long> acceptSuggestionIds) {
+        this(answer, replyToSeq, model, effort, mcpCatalogIds, dbConnectionIds, refRepos, acceptSuggestionIds, null);
+    }
+
     /** 제안 받아들임 없이 — 기존 호출처/테스트 호환. */
     public QuestionAskRequest(String answer, Integer replyToSeq, String model, String effort,
                               List<Long> mcpCatalogIds, List<Long> dbConnectionIds, List<RefRepoInput> refRepos) {
-        this(answer, replyToSeq, model, effort, mcpCatalogIds, dbConnectionIds, refRepos, null);
+        this(answer, replyToSeq, model, effort, mcpCatalogIds, dbConnectionIds, refRepos, null, null);
     }
 
     /** MCP 변경 없이(유지) 답변만 — 기존 호출처/테스트 호환. */

@@ -93,4 +93,22 @@ class QuestionControllerAskNotesTest {
         verify(stream).pushStatus(5L, InterviewStatus.QUEUED);
         verify(stream, never()).pushNote(any(Long.class), anyInt(), anyString());
     }
+
+    @Test
+    void ask_pushes_the_deploy_note_last_after_mcp_db_and_reference_notes() {
+        QuestionAskRequest req = new QuestionAskRequest("추가", 3, null, null);
+        when(questionService.ask(eq(5L), eq("user1"), eq(false), eq(req), isNull())).thenReturn(
+                new QuestionService.AskResult(mock(InterviewSession.class),
+                        note(5, "MCP 도구 변경: ctx7"), note(6, "DB 연결 변경: 분석 DB"),
+                        note(7, "참조 repo 변경: 없음(전부 해제)"), java.util.List.of(), note(8, "배포 작업 변경: #12")));
+
+        controller.ask(5L, req, user());
+
+        InOrder order = inOrder(stream);
+        order.verify(stream).pushStatus(5L, InterviewStatus.QUEUED);
+        order.verify(stream).pushNote(5L, 5, "MCP 도구 변경: ctx7");
+        order.verify(stream).pushNote(5L, 6, "DB 연결 변경: 분석 DB");
+        order.verify(stream).pushNote(5L, 7, "참조 repo 변경: 없음(전부 해제)");
+        order.verify(stream).pushNote(5L, 8, "배포 작업 변경: #12");
+    }
 }

@@ -100,30 +100,39 @@ public class QuestionService {
     }
 
     /**
-     * ask 결과 (스펙 2026-09-13 §5.2, 2026-10-02 §5.3, 2026-10-22 §4.2). mcpNote/dbNote/refNote = MCP·DB·참조 repo
+     * ask 결과 (스펙 2026-09-13 §5.2, 2026-10-02 §5.3, 2026-10-22 §4.2). mcpNote/dbNote/refNote/deployNote = MCP·DB·참조 repo·배포 작업
      * 선택이 실제로 바뀌었을 때의 system note 턴, 아니면 null.
      */
     public record AskResult(InterviewSession session, InterviewTurn mcpNote, InterviewTurn dbNote, InterviewTurn refNote,
-                            List<Long> changedSuggestionIds) {
+                            List<Long> changedSuggestionIds, InterviewTurn deployNote) {
         public AskResult {
             if (changedSuggestionIds == null) changedSuggestionIds = List.of();
         }
 
+        public AskResult(InterviewSession session, InterviewTurn mcpNote, InterviewTurn dbNote, InterviewTurn refNote,
+                         List<Long> changedSuggestionIds) {
+            this(session, mcpNote, dbNote, refNote, changedSuggestionIds, null);
+        }
+
         public AskResult(InterviewSession session, InterviewTurn mcpNote, InterviewTurn dbNote, InterviewTurn refNote) {
-            this(session, mcpNote, dbNote, refNote, List.of());
+            this(session, mcpNote, dbNote, refNote, List.of(), null);
         }
 
         public AskResult(InterviewSession session, InterviewTurn mcpNote) {
-            this(session, mcpNote, null, null, List.of());
+            this(session, mcpNote, null, null, List.of(), null);
         }
 
         public AskResult(InterviewSession session, InterviewTurn mcpNote, InterviewTurn dbNote) {
-            this(session, mcpNote, dbNote, null, List.of());
+            this(session, mcpNote, dbNote, null, List.of(), null);
         }
     }
 
     @Transactional
     public InterviewSession create(QuestionCreateRequest req, String requesterId) {
+        return createInternal(req, requesterId, false);
+    }
+
+    private InterviewSession createInternal(QuestionCreateRequest req, String requesterId, boolean requesterIsAdmin) {
         long active = sessionRepo.countActiveQuestionsByRequester(requesterId);
         if (active >= maxActivePerUser) {
             throw TaskException.tooManyRequests(
@@ -136,6 +145,8 @@ public class QuestionService {
         ModelEffortPolicy.validate(model, effort);   // 검증이 먼저 — 실패 시 세션이 생기면 안 된다
         // DB 선택 검증도 세션 생성 전에 (스펙 2026-10-02 §5.3) — 기준은 등록자(=세션 소유자)와 선택 레포
         List<Long> dbIds = dbConnectionService.validateSelection(repo.catalogId(), requesterId, req.dbConnectionIds());
+        // 배포 작업 선택 검증도 같은 자리에서 — 등록자 기준(관리자는 남의 작업도). 실패하면 세션은 만들어지지 않는다
+        List<Long> deployIds = validateDeploySelection(repo.catalogId(), requesterId, requesterIsAdmin, req.deployTaskIds());
         // 참조 repo 검증·스냅샷도 세션 생성 전에 (스펙 2026-10-22 §4.1) — 대상 카탈로그 id 기준으로 상한·대상과 같음·중복을
         // 거르고 항목마다 카탈로그를 확인한다. 하나라도 거절되면 400이고 세션은 만들어지지 않는다.
         List<RefRepo> refs = repoCatalogService.resolveReferences(repo.catalogId(), req.refRepos());
@@ -149,6 +160,8 @@ public class QuestionService {
         s.setMcpCatalogIds(req.mcpCatalogIds() == null ? new ArrayList<>() : new ArrayList<>(req.mcpCatalogIds()));
         s.setDbConnectionIds(dbIds);
         s.setRefRepos(new ArrayList<>(refs));   // resolveReferences는 불변 리스트를 돌려준다
+        s.setDeployTaskIds(new ArrayList<>(deployIds));
+        s.setOwnerIsAdmin(requesterIsAdmin);   // 등록 때 박제 — 배포 작업 목록·ask 검증이 보는 사람이 아니라 이 값을 쓴다
         InterviewSession saved = sessionRepo.save(s);
         // 추천 기록 연결 — 없는·남의·이미 선택된 routeId는 조용히 무시되고 linkChoice 안의 예외는 잡힌다. 다만 등록 트랜잭션 안에서
         // 도므로 진짜 DB 장애는(어차피 등록도 실패할) 예외다
@@ -162,9 +175,16 @@ public class QuestionService {
      */
     @Transactional
     public InterviewSession create(QuestionCreateRequest req, List<MultipartFile> files, String requesterId) {
+        return create(req, files, requesterId, false);
+    }
+
+    /** 컨트롤러 진입점 — requesterIsAdmin은 등록자의 관리자 여부(세션에 박제). */
+    @Transactional
+    public InterviewSession create(QuestionCreateRequest req, List<MultipartFile> files, String requesterId,
+                                   boolean requesterIsAdmin) {
         List<MultipartFile> attached = files == null ? List.of() : files;
         attachmentStorage.validate(attached);
-        InterviewSession s = create(req, requesterId);   // 내부 호출 — 이미 @Transactional 안이라 같은 tx
+        InterviewSession s = createInternal(req, requesterId, requesterIsAdmin);   // 내부 호출 — 이미 @Transactional 안이라 같은 tx
         writeAttachments(s.getId(), null, attached, requesterId);
         return s;
     }
@@ -186,11 +206,24 @@ public class QuestionService {
         this.suggestService = suggestService;
     }
 
+    /** 배포 작업 도구 (질문 세션 배포 작업). 생성자를 바꾸지 않으려고 setter 주입 - 없는 구성(단위 시험)은 "기능 꺼짐"처럼 동작한다. */
+    private QuestionDeployTaskService deployTaskService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setQuestionDeployTaskService(QuestionDeployTaskService deployTaskService) {
+        this.deployTaskService = deployTaskService;
+    }
+
     @Transactional(readOnly = true)
     public InterviewResponse get(Long id, String viewerId, boolean isAdmin) {
         interviewService.requireKind(id, InterviewKind.QUESTION);
         InterviewResponse r = interviewService.getResponse(id, viewerId, isAdmin);
-        return r.withDbConnections(dbConnectionService.chipsFor(r.dbConnectionIds()));
+        InterviewResponse out = r.withDbConnections(dbConnectionService.chipsFor(r.dbConnectionIds()));
+        // 배포 작업을 붙이지 않은 질문은 칩 조회를 건너뛴다(응답은 예전과 같다)
+        if (deployTaskService != null && !r.deployTaskIds().isEmpty()) {
+            out = out.withDeployTasks(deployTaskService.chipsFor(id));
+        }
+        return out;
     }
 
     /**
@@ -226,7 +259,7 @@ public class QuestionService {
      * --model/--effort를 그대로 적용한다(2026-09-06 실측: sonnet 세션 resume + haiku → modelUsage=haiku).
      *
      * 순서(스펙 2026-09-13 §5.2): kind 가드 → 문답 상한 → validate(files) → submitAnswer → applyModelChange
-     * → applyMcpChange → applyDbChange → applyRefChange(스펙 2026-10-22 §4.2) → (새 턴이 생겼을 때만) writeAttachments.
+     * → applyMcpChange → applyDbChange → applyRefChange(스펙 2026-10-22 §4.2) → applyDeployChange → (새 턴이 생겼을 때만) writeAttachments.
      * 파일 쓰기가 <b>마지막</b>이라 400 경로는 고아 파일을 남기지 않고, 중복 제출(turnSeq null)이면 첨부는 텍스트와
      * 마찬가지로 조용히 버려진다.
      */
@@ -248,6 +281,7 @@ public class QuestionService {
         InterviewTurn note = applyMcpChange(s, req.mcpCatalogIds());
         InterviewTurn dbNote = applyDbChange(s, req.dbConnectionIds());
         InterviewTurn refNote = applyRefChange(s, req.refRepos());
+        InterviewTurn deployNote = applyDeployChange(s, req.deployTaskIds());
         // 새 턴이 생겼을 때만 제안을 정리한다 - 중복 제출(turnSeq null)은 아무것도 바꾸지 않는다. 같은 트랜잭션이라 위 변경이 400이면 같이 롤백되고,
         // 받아들임은 ask의 일부라 실패하면 ask도 실패한다(일부러 try/catch 없음). 제안 서비스가 없는 구성(단위 시험)은 건너뛴다.
         List<Long> changedSuggestions = List.of();
@@ -257,7 +291,7 @@ public class QuestionService {
         if (outcome.turnSeq() != null) {
             writeAttachments(id, outcome.turnSeq(), attached, actorId);
         }
-        return new AskResult(s, note, dbNote, refNote, changedSuggestions);
+        return new AskResult(s, note, dbNote, refNote, changedSuggestions, deployNote);
     }
 
     /**
@@ -341,6 +375,40 @@ public class QuestionService {
         if (change == null) return null;
         s.setRefRepos(new ArrayList<>(change.next()));
         return interviewService.appendSystemNote(s.getId(), RefRepoChanges.systemNote(change));
+    }
+
+    /** 등록 때 배포 작업 선택 검증. 서비스가 없는 구성은 "기능 꺼짐"처럼 — 빈 선택만 통과한다. */
+    private List<Long> validateDeploySelection(Long repoCatalogId, String requesterId, boolean admin, List<Long> ids) {
+        if (deployTaskService != null) return deployTaskService.validateSelection(repoCatalogId, requesterId, admin, ids);
+        if (ids == null || ids.isEmpty()) return new ArrayList<>();
+        throw new TaskException(HttpStatus.BAD_REQUEST, "배포 작업 도구를 쓸 수 없습니다");
+    }
+
+    /**
+     * 대화 중 배포 작업 변경 — applyDbChange와 같은 규칙. ids == null → 유지, 같은 집합 → 검증 없는 no-op, 다르면 <b>새로 추가되는
+     * id만</b> 검증(400)한다. 검증 기준은 보는 사람이 아니라 세션 요청자와 등록 때 박제한 owner_is_admin이다(관리자가 남의 세션에서
+     * 물어도 요청자가 못 보는 작업이 붙지 않는다). 이미 있던 id는 재배포·삭제 뒤에도 유지·해제할 수 있다. 상한(2)은 결과 집합 기준.
+     * 갱신 후 system note. 다음 claim이 현재 행을 다시 읽으므로 다음 턴부터 적용된다.
+     * @return 노트 턴(변경 시) 또는 null
+     */
+    private InterviewTurn applyDeployChange(InterviewSession s, List<Long> ids) {
+        if (ids == null) return null;
+        Set<Long> current = idSet(s.getDeployTaskIds());
+        if (idSet(ids).equals(current)) return null;
+        List<Long> next = ids.stream().filter(Objects::nonNull).map(Number::longValue).distinct().toList();
+        if (next.size() > QuestionDeployTaskService.MAX_DEPLOY_TASKS) {
+            throw new TaskException(HttpStatus.BAD_REQUEST,
+                    "배포 작업은 최대 " + QuestionDeployTaskService.MAX_DEPLOY_TASKS + "개까지 선택할 수 있습니다");
+        }
+        List<Long> added = next.stream().filter(id -> !current.contains(id)).toList();
+        if (!added.isEmpty()) {
+            validateDeploySelection(s.getRepoCatalogId(), s.getRequesterId(), s.isOwnerIsAdmin(), added);
+        }
+        s.setDeployTaskIds(new ArrayList<>(next));
+        String note = next.isEmpty()
+                ? "배포 작업 변경: 없음(전부 해제)"
+                : "배포 작업 변경: " + next.stream().map(id -> "#" + id).collect(Collectors.joining(", "));
+        return interviewService.appendSystemNote(s.getId(), note);
     }
 
     /** jsonb 역직렬화 숫자 타입(Integer/Long)에 흔들리지 않는 집합 비교용. */

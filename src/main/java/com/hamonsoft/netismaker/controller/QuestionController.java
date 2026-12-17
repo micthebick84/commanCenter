@@ -99,7 +99,7 @@ public class QuestionController {
     public ResponseEntity<QuestionSummaryResponse> create(@RequestBody @Valid QuestionCreateRequest req,
                                                           JwtAuthenticationToken auth) {
         String userId = AuthContext.requireUserId(auth);
-        InterviewSession s = questionService.create(req, userId);
+        InterviewSession s = questionService.create(req, null, userId, AuthContext.isAdmin(auth));
         return ResponseEntity.created(URI.create("/api/questions/" + s.getId()))
                 .body(QuestionSummaryResponse.of(s));
     }
@@ -114,7 +114,7 @@ public class QuestionController {
             @RequestPart(value = "files", required = false) List<MultipartFile> files,
             JwtAuthenticationToken auth) {
         String userId = AuthContext.requireUserId(auth);
-        InterviewSession s = questionService.create(req, files, userId);
+        InterviewSession s = questionService.create(req, files, userId, AuthContext.isAdmin(auth));
         return ResponseEntity.created(URI.create("/api/questions/" + s.getId()))
                 .body(QuestionSummaryResponse.of(s));
     }
@@ -183,6 +183,8 @@ public class QuestionController {
         if (dbNote != null) interviewStream.pushNote(id, dbNote.getSeq(), dbNote.getContent());
         InterviewTurn refNote = result.refNote();
         if (refNote != null) interviewStream.pushNote(id, refNote.getSeq(), refNote.getContent());
+        InterviewTurn deployNote = result.deployNote();
+        if (deployNote != null) interviewStream.pushNote(id, deployNote.getSeq(), deployNote.getContent());
         pushChangedSuggestions(id, result.changedSuggestionIds());
         return withSuggestions(questionService.get(id, userId, isAdmin));
     }

@@ -11,9 +11,14 @@ import com.hamonsoft.netismaker.service.applog.AppLogAvailability;
 import com.hamonsoft.netismaker.service.deploytool.DeployTargetPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * 질문에 붙일 수 있는 배포 작업 목록 (스펙 2026-10-28 §4.1). 켜짐 = 설정 enabled 이고 docker를 찾았을 때
@@ -28,6 +33,7 @@ public class QuestionDeployTaskService {
     /** 세션당 붙일 수 있는 배포 작업 수. */
     public static final int MAX_DEPLOY_TASKS = 2;
     static final int MAX_LIST = 20;
+    static final String DELETED_TITLE = "(삭제된 작업)";
 
     private final TaskRepository taskRepo;
     private final InterviewService interviewService;
@@ -73,6 +79,66 @@ public class QuestionDeployTaskService {
         interviewService.requireKind(sessionId, InterviewKind.QUESTION);
         InterviewSession s = interviewService.getForView(sessionId, viewerId, viewerAdmin);
         return list(s.getRepoCatalogId(), s.getRequesterId(), s.isOwnerIsAdmin());
+    }
+
+    /**
+     * 선택 검증 — 중복을 없애고(순서 유지) 상한 2개, 기능이 꺼졌으면 빈 선택만 통과. 작업마다 같은 레포·등록자 본인(관리자 제외)·
+     * 지워지지 않음을 먼저 보고(못 보는 작업은 있는지 여부도 알리지 않는다), 그다음 상태 규칙을 본다.
+     */
+    public List<Long> validateSelection(Long repoCatalogId, String requesterId, boolean admin, List<Long> ids) {
+        List<Long> distinct = ids == null ? List.of()
+                : ids.stream().filter(Objects::nonNull).map(Number::longValue).distinct().toList();
+        if (distinct.isEmpty()) return new ArrayList<>();
+        if (!active) throw bad("배포 작업 도구를 쓸 수 없습니다");
+        if (distinct.size() > MAX_DEPLOY_TASKS) {
+            throw bad("배포 작업은 최대 " + MAX_DEPLOY_TASKS + "개까지 선택할 수 있습니다");
+        }
+        Map<Long, Task> byId = byId(distinct);
+        for (Long id : distinct) {
+            Task t = byId.get(id);
+            if (t == null || !DeployTargetPolicy.visibleTo(t, repoCatalogId, requesterId, admin)) {
+                throw bad("이 질문에 붙일 수 없는 작업입니다: #" + id);
+            }
+            if (!DeployTargetPolicy.statusAllowed(t)) {
+                throw bad("배포된 작업만 붙일 수 있습니다: #" + id + " (" + t.getStatus().dbValue() + ")");
+            }
+        }
+        return new ArrayList<>(distinct);
+    }
+
+    /**
+     * 대화 화면 칩 — 세션에 붙은 작업을 선택 순서대로. usable은 세션 요청자·박제한 owner_is_admin 기준의 지금 판정이고,
+     * 행이 없거나 지워진 작업은 제목 "(삭제된 작업)"·usable=false(행이 없으면 상태·배포 시각도 null).
+     */
+    public List<DeployTaskView> chipsFor(long sessionId) {
+        InterviewSession s = interviewService.requireKind(sessionId, InterviewKind.QUESTION);
+        List<Long> ids = s.getDeployTaskIds() == null ? List.<Long>of()
+                : s.getDeployTaskIds().stream().map(o -> ((Number) o).longValue()).toList();
+        if (ids.isEmpty()) return List.of();
+        Map<Long, Task> byId = byId(ids);
+        List<DeployTaskView> out = new ArrayList<>();
+        for (Long id : ids) {
+            Task t = byId.get(id);
+            if (t == null) {
+                out.add(new DeployTaskView(id, DELETED_TITLE, null, null, null, false));
+            } else if (t.getDeletedAt() != null) {
+                out.add(new DeployTaskView(id, DELETED_TITLE, t.getStatus(), t.getStatus().dbValue(), t.getDeployedAt(), false));
+            } else {
+                boolean usable = DeployTargetPolicy.usable(t, s.getRepoCatalogId(), s.getRequesterId(), s.isOwnerIsAdmin());
+                out.add(new DeployTaskView(id, t.getTitle(), t.getStatus(), t.getStatus().dbValue(), t.getDeployedAt(), usable));
+            }
+        }
+        return out;
+    }
+
+    private Map<Long, Task> byId(List<Long> ids) {
+        Map<Long, Task> m = new HashMap<>();
+        for (Task t : taskRepo.findAllById(ids)) m.put(t.getId(), t);
+        return m;
+    }
+
+    private static TaskException bad(String message) {
+        return new TaskException(HttpStatus.BAD_REQUEST, message);
     }
 
     private static DeployTaskView view(Task t) {

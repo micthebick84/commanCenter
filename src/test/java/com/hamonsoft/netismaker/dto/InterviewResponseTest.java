@@ -180,7 +180,7 @@ class InterviewResponseTest {
     void direct_construction_normalizes_null_ref_repos_to_an_empty_list() {
         // 컴팩트 생성자가 "항상 non-null"을 지킨다 — of()를 거치지 않는 호출처도 null을 못 내보낸다
         InterviewResponse r = new InterviewResponse(1L, "o/r", "main", "t", "d", "큐", "QUEUED", null, null, null,
-                "m", "e", List.of(), null, null, null, "QUESTION", null, null, null, null, null, null, null, null, null, null, null, null);
+                "m", "e", List.of(), null, null, null, "QUESTION", null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         assertThat(r.suggestions()).isNotNull().isEmpty();
         assertThat(r.refRepos()).isNotNull().isEmpty();
         assertThat(r.mcpCatalogIds()).isEmpty();
@@ -341,5 +341,22 @@ class InterviewResponseTest {
         assertThat(refs.get(0).get("sha").isNull()).isTrue();
         assertThat(refs.get(1).get("sha").asText()).isEqualTo("a".repeat(40));
         assertThat(refs.get(1).get("branch").asText()).isEqualTo("main");
+    }
+
+    @Test
+    void 배포_작업_id는_jsonb가_Integer로_와도_Long() {
+        InterviewSession s = InterviewSession.createQuestion("o/r", "main", "t", "q?", "user1",
+                List.of(), "claude-opus-5", "high");
+        ((List) s.getDeployTaskIds()).addAll(List.of(12, 15));   // 역직렬화가 Integer를 담은 모양
+        InterviewResponse r = InterviewResponse.of(s, List.of(), null);
+        assertThat(r.deployTaskIds()).containsExactly(12L, 15L);
+        assertThat(r.deployTaskIds().get(0)).isInstanceOf(Long.class);
+        assertThat(r.deployTasks()).isEmpty();
+        DeployTaskView chip = new DeployTaskView(12L, "작업", com.hamonsoft.netismaker.entity.TaskStatus.DEPLOYED, "배포완료", null, true);
+        InterviewResponse filled = r.withDeployTasks(List.of(chip));
+        assertThat(filled.deployTasks()).containsExactly(chip);
+        assertThat(filled.deployTaskIds()).containsExactly(12L, 15L);
+        assertThat(filled.withDbConnections(List.of()).deployTasks()).containsExactly(chip);   // 다른 with*가 칩을 지우지 않는다
+        assertThat(filled.withSuggestions(List.of()).deployTasks()).containsExactly(chip);
     }
 }

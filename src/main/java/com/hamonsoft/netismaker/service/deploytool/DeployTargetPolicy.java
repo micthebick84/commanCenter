@@ -36,9 +36,13 @@ public final class DeployTargetPolicy {
      * 등록자 본인이거나 관리자, 상태 규칙 통과.
      */
     public static boolean usable(Task t, Long repoCatalogId, String userId, boolean admin) {
+        return visibleTo(t, repoCatalogId, userId, admin) && statusAllowed(t);
+    }
+
+    /** 상태를 뺀 판정 — 삭제 안 됨, 같은 레포 카탈로그, 등록자 본인이거나 관리자. 선택 검증이 상태 문구를 따로 내려고 나눴다. */
+    public static boolean visibleTo(Task t, Long repoCatalogId, String userId, boolean admin) {
         if (t.getDeletedAt() != null) return false;
         if (t.getRepoCatalogId() == null || !t.getRepoCatalogId().equals(repoCatalogId)) return false;
-        if (!admin && !t.isOwnedBy(userId)) return false;
-        return statusAllowed(t);
+        return admin || t.isOwnedBy(userId);
     }
 }

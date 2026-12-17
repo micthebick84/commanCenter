@@ -71,6 +71,7 @@ class QuestionServiceTest {
     private RenderTargetPolicy renderPolicy;
     private ApplicationEventPublisher events;
     private QuestionRouteService routeService;
+    private QuestionDeployTaskService deployTasks;
     private QuestionService service;
 
     @BeforeEach
@@ -93,6 +94,12 @@ class QuestionServiceTest {
         });
         service = new QuestionService(interviewService, sessionRepo, turnRepo, repoCatalog, mcpCatalog,
                 attachmentStorage, tika, attachmentRepo, dbConnections, renderPolicy, events, routeService, 3, 10);
+        deployTasks = mock(QuestionDeployTaskService.class);
+        when(deployTasks.validateSelection(any(), any(), anyBoolean(), any())).thenAnswer(i -> {
+            List<Long> ids = i.getArgument(3);
+            return ids == null ? new ArrayList<Long>() : new ArrayList<>(ids);
+        });
+        service.setQuestionDeployTaskService(deployTasks);
         when(sessionRepo.save(any())).thenAnswer(i -> {
             InterviewSession s = i.getArgument(0);
             if (s.getId() == null) ReflectionTestUtils.setField(s, "id", 5L);   // IDENTITY 흉내 — 첨부 경로에 id 필요
@@ -1242,5 +1249,140 @@ class QuestionServiceTest {
         assertThat(two.refNote()).isNull();
         assertThat(three.dbNote()).isSameAs(db);
         assertThat(three.refNote()).isNull();
+    }
+
+    // ── 배포 작업 (질문 세션 배포 작업 도구) ─────────────────────────────────────
+
+    private static QuestionCreateRequest reqWithDeploy(List<Long> deployIds) {
+        return new QuestionCreateRequest(1L, "dev", "t", "q", null, null, null, null, null, null, deployIds);
+    }
+
+    private InterviewSession askableDeploySession(Long... ids) {
+        InterviewSession s = askableSession();
+        s.setDeployTaskIds(new ArrayList<>(List.of(ids)));
+        s.setOwnerIsAdmin(false);
+        return s;
+    }
+
+    private static QuestionAskRequest askDeploy(List<Long> ids) {
+        return new QuestionAskRequest("추가", 3, null, null, null, null, null, null, ids);
+    }
+
+    @Test
+    void 등록하면_배포_작업과_관리자_여부가_세션에_남는다() {
+        when(sessionRepo.countActiveQuestionsByRequester("u1")).thenReturn(0L);
+        InterviewSession s = service.create(reqWithDeploy(List.of(12L)), List.of(), "u1", true);
+        verify(deployTasks).validateSelection(1L, "u1", true, List.of(12L));
+        assertThat(s.getDeployTaskIds()).containsExactly(12L);
+        assertThat(s.isOwnerIsAdmin()).isTrue();
+    }
+
+    @Test
+    void 배포_작업_없이_등록하면_예전과_같다() {
+        when(sessionRepo.countActiveQuestionsByRequester("u1")).thenReturn(0L);
+        InterviewSession s = service.create(req(null, null, null), "u1");
+        assertThat(s.getDeployTaskIds()).isEmpty();
+        assertThat(s.isOwnerIsAdmin()).isFalse();
+        InterviewSession s2 = service.create(req(null, null, null), List.of(), "u1");
+        assertThat(s2.isOwnerIsAdmin()).isFalse();
+    }
+
+    @Test
+    void 배포_작업_검증이_실패하면_세션을_만들지_않는다() {
+        when(sessionRepo.countActiveQuestionsByRequester("u1")).thenReturn(0L);
+        when(deployTasks.validateSelection(any(), any(), anyBoolean(), any()))
+                .thenThrow(new TaskException(HttpStatus.BAD_REQUEST, "이 질문에 붙일 수 없는 작업입니다: #9"));
+        assertThatThrownBy(() -> service.create(reqWithDeploy(List.of(9L)), "u1")).isInstanceOf(TaskException.class);
+        verify(sessionRepo, never()).save(any());
+    }
+
+    @Test
+    void 배포_작업_서비스가_없으면_등록은_빈_목록만_통과한다() {
+        service.setQuestionDeployTaskService(null);
+        when(sessionRepo.countActiveQuestionsByRequester("u1")).thenReturn(0L);
+        assertThat(service.create(reqWithDeploy(List.of()), "u1").getDeployTaskIds()).isEmpty();
+        assertThatThrownBy(() -> service.create(reqWithDeploy(List.of(1L)), "u1"))
+                .isInstanceOfSatisfying(TaskException.class, e -> {
+                    assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getMessage()).isEqualTo("배포 작업 도구를 쓸 수 없습니다");
+                });
+    }
+
+    @Test
+    void ask에서_null은_유지_빈_목록은_전부_해제() {
+        InterviewSession s = askableDeploySession(12L);
+        QuestionService.AskResult keep = service.ask(5L, "user1", false, askDeploy(null), null);
+        assertThat(keep.deployNote()).isNull();
+        assertThat(s.getDeployTaskIds()).containsExactly(12L);
+        QuestionService.AskResult clear = service.ask(5L, "user1", false, askDeploy(List.of()), null);
+        assertThat(s.getDeployTaskIds()).isEmpty();
+        assertThat(clear.deployNote().getContent()).isEqualTo("배포 작업 변경: 없음(전부 해제)");
+        verify(deployTasks, never()).validateSelection(any(), any(), anyBoolean(), any());
+    }
+
+    @Test
+    void ask에서_같은_집합이면_검증하지_않는다() {
+        InterviewSession s = askableDeploySession(12L, 15L);
+        QuestionService.AskResult r = service.ask(5L, "user1", false, askDeploy(List.of(15L, 12L)), null);
+        assertThat(r.deployNote()).isNull();
+        verify(deployTasks, never()).validateSelection(any(), any(), anyBoolean(), any());
+        assertThat(s.getDeployTaskIds()).containsExactly(12L, 15L);
+    }
+
+    @Test
+    void ask에서_새로_넣은_것만_검증하고_메모를_남긴다() {
+        InterviewSession s = askableDeploySession(12L);
+        QuestionService.AskResult r = service.ask(5L, "user1", false, askDeploy(List.of(12L, 15L)), null);
+        verify(deployTasks).validateSelection(1L, "user1", false, List.of(15L));
+        assertThat(s.getDeployTaskIds()).containsExactly(12L, 15L);
+        assertThat(r.deployNote().getContent()).isEqualTo("배포 작업 변경: #12, #15");
+    }
+
+    @Test
+    void ask에서_세_개면_400() {
+        InterviewSession s = askableDeploySession(12L);
+        assertThatThrownBy(() -> service.ask(5L, "user1", false, askDeploy(List.of(12L, 15L, 16L)), null))
+                .isInstanceOfSatisfying(TaskException.class, e -> {
+                    assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.getMessage()).isEqualTo("배포 작업은 최대 2개까지 선택할 수 있습니다");
+                });
+        assertThat(s.getDeployTaskIds()).containsExactly(12L);
+    }
+
+    @Test
+    void ask_검증은_보는_사람이_아니라_세션_요청자_기준() {
+        InterviewSession s = askableDeploySession();
+        s.setOwnerIsAdmin(false);
+        service.ask(5L, "admin1", true, askDeploy(List.of(15L)), null);
+        verify(deployTasks).validateSelection(1L, "user1", false, List.of(15L));
+    }
+
+    @Test
+    void ask에서_이미_있던_작업을_빼는_것은_검증하지_않는다() {
+        InterviewSession s = askableDeploySession(12L, 15L);
+        QuestionService.AskResult r = service.ask(5L, "user1", false, askDeploy(List.of(15L)), null);
+        verify(deployTasks, never()).validateSelection(any(), any(), anyBoolean(), any());
+        assertThat(s.getDeployTaskIds()).containsExactly(15L);
+        assertThat(r.deployNote().getContent()).isEqualTo("배포 작업 변경: #15");
+    }
+
+    @Test
+    void ask에서_서비스가_없으면_새로_넣는_것은_400() {
+        service.setQuestionDeployTaskService(null);
+        askableDeploySession();
+        assertThatThrownBy(() -> service.ask(5L, "user1", false, askDeploy(List.of(15L)), null))
+                .isInstanceOfSatisfying(TaskException.class, e ->
+                        assertThat(e.getMessage()).isEqualTo("배포 작업 도구를 쓸 수 없습니다"));
+    }
+
+    @Test
+    void get은_배포_작업_칩을_붙인다() {
+        com.hamonsoft.netismaker.dto.InterviewResponse base = com.hamonsoft.netismaker.dto.InterviewResponse.of(
+                askableDeploySession(12L), List.of(), null);
+        when(interviewService.getResponse(5L, "user1", false)).thenReturn(base);
+        List<com.hamonsoft.netismaker.dto.DeployTaskView> chips = List.of(new com.hamonsoft.netismaker.dto.DeployTaskView(
+                12L, "작업", com.hamonsoft.netismaker.entity.TaskStatus.DEPLOYED, "배포완료", null, true));
+        when(deployTasks.chipsFor(5L)).thenReturn(chips);
+        assertThat(service.get(5L, "user1", false).deployTasks()).isEqualTo(chips);
     }
 }

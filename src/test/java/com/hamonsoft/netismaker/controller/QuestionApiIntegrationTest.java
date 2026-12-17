@@ -117,6 +117,28 @@ class QuestionApiIntegrationTest {
                 .andExpect(jsonPath("$.model").value("claude-sonnet-5"));
     }
 
+    /** V53의 두 칸(deploy_task_ids, owner_is_admin)이 저장되고 다시 읽힌다 — Testcontainers라 CI에서만 돈다. */
+    @Test
+    void 관리자로_등록한_뒤_다시_읽으면_배포_작업_두_칸이_그대로다() throws Exception {
+        String body = CREATE_BODY.replace("\"effort\":\"medium\"", "\"effort\":\"medium\",\"deployTaskIds\":[]");
+        String resp = mvc.perform(post("/api/questions").with(adminJwt("admin1")).contentType(APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = json.readTree(resp).get("id").asLong();
+        InterviewSession saved = sessionRepo.findById(id).orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(saved.isOwnerIsAdmin()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(saved.getDeployTaskIds()).isEmpty();
+        saved.setDeployTaskIds(new java.util.ArrayList<>(List.of(12L, 15L)));
+        sessionRepo.save(saved);
+        InterviewSession again = sessionRepo.findById(id).orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(again.isOwnerIsAdmin()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(again.getDeployTaskIds()).extracting(Number::longValue).containsExactly(12L, 15L);
+        mvc.perform(get("/api/questions/" + id).with(adminJwt("admin1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deployTaskIds[0]").value(12))
+                .andExpect(jsonPath("$.deployTasks[0].id").value(12))
+                .andExpect(jsonPath("$.deployTasks[0].usable").value(false));   // 없는 작업 — 삭제된 작업 칩
+    }
+
     @Test
     void POST_over_active_limit_returns_429() throws Exception {
         createQuestion(userJwt("user1"));

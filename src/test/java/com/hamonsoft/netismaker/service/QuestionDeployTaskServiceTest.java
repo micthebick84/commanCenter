@@ -2,6 +2,7 @@ package com.hamonsoft.netismaker.service;
 
 import com.hamonsoft.netismaker.config.DeployToolProperties;
 import com.hamonsoft.netismaker.dto.DeployTaskListResponse;
+import com.hamonsoft.netismaker.dto.DeployTaskView;
 import com.hamonsoft.netismaker.entity.InterviewKind;
 import com.hamonsoft.netismaker.entity.InterviewSession;
 import com.hamonsoft.netismaker.entity.Task;
@@ -108,6 +109,109 @@ class QuestionDeployTaskServiceTest {
         DeployTaskListResponse r = service(true, true).listForSession(5L, "owner", false);
         assertThat(r.enabled()).isTrue();
         assertThat(r.items()).isEmpty();
+        verifyNoInteractions(repo);
+    }
+
+    // ── 선택 검증·칩 ──────────────────────────────────────────────────────────────
+
+    private void rows(Task... tasks) {
+        when(repo.findAllById(any())).thenReturn(List.of(tasks));
+    }
+
+    private static void assertBad(Runnable r, String message) {
+        assertThatThrownBy(r::run).isInstanceOfSatisfying(TaskException.class, e -> {
+            assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(e.getMessage()).isEqualTo(message);
+        });
+    }
+
+    @Test
+    void 선택_검증_통과는_중복을_없애고_순서를_지킨다() {
+        rows(task(12, TaskStatus.DEPLOYED), task(15, TaskStatus.DEPLOY_FAILED));
+        assertThat(service(true, true).validateSelection(7L, "owner", false, List.of(15L, 12L, 15L)))
+                .containsExactly(15L, 12L);
+    }
+
+    @Test
+    void 선택_검증_null은_빈_목록() {
+        assertThat(service(true, true).validateSelection(7L, "owner", false, null)).isEmpty();
+        assertThat(service(false, true).validateSelection(7L, "owner", false, List.of())).isEmpty();
+    }
+
+    @Test
+    void 선택_검증_실패_문구() {
+        QuestionDeployTaskService s = service(true, true);
+        // 없는 작업
+        rows();
+        assertBad(() -> s.validateSelection(7L, "owner", false, List.of(12L)), "이 질문에 붙일 수 없는 작업입니다: #12");
+        // 다른 레포
+        Task other = task(12, TaskStatus.DEPLOYED);
+        other.setRepoCatalogId(8L);
+        rows(other);
+        assertBad(() -> s.validateSelection(7L, "owner", false, List.of(12L)), "이 질문에 붙일 수 없는 작업입니다: #12");
+        // 남의 작업(일반 사용자)
+        rows(task(12, TaskStatus.DEPLOYED));
+        assertBad(() -> s.validateSelection(7L, "someone", false, List.of(12L)), "이 질문에 붙일 수 없는 작업입니다: #12");
+        // 지워진 작업
+        Task gone = task(12, TaskStatus.DEPLOYED);
+        ReflectionTestUtils.setField(gone, "deletedAt", OffsetDateTime.now());
+        rows(gone);
+        assertBad(() -> s.validateSelection(7L, "owner", false, List.of(12L)), "이 질문에 붙일 수 없는 작업입니다: #12");
+        // 상태가 안 맞음
+        rows(task(12, TaskStatus.IMPLEMENTING));
+        assertBad(() -> s.validateSelection(7L, "owner", false, List.of(12L)), "배포된 작업만 붙일 수 있습니다: #12 (구현중)");
+    }
+
+    @Test
+    void 선택_검증_관리자는_남의_작업도_붙인다() {
+        rows(task(12, TaskStatus.DEPLOYED));
+        assertThat(service(true, true).validateSelection(7L, "boss", true, List.of(12L))).containsExactly(12L);
+    }
+
+    @Test
+    void 선택_검증_세_개는_400() {
+        assertBad(() -> service(true, true).validateSelection(7L, "owner", false, List.of(1L, 2L, 3L)),
+                "배포 작업은 최대 2개까지 선택할 수 있습니다");
+    }
+
+    @Test
+    void 기능이_꺼졌으면_ids가_있을_때만_400() {
+        for (QuestionDeployTaskService s : List.of(service(false, true), service(true, false))) {
+            assertBad(() -> s.validateSelection(7L, "owner", false, List.of(12L)), "배포 작업 도구를 쓸 수 없습니다");
+            assertThat(s.validateSelection(7L, "owner", false, null)).isEmpty();
+        }
+        verifyNoInteractions(repo);
+    }
+
+    @Test
+    void 칩은_선택_순서대로_지워진_작업은_삭제된_작업으로() {
+        InterviewSession s = InterviewSession.createQuestion("a/b", "main", "t", "q", "owner", List.of(), "claude-opus-5", "high");
+        s.setRepoCatalogId(7L);
+        s.setDeployTaskIds(new ArrayList<>(List.of(15L, 12L, 99L, 20L)));
+        when(interviews.requireKind(5L, InterviewKind.QUESTION)).thenReturn(s);
+        Task gone = task(20, TaskStatus.DEPLOYED);
+        ReflectionTestUtils.setField(gone, "deletedAt", OffsetDateTime.now());
+        Task late = task(15, TaskStatus.PR_CREATED);   // 지금은 판정을 못 넘는 상태
+        rows(task(12, TaskStatus.DEPLOYED), late, gone);
+
+        List<DeployTaskView> chips = service(true, true).chipsFor(5L);
+
+        assertThat(chips).extracting(DeployTaskView::id).containsExactly(15L, 12L, 99L, 20L);
+        assertThat(chips).extracting(DeployTaskView::usable).containsExactly(false, true, false, false);
+        assertThat(chips.get(1).title()).isEqualTo("작업 12");
+        assertThat(chips.get(1).statusLabel()).isEqualTo("배포완료");
+        assertThat(chips.get(2).title()).isEqualTo("(삭제된 작업)");
+        assertThat(chips.get(2).status()).isNull();
+        assertThat(chips.get(2).statusLabel()).isNull();
+        assertThat(chips.get(2).deployedAt()).isNull();
+        assertThat(chips.get(3).title()).isEqualTo("(삭제된 작업)");
+    }
+
+    @Test
+    void 칩은_선택이_없으면_저장소를_부르지_않는다() {
+        InterviewSession s = InterviewSession.createQuestion("a/b", "main", "t", "q", "owner", List.of(), "claude-opus-5", "high");
+        when(interviews.requireKind(5L, InterviewKind.QUESTION)).thenReturn(s);
+        assertThat(service(true, true).chipsFor(5L)).isEmpty();
         verifyNoInteractions(repo);
     }
 }

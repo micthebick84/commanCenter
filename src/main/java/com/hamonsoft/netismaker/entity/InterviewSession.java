@@ -144,6 +144,17 @@ public class InterviewSession {
     @Setter
     private List<Long> dbConnectionIds = new ArrayList<>();
 
+    /** 질문에 붙인 배포 작업 id (스펙 2026-10-28 §5.1). id만 둔다 — 작업 상태는 호출 때마다 다시 확인한다. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "deploy_task_ids", nullable = false, columnDefinition = "jsonb")
+    @Setter
+    private List<Long> deployTaskIds = new ArrayList<>();
+
+    /** 등록 때 요청자의 관리자 여부(박제). V53 이전 세션은 false. 등록 뒤 권한이 바뀌어도 반영하지 않는다. */
+    @Column(name = "owner_is_admin", nullable = false)
+    @Setter
+    private boolean ownerIsAdmin;
+
     /**
      * 읽기 전용 참조 repo — 선택 당시 스냅샷 + 러너가 보고한 고정 커밋·실패 사유 (스펙 2026-10-22 §3).
      * 대상 repo 박제(git_url·repo_alias·repo_catalog_id)·mcps_extra와 같은 방식이라 카탈로그를 고치거나 지워도 그대로다.

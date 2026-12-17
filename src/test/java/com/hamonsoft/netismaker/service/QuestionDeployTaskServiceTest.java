@@ -3,6 +3,7 @@ package com.hamonsoft.netismaker.service;
 import com.hamonsoft.netismaker.config.DeployToolProperties;
 import com.hamonsoft.netismaker.dto.DeployTaskListResponse;
 import com.hamonsoft.netismaker.dto.DeployTaskView;
+import com.hamonsoft.netismaker.dto.InterviewClaimResponse.DeployTargetRef;
 import com.hamonsoft.netismaker.entity.InterviewKind;
 import com.hamonsoft.netismaker.entity.InterviewSession;
 import com.hamonsoft.netismaker.entity.Task;
@@ -213,5 +214,48 @@ class QuestionDeployTaskServiceTest {
         when(interviews.requireKind(5L, InterviewKind.QUESTION)).thenReturn(s);
         assertThat(service(true, true).chipsFor(5L)).isEmpty();
         verifyNoInteractions(repo);
+    }
+
+    private InterviewSession questionWith(List<Long> ids) {
+        InterviewSession s = InterviewSession.createQuestion("a/b", "main", "t", "q", "owner", List.of(), "claude-opus-5", "high");
+        s.setRepoCatalogId(7L);
+        s.setDeployTaskIds(new ArrayList<>(ids));
+        when(interviews.requireKind(5L, InterviewKind.QUESTION)).thenReturn(s);
+        return s;
+    }
+
+    @Test
+    void 쓸_수_있는_작업만_싣고_나머지는_알림() {
+        InterviewSession s = questionWith(List.of(12L, 15L));
+        Task t12 = task(12, TaskStatus.DEPLOYED);
+        t12.setHeadBranch("feat/x");
+        t12.setHeadSha("abc123");
+        Task gone = task(15, TaskStatus.DEPLOYED);
+        ReflectionTestUtils.setField(gone, "deletedAt", OffsetDateTime.now());
+        rows(t12, gone);
+
+        QuestionDeployTaskService.ClaimTargets r = service(true, true).claimTargets(5L);
+
+        assertThat(r.targets()).containsExactly(
+                new DeployTargetRef("deploy-12", 12L, "#12 작업 12", "배포완료", "feat/x", "abc123"));
+        assertThat(r.notices()).containsExactly("배포 작업 #15는 지금 볼 수 없어 뺐습니다");
+        assertThat(s.getDeployTaskIds()).containsExactly(12L, 15L);
+    }
+
+    @Test
+    void 기능이_꺼졌으면_대상_없이_알림만() {
+        questionWith(List.of(12L));
+        QuestionDeployTaskService.ClaimTargets r = service(false, true).claimTargets(5L);
+        assertThat(r.targets()).isEmpty();
+        assertThat(r.notices()).containsExactly("배포 작업 도구가 꺼져 있어 배포 작업 없이 답합니다");
+        verifyNoInteractions(repo);
+    }
+
+    @Test
+    void 기능이_꺼졌어도_고른_작업이_없으면_알림도_없다() {
+        questionWith(List.of());
+        QuestionDeployTaskService.ClaimTargets r = service(false, true).claimTargets(5L);
+        assertThat(r.targets()).isEmpty();
+        assertThat(r.notices()).isEmpty();
     }
 }

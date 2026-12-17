@@ -3,6 +3,7 @@ package com.hamonsoft.netismaker.service;
 import com.hamonsoft.netismaker.config.DeployToolProperties;
 import com.hamonsoft.netismaker.dto.DeployTaskListResponse;
 import com.hamonsoft.netismaker.dto.DeployTaskView;
+import com.hamonsoft.netismaker.dto.InterviewClaimResponse.DeployTargetRef;
 import com.hamonsoft.netismaker.entity.InterviewKind;
 import com.hamonsoft.netismaker.entity.InterviewSession;
 import com.hamonsoft.netismaker.entity.Task;
@@ -13,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -129,6 +131,38 @@ public class QuestionDeployTaskService {
             }
         }
         return out;
+    }
+
+    /** claim에 실을 배포 작업 대상과 빼거나 못 쓰는 이유 안내. */
+    public record ClaimTargets(List<DeployTargetRef> targets, List<String> notices) {}
+
+    /**
+     * claim 때 질문 세션의 배포 작업 중 지금 쓸 수 있는 것만 대상으로 만든다(판정은 칩과 같은 기준). 못 쓰는 작업은 안내 문장으로 남기고,
+     * 세션의 deployTaskIds는 바꾸지 않는다 — 나중에 다시 쓸 수 있게 되면 다음 턴에 실린다. 고른 작업이 없으면 기능이 꺼져 있어도 안내하지 않는다.
+     */
+    @Transactional(readOnly = true)
+    public ClaimTargets claimTargets(long sessionId) {
+        InterviewSession s = interviewService.requireKind(sessionId, InterviewKind.QUESTION);
+        List<Long> ids = s.getDeployTaskIds() == null ? List.<Long>of()
+                : s.getDeployTaskIds().stream().map(o -> ((Number) o).longValue()).toList();
+        if (ids.isEmpty()) return new ClaimTargets(List.of(), List.of());
+        if (!active) {
+            return new ClaimTargets(List.of(), List.of("배포 작업 도구가 꺼져 있어 배포 작업 없이 답합니다"));
+        }
+        Map<Long, Task> byId = byId(ids);
+        List<DeployTargetRef> targets = new ArrayList<>();
+        List<String> notices = new ArrayList<>();
+        for (Long id : ids) {
+            Task t = byId.get(id);
+            if (t != null
+                    && DeployTargetPolicy.usable(t, s.getRepoCatalogId(), s.getRequesterId(), s.isOwnerIsAdmin())) {
+                targets.add(new DeployTargetRef("deploy-" + id, id, "#" + id + " " + t.getTitle(),
+                        t.getStatus().dbValue(), t.getHeadBranch(), t.getHeadSha()));
+            } else {
+                notices.add("배포 작업 #" + id + "는 지금 볼 수 없어 뺐습니다");
+            }
+        }
+        return new ClaimTargets(targets, notices);
     }
 
     private Map<Long, Task> byId(List<Long> ids) {

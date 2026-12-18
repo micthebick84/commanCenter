@@ -914,3 +914,49 @@ describe('canUseTool — kind=QUESTION 제안 도구 (질문 세션 제안)', ()
     expect((await q(name, { reason: 'r' })).behavior).toBe('allow');
   });
 });
+
+describe('canUseTool — kind=QUESTION WebFetch 허용 호스트 (2026-12-18)', () => {
+  const hosts = ['boho.or.kr', 'spring.io', 'nvd.nist.gov'];
+  const gate = buildCanUseTool('/repo', 'QUESTION', null, {}, [], hosts);
+  const fetch = (url: unknown) => gate('WebFetch', { url, prompt: '요약' });
+
+  it('허용 호스트와 하위 도메인의 https 주소는 허용한다', async () => {
+    expect((await fetch('https://www.boho.or.kr/kr/bbs/view.do?nttId=73298')).behavior).toBe('allow');
+    expect((await fetch('https://spring.io/security/cve-2025-0000')).behavior).toBe('allow');
+    expect((await fetch('https://NVD.NIST.GOV./vuln/detail/CVE-2025-0000')).behavior).toBe('allow');
+  });
+
+  it('다른 호스트·흉내 낸 호스트·http·포트·사용자 정보·잘못된 주소는 거부한다', async () => {
+    for (const url of [
+      'https://example.com/',
+      'https://evilboho.or.kr/',
+      'https://boho.or.kr.evil.com/',
+      'http://www.boho.or.kr/',
+      'https://www.boho.or.kr:8443/',
+      'https://user:pw@spring.io/',
+      'https://127.0.0.1/',
+      'not a url',
+      undefined,
+    ]) {
+      const r = await fetch(url);
+      expect(r.behavior, String(url)).toBe('deny');
+    }
+  });
+
+  it('거부 문구에 허용 호스트를 보여 준다', async () => {
+    const r = await fetch('https://example.com/');
+    expect(r.behavior === 'deny' && r.message).toContain('boho.or.kr, spring.io, nvd.nist.gov');
+  });
+
+  it('허용 호스트가 없으면(기본 인자) 종전처럼 거부한다', async () => {
+    const off = buildCanUseTool('/repo', 'QUESTION');
+    const r = await off('WebFetch', { url: 'https://spring.io/' });
+    expect(r.behavior).toBe('deny');
+    expect(r.behavior === 'deny' && r.message).toContain('WebFetch 도구를 사용할 수 없습니다');
+  });
+
+  it('WebSearch는 여전히 거부한다', async () => {
+    const r = await gate('WebSearch', { query: 'spring cve' });
+    expect(r.behavior).toBe('deny');
+  });
+});

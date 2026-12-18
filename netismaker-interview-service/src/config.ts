@@ -35,6 +35,21 @@ export interface Config {
    * 켜면 켬 kickoff에 선택 질문 표기 안내가, 켬 resume마다 재안내가 붙고 질문 보고에서 폼을 추출한다. 'true'(대소문자·앞뒤 공백 무시)만 켠다.
    */
   formSuperpowersEnabled: boolean;
+  /**
+   * 질문 세션 WebFetch 허용 호스트(QUESTION_WEBFETCH_HOSTS, 쉼표 구분, 기본 boho.or.kr,spring.io,nvd.nist.gov).
+   * 각 항목과 그 하위 도메인의 https 주소만 허용한다. 빈 문자열이면 질문 세션 WebFetch를 끈다(종전과 같음).
+   */
+  questionWebFetchHosts: string[];
+}
+
+export const DEFAULT_QUESTION_WEBFETCH_HOSTS = 'boho.or.kr,spring.io,nvd.nist.gov';
+
+/** 쉼표 구분 호스트 목록 → 소문자·앞뒤 공백·끝 점 제거, 빈 항목·스킴/경로/포트가 섞인 항목은 버린다. */
+export function hostList(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((h) => h.trim().toLowerCase().replace(/\.$/, ''))
+    .filter((h) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h));
 }
 
 function req(env: Record<string, string | undefined>, key: string): string {
@@ -110,5 +125,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     claudeAuthCheckIntervalMs: posNum(env, 'CLAUDE_AUTH_CHECK_INTERVAL_MS', 300_000),
     formEnabled: env.INTERVIEW_FORM_ENABLED?.trim().toLowerCase() === 'true',
     formSuperpowersEnabled: env.INTERVIEW_FORM_SUPERPOWERS_ENABLED?.trim().toLowerCase() === 'true',
+    questionWebFetchHosts: hostList(env.QUESTION_WEBFETCH_HOSTS ?? DEFAULT_QUESTION_WEBFETCH_HOSTS),
   };
 }

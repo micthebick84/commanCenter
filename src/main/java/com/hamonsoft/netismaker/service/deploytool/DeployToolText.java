@@ -59,16 +59,35 @@ public final class DeployToolText {
         return keepLast(entries);
     }
 
+    /** 잘리지 않은 HTTP 응답 글 — {@code head(text, false, masker)}와 같다. */
+    public static Rendered head(String text, SecretMasker masker) {
+        return head(text, false, masker);
+    }
+
     /**
      * HTTP 응답 글(상태·헤더·본문). 전체를 먼저 가린 뒤 줄로 나눠 줄마다 정리·자르고, 앞에서부터 상한까지 남긴다.
      * null·빈 글이면 빈 글.
+     * <p>
+     * inputTruncated(본문을 256KB에서 끊어 받음)면 글 끝이 바이트 경계에서 잘려 있다 — 거기 걸친 비밀은 반쪽이라 가리기 값과
+     * 맞지 않아 그대로 남고, 다중 바이트 글자도 쪼개져 U+FFFD가 된다. 그래서 끝 `\n` 뒤의 마지막(끝나지 않은) 줄을 버린다.
+     * 다만 그 줄이 정리·가린 뒤 2×4000자 이상이면 버리지 않는다(한 줄짜리 압축 JSON 본문이 통째로 사라지지 않게): 보이는 것은
+     * 앞 4000자뿐이고, 끝에 걸친 반쪽 조각은 그 비밀 값(4000자 이하)보다 짧아 4000자 뒤에서 시작하므로 보이지 않는다.
+     * 4000자를 기준으로 하면 4001~7999자 줄에서 조각이 4000자 안으로 들어올 수 있다(예: 3995자 뒤의 "s3cre").
+     * 결과 {@code truncated}는 참이다.
      */
-    public static Rendered head(String text, SecretMasker masker) {
-        if (text == null || text.isEmpty()) return new Rendered("", false);
-        List<String> raw = splitLines(masker.mask(text));
+    public static Rendered head(String text, boolean inputTruncated, SecretMasker masker) {
+        if (text == null || text.isEmpty()) return new Rendered("", inputTruncated);
+        String masked = masker.mask(text);
+        List<String> raw = splitLines(masked);
+        if (inputTruncated && !masked.endsWith("\n") && !raw.isEmpty()) {
+            String partial = raw.get(raw.size() - 1);
+            // 자르지 않은 길이(정리·가린 뒤) — 화면에 보이는 앞 4000자가 이 줄의 어디까지인지를 같은 기준으로 잰다
+            int visibleLength = AppLogLines.toInfo(partial, masker, Integer.MAX_VALUE).length();
+            if (visibleLength < 2 * MAX_LINE) raw.remove(raw.size() - 1);
+        }
         List<String> kept = new ArrayList<>();
         int bytes = 0;
-        boolean truncated = false;
+        boolean truncated = inputTruncated;
         for (String r : raw) {
             Entry e = infoEntry(r, masker);
             int next = bytes + utf8Length(e.text()) + (kept.isEmpty() ? 0 : 1);

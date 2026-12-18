@@ -133,6 +133,60 @@ class DeployToolTextTest {
     }
 
     @Test
+    void 본문_절단_경계에_걸친_비밀은_마지막_줄과_함께_버린다() {
+        // 리뷰 재현: 262133자 한 줄 + "token=s3cret-value-123…"을 262144바이트에서 끊으면 끝 줄이 "token=s3cr"
+        byte[] full = ("a".repeat(262133) + "\ntoken=" + SECRET + "\nmore\n").getBytes(StandardCharsets.UTF_8);
+        String cut = new String(full, 0, 262144, StandardCharsets.UTF_8);
+        assertThat(cut).endsWith("token=s3cr");
+
+        Rendered r = DeployToolText.head(cut, true, MASK);
+
+        assertThat(r.text()).doesNotContain("s3cr").doesNotContain("token");
+        assertThat(r.text()).isEqualTo("a".repeat(4000) + "…(잘림)");
+        assertThat(r.truncated()).isTrue();
+        // 잘리지 않은 입력이라고 하면 같은 글의 마지막 줄을 남긴다(가리기 값과 안 맞아 반쪽이 보이는 것을 확인)
+        assertThat(DeployToolText.head(cut, false, MASK).text()).endsWith("token=s3cr");
+    }
+
+    @Test
+    void 끝나지_않은_줄이_4000자_조금_넘어도_반쪽_비밀이_보이지_않는다() {
+        // 3995자 뒤에서 비밀이 시작해 끊긴 줄(4005자) — 4000자 기준으로 남기면 "s3cre"가 보인다
+        String cut = "HTTP 200\n" + "x".repeat(3995) + "s3cret-val";
+
+        Rendered r = DeployToolText.head(cut, true, MASK);
+
+        assertThat(r.text()).isEqualTo("HTTP 200").doesNotContain("s3c");
+        assertThat(r.truncated()).isTrue();
+    }
+
+    @Test
+    void 한_줄짜리_긴_본문은_끊겨도_4000자에서_잘라_남긴다() {
+        // 줄바꿈 없는 압축 JSON 같은 본문 — 버리면 본문이 통째로 사라진다
+        byte[] json = ("{\"items\":[" + "{\"k\":\"v\"},".repeat(40000)).getBytes(StandardCharsets.UTF_8);
+        String cut = new String(json, 0, 262144, StandardCharsets.UTF_8);
+
+        Rendered r = DeployToolText.head("HTTP 200\n\n" + cut, true, MASK);
+
+        assertThat(r.text()).isEqualTo("HTTP 200\n\n" + cut.substring(0, 4000) + "…(잘림)");
+        assertThat(r.truncated()).isTrue();
+
+        // 끊긴 자리에서 쪼개진 한글이 U+FFFD가 되어도 4000자 뒤라 보이지 않는다
+        byte[] korean = "가".repeat(100000).getBytes(StandardCharsets.UTF_8);
+        String brokenTail = new String(korean, 0, 262144, StandardCharsets.UTF_8); // 262144 = 3×87381 + 1
+        assertThat(brokenTail).endsWith("�");
+        Rendered k = DeployToolText.head(brokenTail, true, NONE);
+        assertThat(k.text()).isEqualTo("가".repeat(4000) + "…(잘림)").doesNotContain("�");
+    }
+
+    @Test
+    void 끊긴_본문이라도_줄바꿈에서_끝났으면_줄을_버리지_않는다() {
+        assertThat(DeployToolText.head("a\nb\n", true, NONE)).isEqualTo(new Rendered("a\nb", true));
+        assertThat(DeployToolText.head("a\nlast", false, NONE)).isEqualTo(new Rendered("a\nlast", false));
+        assertThat(DeployToolText.head("a\nlast", NONE)).isEqualTo(new Rendered("a\nlast", false));
+        assertThat(DeployToolText.head("only partial", true, NONE)).isEqualTo(new Rendered("", true));
+    }
+
+    @Test
     void HTTP_글은_앞을_남긴다() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 3000; i++) sb.append("h").append(i).append("\r\n");

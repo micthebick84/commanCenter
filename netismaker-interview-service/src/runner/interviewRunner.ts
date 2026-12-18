@@ -103,9 +103,9 @@ export interface RunnerDeps {
   gitTokens?: GitTokens;
   /** 테스트용 주입 — 기본 dbMcp.createDbMcp (질문 세션 내장 DB 도구, 스펙 2026-10-02 §6). */
   createDbMcp?: (claim: InterviewClaimResponse) => PreparedDbMcp;
-  /** 테스트용 주입 — 기본 suggestMcp.createSuggestMcp (질문 세션 제안 도구, 후보가 없으면 null). */
   /** 테스트용 주입 — 기본 deployMcp.createDeployMcp(this.client). 대상이 없으면 null. 질문 턴마다 새로 부른다(턴당 호출 예산). */
   createDeployMcp?: (claim: InterviewClaimResponse) => PreparedDeployMcp | null;
+  /** 테스트용 주입 — 기본 suggestMcp.createSuggestMcp (질문 세션 제안 도구, 후보가 없으면 null). */
   createSuggestMcp?: (candidates: SuggestCandidates | null | undefined) => PreparedSuggestMcp | null;
   /**
    * 테스트용 주입 — 기본 mockupMcp.createMockupMcp (켬 인터뷰의 `show_mockup` 도구, 스펙 2026-11-03 인터뷰 목업 §4).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkDeployArgs, DEPLOY_SERVER_RE } from '../src/sdk/deployArgs.js';
+import { checkDeployArgs, DEPLOY_SERVER_RE, deployToolOf } from '../src/sdk/deployArgs.js';
 
 const ok = (tool: string, input: Record<string, unknown>) => {
   const r = checkDeployArgs(tool, input);
@@ -16,6 +16,18 @@ describe('DEPLOY_SERVER_RE', () => {
   it('deploy-<숫자>만', () => {
     expect(DEPLOY_SERVER_RE.test('deploy-12')).toBe(true);
     for (const n of ['deploy-', 'deploy-1a', 'db-3', 'xdeploy-1', 'deploy-1 ', 'deploy--1']) expect(DEPLOY_SERVER_RE.test(n)).toBe(false);
+  });
+});
+
+describe('deployToolOf', () => {
+  it('mcp__deploy-<숫자>__(status|logs|http_get)만 도구 이름을 돌려준다', () => {
+    expect(deployToolOf('mcp__deploy-12__status')).toBe('status');
+    expect(deployToolOf('mcp__deploy-12__logs')).toBe('logs');
+    expect(deployToolOf('mcp__deploy-7__http_get')).toBe('http_get');
+    for (const n of ['mcp__deploy-12__exec', 'mcp__deploy-12___status', 'mcp__deploy-12x__status', 'mcp__deployer__status',
+      'mcp__db-12__status', 'mcp__deploy-12', 'deploy-12__status', 'mcp__deploy-12__status_x', 'Read']) {
+      expect(deployToolOf(n), n).toBeNull();
+    }
   });
 });
 

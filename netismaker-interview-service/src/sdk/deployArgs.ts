@@ -7,6 +7,16 @@
 export const DEPLOY_SERVER_RE = /^deploy-\d+$/;
 export type DeployTool = 'status' | 'logs' | 'http_get';
 export const DEPLOY_TOOLS: ReadonlySet<string> = new Set<DeployTool>(['status', 'logs', 'http_get']);
+
+/** SDK 도구 이름 `mcp__deploy-<id>__<도구>`의 도구 이름 — 서버 이름이 규칙 밖이거나 세 도구가 아니면 null. */
+export function deployToolOf(toolName: string): DeployTool | null {
+  if (!toolName.startsWith('mcp__')) return null;
+  const rest = toolName.slice('mcp__'.length);
+  const sep = rest.indexOf('__');
+  if (sep === -1) return null;
+  const tool = rest.slice(sep + 2);
+  return DEPLOY_SERVER_RE.test(rest.slice(0, sep)) && DEPLOY_TOOLS.has(tool) ? (tool as DeployTool) : null;
+}
 export type DeployToolBody = {
   tool: DeployTool;
   tail?: number;

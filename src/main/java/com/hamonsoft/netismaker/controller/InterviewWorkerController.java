@@ -126,19 +126,14 @@ public class InterviewWorkerController {
     }
 
     /**
-     * 이어받기 claim이면 세션에 남긴 안내(마지막 system/note 턴)를 화면에 민다 (스펙 2026-12-18 §5.3).
-     * claim 트랜잭션은 이미 커밋됐으므로 실패해도 응답을 깨지 않는다(withDb와 같은 이유).
+     * 이번 claim이 이어받기 안내 턴을 새로 남겼으면(takeoverNoteSeq) 그 턴을 화면에 민다 (스펙 2026-12-18 §5.3).
+     * takeover는 재큐 뒤 claim에도 참으로 남으므로 그것으로 정하지 않는다 — 안내는 한 번만. 마지막 note 턴으로 찾지도 않는다
+     * (재기동 재큐가 다른 안내를 뒤에 붙인다). claim 트랜잭션은 이미 커밋됐으므로 실패해도 응답을 깨지 않는다(withDb와 같은 이유).
      */
     private void pushTakeoverNote(InterviewClaimResponse c) {
-        if (!c.takeover()) return;
+        if (c.takeoverNoteSeq() == null) return;
         try {
-            for (int i = c.turns().size() - 1; i >= 0; i--) {
-                InterviewClaimResponse.Turn t = c.turns().get(i);
-                if ("system".equals(t.role()) && "note".equals(t.kind())) {
-                    interviewStream.pushNote(c.sessionId(), t.seq(), t.content());
-                    return;
-                }
-            }
+            interviewStream.pushNote(c.sessionId(), c.takeoverNoteSeq(), InterviewService.TAKEOVER_NOTE);
         } catch (RuntimeException e) {
             log.warn("이어받기 안내 push 실패 session={}: {}", c.sessionId(), e.getClass().getSimpleName());
         }

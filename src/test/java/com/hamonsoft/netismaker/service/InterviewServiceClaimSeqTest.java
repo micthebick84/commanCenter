@@ -5,6 +5,7 @@ import com.hamonsoft.netismaker.dto.WorkerQuestionRequest;
 import com.hamonsoft.netismaker.entity.InterviewKind;
 import com.hamonsoft.netismaker.entity.InterviewSession;
 import com.hamonsoft.netismaker.entity.InterviewStatus;
+import com.hamonsoft.netismaker.entity.InterviewTurn;
 import com.hamonsoft.netismaker.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -185,17 +186,36 @@ class InterviewServiceClaimSeqTest {
                 eq(true), anyBoolean(), any(), any());
     }
 
+    /** 질문 세션(QUEUED) — 이어받기는 질문 세션만이다. */
+    private InterviewSession questionSession(long id, String claudeSessionId, String pinnedWorkerId) {
+        InterviewSession s = InterviewSession.createQuestion("owner/repo", "main", "T", "질문?", "u1",
+                List.of(), "claude-opus-5-5", "high");
+        ReflectionTestUtils.setField(s, "id", id);
+        s.setClaudeSessionId(claudeSessionId);
+        s.setPinnedWorkerId(pinnedWorkerId);
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any()))
+                .thenReturn(List.of(s));
+        return s;
+    }
+
+    /** Claude가 한 번 답하고 사용자가 이어 물은 문답. */
+    private static List<InterviewTurn> answeredOnce(long sessionId) {
+        return List.of(InterviewTurn.of(sessionId, 0, "assistant", "question", "첫 답", null),
+                InterviewTurn.of(sessionId, 1, "user", "answer", "추가 질문", 0));
+    }
+
     @Test
     void takeover_clears_the_claude_session_and_appends_the_note_before_loading_turns() {
-        InterviewSession s = session(6L, InterviewStatus.QUEUED, null, 3);
-        s.setClaudeSessionId("c1");
-        s.setPinnedWorkerId("a");
-        claimable(s);
-        when(turnRepo.findMaxSeq(6L)).thenReturn(4);
+        InterviewSession s = questionSession(6L, "c1", "a");
+        when(turnRepo.findMaxSeq(6L)).thenReturn(1);
+        List<InterviewTurn> turns = new java.util.ArrayList<>(answeredOnce(6L));
+        turns.add(InterviewTurn.of(6L, 2, "system", "note", InterviewService.TAKEOVER_NOTE, null));
+        when(turnRepo.findBySessionIdOrderBySeqAsc(6L)).thenReturn(turns);
 
         InterviewClaimResponse resp = service.claim("b", EnumSet.allOf(InterviewKind.class), false).orElseThrow();
 
         assertThat(resp.takeover()).isTrue();
+        assertThat(resp.takeoverNoteSeq()).isEqualTo(2);
         assertThat(resp.claudeSessionId()).isNull();
         assertThat(resp.sameHost()).isFalse();
         assertThat(resp.localKey()).isEqualTo("owner/repo");
@@ -203,9 +223,55 @@ class InterviewServiceClaimSeqTest {
         assertThat(s.getPinnedWorkerId()).isEqualTo("b");
         assertThat(s.getWorkerId()).isEqualTo("b");
         InOrder order = inOrder(turnRepo);
-        order.verify(turnRepo).save(argThat(t -> t.getSeq() == 5 && "system".equals(t.getRole())
+        order.verify(turnRepo).save(argThat(t -> t.getSeq() == 2 && "system".equals(t.getRole())
                 && "note".equals(t.getKind()) && InterviewService.TAKEOVER_NOTE.equals(t.getContent())));
         order.verify(turnRepo).findBySessionIdOrderBySeqAsc(6L);
+    }
+
+    @Test
+    void requeued_takeover_stays_a_takeover_without_a_second_note() {
+        // 이어받은 턴이 첫 보고 전에 재큐됐다(재기동): 대화 id는 비어 있고 고정은 이어받은 워커, 끝에는 재기동 안내.
+        // 다시 claim해도 takeover여야 러너가 첫 질문을 다시 묻지 않는다 — 같은 워커든 다른 워커든. 안내는 다시 남기지 않는다.
+        List<InterviewTurn> turns = new java.util.ArrayList<>(answeredOnce(10L));
+        turns.add(InterviewTurn.of(10L, 2, "system", "note", InterviewService.TAKEOVER_NOTE, null));
+        turns.add(InterviewTurn.of(10L, 3, "system", "note", "인터뷰 서비스가 다시 시작돼 이 단계를 다시 진행합니다.", null));
+        when(turnRepo.findBySessionIdOrderBySeqAsc(10L)).thenReturn(turns);
+
+        for (String worker : List.of("b", "c")) {
+            InterviewSession s = questionSession(10L, null, "b");
+            InterviewClaimResponse resp = service.claim(worker, EnumSet.allOf(InterviewKind.class), false).orElseThrow();
+
+            assertThat(resp.takeover()).as(worker).isTrue();
+            assertThat(resp.takeoverNoteSeq()).as(worker).isNull();
+            assertThat(resp.claudeSessionId()).as(worker).isNull();
+            assertThat(s.getPinnedWorkerId()).isEqualTo(worker);
+        }
+        verify(turnRepo, never()).save(any());
+    }
+
+    @Test
+    void question_without_a_claude_answer_is_not_a_takeover() {
+        // 첫 턴이 Claude 답 없이 끊겨 재큐된 질문 세션(대화 id 없음, 고정은 남음) — description으로 새로 시작하는 것이 맞다
+        questionSession(11L, null, "a");
+        when(turnRepo.findBySessionIdOrderBySeqAsc(11L)).thenReturn(List.of(
+                InterviewTurn.of(11L, 0, "system", "note", "인터뷰 서비스가 다시 시작돼 이 단계를 다시 진행합니다.", null)));
+
+        InterviewClaimResponse resp = service.claim("b", EnumSet.allOf(InterviewKind.class), false).orElseThrow();
+
+        assertThat(resp.takeover()).isFalse();
+        assertThat(resp.takeoverNoteSeq()).isNull();
+        verify(turnRepo, never()).save(any());
+    }
+
+    @Test
+    void takeover_state_is_question_only() {
+        InterviewSession interview = session(12L, InterviewStatus.QUEUED, null, 2);
+        interview.setPinnedWorkerId("a");
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any()))
+                .thenReturn(List.of(interview));
+        when(turnRepo.findBySessionIdOrderBySeqAsc(12L)).thenReturn(answeredOnce(12L));
+
+        assertThat(service.claim("b", EnumSet.allOf(InterviewKind.class), false).orElseThrow().takeover()).isFalse();
     }
 
     @Test

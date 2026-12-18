@@ -290,13 +290,14 @@ public class InterviewService {
             throw new TaskException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "claim 후보가 처리 가능한 상태가 아님: " + s.getStatus());
         }
-        // 이어받기: 이어 묻기인데 다른 워커에 고정돼 있었다 — 쿼리상 고정 워커의 하트비트가 끊긴 질문 세션뿐이다.
-        // 고정 칸을 덮어쓰기 전에 판정한다. 그 PC의 Claude 대화 기록은 여기서 쓸 수 없으므로 새 대화로 시작하게 대화 id를 비운다.
-        boolean takeover = s.getClaudeSessionId() != null && s.getPinnedWorkerId() != null
-                && !s.getPinnedWorkerId().equals(workerId);
-        if (takeover) {
+        // 이번 claim이 이어받는가: 이어 묻기인데 다른 워커에 고정돼 있었다 — 쿼리상 고정 워커의 하트비트가 끊긴 질문 세션뿐이다.
+        // 고정 칸을 덮어쓰기 전에 판정한다. 그 PC의 Claude 대화 기록은 여기서 쓸 수 없으므로 새 대화로 시작하게 대화 id를 비우고
+        // 안내 턴은 이때 한 번만 남긴다(아래 turns 조회보다 먼저 — 응답 turns에 들어간다). 응답의 takeover는 이것이 아니라 아래 남은 상태로 정한다.
+        Integer takeoverNoteSeq = null;
+        if (s.getClaudeSessionId() != null && s.getPinnedWorkerId() != null
+                && !s.getPinnedWorkerId().equals(workerId)) {
             s.setClaudeSessionId(null);
-            appendSystemNote(s.getId(), TAKEOVER_NOTE); // 아래 turns 조회보다 먼저 — 응답의 마지막 턴이 안내다
+            takeoverNoteSeq = appendSystemNote(s.getId(), TAKEOVER_NOTE).getSeq();
         }
         s.setStatus(InterviewStatus.RUNNING);
         s.setWorkerId(workerId);
@@ -317,7 +318,19 @@ public class InterviewService {
                 .withRefsCleared(refsCleared(s, turns))
                 .withTaskType(taskTypeOf(task))
                 .withWritableDbConnections(writableDbConnectionsOf(s, task))
-                .withPlacement(sameHost, workPaths.localKeyFor(s.getGithubRepo(), s.getGitUrl()), takeover));
+                .withPlacement(sameHost, workPaths.localKeyFor(s.getGithubRepo(), s.getGitUrl()),
+                        isTakeover(s, turns), takeoverNoteSeq));
+    }
+
+    /**
+     * 이어받은 질문 세션인지 (스펙 2026-12-18 §5.3) — 이번 claim이 바꾼 것이 아니라 남은 상태로 정한다: 질문 세션 + 대화 id 없음
+     * + Claude 답변 턴(assistant, recordQuestion이 남김)이 하나 이상. 그래서 이어받은 턴이 첫 보고 전에 재큐돼(재기동 등) 다시 claim돼도
+     * 참이라 러너가 첫 질문(description)을 다시 묻지 않는다. 대화 id는 이어받기만 비우므로(재보고 때 다시 채워짐) 다른 경로와 섞이지 않는다.
+     * 첫 턴이 Claude 답 없이 끊긴 세션은 거짓 — description으로 새로 시작하는 것이 맞다.
+     */
+    static boolean isTakeover(InterviewSession s, List<InterviewTurn> turns) {
+        return s.isQuestion() && s.getClaudeSessionId() == null
+                && turns.stream().anyMatch(t -> "assistant".equals(t.getRole()));
     }
 
     /** 세션의 소유 작업(삭제되지 않은 것). 질문 세션·작업 없는 레거시 세션·삭제된 작업은 null — 질문 세션은 작업을 읽지 않는다. */

@@ -66,7 +66,7 @@ class InterviewWorkerControllerSameHostTest {
     private void serviceEchoes(String workerId, Set<InterviewKind> kinds, boolean sameHost) {
         when(interviewService.claim(eq(workerId), eq(kinds), eq(sameHost))).thenAnswer(inv -> Optional.of(
                 InterviewClaimResponse.of(question(), List.of(), List.of())
-                        .withPlacement(inv.getArgument(2), "a/b", false)));
+                        .withPlacement(inv.getArgument(2), "a/b", false, null)));
     }
 
     @Test
@@ -123,7 +123,7 @@ class InterviewWorkerControllerSameHostTest {
     void remote_db_gate_uses_the_peer_address_not_the_response_flag() {
         // 응답 칸이 잘못 참이어도(기본값·목) 평문 접속정보는 상대 주소로만 정한다
         when(interviewService.claim(eq("w1"), eq(ALL), anyBoolean())).thenReturn(Optional.of(
-                InterviewClaimResponse.of(question(), List.of(), List.of()).withPlacement(true, "a/b", false)));
+                InterviewClaimResponse.of(question(), List.of(), List.of()).withPlacement(true, "a/b", false, null)));
         when(db.resolveForClaim(any())).thenReturn(new DbConnectionService.ClaimDb(List.of(REF), List.of()));
 
         var body = controller.claim("w1", null, true, from(REMOTE)).getBody();
@@ -169,7 +169,7 @@ class InterviewWorkerControllerSameHostTest {
                 InterviewTurn.of(7L, 1, "user", "answer", "추가 질문", 0),
                 InterviewTurn.of(7L, 2, "system", "note", InterviewService.TAKEOVER_NOTE, null));
         when(interviewService.claim(eq("b"), eq(ALL), eq(false))).thenReturn(Optional.of(
-                InterviewClaimResponse.of(question(), turns, List.of()).withPlacement(false, "a/b", true)));
+                InterviewClaimResponse.of(question(), turns, List.of()).withPlacement(false, "a/b", true, 2)));
 
         var body = controller.claim("b", null, true, from(REMOTE)).getBody();
 
@@ -178,10 +178,28 @@ class InterviewWorkerControllerSameHostTest {
     }
 
     @Test
+    void persistent_takeover_without_a_new_note_pushes_nothing() {
+        // 이어받은 턴이 재기동으로 재큐된 뒤의 claim: takeover는 남은 상태로 참이지만 이번 claim은 안내를 남기지 않았다.
+        // 마지막 note는 재기동 안내라 그것으로 찾으면 엉뚱한 글을 이어받기 안내로 밀게 된다.
+        List<InterviewTurn> turns = List.of(
+                InterviewTurn.of(7L, 0, "assistant", "question", "첫 답", null),
+                InterviewTurn.of(7L, 1, "user", "answer", "추가 질문", 0),
+                InterviewTurn.of(7L, 2, "system", "note", InterviewService.TAKEOVER_NOTE, null),
+                InterviewTurn.of(7L, 3, "system", "note", "인터뷰 서비스가 다시 시작돼 이 단계를 다시 진행합니다.", null));
+        when(interviewService.claim(eq("b"), eq(ALL), eq(false))).thenReturn(Optional.of(
+                InterviewClaimResponse.of(question(), turns, List.of()).withPlacement(false, "a/b", true, null)));
+
+        var body = controller.claim("b", null, true, from(REMOTE)).getBody();
+
+        assertThat(body.takeover()).isTrue();
+        verify(stream, never()).pushNote(anyLong(), anyInt(), anyString());
+    }
+
+    @Test
     void ordinary_claim_pushes_no_note() {
         List<InterviewTurn> turns = List.of(InterviewTurn.of(7L, 0, "system", "note", "참조 repo 변경: 없음", null));
         when(interviewService.claim(eq("w1"), eq(ALL), eq(true))).thenReturn(Optional.of(
-                InterviewClaimResponse.of(question(), turns, List.of()).withPlacement(true, "a/b", false)));
+                InterviewClaimResponse.of(question(), turns, List.of()).withPlacement(true, "a/b", false, null)));
 
         controller.claim("w1", null, null, from("127.0.0.1"));
 
@@ -193,7 +211,7 @@ class InterviewWorkerControllerSameHostTest {
         // claim 트랜잭션은 이미 커밋됐다 — 안내를 못 밀어도 응답은 나가야 세션이 RUNNING에 묶이지 않는다
         List<InterviewTurn> turns = List.of(InterviewTurn.of(7L, 3, "system", "note", InterviewService.TAKEOVER_NOTE, null));
         when(interviewService.claim(eq("b"), eq(ALL), eq(false))).thenReturn(Optional.of(
-                InterviewClaimResponse.of(question(), turns, List.of()).withPlacement(false, "a/b", true)));
+                InterviewClaimResponse.of(question(), turns, List.of()).withPlacement(false, "a/b", true, 3)));
         doThrow(new RuntimeException("boom")).when(stream).pushNote(anyLong(), anyInt(), anyString());
 
         var res = controller.claim("b", null, true, from(REMOTE));

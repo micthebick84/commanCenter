@@ -107,12 +107,13 @@ class InterviewClaimPinningIntegrationTest {
         heartbeats.save(h);
     }
 
+    /** 대화 id가 있으면 Claude가 한 번 답하고(assistant) 사용자가 이어 물은(user/answer) 문답을 함께 남긴다 — 실제 이어 묻기 모양. */
     private InterviewSession question(String claudeSessionId, String pinnedWorkerId) {
         InterviewSession s = InterviewSession.createQuestion("acme/widgets", "main", "제목", "질문?", "user1",
                 List.of(), "claude-opus-5-5", "high");
         s.setClaudeSessionId(claudeSessionId);
         s.setPinnedWorkerId(pinnedWorkerId);
-        return sessionRepo.save(s);
+        return withExchange(sessionRepo.save(s));
     }
 
     private InterviewSession interview(String claudeSessionId, String pinnedWorkerId) {
@@ -120,7 +121,21 @@ class InterviewClaimPinningIntegrationTest {
                 List.of(), null, null);
         s.setClaudeSessionId(claudeSessionId);
         s.setPinnedWorkerId(pinnedWorkerId);
-        return sessionRepo.save(s);
+        return withExchange(sessionRepo.save(s));
+    }
+
+    private InterviewSession withExchange(InterviewSession s) {
+        if (s.getClaudeSessionId() != null) {
+            turnRepo.save(InterviewTurn.of(s.getId(), 0, "assistant", "question", "첫 답", null));
+            turnRepo.save(InterviewTurn.of(s.getId(), 1, "user", "answer", "추가 질문", 0));
+        }
+        return s;
+    }
+
+    private long takeoverNotes(Long sessionId) {
+        return turnRepo.findBySessionIdOrderBySeqAsc(sessionId).stream()
+                .filter(t -> InterviewService.TAKEOVER_NOTE.equals(t.getContent()))
+                .count();
     }
 
     @Test
@@ -182,6 +197,8 @@ class InterviewClaimPinningIntegrationTest {
         assertThat(last.role()).isEqualTo("system");
         assertThat(last.kind()).isEqualTo("note");
         assertThat(last.content()).isEqualTo(InterviewService.TAKEOVER_NOTE);
+        assertThat(claimed.get().takeoverNoteSeq()).isEqualTo(last.seq());
+        assertThat(claimed.get().lastAnswer()).as("마지막 이어 묻기가 그대로 답할 질문이다").isEqualTo("추가 질문");
 
         InterviewSession saved = sessionRepo.findById(s.getId()).orElseThrow();
         assertThat(saved.getPinnedWorkerId()).isEqualTo("b");
@@ -192,6 +209,48 @@ class InterviewClaimPinningIntegrationTest {
         assertThat(note.getRole()).isEqualTo("system");
         assertThat(note.getKind()).isEqualTo("note");
         assertThat(note.getContent()).isEqualTo(InterviewService.TAKEOVER_NOTE);
+    }
+
+    @Test
+    void requeued_takeover_stays_a_takeover_with_a_single_note() {
+        // 이어받은 턴이 첫 보고 전에 재큐(재기동)돼도 다시 claim한 쪽이 첫 질문을 다시 묻지 않아야 한다 (스펙 §5.3)
+        InterviewSession s = question("c1", "a");
+        heartbeat("a", Duration.ofMinutes(11));
+
+        InterviewClaimResponse first = service.claim("b", ALL, false).orElseThrow();
+        assertThat(first.takeover()).isTrue();
+        assertThat(first.takeoverNoteSeq()).isNotNull();
+
+        assertThat(service.releaseForRestart(s.getId(), "b")).isPresent();
+        InterviewClaimResponse sameWorker = service.claim("b", ALL, false).orElseThrow();
+        assertThat(sameWorker.sessionId()).isEqualTo(s.getId());
+        assertThat(sameWorker.takeover()).as("같은 워커가 다시 받아도 이어받기").isTrue();
+        assertThat(sameWorker.takeoverNoteSeq()).as("안내는 다시 남기지 않는다").isNull();
+        assertThat(sameWorker.claudeSessionId()).isNull();
+
+        assertThat(service.releaseForRestart(s.getId(), "b")).isPresent();
+        InterviewClaimResponse otherWorker = service.claim("c", ALL, false).orElseThrow();
+        assertThat(otherWorker.sessionId()).isEqualTo(s.getId());
+        assertThat(otherWorker.takeover()).as("다른 워커가 받아도 이어받기").isTrue();
+        assertThat(otherWorker.takeoverNoteSeq()).isNull();
+        assertThat(otherWorker.lastAnswer()).isEqualTo("추가 질문");
+
+        assertThat(takeoverNotes(s.getId())).isEqualTo(1);
+        assertThat(sessionRepo.findById(s.getId()).orElseThrow().getPinnedWorkerId()).isEqualTo("c");
+    }
+
+    @Test
+    void question_whose_first_turn_died_is_not_a_takeover() {
+        // 첫 턴이 Claude 답 없이 끊겨 재큐된 세션(대화 id 없음, 고정·재기동 안내만 남음) — description으로 새로 시작하는 것이 맞다
+        InterviewSession s = question(null, "a");
+        service.appendSystemNote(s.getId(), "인터뷰 서비스가 다시 시작돼 이 단계를 다시 진행합니다.");
+
+        InterviewClaimResponse claimed = service.claim("b", ALL, false).orElseThrow();
+
+        assertThat(claimed.sessionId()).isEqualTo(s.getId());
+        assertThat(claimed.takeover()).isFalse();
+        assertThat(claimed.takeoverNoteSeq()).isNull();
+        assertThat(takeoverNotes(s.getId())).isZero();
     }
 
     @Test

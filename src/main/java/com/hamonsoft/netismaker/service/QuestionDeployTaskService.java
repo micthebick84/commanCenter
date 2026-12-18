@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * 질문에 붙일 수 있는 배포 작업 목록 (스펙 2026-10-28 §4.1). 켜짐 = 설정 enabled 이고 docker를 찾았을 때
@@ -114,8 +115,7 @@ public class QuestionDeployTaskService {
      */
     public List<DeployTaskView> chipsFor(long sessionId) {
         InterviewSession s = interviewService.requireKind(sessionId, InterviewKind.QUESTION);
-        List<Long> ids = s.getDeployTaskIds() == null ? List.<Long>of()
-                : s.getDeployTaskIds().stream().map(o -> ((Number) o).longValue()).toList();
+        List<Long> ids = deployTaskIds(s);
         if (ids.isEmpty()) return List.of();
         Map<Long, Task> byId = byId(ids);
         List<DeployTaskView> out = new ArrayList<>();
@@ -143,8 +143,7 @@ public class QuestionDeployTaskService {
     @Transactional(readOnly = true)
     public ClaimTargets claimTargets(long sessionId) {
         InterviewSession s = interviewService.requireKind(sessionId, InterviewKind.QUESTION);
-        List<Long> ids = s.getDeployTaskIds() == null ? List.<Long>of()
-                : s.getDeployTaskIds().stream().map(o -> ((Number) o).longValue()).toList();
+        List<Long> ids = deployTaskIds(s);
         if (ids.isEmpty()) return new ClaimTargets(List.of(), List.of());
         if (!active) {
             return new ClaimTargets(List.of(), List.of("배포 작업 도구가 꺼져 있어 배포 작업 없이 답합니다"));
@@ -163,6 +162,30 @@ public class QuestionDeployTaskService {
             }
         }
         return new ClaimTargets(targets, notices);
+    }
+
+    /**
+     * 도구 호출마다 다시 하는 판정 — taskId가 세션이 고른 작업이고, 작업이 지금도 칩·claim과 같은 기준(세션 요청자·박제한
+     * owner_is_admin)을 넘을 때만 돌려준다. 세션이 고르지 않은 id면 저장소를 보지 않는다. 기능 스위치는 호출자가 따로 본다.
+     */
+    public Optional<Task> usableTask(InterviewSession s, long taskId) {
+        if (!deployTaskIds(s).contains(taskId)) return Optional.empty();
+        return taskRepo.findById(taskId)
+                .filter(t -> DeployTargetPolicy.usable(t, s.getRepoCatalogId(), s.getRequesterId(), s.isOwnerIsAdmin()));
+    }
+
+    /**
+     * 세션이 고른 작업 id. JSONB 칸이라 원소가 Integer로 읽힐 수 있어 {@code List<?>}로 돌며 Number로 바꾼다 —
+     * {@code List<Long>}으로 돌면 원소마다 Long 캐스트가 끼어 깨지고, {@code contains(Long)}은 Integer 원소와 맞지 않는다.
+     */
+    private static List<Long> deployTaskIds(InterviewSession s) {
+        List<?> raw = s.getDeployTaskIds();
+        if (raw == null || raw.isEmpty()) return List.of();
+        List<Long> ids = new ArrayList<>(raw.size());
+        for (Object o : raw) {
+            if (o instanceof Number n) ids.add(n.longValue());
+        }
+        return ids;
     }
 
     private Map<Long, Task> byId(List<Long> ids) {

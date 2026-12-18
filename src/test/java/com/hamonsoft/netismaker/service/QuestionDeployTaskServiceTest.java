@@ -251,6 +251,45 @@ class QuestionDeployTaskServiceTest {
         verifyNoInteractions(repo);
     }
 
+    // ── 호출마다 다시 확인(usableTask) ─────────────────────────────────────────────
+
+    private static InterviewSession sessionWith(List<?> ids, String requester, boolean ownerIsAdmin) {
+        InterviewSession s = InterviewSession.createQuestion("a/b", "main", "t", "q", requester, List.of(), "claude-opus-5", "high");
+        s.setRepoCatalogId(7L);
+        s.setOwnerIsAdmin(ownerIsAdmin);
+        ReflectionTestUtils.setField(s, "deployTaskIds", new ArrayList<>(ids)); // JSONB는 Integer로 읽힐 수 있다
+        return s;
+    }
+
+    @Test
+    void usableTask는_세션이_고른_작업이고_지금도_판정을_넘을_때만() {
+        QuestionDeployTaskService svc = service(true, true);
+        Task t = task(12, TaskStatus.DEPLOYED);
+        when(repo.findById(12L)).thenReturn(Optional.of(t));
+
+        assertThat(svc.usableTask(sessionWith(List.of(12L), "owner", false), 12L)).containsSame(t);
+        assertThat(svc.usableTask(sessionWith(List.of(12), "owner", false), 12L)).containsSame(t);
+        assertThat(svc.usableTask(sessionWith(List.of(12L), "boss", true), 12L)).containsSame(t);
+        assertThat(svc.usableTask(sessionWith(List.of(12L), "someone", false), 12L)).isEmpty();
+
+        t.setStatus(TaskStatus.DEPLOYING);
+        assertThat(svc.usableTask(sessionWith(List.of(12L), "owner", false), 12L)).isEmpty();
+        t.setStatus(TaskStatus.DEPLOYED);
+        t.setRepoCatalogId(8L);
+        assertThat(svc.usableTask(sessionWith(List.of(12L), "owner", false), 12L)).isEmpty();
+        t.setRepoCatalogId(7L);
+        t.setDeletedAt(OffsetDateTime.now());
+        assertThat(svc.usableTask(sessionWith(List.of(12L), "owner", false), 12L)).isEmpty();
+    }
+
+    @Test
+    void usableTask는_세션이_고르지_않은_작업이면_저장소를_보지_않는다() {
+        assertThat(service(true, true).usableTask(sessionWith(List.of(15L), "owner", false), 12L)).isEmpty();
+        when(repo.findById(12L)).thenReturn(Optional.empty());
+        assertThat(service(true, true).usableTask(sessionWith(List.of(12L), "owner", false), 12L)).isEmpty();
+        verify(repo).findById(12L);
+    }
+
     @Test
     void 기능이_꺼졌어도_고른_작업이_없으면_알림도_없다() {
         questionWith(List.of());

@@ -191,6 +191,23 @@ export interface InterviewClaimResponse {
    * 없거나 두 목록이 모두 비면 제안 도구·절을 만들지 않는다.
    */
   suggest?: SuggestCandidates | null;
+  /**
+   * 질문 세션에 붙은 배포 작업 (스펙 2026-12-18 질문 세션 배포 작업 도구). API가 claim 때 싣고, 없으면 빈 배열(구버전 API는 칸이 없다).
+   * `serverName`(`deploy-<taskId>`)마다 내장 MCP 서버를 하나 만든다. 질문 세션만 쓴다.
+   */
+  deployTargets?: DeployTargetRef[];
+  /** 붙이려 했지만 못 붙인 배포 작업 알림(삭제·권한 변경 등) — 프롬프트에 한 줄씩 싣는다. */
+  deployNotices?: string[];
+}
+
+/** 질문에 붙은 배포 작업 한 건 — 라벨·상태·배포 브랜치·커밋은 프롬프트 안내용이다. */
+export interface DeployTargetRef {
+  serverName: string;
+  taskId: number;
+  label: string;
+  status: string;
+  headBranch: string | null;
+  headSha: string | null;
 }
 
 /** 제안할 수 있는 DB 연결 — id·이름·종류만 온다(접속정보 없음). */

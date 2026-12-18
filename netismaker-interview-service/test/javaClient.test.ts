@@ -326,3 +326,55 @@ describe('JavaApiClient.postMockup', () => {
     expect(r).toEqual({ ok: false, status: null, message: '네트워크 오류' });
   });
 });
+
+describe('JavaApiClient.callDeployTool', () => {
+  const body = { tool: 'logs' as const, tail: 200 };
+  const json = (status: number, b: unknown) => new Response(JSON.stringify(b), { status });
+
+  it('URL·헤더·바디·45초 시간 제한', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true, text: 't', truncated: false }));
+    await new JavaApiClient(cfg, fetchMock).callDeployTool(5, 12, body);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api:8090/worker/interviews/5/deploy-tools/12?workerId=iw-1',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-Worker-API-Key': 'KEY' }),
+        body: JSON.stringify(body),
+      }),
+    );
+    expect(timeout).toHaveBeenCalledWith(45_000);
+    timeout.mockRestore();
+  });
+
+  it('2xx면 toolOk·text·truncated (ok:false 결과도 200)', async () => {
+    const f1 = vi.fn().mockResolvedValue(json(200, { ok: true, text: '본문', truncated: true }));
+    expect(await new JavaApiClient(cfg, f1).callDeployTool(5, 12, body)).toEqual({ ok: true, toolOk: true, text: '본문', truncated: true });
+    const f2 = vi.fn().mockResolvedValue(json(200, { ok: false, text: '볼 수 없음', truncated: false }));
+    expect(await new JavaApiClient(cfg, f2).callDeployTool(5, 12, body)).toEqual({ ok: true, toolOk: false, text: '볼 수 없음', truncated: false });
+  });
+
+  it('칸이 빠진 200 응답도 안전하게', async () => {
+    const f = vi.fn().mockResolvedValue(json(200, {}));
+    expect(await new JavaApiClient(cfg, f).callDeployTool(5, 12, body)).toEqual({ ok: true, toolOk: false, text: '', truncated: false });
+  });
+
+  it('500 본문의 message를 쓴다', async () => {
+    const f = vi.fn().mockResolvedValue(json(500, { message: '도구 오류' }));
+    expect(await new JavaApiClient(cfg, f).callDeployTool(5, 12, body)).toEqual({ ok: false, status: 500, message: '도구 오류' });
+  });
+
+  it('message가 없으면 HTTP 상태, JSON이 아니어도', async () => {
+    const f1 = vi.fn().mockResolvedValue(json(409, { error: 'x' }));
+    expect(await new JavaApiClient(cfg, f1).callDeployTool(5, 12, body)).toEqual({ ok: false, status: 409, message: 'HTTP 409' });
+    const f2 = vi.fn().mockResolvedValue(new Response('<html>', { status: 502 }));
+    expect(await new JavaApiClient(cfg, f2).callDeployTool(5, 12, body)).toEqual({ ok: false, status: 502, message: 'HTTP 502' });
+  });
+
+  it('네트워크 오류는 던지지 않고 한 번만 시도', async () => {
+    const f = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
+    const r = await new JavaApiClient(cfg, f).callDeployTool(5, 12, body);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(r).toEqual({ ok: false, status: null, message: '네트워크 오류' });
+  });
+});

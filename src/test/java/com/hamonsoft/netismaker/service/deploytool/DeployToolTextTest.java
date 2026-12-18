@@ -123,6 +123,10 @@ class DeployToolTextTest {
         assertThat(head.text().getBytes(StandardCharsets.UTF_8).length).isLessThanOrEqualTo(65536);
         assertThat(head.truncated()).isTrue();
 
+        // 상한 안에서도 HTTP 글의 비밀을 가린다(헤더 줄)
+        assertThat(DeployToolText.head("HTTP 200\nset-cookie: SESSION=" + SECRET + "; Path=/\n\nbody", MASK))
+                .isEqualTo(new Rendered("HTTP 200\nset-cookie: SESSION=••••; Path=/\n\nbody", false));
+
         // 저장된 배포 로그도 가린다
         Rendered tail = DeployToolText.tail("build ok\npassword=" + SECRET + "\n", 200, MASK);
         assertThat(tail.text()).doesNotContain("s3c").isEqualTo("build ok\npassword=••••");

@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit;
  *       첫 `\n`까지 버린다(반쪽 UTF-8 글자도 같이 떨어진다) — 버린 바로 앞 바이트가 `\n`이면 첫 줄이 온전하므로 둔다.</li>
  *   <li>해석은 UTF-8, 줄은 `\n`으로만 나눈다(`\r`은 남긴다 — 줄 정리는 {@link DeployToolText}가 한다).</li>
  *   <li>시간 상한은 프로세스 종료와 두 읽기가 끝날 때까지 전체에 건다. 원격 데몬이면 docker가 띄운 ssh가 파이프를 쥐고 남을 수
- *       있어서다. 넘으면 프로세스 트리를 끝내고 스트림을 닫아 읽기 스레드를 거둔 뒤 {@code timedOut}(종료 코드 -1)을 돌려준다.</li>
+ *       있어서다. 넘으면 프로세스 트리를 끝내고 스트림을 닫아 읽기 스레드를 거둔 뒤 {@code timedOut}(종료 코드 -1)을 돌려준다
+ *       — 거두는 기다림도 {@link #READER_WAIT}로 묶여 부른 스레드는 늦어도 timeout + 4초에 돌아온다.</li>
  * </ul>
  * 출력 본문은 로그에 남기지 않는다.
  */
@@ -101,18 +102,29 @@ public final class DockerCommand {
         return new Output(exitCode, o.lines(), e.lines(), o.truncated() || e.truncated(), timedOut);
     }
 
-    /** 트리를 끝내고 두 스트림을 닫아 읽기 스레드를 거둔다. 인터럽트 상태여도 끝까지 한다(대기만 짧아진다). */
+    /**
+     * 트리를 끝내고 두 스트림을 닫아 읽기 스레드를 거둔다. 인터럽트 상태여도 끝까지 한다. 부른 스레드가 기다리는 시간은
+     * {@link #KILL_WAIT} + {@link #READER_WAIT}로 묶인다.
+     * 닫기는 따로 띄운 스레드에서 한다 — Windows에서는 같은 파이프 핸들에 걸린 read가 돌아올 때까지 {@code close()}도
+     * 막힌다(2026-12-18 실측: 자식이 끝날 때까지 6.6초). 그래서 파이프를 쥔 프로세스가 트리 종료 뒤에도 남으면 닫기·읽기 스레드는
+     * 그 프로세스가 끝날 때까지 남고(데몬 스레드), 이 메서드는 경고만 남기고 돌아온다.
+     */
     private static void stop(Process p, Thread outReader, Thread errReader) {
         boolean interrupted = Thread.interrupted();
         ProcessTrees.killTree(p, KILL_WAIT);
-        closeQuietly(p.getInputStream());
-        closeQuietly(p.getErrorStream());
+        Thread closer = new Thread(() -> {
+            closeQuietly(p.getInputStream());
+            closeQuietly(p.getErrorStream());
+        }, THREAD_PREFIX + "close");
+        closer.setDaemon(true);
+        closer.start();
         long deadline = System.nanoTime() + READER_WAIT.toNanos();
         try {
-            if (!join(outReader, remainingNanos(deadline)) || !join(errReader, remainingNanos(deadline))) {
-                outReader.interrupt();
-                errReader.interrupt();
-                log.warn("docker 읽기 스레드가 {}초 안에 끝나지 않음(파이프를 쥔 자식이 남음)", READER_WAIT.toSeconds());
+            boolean ended = join(outReader, remainingNanos(deadline))
+                    & join(errReader, remainingNanos(deadline))
+                    & join(closer, remainingNanos(deadline));
+            if (!ended) {
+                log.warn("docker 읽기 스레드가 {}초 안에 끝나지 않음(파이프를 쥔 자식 프로세스가 남음)", READER_WAIT.toSeconds());
             }
         } catch (InterruptedException e) {
             interrupted = true;

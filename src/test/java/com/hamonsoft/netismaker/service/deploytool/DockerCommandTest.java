@@ -5,10 +5,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -97,6 +102,25 @@ class DockerCommandTest {
     }
 
     @Test
+    void 파이프를_쥔_프로세스가_남아도_정해진_시간_안에_돌아온다() throws Exception {
+        // Windows에서는 걸린 read가 돌아오기 전까지 close()도 막힌다 — 트리 종료 뒤에도 파이프를 쥔 프로세스가 남은 경우를 흉내 낸다.
+        StuckPipeProcess p = new StuckPipeProcess();
+        try {
+            long t0 = System.nanoTime();
+            DockerCommand.Output out = new DockerCommand(c -> p).run(CMD, Duration.ofMillis(200));
+            long elapsedMs = (System.nanoTime() - t0) / 1_000_000;
+
+            assertThat(out.timedOut()).isTrue();
+            assertThat(out.exitCode()).isEqualTo(-1);
+            long bound = 200 + DockerCommand.KILL_WAIT.toMillis() + DockerCommand.READER_WAIT.toMillis();
+            assertThat(elapsedMs).isLessThan(bound + 1000);
+        } finally {
+            p.release.countDown();
+            awaitNoReaderThreads();
+        }
+    }
+
+    @Test
     void 출력이_1MB를_넘으면_끝쪽만_남기고_반쪽_첫_줄은_버린다() throws IOException {
         // 한 줄 100바이트 × 15000줄 = 1.5MB. 1MB(1048576)는 100의 배수가 아니라 경계가 줄 가운데에 걸린다.
         FakeDockerProcess p = new FakeDockerProcess();
@@ -163,5 +187,102 @@ class DockerCommandTest {
             if (t.isAlive() && t.getName().startsWith(DockerCommand.THREAD_PREFIX)) names.add(t.getName());
         }
         return names;
+    }
+
+    private static void awaitNoReaderThreads() throws InterruptedException {
+        long deadline = System.nanoTime() + 3_000_000_000L;
+        while (!readerThreadsAlive().isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(20);
+        }
+        assertThat(readerThreadsAlive()).isEmpty();
+    }
+
+    /**
+     * 트리를 끝내도 파이프가 닫히지 않는 프로세스 — read와 close가 둘 다 release까지 막힌다(Windows 파이프의 close 동작).
+     * destroyForcibly는 프로세스만 끝난 것으로 만든다.
+     */
+    private static final class StuckPipeProcess extends Process {
+
+        final CountDownLatch release = new CountDownLatch(1);
+        private final CountDownLatch exited = new CountDownLatch(1);
+        private final InputStream stuck = new InputStream() {
+            @Override
+            public int read() {
+                await();
+                return -1;
+            }
+
+            @Override
+            public int read(byte[] b, int off, int len) {
+                await();
+                return -1;
+            }
+
+            @Override
+            public void close() {
+                await();
+            }
+        };
+
+        private void await() {
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        @Override
+        public OutputStream getOutputStream() {
+            return OutputStream.nullOutputStream();
+        }
+
+        @Override
+        public InputStream getInputStream() {
+            return stuck;
+        }
+
+        @Override
+        public InputStream getErrorStream() {
+            return stuck;
+        }
+
+        @Override
+        public int waitFor() throws InterruptedException {
+            exited.await();
+            return 137;
+        }
+
+        @Override
+        public boolean waitFor(long timeout, TimeUnit unit) throws InterruptedException {
+            return exited.await(timeout, unit);
+        }
+
+        @Override
+        public int exitValue() {
+            if (exited.getCount() != 0) throw new IllegalThreadStateException("아직 실행 중");
+            return 137;
+        }
+
+        @Override
+        public boolean isAlive() {
+            return exited.getCount() != 0;
+        }
+
+        @Override
+        public void destroy() {
+            exited.countDown();
+        }
+
+        @Override
+        public Process destroyForcibly() {
+            exited.countDown();
+            return this;
+        }
+
+        @Override
+        public Stream<ProcessHandle> descendants() {
+            return Stream.empty();
+        }
     }
 }

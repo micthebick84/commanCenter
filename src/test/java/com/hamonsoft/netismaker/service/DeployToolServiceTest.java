@@ -461,6 +461,19 @@ class DeployToolServiceTest {
     }
 
     @Test
+    void 컨테이너_없음_문구는_작업_상태를_말하지_않는다() {
+        // 배포완료 작업에도 나오는 문구라 "배포실패 뒤"처럼 상태를 짐작해 말하지 않는다(판정 R7)
+        launcher.responder = cmd -> done(1, "", NO_SUCH);
+        DeployToolService s = service();
+        String noContainer = "컨테이너 없음 — 정리되었거나 회수되었습니다";
+
+        assertThat(s.run(SID, "w1", TID, status()).text().split("\n")).containsExactly(
+                "작업 #12 · 배포완료 · 배포 2026-12-18 10:10 · 브랜치 netismaker/task-12-x · 커밋 abc1234", noContainer);
+        assertThat(s.run(SID, "w1", TID, logs(null, null, null))).isEqualTo(new DeployToolResponse(false, noContainer, false));
+        assertThat(s.run(SID, "w1", TID, get("/"))).isEqualTo(new DeployToolResponse(false, noContainer, false));
+    }
+
+    @Test
     void 저장된_배포_로그에_머리를_붙여도_상한을_넘지_않는다() {
         launcher.responder = cmd -> done(1, "", NO_SUCH);
         task.setStatus(TaskStatus.DEPLOY_FAILED);

@@ -83,7 +83,8 @@ public class DeployToolService {
 
     static final String UNAVAILABLE = "배포 작업 도구를 쓸 수 없습니다";
     static final String NOT_USABLE = "지금은 볼 수 없는 작업입니다: #";
-    static final String NO_CONTAINER = "컨테이너 없음 — 배포실패 뒤 정리되었거나 회수됨";
+    /** 배포완료 작업에도 나오므로 작업 상태를 짐작해 말하지 않는다(판정 R7). */
+    static final String NO_CONTAINER = "컨테이너 없음 — 정리되었거나 회수되었습니다";
     static final String STORED_LOG_HEADER = "컨테이너 없음 — 저장된 배포 로그";
     static final String NO_STORED_LOG = "컨테이너 없음 — 저장된 배포 로그도 없습니다";
     static final String NOT_RUNNING = "앱이 실행 중이 아닙니다";

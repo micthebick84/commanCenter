@@ -196,6 +196,15 @@ public class InterviewService {
     /** 인터뷰 서비스 재기동으로 중단된 같은 턴을 자동으로 다시 돌리는 횟수 상한(턴당, D13). 소진되면 실패 처리. */
     static final int MAX_RESTART_RELEASES = 2;
 
+    /** 답변 도중 하트비트 두절로 다시 대기시킬 때 세션에 남기고 화면에 미는 안내 (스펙 2026-12-18 §5.3). */
+    public static final String DEAD_REQUEUE_NOTE_QUESTION =
+            "답변 중이던 PC가 응답하지 않아 다시 대기합니다. 다른 PC가 앞 문답을 이어받아 답할 수 있습니다.";
+    public static final String DEAD_REQUEUE_NOTE_INTERVIEW = "인터뷰를 진행하던 PC가 응답하지 않아 다시 대기합니다.";
+
+    /** 하트비트 두절 판정 시간(초) — 잡의 같은 설정. 소진 사유 문구에만 쓴다. */
+    @Value("${app.interview.running-dead-seconds:600}")
+    private int runningDeadSeconds = 600;
+
     /**
      * 관리자 승인 → 해당 task의 인터뷰 세션 생성(QUEUED).
      * task 필드를 스냅샷으로 복사한다 — 워커는 세션만 보고 일하므로 계약이 바뀌지 않는다.
@@ -783,9 +792,33 @@ public class InterviewService {
         if (s.getStatus() != InterviewStatus.RUNNING || !java.util.Objects.equals(s.getWorkerId(), workerId)) {
             return Optional.empty();
         }
+        // 문구 앞부분("인터뷰 서비스가 다시 시작돼")을 인터뷰 서비스 interviewMode.ts resumedAfterRestart가 본다 — 바꾸면 둘 다 고친다
+        return requeue(s, "worker-restart", "인터뷰 서비스가 다시 시작돼 이 단계를 다시 진행합니다.",
+                "인터뷰 서비스 재기동 → 인터뷰 재개",
+                "인터뷰 서비스 재기동으로 중단(자동 재개 " + MAX_RESTART_RELEASES + "회 소진)");
+    }
+
+    /**
+     * 답변 도중 하트비트 두절(PC 사망) — 실패 대신 QUEUED로 되돌린다(스펙 2026-12-18 §5.3). 스케줄러 잡이 부르므로 워커·claimSeq 검사는 없고 RUNNING이면 된다.
+     * 고정 워커(pinnedWorkerId)와 claudeSessionId는 그대로 둔다 — 고정 PC가 돌아오면 이어서, 10분 넘게 안 오면 claim의 이어받기가 다른 PC에 넘긴다.
+     * 재큐 횟수는 releaseForRestart와 같은 턴당 {@value #MAX_RESTART_RELEASES}회를 같이 쓰고 소진이면 FAILED.
+     */
+    @Transactional
+    public Optional<RestartOutcome> requeueDead(Long sessionId) {
+        InterviewSession s = requireSessionForUpdate(sessionId);
+        if (s.getStatus() != InterviewStatus.RUNNING) {
+            return Optional.empty();
+        }
+        String note = s.isQuestion() ? DEAD_REQUEUE_NOTE_QUESTION : DEAD_REQUEUE_NOTE_INTERVIEW;
+        return requeue(s, "stale-recovery", note, "인터뷰 PC 두절 → 인터뷰 재개",
+                "heartbeat 두절(" + runningDeadSeconds + "초) — 자동 재개 " + MAX_RESTART_RELEASES + "회 소진");
+    }
+
+    /** releaseForRestart·requeueDead 공용 — 횟수 확인 → QUEUED(워커·claimedAt 비움, 횟수 +1) 또는 소진이면 doFail. 호출자가 RUNNING·소유를 먼저 확인한다. */
+    private Optional<RestartOutcome> requeue(InterviewSession s, String actor, String noteText,
+                                             String mirrorReason, String exhaustedReason) {
         if (s.getRestartRequeueCount() >= MAX_RESTART_RELEASES) {
-            FailOutcome f = doFail(s, "worker-restart",
-                    "인터뷰 서비스 재기동으로 중단(자동 재개 " + MAX_RESTART_RELEASES + "회 소진)");
+            FailOutcome f = doFail(s, actor, exhaustedReason);
             return Optional.of(new RestartOutcome(f.session(), f.note(), false));
         }
         s.setStatus(InterviewStatus.QUEUED);
@@ -794,12 +827,11 @@ public class InterviewService {
         s.setRestartRequeueCount(s.getRestartRequeueCount() + 1);
         touch(s);
         discardUnboundMockups(s); // 같은 턴을 처음부터 다시 돌리므로 끊긴 턴이 올린 목업은 버린다
-        // 문구 앞부분("인터뷰 서비스가 다시 시작돼")을 인터뷰 서비스 interviewMode.ts resumedAfterRestart가 본다 — 바꾸면 둘 다 고친다
-        InterviewTurn note = appendTurn(sessionId, "system", "note",
-                "인터뷰 서비스가 다시 시작돼 이 단계를 다시 진행합니다.");
-        mirrorTask(s, TaskStatus.INTERVIEWING, "worker-restart", "인터뷰 서비스 재기동 → 인터뷰 재개");
+        InterviewTurn note = appendTurn(s.getId(), "system", "note", noteText);
+        mirrorTask(s, TaskStatus.INTERVIEWING, actor, mirrorReason);
         return Optional.of(new RestartOutcome(s, note, true));
     }
+
 
     /** 사용자 취소 — QUEUED/RUNNING/AWAITING_INPUT/PLAN_READY에서만. */
     @Transactional

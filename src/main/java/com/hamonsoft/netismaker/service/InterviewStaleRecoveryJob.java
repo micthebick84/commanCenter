@@ -18,7 +18,8 @@ import java.time.OffsetDateTime;
  *    1a) RUNNING + claimed_at이 stale-running-minutes 초과 → fail (SDK 턴 wall-clock 절대 백스톱.
  *        claimed_at은 claim에서만 기록되고 heartbeat는 갱신하지 않으므로, 워커가 살아서
  *        heartbeat를 계속 보내는 행업도 여기서 회수된다)
- *    1b) RUNNING + last_activity_at이 running-dead-seconds 초과 → fail (heartbeat 두절 = 워커 사망.
+ *    1b) RUNNING + last_activity_at이 running-dead-seconds 초과 → 대기로 재큐(heartbeat 두절 = 워커 사망, 스펙 2026-12-18 §5.3.
+ *        고정 PC·claudeSessionId는 그대로, 재큐 한도(턴당 2회) 소진이면 fail.
  *        부팅 후 running-dead-seconds 동안은 유예 — API 다운 중 실패한 heartbeat 오탐 방지)
  *    2)  AWAITING_INPUT + last_activity_at이 idle-ttl-minutes 초과 → expire (사람 미복귀)
  *    3)  QUEUED + last_activity_at이 queued-ttl-minutes 초과 → expire (인터뷰 서비스 미가동)
@@ -100,12 +101,19 @@ public class InterviewStaleRecoveryJob {
                 Long id = s.getId();
                 if (!recovered.add(id)) continue;
                 try {
-                    var out = interviewService.fail(id, "stale-recovery",
-                            "heartbeat 두절(" + runningDeadSeconds + "초) — 워커 사망 회수");
+                    var outcome = interviewService.requeueDead(id);
+                    if (outcome.isEmpty()) continue; // 그 사이 정상 종료·취소돼 RUNNING이 아님
+                    var out = outcome.get();
+                    // 사유 노트가 먼저 — 실패면 프론트가 FAILED를 받는 즉시 스트림을 닫는다.
                     stream.pushNote(id, out.note().getSeq(), out.note().getContent());
-                    stream.pushStatus(id, InterviewStatus.FAILED);
-                    stream.finish(id);
-                    log.warn("Stale 회수: interview={} RUNNING → FAILED (heartbeat 두절)", id);
+                    if (out.released()) {
+                        stream.pushStatus(id, InterviewStatus.QUEUED);
+                        log.warn("Stale 회수: interview={} RUNNING → QUEUED (heartbeat 두절 재큐)", id);
+                    } else {
+                        stream.pushStatus(id, InterviewStatus.FAILED);
+                        stream.finish(id);
+                        log.warn("Stale 회수: interview={} RUNNING → FAILED (heartbeat 두절, 재큐 소진)", id);
+                    }
                 } catch (Exception e) {
                     log.error("Stale 회수 실패: interview={}", id, e);
                 }

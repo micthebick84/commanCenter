@@ -1114,3 +1114,129 @@ describe('pages/questions/[id] — 대화 중 MCP 변경 + 채팅 첨부 (스펙
     })
   })
 })
+
+describe('pages/questions/[id] — 대화 중 배포 작업 바꾸기', () => {
+  const chip = (id: number, over: Record<string, unknown> = {}) => ({
+    id, title: `작업${id}`, status: 'DEPLOYED', statusLabel: '배포완료', deployedAt: '2026-12-18T09:00:00Z', usable: true, ...over,
+  })
+  const withDeploy = { ...detail, repoCatalogId: 1, deployTaskIds: [12], deployTasks: [chip(12)] }
+  const askCall = () => useApiMock.mock.calls.find((c: any[]) => c[0] === '/api/questions/3/ask')
+  const listCalls = () => useApiMock.mock.calls.filter((c: any[]) => String(c[0]).includes('deploy-tasks'))
+
+  function stub(d: Record<string, unknown>, list: () => Promise<unknown>) {
+    useApiMock.mockImplementation((url: string) => {
+      if (url === '/api/questions/3') return Promise.resolve({ ...d })
+      if (url === '/api/questions/3/deploy-tasks') return list()
+      if (url === '/api/usage/claude') return Promise.resolve({ limits: [] })
+      if (url === '/api/mcp-catalog') return Promise.resolve([])
+      return Promise.resolve(null)
+    })
+  }
+  const okList = () => Promise.resolve({ enabled: true, items: [chip(12), chip(15)] })
+  async function sendText(w: ReturnType<typeof mount>, text: string) {
+    const ta = w.find('textarea')
+    await ta.setValue(text)
+    await ta.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+  }
+
+  beforeEach(() => {
+    authStub.accessToken = 'jwt'
+    navigateToMock.mockReset()
+  })
+
+  it('붙은 작업을 머리 칩으로 보이고 누르면 작업 상세로 간다 (사용할 수 없는 것은 경고 표시)', async () => {
+    stub({ ...withDeploy, deployTaskIds: [12, 13], deployTasks: [chip(12), chip(13, { title: '(삭제된 작업)', usable: false })] }, okList)
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    const strip = w.find('[data-test="session-deploy-chips"]')
+    expect(strip.exists()).toBe(true)
+    const chips = strip.findAll('.q-chip')
+    expect(chips).toHaveLength(2)
+    expect(chips[0]!.text()).toContain('#12 작업12 · 배포완료')
+    expect(chips[0]!.text()).not.toContain('DEPLOYED')
+    expect(chips[1]!.text()).toContain('⚠')
+    expect(chips[1]!.text()).toContain('(삭제된 작업)')
+    await chips[0]!.trigger('click')
+    expect(navigateToMock).toHaveBeenCalledWith('/tasks/12')
+    w.unmount()
+  })
+
+  it('목록은 레포가 아니라 이 질문 번호로 받는다', async () => {
+    stub(withDeploy, okList)
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    expect(listCalls().map((c: any[]) => c[0])).toEqual(['/api/questions/3/deploy-tasks'])
+    expect(w.find('[data-test="deploy-button"] .q-badge').text()).toBe('1')
+    w.unmount()
+  })
+
+  it('안 바꿨으면 ask 바디에 deployTaskIds 키가 없다', async () => {
+    stub(withDeploy, okList)
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    await sendText(w, '그대로 질문')
+    expect(askCall()![1].body).not.toHaveProperty('deployTaskIds')
+    w.unmount()
+  })
+
+  it('바꾼 뒤 보내면 ask 바디에 deployTaskIds가 실린다', async () => {
+    stub(withDeploy, okList)
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    ;(w.vm as any).pickedDeploy.push(15)
+    await sendText(w, '두 개로')
+    expect(askCall()![1].body.deployTaskIds).toEqual([12, 15])
+    w.unmount()
+  })
+
+  it('전부 빼면 빈 배열을 보낸다', async () => {
+    stub(withDeploy, okList)
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    ;(w.vm as any).pickedDeploy.splice(0)
+    await sendText(w, '배포본 없이')
+    expect(askCall()![1].body.deployTaskIds).toEqual([])
+    w.unmount()
+  })
+
+  it('목록 조회가 실패해도 이미 붙은 작업은 보이고 뺄 수 있다', async () => {
+    stub(withDeploy, () => Promise.reject({ statusCode: 500 }))
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    expect(w.find('[data-test="session-deploy-chips"]').exists()).toBe(true)
+    expect(w.find('[data-test="deploy-button"]').exists()).toBe(true)
+    ;(w.vm as any).pickedDeploy.splice(0)
+    await sendText(w, '뺄래')
+    expect(askCall()![1].body.deployTaskIds).toEqual([])
+    w.unmount()
+  })
+
+  it('구 API 응답(칸 없음)이면 칩도 버튼도 없고 바디에도 싣지 않는다', async () => {
+    stub({ ...detail, repoCatalogId: 1 }, () => Promise.resolve(null))
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    expect(w.find('[data-test="session-deploy-chips"]').exists()).toBe(false)
+    expect(w.find('[data-test="deploy-button"]').exists()).toBe(false)
+    await sendText(w, '질문')
+    expect(askCall()![1].body).not.toHaveProperty('deployTaskIds')
+    w.unmount()
+  })
+
+  it('붙은 것이 없고 고를 목록도 비면 버튼을 숨긴다', async () => {
+    stub({ ...detail, repoCatalogId: 1, deployTaskIds: [], deployTasks: [] }, () => Promise.resolve({ enabled: true, items: [] }))
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    expect(w.find('[data-test="deploy-button"]').exists()).toBe(false)
+    expect(w.find('[data-test="session-deploy-chips"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('답변 중(RUNNING)에는 배포 작업 버튼도 잠긴다', async () => {
+    stub({ ...withDeploy, statusName: 'RUNNING', status: '답변중' }, okList)
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    expect(w.find('[data-test="deploy-button"]').attributes('disabled')).toBeDefined()
+    w.unmount()
+  })
+})

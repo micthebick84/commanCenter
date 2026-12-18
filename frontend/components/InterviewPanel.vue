@@ -393,6 +393,7 @@ type AskExtra = {
   effort?: string
   mcpCatalogIds?: number[]
   dbConnectionIds?: number[]
+  deployTaskIds?: number[]
   refRepos?: RefRepoInput[]
   files?: File[]
   text?: string
@@ -417,6 +418,8 @@ async function sendAnswer(extra?: AskExtra): Promise<boolean> {
     if (Array.isArray(extra?.mcpCatalogIds)) body.mcpCatalogIds = extra.mcpCatalogIds
     // DB 연결도 같은 규칙 — 페이지가 기능이 켜져 있을 때만 넘긴다(스펙 2026-10-02 §7)
     if (Array.isArray(extra?.dbConnectionIds)) body.dbConnectionIds = extra.dbConnectionIds
+    // 배포 작업도 같은 규칙 — 페이지가 바꿨을 때만 넘긴다(생략 = 유지, [] = 전부 해제)
+    if (Array.isArray(extra?.deployTaskIds)) body.deployTaskIds = extra.deployTaskIds
     // 참조 repo는 같은 규칙에 "바뀌었을 때만"을 더한다 — []는 "전부 해제", 생략은 "유지" (스펙 2026-10-22 §7.3, 서버 QuestionAskRequest)
     if (Array.isArray(extra?.refRepos)) body.refRepos = extra.refRepos
     // 받아들인 제안 — 서버가 ACCEPTED로 바꾸고 같은 답변의 나머지 PENDING은 SUPERSEDED로 SSE가 알린다

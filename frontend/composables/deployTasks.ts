@@ -28,6 +28,16 @@ export async function fetchDeployTasks(repoCatalogId: number): Promise<DeployTas
   }
 }
 
+/** 대화 중 목록 — 이 세션의 요청자 기준(관리자가 남의 질문을 봐도 주인이 붙일 수 있는 것). 던지지 않는다. */
+export async function fetchSessionDeployTasks(questionId: number): Promise<DeployTaskList> {
+  try {
+    const r = await useApi<DeployTaskList>(`/api/questions/${questionId}/deploy-tasks`)
+    return r && typeof r === 'object' && Array.isArray(r.items) ? r : { enabled: false, items: [] }
+  } catch {
+    return { enabled: false, items: [] }
+  }
+}
+
 /** '#12 제목 · 배포완료 · 3시간 전' — 배포 시각을 모르면 시각 조각은 뺀다. */
 export function deployTaskLabel(t: DeployTaskItem, now = Date.now()): string {
   const parts = [`#${t.id} ${t.title}`, t.statusLabel || t.status]

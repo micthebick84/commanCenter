@@ -679,6 +679,28 @@ describe('InterviewPanel — kind=QUESTION (스펙 2026-08-30 §7)', () => {
     w.unmount()
   })
 
+  it('composer 슬롯의 send({deployTaskIds})는 QUESTION ask 바디에 싣고, 생략하면 키가 없다', async () => {
+    authStub.accessToken = 'jwt'
+    for (const extra of [{ deployTaskIds: [12, 15] }, { deployTaskIds: [] }, {}]) {
+      useApiMock.mockReset()
+      useApiMock.mockResolvedValueOnce(answered)
+      const w = mount(InterviewPanel, {
+        props: { sessionId: 9, kind: 'QUESTION' },
+        slots: {
+          composer: ({ setAnswer, send }: any) =>
+            h('button', { 'data-test': 'slot-send', onClick: () => { setAnswer('배포본 확인'); send(extra) } }),
+        },
+      })
+      await flushPromises()
+      await w.find('[data-test="slot-send"]').trigger('click')
+      await flushPromises()
+      const call = useApiMock.mock.calls.find((c: any[]) => c[0] === '/api/questions/9/ask')
+      if ('deployTaskIds' in extra) expect(call![1].body.deployTaskIds).toEqual(extra.deployTaskIds)
+      else expect(call![1].body).not.toHaveProperty('deployTaskIds')
+      w.unmount()
+    }
+  })
+
   it('INTERVIEW 세션의 answer 바디는 send(extra)가 와도 model/effort를 싣지 않는다', async () => {
     authStub.accessToken = 'jwt'
     useApiMock.mockResolvedValueOnce({

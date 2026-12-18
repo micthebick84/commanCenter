@@ -19,6 +19,7 @@ import {
 } from '../src/runner/interviewMode.js';
 import { extractForm as realExtractForm } from '../src/runner/formExtract.js';
 import { suggestSection } from '../src/sdk/suggestMcp.js';
+import { deploySection } from '../src/sdk/deployMcp.js';
 import { taskTypeGuide } from '../src/runner/kickoffByType.js';
 import { REF_PREPARE_FALLBACK_REASON, type RefPrepared } from '../src/runner/repoPrepare.js';
 import type { InterviewClaimResponse, RefRepoClaim } from '../src/types.js';
@@ -963,6 +964,96 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
       expect(captured.prompt.startsWith(section)).toBe(true);
       expect(captured.prompt).toContain('추가 질문입니다');
       expect(captured.options.mcpServers).toHaveProperty('suggest');
+    });
+  });
+
+  describe('배포 작업 도구 (질문 세션 배포 작업)', () => {
+    const target = { serverName: 'deploy-12', taskId: 12, label: '#12 제목', status: '배포완료', headBranch: 'feat/x', headSha: 'abc1234' };
+    const deployClaim = { ...questionClaim, deployTargets: [target], deployNotices: ['작업 #7은 지금 볼 수 없습니다'] };
+    const comparable = (o: Record<string, unknown>) => {
+      const { canUseTool: _gate, env: _env, abortController: _ac, ...rest } = o;
+      return rest;
+    };
+    const fakeServer = { type: 'sdk' as const, name: 'deploy-12', instance: {} };
+    const preparedDeploy = () => ({ servers: { 'deploy-12': fakeServer }, serverNames: ['deploy-12'], targets: [target], tools: {} });
+    const runOnce = async (claim: unknown, extraDeps: Record<string, unknown> = {}) => {
+      const client = makeClient();
+      const { fakeQuery, captured } = capturing(() => questionStream());
+      await new InterviewRunner(client as never, fakeQuery as never, { ...deps, ...extraDeps } as never).run(claim as never);
+      await new Promise((r) => setImmediate(r));
+      return { client, captured, body: client.postQuestion.mock.calls[0]![1] as Record<string, unknown> };
+    };
+
+    it('배포 대상이 있으면 서버·게이트·프롬프트 절이 붙는다 (참조 절 + DB 절 + 배포 절 + 제안 절 순서)', async () => {
+      const createDeployMcp = vi.fn().mockReturnValue(preparedDeploy());
+      const db = {
+        servers: { 'db-7': { type: 'sdk' as const, name: 'db-7', instance: {} } },
+        tools: {},
+        dialects: { 'db-7': 'mysql' as const },
+        labels: [{ serverName: 'db-7', label: '운영 DB (MySQL)' }],
+        notices: [],
+        close: vi.fn().mockResolvedValue(undefined),
+      };
+      const suggest = { dbCandidates: [{ id: 5, name: '시험 DB', dbType: 'POSTGRESQL' }], refCandidates: [] };
+      const { captured } = await runOnce({ ...deployClaim, suggest }, { createDeployMcp, createDbMcp: vi.fn().mockReturnValue(db) });
+      expect(createDeployMcp).toHaveBeenCalledTimes(1);
+      expect((captured.options.mcpServers as Record<string, unknown>)['deploy-12']).toBe(fakeServer);
+      const section = deploySection(preparedDeploy() as never, deployClaim.deployNotices, deployClaim.githubBranch);
+      expect(section).not.toBe('');
+      const iDb = captured.prompt.indexOf('사용 가능한 DB 도구');
+      const iDeploy = captured.prompt.indexOf(section);
+      const iSuggest = captured.prompt.indexOf(suggestSection(suggest));
+      const iQuestion = captured.prompt.indexOf('로그인은 어디서 처리되나요?');
+      expect(iDb).toBeGreaterThanOrEqual(0);
+      expect(iDeploy).toBeGreaterThan(iDb);
+      expect(iSuggest).toBeGreaterThan(iDeploy);
+      expect(iQuestion).toBeGreaterThan(iSuggest);
+      expect(captured.options.allowedTools).toEqual([]);
+      const gate = captured.options.canUseTool as (n: string, i: Record<string, unknown>) => Promise<{ behavior: string }>;
+      expect((await gate('mcp__deploy-12__status', {})).behavior).toBe('allow');
+      expect((await gate('mcp__deploy-99__status', {})).behavior).toBe('deny');
+    });
+
+    it('createDeployMcp는 턴마다 새로 부른다', async () => {
+      const createDeployMcp = vi.fn().mockImplementation(() => preparedDeploy());
+      await runOnce(deployClaim, { createDeployMcp });
+      await runOnce(deployClaim, { createDeployMcp });
+      expect(createDeployMcp).toHaveBeenCalledTimes(2);
+    });
+
+    it('알림만 있고 대상이 없으면 알림 줄만 프롬프트에 붙고 서버는 없다', async () => {
+      const { captured } = await runOnce({ ...questionClaim, deployTargets: [], deployNotices: ['작업 #7은 지금 볼 수 없습니다'] });
+      expect(captured.prompt).toContain('작업 #7은 지금 볼 수 없습니다');
+      expect(captured.options.mcpServers ?? {}).not.toHaveProperty('deploy-12');
+    });
+
+    it('배포 대상도 알림도 없으면 프롬프트·옵션·postQuestion 바디가 예전과 같다 (구 API claim 포함)', async () => {
+      const baseline = await runOnce(questionClaim);
+      const variants = [
+        await runOnce({ ...questionClaim, deployTargets: [], deployNotices: [] }),
+        await runOnce({ ...questionClaim, deployTargets: undefined, deployNotices: undefined }),
+        await runOnce(deployClaim, { createDeployMcp: vi.fn().mockReturnValue(null) }).then(async () =>
+          runOnce({ ...questionClaim, deployTargets: [], deployNotices: [] })),
+      ];
+      for (const r of variants) {
+        expect(r.captured.prompt).toBe(baseline.captured.prompt);
+        expect(comparable(r.captured.options)).toEqual(comparable(baseline.captured.options));
+        expect(r.body).toEqual(baseline.body);
+      }
+      expect(baseline.captured.prompt).not.toContain('deploy-');
+    });
+
+    it('INTERVIEW claim에 배포 칸이 와도 붙이지 않는다', async () => {
+      const client = makeClient();
+      const base = capturing(() => planCompleteStream());
+      await new InterviewRunner(client as never, base.fakeQuery as never, deps as never).run(freshClaim);
+      const createDeployMcp = vi.fn().mockReturnValue(preparedDeploy());
+      const withDeploy = capturing(() => planCompleteStream());
+      await new InterviewRunner(makeClient() as never, withDeploy.fakeQuery as never, { ...deps, createDeployMcp } as never).run({ ...freshClaim, deployTargets: [target], deployNotices: ['x'] } as never);
+      await new Promise((r) => setImmediate(r));
+      expect(createDeployMcp).not.toHaveBeenCalled();
+      expect(withDeploy.captured.prompt).toBe(base.captured.prompt);
+      expect(withDeploy.captured.options.mcpServers ?? {}).not.toHaveProperty('deploy-12');
     });
   });
 

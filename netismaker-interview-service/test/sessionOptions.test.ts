@@ -536,3 +536,87 @@ describe('buildOptions — 제안 MCP (질문 세션 제안)', () => {
     expect(o.mcpServers).toHaveProperty('suggest');
   });
 });
+
+describe('buildOptions — 배포 작업 MCP (질문 세션 배포 작업 도구)', () => {
+  const comparable = (o: Record<string, unknown>) => {
+    const { canUseTool: _gate, env: _env, ...rest } = o;
+    return rest;
+  };
+  const deployServer = { type: 'sdk', name: 'deploy-12', instance: {} };
+
+  it('합치는 순서는 base → extras → db → deploy → mockup → suggest (같은 이름이면 뒤가 이긴다)', () => {
+    const dbServer = { type: 'sdk', name: 'db-7', instance: {} };
+    const mockup = { type: 'sdk', name: 'mockup', instance: {} };
+    const suggest = { type: 'sdk', name: 'suggest', instance: {} };
+    const o = buildOptions({
+      ...base,
+      claudeSessionId: null,
+      sessionKind: 'QUESTION',
+      mcpsBase: { 'deploy-12': 'base', 'deploy-13': 'base', obsidian: { command: 'o' } },
+      mcpsExtra: [{ name: 'deploy-13', url: 'http://extra', transport: 'http' }],
+      dbMcpServers: { 'db-7': dbServer },
+      deployMcpServers: { 'deploy-12': deployServer, 'deploy-13': deployServer },
+      mockupMcpServers: { 'deploy-13': mockup, mockup },
+      suggestMcpServers: { suggest },
+      deployServers: ['deploy-12', 'deploy-13'],
+    });
+    const servers = o.mcpServers as Record<string, unknown>;
+    expect(servers['deploy-12']).toBe(deployServer); // 베이스의 같은 이름을 이긴다
+    expect(servers['deploy-13']).toBe(mockup); // 뒤에 오는 mockup이 deploy를 이긴다
+    expect(Object.keys(servers)).toEqual(['deploy-12', 'deploy-13', 'obsidian', 'db-7', 'mockup', 'suggest']);
+    // 같은 이름이 deploy에서 갱신돼도 키 위치는 첫 삽입(베이스) 그대로다 — 값만 확인한다.
+  });
+
+  it('deploy 서버가 extras와 이름이 겹치면 deploy가 이긴다', () => {
+    const o = buildOptions({
+      ...base,
+      claudeSessionId: null,
+      sessionKind: 'QUESTION',
+      mcpsExtra: [{ name: 'deploy-12', url: 'http://extra', transport: 'http' }],
+      deployMcpServers: { 'deploy-12': deployServer },
+    });
+    expect((o.mcpServers as Record<string, unknown>)['deploy-12']).toBe(deployServer);
+  });
+
+  it('INTERVIEW 사전 승인에서 deploy-N·ssh-N·db-N 이름을 뺀다', () => {
+    const o = buildOptions({
+      ...base,
+      claudeSessionId: null,
+      mcpsBase: { 'deploy-12': { command: 'x' }, 'ssh-3': { command: 'x' }, 'db-9': { command: 'x' }, obsidian: { command: 'o' }, 'deployx-1': { command: 'x' } },
+      deployMcpServers: { 'deploy-13': deployServer },
+    });
+    const allowed = o.allowedTools as string[];
+    expect(allowed).toContain('mcp__obsidian');
+    expect(allowed).toContain('mcp__deployx-1');
+    for (const n of ['deploy-12', 'deploy-13', 'ssh-3', 'db-9']) expect(allowed).not.toContain(`mcp__${n}`);
+  });
+
+  it('배포 대상이 없으면 옵션이 예전과 같다', () => {
+    const inputs = [
+      { ...base, claudeSessionId: null },
+      { ...base, claudeSessionId: null, sessionKind: 'QUESTION' as const },
+      {
+        ...base,
+        claudeSessionId: 'sess-abc',
+        sessionKind: 'QUESTION' as const,
+        mcpsBase: { obsidian: { command: 'o' } },
+        dbMcpServers: { 'db-7': { type: 'sdk', name: 'db-7', instance: {} } },
+        dbDialects: { 'db-7': 'mysql' as const },
+      },
+    ];
+    for (const input of inputs) {
+      const expected = comparable(buildOptions(input));
+      expect(comparable(buildOptions({ ...input, deployMcpServers: undefined, deployServers: undefined }))).toEqual(expected);
+      expect(comparable(buildOptions({ ...input, deployMcpServers: {}, deployServers: [] }))).toEqual(expected);
+    }
+    expect(buildOptions({ ...base, claudeSessionId: null, deployMcpServers: {} })).not.toHaveProperty('mcpServers');
+  });
+
+  it('deployServers가 QUESTION 게이트에 전달된다', async () => {
+    const o = buildOptions({ ...base, claudeSessionId: null, sessionKind: 'QUESTION', deployMcpServers: { 'deploy-12': deployServer }, deployServers: ['deploy-12'] });
+    const gate = o.canUseTool as (n: string, i: Record<string, unknown>) => Promise<{ behavior: string }>;
+    expect((await gate('mcp__deploy-12__status', {})).behavior).toBe('allow');
+    expect((await gate('mcp__deploy-99__status', {})).behavior).toBe('deny');
+    expect(o.allowedTools).toEqual([]);
+  });
+});

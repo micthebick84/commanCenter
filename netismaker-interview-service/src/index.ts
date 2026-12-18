@@ -3,6 +3,7 @@ import { JavaApiClient } from './api/javaClient.js';
 import { realQuery } from './sdk/sdkAdapter.js';
 import { resolveClaudeCli } from './sdk/claudeCli.js';
 import { loadBaseMcpServers } from './sdk/mcpBase.js';
+import { DEPLOY_SERVER_RE } from './sdk/deployArgs.js';
 import { SUGGEST_SERVER } from './sdk/suggestMcp.js';
 import { InterviewRunner } from './runner/interviewRunner.js';
 import { ClaimLoop } from './claimLoop.js';
@@ -21,6 +22,10 @@ async function main(): Promise<void> {
   const mcpsBase = loadBaseMcpServers();
   if (SUGGEST_SERVER in mcpsBase) {
     console.warn('[interview-service] ~/.claude.json의 MCP 서버 "suggest"는 제안할 후보가 있는 질문 턴에서 내장 제안 서버에 가려집니다');
+  }
+  const reservedDeploy = Object.keys(mcpsBase).filter((n) => DEPLOY_SERVER_RE.test(n));
+  if (reservedDeploy.length > 0) {
+    console.warn(`[interview-service] ~/.claude.json의 MCP 서버 "${reservedDeploy.join('", "')}"는 질문 턴에서 내장 배포 작업 서버에 가려지고 작업 인터뷰에서는 쓰이지 않습니다`);
   }
   const client = new JavaApiClient(cfg);
   const runner = new InterviewRunner(client, realQuery, {

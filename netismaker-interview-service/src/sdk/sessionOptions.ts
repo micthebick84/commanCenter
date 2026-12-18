@@ -70,6 +70,13 @@ export interface SessionOptionsInput {
    * INTERVIEW는 넘기지 않는다. 미지정·빈 객체 = 지금 동작 그대로.
    */
   suggestMcpServers?: Record<string, unknown>;
+  /**
+   * 이번 턴의 내장 배포 작업 MCP 서버(deployMcp.createDeployMcp의 `servers`, `deploy-<taskId>`) — 배포 작업이 붙은 QUESTION 턴만 넘긴다.
+   * merge 순서 base → extras → db → deploy → mockup → suggest. INTERVIEW는 `deploy-N` 이름을 사전 승인에서 뺀다. 미지정·빈 객체 = 지금 동작 그대로.
+   */
+  deployMcpServers?: Record<string, unknown>;
+  /** 이번 턴에 붙인 배포 서버 이름들 — QUESTION 게이트(buildCanUseTool)에만 전달한다(SDK 옵션에는 싣지 않음). */
+  deployServers?: string[];
 }
 
 /**
@@ -108,7 +115,7 @@ function toMcpServers(mcpsExtra: unknown): Record<string, { type: string; url: s
  *   플러그인 격리(superpowers만 로드)는 그대로 유지된다.
  *   질문 세션 내장 DB 서버(dbMcpServers, type:'sdk')는 베이스·추가 서버 뒤에 머지 — SDK가 CLI에 이름만 넘기므로 --mcp-config 명령줄에 접속정보가 실리지 않는다. stdio 서버에 접속정보를 넣지 말 것.
  *   켬 인터뷰의 내장 목업 서버(mockupMcpServers, type:'sdk')는 db 다음에 머지하고 `mcp__mockup`으로 사전 승인한다(스펙 2026-11-03 인터뷰 목업 §4).
- *   질문 세션의 내장 제안 서버(suggestMcpServers, type:'sdk')는 맨 마지막에 머지한다 — merge 순서 base → extras → db → mockup → suggest. QUESTION은 사전 승인이 없어 게이트(canUseTool)를 거친다.
+ *   질문 세션의 내장 제안 서버(suggestMcpServers, type:'sdk')는 맨 마지막에 머지한다 — merge 순서 base → extras → db → deploy → mockup → suggest. QUESTION은 사전 승인이 없어 게이트(canUseTool)를 거친다.
  * - PERMISSIONS: Write/Bash/Edit MUST NOT be in allowedTools. Tools listed in allowedTools are
  *   PRE-APPROVED by the CLI and skip the canUseTool callback entirely — so listing Write/Bash there
  *   made buildCanUseTool's confinement (Write→docs/superpowers, Bash read-only) dead code and let the
@@ -135,6 +142,7 @@ export function buildOptions(input: SessionOptionsInput): Record<string, unknown
     ...(input.mcpsBase ?? {}),
     ...(toMcpServers(input.mcpsExtra) ?? {}),
     ...(input.dbMcpServers ?? {}),
+    ...(input.deployMcpServers ?? {}),
     ...(input.mockupMcpServers ?? {}),
     ...(input.suggestMcpServers ?? {}),
   };
@@ -163,7 +171,7 @@ export function buildOptions(input: SessionOptionsInput): Record<string, unknown
           'Glob',
           ...Object.keys(merged)
             // 붙은 DB 서버뿐 아니라 db-N 이름이면 전부 뺀다 — 베이스/추가 서버가 그 이름이면 dbToolGate를 우회한다.
-            .filter((n) => !(input.dbMcpServers && n in input.dbMcpServers) && !/^db-\d+$/.test(n))
+            .filter((n) => !(input.dbMcpServers && n in input.dbMcpServers) && !/^(db|ssh|deploy)-\d+$/.test(n))
             .map((n) => `mcp__${n}`),
         ],
     // 헤드리스라 AskUserQuestion에 답할 사람이 없다 — canUseTool을 넘기면 CLI가 이 도구를 노출하고,
@@ -184,6 +192,6 @@ export function buildOptions(input: SessionOptionsInput): Record<string, unknown
     ...(input.model ? { model: input.model } : {}),
     ...(input.effort ? { effort: input.effort } : {}),
     ...(input.abortController ? { abortController: input.abortController } : {}),
-    canUseTool: buildCanUseTool(input.workDir, input.sessionKind ?? 'INTERVIEW', input.attachmentRoot ?? null, input.dbDialects ?? {}, input.refRoots ?? [], input.webFetchHosts ?? []),
+    canUseTool: buildCanUseTool(input.workDir, input.sessionKind ?? 'INTERVIEW', input.attachmentRoot ?? null, input.dbDialects ?? {}, input.refRoots ?? [], input.webFetchHosts ?? [], input.deployServers ?? []),
   };
 }

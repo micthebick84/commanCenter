@@ -44,6 +44,7 @@ import { maskSecrets, type GitTokens } from '../sdk/gitRemote.js';
 import { buildWritingPlansSplice, buildPlanReformatSplice, detectHandoff, detectPlanIntent } from './skillDispatch.js';
 import { HeartbeatTicker } from './heartbeat.js';
 import { createDbMcp, type PreparedDbMcp } from '../sdk/dbMcp.js';
+import { createDeployMcp, deploySection, type PreparedDeployMcp } from '../sdk/deployMcp.js';
 import { createSuggestMcp, suggestSection, type PreparedSuggestMcp } from '../sdk/suggestMcp.js';
 import { createMockupMcp, type PreparedMockupMcp } from '../sdk/mockupMcp.js';
 import { MAX_TIMER_MS } from '../config.js';
@@ -103,6 +104,8 @@ export interface RunnerDeps {
   /** 테스트용 주입 — 기본 dbMcp.createDbMcp (질문 세션 내장 DB 도구, 스펙 2026-10-02 §6). */
   createDbMcp?: (claim: InterviewClaimResponse) => PreparedDbMcp;
   /** 테스트용 주입 — 기본 suggestMcp.createSuggestMcp (질문 세션 제안 도구, 후보가 없으면 null). */
+  /** 테스트용 주입 — 기본 deployMcp.createDeployMcp(this.client). 대상이 없으면 null. 질문 턴마다 새로 부른다(턴당 호출 예산). */
+  createDeployMcp?: (claim: InterviewClaimResponse) => PreparedDeployMcp | null;
   createSuggestMcp?: (candidates: SuggestCandidates | null | undefined) => PreparedSuggestMcp | null;
   /**
    * 테스트용 주입 — 기본 mockupMcp.createMockupMcp (켬 인터뷰의 `show_mockup` 도구, 스펙 2026-11-03 인터뷰 목업 §4).
@@ -946,9 +949,12 @@ export class InterviewRunner {
     const db = (this.deps.createDbMcp ?? createDbMcp)(claim);
     // 제안 서버(2026-11-22): 후보가 있을 때만 서버·절·보고 키가 생긴다 — 없으면(구 API·기능 꺼짐) null이라 모두 지금과 같다.
     const suggest = (this.deps.createSuggestMcp ?? createSuggestMcp)(claim.suggest);
+    // 배포 작업 도구(2026-12-18): 턴마다 새로 만든다(턴당 40회 예산). 대상도 알림도 없으면 서버·절 모두 없어 지금과 같다.
+    const deploy = (this.deps.createDeployMcp ?? ((c) => createDeployMcp(c, this.client)))(claim);
+    const deployText = deploySection(deploy, claim.deployNotices ?? [], claim.githubBranch || null);
     try {
       const stream: AsyncIterable<SdkMessage> = this.query({
-        prompt: questionPromptFor(claim, refSection(refs) + dbSection(db) + webFetchSection(this.deps.questionWebFetchHosts ?? []) + (suggest ? suggestSection(claim.suggest) : '')),
+        prompt: questionPromptFor(claim, refSection(refs) + dbSection(db) + (deployText ? deployText + '\n\n' : '') + webFetchSection(this.deps.questionWebFetchHosts ?? []) + (suggest ? suggestSection(claim.suggest) : '')),
         options: buildOptions({
           superpowersPluginPath: this.deps.superpowersPluginPath,
           workDir: claim.workDir,
@@ -967,6 +973,7 @@ export class InterviewRunner {
           webFetchHosts: this.deps.questionWebFetchHosts ?? [],
           dbMcpServers: db.servers,
           dbDialects: db.dialects,
+          ...(deploy ? { deployMcpServers: deploy.servers, deployServers: deploy.serverNames } : {}),
           ...(suggest ? { suggestMcpServers: suggest.servers } : {}),
         }),
       });

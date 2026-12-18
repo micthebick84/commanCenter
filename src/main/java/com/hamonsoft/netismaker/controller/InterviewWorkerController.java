@@ -301,11 +301,6 @@ public class InterviewWorkerController {
     }
 
     /**
-     * 활동 스트림 중계 (transient) — DB 미접근이 계약: 300ms 배치 고빈도 호출이라
-     * 커넥션 풀을 만지지 않는다(과거 SSE+OSIV 풀 고갈 사고 재발 방지). 세션 소유 검증도
-     * 생략 — 신뢰 경계는 X-Worker-API-Key(다른 워커 엔드포인트와 동일).
-     */
-    /**
      * 원격 PC용 첨부 내려받기 (스펙 2026-12-18 §5.5) — 지금 이 워커가 잡고 있는(RUNNING·claimSeq 일치) 세션의 첨부 한 조각.
      * part = original | text | slide-n | media-n. 거부는 이유와 무관하게 404(409는 세션 상태·소유 불일치).
      */
@@ -335,6 +330,11 @@ public class InterviewWorkerController {
 
     public record CleanupCandidatesResponse(List<Long> deletable) {}
 
+    /**
+     * 활동 스트림 중계 (transient) — DB 미접근이 계약: 300ms 배치 고빈도 호출이라
+     * 커넥션 풀을 만지지 않는다(과거 SSE+OSIV 풀 고갈 사고 재발 방지). 세션 소유 검증도
+     * 생략 — 신뢰 경계는 X-Worker-API-Key(다른 워커 엔드포인트와 동일).
+     */
     @PostMapping("/{id}/activity")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void activity(@PathVariable Long id, @RequestParam String workerId,

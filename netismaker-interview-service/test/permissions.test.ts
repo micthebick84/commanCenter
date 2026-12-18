@@ -1002,3 +1002,14 @@ describe('deploy-<id> 서버 게이트 (스펙 2026-12-18 질문 세션 배포 �
     expect(await behavior(q, 'mcp__deploy-12x__status', {})).toBe('allow');
   });
 });
+
+describe('canUseTool — kind=QUESTION 웹 조회 호스트와 배포 서버를 한 게이트에 (인자 순서)', () => {
+  // 둘 다 string[]이라 순서가 바뀌어도 tsc는 통과하고 두 기능이 함께 조용히 거부된다 — 6번째 webFetchHosts, 7번째 deployServers.
+  it('6번째 인자의 호스트로 WebFetch를, 7번째 인자의 서버로 배포 작업 도구를 함께 허용한다', async () => {
+    const gate = buildCanUseTool('/tmp/repo', 'QUESTION', null, {}, [], ['spring.io'], ['deploy-12']);
+    expect((await gate('WebFetch', { url: 'https://spring.io/security', prompt: '요약' })).behavior).toBe('allow');
+    expect((await gate('mcp__deploy-12__status', {})).behavior).toBe('allow');
+    expect((await gate('WebFetch', { url: 'https://example.com/', prompt: '요약' })).behavior).toBe('deny');
+    expect((await gate('mcp__deploy-13__status', {})).behavior).toBe('deny');
+  });
+});

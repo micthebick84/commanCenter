@@ -619,4 +619,19 @@ describe('buildOptions — 배포 작업 MCP (질문 세션 배포 작업 도구
     expect((await gate('mcp__deploy-99__status', {})).behavior).toBe('deny');
     expect(o.allowedTools).toEqual([]);
   });
+
+  it('webFetchHosts와 deployServers를 함께 주면 한 QUESTION 게이트가 둘 다 허용한다 (buildCanUseTool 인자 순서)', async () => {
+    const o = buildOptions({
+      ...base,
+      claudeSessionId: null,
+      sessionKind: 'QUESTION',
+      webFetchHosts: ['spring.io'],
+      deployMcpServers: { 'deploy-12': deployServer },
+      deployServers: ['deploy-12'],
+    });
+    const gate = o.canUseTool as (n: string, i: Record<string, unknown>) => Promise<{ behavior: string }>;
+    expect((await gate('WebFetch', { url: 'https://spring.io/security', prompt: '요약' })).behavior).toBe('allow');
+    expect((await gate('mcp__deploy-12__status', {})).behavior).toBe('allow');
+    expect((await gate('WebFetch', { url: 'https://example.com/', prompt: '요약' })).behavior).toBe('deny');
+  });
 });

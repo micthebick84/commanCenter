@@ -1,5 +1,6 @@
 // 질문 세션 API 계약 미러 (Java QuestionSummaryResponse / InterviewResponse 부분집합) + 사이드바/헤더 순수 계산.
 import type { DbConnectionChip } from './dbConnections'
+import type { DeployTaskItem } from './deployTasks'
 import type { RefRepoView, RepoCatalogOption } from './refRepos'
 
 export interface QuestionSummary {
@@ -52,6 +53,10 @@ export interface QuestionDetail {
   dbConnectionIds?: number[]
   /** 헤더 칩용 {id,name,dbType} — 현재 행 기준. */
   dbConnections?: DbConnectionChip[]
+  /** 붙은 배포 작업 id(세션 순서) — 대화 화면 시딩. 구버전 백엔드는 미제공. */
+  deployTaskIds?: number[]
+  /** 헤더 칩용 — 삭제됐거나 쓸 수 없게 된 작업도 usable=false로 온다. */
+  deployTasks?: DeployTaskItem[]
   /** 첫 질문 본문(InterviewResponse.description) — 턴이 아니라 세션에 있다. 작업 등록 창의 작업 상세 초안에 쓴다. 구버전·빈 질문은 없음. */
   description?: string
   /** 읽기 전용 참조 repo(고른 순서) — 헤더 아래 칩 줄(커밋·상태)과 "참조 변경" 초안 시딩용 (스펙 2026-10-22 §7.3). 구버전 백엔드는 미제공. */

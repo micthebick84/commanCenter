@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // 질문 레포 추천 카드 (스펙 2026-11-20 §5.3·§5.4) — 사용자 말풍선 아래 AI 칸에 뜨는 확인 카드.
 // 선택 상태·브랜치·DB 선택은 카드가 갖고, 사용자가 시작을 누를 때만 start를 낸다(자동 확정 없음).
-// 레포가 정해질 때마다 브랜치와 DB 접속 목록을 함께 받고, 늦게 온 이전 레포의 응답은 버린다.
+// 레포가 정해질 때마다 브랜치와 DB 접속·배포 작업 목록을 함께 받고, 늦게 온 이전 레포의 응답은 버린다.
 // 클래스명은 Quasar 반응형 표시 헬퍼(xs/sm/md/lg/xl, gt-*, lt-*, *-hide)와 겹치지 않게 유지할 것.
 import { computed, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import DbConnectionDialog from '~/components/DbConnectionDialog.vue'
+import DeployTaskPicker from '~/components/DeployTaskPicker.vue'
+import { fetchDeployTasks, type DeployTaskList } from '~/composables/deployTasks'
 import { MAX_DB_SELECTION, dbTypeLabel, fetchDbConnections, type DbConnectionList } from '~/composables/dbConnections'
 import { initialBranch, fetchRepoBranches } from '~/composables/repoBranches'
 import { routeCardModel, searchRepos, seedDbSelection } from '~/composables/questionRoute'
@@ -13,7 +15,7 @@ import type { QuestionRoute, RouteCatalogEntry } from '~/composables/questionRou
 
 const props = defineProps<{ route: QuestionRoute; catalog: RouteCatalogEntry[]; starting: boolean }>()
 const emit = defineEmits<{
-  start: [payload: { repoCatalogId: number; githubBranch: string; dbConnectionIds: number[] | null }]
+  start: [payload: { repoCatalogId: number; githubBranch: string; dbConnectionIds: number[] | null; deployTaskIds: number[] }]
 }>()
 
 const $q = useQuasar()
@@ -59,6 +61,11 @@ const showDbRow = computed(() => {
 })
 const dialogOpen = ref(false)
 
+// 배포 작업 — 미리 고르지 않는다. 목록이 꺼졌거나 비었거나 조회가 실패하면 칸이 없고, 시작은 이 목록을 기다리지 않는다.
+const deployList = ref<DeployTaskList | null>(null)
+const deployIds = ref<number[]>([])
+const showDeployRow = computed(() => !!deployList.value?.enabled && deployList.value.items.length > 0)
+
 function load(id: number) {
   branchState.value = 'loading'
   branchError.value = ''
@@ -67,6 +74,8 @@ function load(id: number) {
   branchOptions.value = []
   dbList.value = null
   dbIds.value = []
+  deployList.value = null
+  deployIds.value = []
   const entry = model.value.searchable.find((e) => e.id === id)
   fetchRepoBranches(id).then(
     (res) => {
@@ -86,6 +95,10 @@ function load(id: number) {
     if (selectedId.value !== id) return
     dbList.value = list
     dbIds.value = list.enabled ? seedDbSelection(list.items, props.route.dbNeeded) : []
+  })
+  fetchDeployTasks(id).then((list) => {
+    if (selectedId.value !== id) return
+    deployList.value = list
   })
 }
 
@@ -158,11 +171,12 @@ function onStart() {
     repoCatalogId: selectedId.value,
     githubBranch: branch.value,
     dbConnectionIds: dbList.value?.enabled ? [...dbIds.value] : null,
+    deployTaskIds: deployList.value?.enabled ? [...deployIds.value] : [],
   })
 }
 
 // 테스트용 (QuestionComposer 등 선례)
-defineExpose({ pick, selectedId, branch, dbIds })
+defineExpose({ pick, selectedId, branch, dbIds, deployIds })
 </script>
 
 <template>
@@ -357,6 +371,14 @@ defineExpose({ pick, selectedId, branch, dbIds })
           </div>
         </template>
 
+        <template v-if="selected && showDeployRow">
+          <div class="route-sep" />
+          <div class="route-deploy-row" data-test="route-deploy-row">
+            <span class="route-label">배포된 작업을 볼 수 있게 붙이기 (최대 2개)</span>
+            <DeployTaskPicker v-model="deployIds" :items="deployList?.items ?? []" :disabled="starting" />
+          </div>
+        </template>
+
         <q-btn
           unelevated
           no-caps
@@ -525,6 +547,12 @@ defineExpose({ pick, selectedId, branch, dbIds })
 .route-db-text {
   min-width: 0;
   word-break: break-word;
+}
+.route-deploy-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
 }
 .route-why {
   font-size: 11px;

@@ -24,6 +24,7 @@ function stubApi() {
     ])
     if (url === '/api/mcp-catalog') return Promise.resolve([])
     if (url === '/api/usage/claude') return Promise.resolve({ limits: [] })
+    if (url === '/api/questions/deploy-tasks?repoCatalogId=1') return Promise.resolve({ enabled: true, items: [{ id: 12, title: '배포된 작업', status: 'DEPLOYED', statusLabel: '배포완료', deployedAt: null, usable: true }] })
     if (url === '/api/db-connections?repoCatalogId=1') return Promise.resolve({
       enabled: true,
       items: [
@@ -288,6 +289,54 @@ describe('pages/questions/index — 새 질문 입력창 (스펙 2026-09-05 §3�
     await vm.submit()
     const call = useApiMock.mock.calls.find((c) => c[0] === '/api/questions' && c[1]?.method === 'POST')
     expect('dbConnectionIds' in call![1].body).toBe(false)
+    w.unmount()
+  })
+
+  it('직접 고르기: 레포를 고르면 배포 작업을 고를 수 있고 바디에 싣는다', async () => {
+    const w = mount(QuestionsIndex)
+    await flushPromises()
+    expect(w.find('[data-test="deploy-button"]').exists()).toBe(false)
+    const vm = w.vm as any
+    vm.draft.repoCatalogId = 1
+    vm.onRepoSelected(1)
+    await flushPromises()
+    expect(w.find('[data-test="deploy-button"]').exists()).toBe(true)
+    expect(vm.draft.deployTaskIds).toEqual([])
+    vm.draft.deployTaskIds = [12]
+    await flushPromises()
+    Object.assign(vm.draft, { githubBranch: 'main', question: '배포된 앱 상태 봐줘' })
+    await vm.submit()
+    await flushPromises()
+    const call = useApiMock.mock.calls.find((c) => c[0] === '/api/questions' && c[1]?.method === 'POST')
+    expect(call![1].body.deployTaskIds).toEqual([12])
+    w.unmount()
+  })
+
+  it('아무것도 안 골랐으면 직접 모드 바디에 deployTaskIds 키가 없다', async () => {
+    const w = mount(QuestionsIndex)
+    await flushPromises()
+    const vm = w.vm as any
+    vm.draft.repoCatalogId = 1
+    vm.onRepoSelected(1)
+    await flushPromises()
+    Object.assign(vm.draft, { githubBranch: 'main', question: 'q' })
+    await vm.submit()
+    await flushPromises()
+    const call = useApiMock.mock.calls.find((c) => c[0] === '/api/questions' && c[1]?.method === 'POST')
+    expect('deployTaskIds' in call![1].body).toBe(false)
+    w.unmount()
+  })
+
+  it('레포를 바꾸면 고른 배포 작업을 비운다', async () => {
+    const w = mount(QuestionsIndex)
+    await flushPromises()
+    const vm = w.vm as any
+    vm.draft.repoCatalogId = 1
+    vm.onRepoSelected(1)
+    await flushPromises()
+    vm.draft.deployTaskIds = [12]
+    vm.onRepoSelected(null)
+    expect(vm.draft.deployTaskIds).toEqual([])
     w.unmount()
   })
 })
@@ -577,6 +626,7 @@ function stubAuto(route: unknown = ROUTE_CONFIDENT, dbEnabled = true) {
     if (url === '/api/mcp-catalog') return Promise.resolve([])
     if (url === '/api/usage/claude') return Promise.resolve({ limits: [] })
     if (url === '/api/repos/branches') return Promise.resolve({ defaultBranch: 'main', branches: [{ name: 'main', sha: 'a' }] })
+    if (url === '/api/questions/deploy-tasks?repoCatalogId=1') return Promise.resolve({ enabled: true, items: [{ id: 12, title: '배포된 작업', status: 'DEPLOYED', statusLabel: '배포완료', deployedAt: null, usable: true }] })
     if (url === '/api/db-connections?repoCatalogId=1') return Promise.resolve(
       dbEnabled
         ? { enabled: true, items: [{ id: 7, scope: 'REPO', repoCatalogId: 1, name: '운영', dbType: 'MYSQL', host: 'h', port: 3306, databaseName: 'app', username: 'u', enabled: true, mine: false }] }
@@ -728,6 +778,34 @@ describe('pages/questions/index — 자동 모드 — 레포 추천 카드', () 
     await flushPromises()
     expect(questionPost()![1].body).toMatchObject({ repoCatalogId: 1, githubBranch: 'main', dbConnectionIds: [7], routeId: 55 })
     w.unmount()
+  })
+
+  it('자동 모드: 카드가 고른 배포 작업을 바디에 싣고, 비었으면 키가 없다', async () => {
+    stubAuto()
+    const w = mount(QuestionsIndex)
+    await flushPromises()
+    const vm = w.vm as any
+    Object.assign(vm.draft, { question: AUTO_Q })
+    await vm.submit()
+    await flushPromises()
+    routeCard(w).vm.$emit('start', { ...startPayload, deployTaskIds: [12] })
+    await flushPromises()
+    expect(questionPost()![1].body.deployTaskIds).toEqual([12])
+    expect(Object.keys(questionPost()![1].body).slice(-3)).toEqual(['dbConnectionIds', 'deployTaskIds', 'routeId'])
+    w.unmount()
+
+    useApiMock.mockClear()
+    navigateToMock.mockReset()
+    stubAuto()
+    const w2 = mount(QuestionsIndex)
+    await flushPromises()
+    Object.assign((w2.vm as any).draft, { question: AUTO_Q })
+    await (w2.vm as any).submit()
+    await flushPromises()
+    routeCard(w2).vm.$emit('start', { ...startPayload, deployTaskIds: [] })
+    await flushPromises()
+    expect('deployTaskIds' in questionPost()![1].body).toBe(false)
+    w2.unmount()
   })
 
   it('DB 기능이 꺼져 있으면 dbConnectionIds를 싣지 않는다', async () => {

@@ -130,6 +130,12 @@ const QUESTION = {
   requesterId: 'admin', status: '입력대기', statusName: 'AWAITING_INPUT', model: 'claude-sonnet-5-5', effort: 'medium',
   kind: 'QUESTION', totalCostUsd: 0.42, contextTokens: 76004, contextWindow: 200000, mcpCatalogIds: [],
   dbConnectionIds: [], attachments: [], createdAt: NOW, updatedAt: NOW,
+  // 붙은 배포 작업 — 머리 칩 줄·대화 중 고르기 버튼 (삭제된 작업은 usable=false로 온다)
+  deployTaskIds: [12, 13],
+  deployTasks: [
+    { id: 12, title: '배포된 작업', status: 'DEPLOYED', statusLabel: '배포완료', deployedAt: NOW, usable: true },
+    { id: 13, title: '(삭제된 작업)', status: 'DEPLOYED', statusLabel: '배포완료', deployedAt: null, usable: false },
+  ],
   // 대상 레포의 카탈로그 id — "이 대화로 작업 등록"이 열리고, 등록 창 프리필이 대상·브랜치를 채운다
   repoCatalogId: 1,
   // 읽기 전용 참조 repo — 대화 화면 칩 줄 (위 REF_REPOS, 작업 1과 같은 값)
@@ -228,6 +234,9 @@ function apiResponse(path) {
   if (path === '/api/mcp-catalog' || path === '/api/admin/mcp-catalog') return MCPS
   if (path === '/api/workers/health') return WORKERS
   if (path === '/api/db-connections') return []
+  if (path === '/api/questions/deploy-tasks' || /^\/api\/questions\/\d+\/deploy-tasks$/.test(path)) {
+    return { enabled: true, items: [{ id: 12, title: '배포된 작업', status: 'DEPLOYED', statusLabel: '배포완료', deployedAt: NOW, usable: true }] }
+  }
   if (path === '/api/admin/requests/summary') return { received: 1, attention: 1 }
   if (path === '/api/requests') return REQUESTS // pathname만 비교하므로 ?scope=dev 같은 쿼리 변형도 같은 목으로 답한다
   if (/^\/api\/requests\/\d+$/.test(path)) return REQUEST_DETAIL

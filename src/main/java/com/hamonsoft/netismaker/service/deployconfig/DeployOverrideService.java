@@ -90,7 +90,7 @@ public class DeployOverrideService {
     /** 고른 연결의 비밀번호를 로그 마스킹용 비밀 env(키 {@code deploy-db:<slot>})로. 실패는 빈 목록. */
     public List<EnvVar> secretsForMasking(Task t) {
         try {
-            List<EnvVar> r = tx.execute(s -> doSecrets(t));
+            List<EnvVar> r = tx.execute(s -> doSecrets(t, false));
             return r == null ? new ArrayList<>() : r;
         } catch (Exception e) {
             log.warn("배포 DB 비밀 마스킹 목록 준비 실패: {}", e.getClass().getSimpleName());
@@ -98,7 +98,22 @@ public class DeployOverrideService {
         }
     }
 
-    private List<EnvVar> doSecrets(Task t) {
+    /**
+     * {@link #secretsForMasking}과 같은 목록이되 실패를 빈 목록으로 삼키지 않는다(fail closed) — 출력이 질문 대화에 남는
+     * 질문 세션 배포 작업 도구용. 고른 연결이 없으면 트랜잭션 없이 빈 목록. 트랜잭션·조회 실패는 그 예외를 그대로, 고른 연결의
+     * 비밀번호를 얻지 못하면(연결 행 없음·키 꺼짐·키 불일치·손상된 암호문) {@link IllegalStateException}을 던진다.
+     * 예외 메시지에 비밀번호·접속정보는 싣지 않는다. 앱 로그 카드는 계속 {@link #secretsForMasking}을 쓴다.
+     */
+    public List<EnvVar> secretsForMaskingOrThrow(Task t) {
+        if (t == null || !hasChosen(t.getDeployDbSelection())) {
+            return new ArrayList<>();
+        }
+        List<EnvVar> r = tx.execute(s -> doSecrets(t, true));
+        return r == null ? new ArrayList<>() : r;
+    }
+
+    /** strict면 고른 연결의 비밀번호를 얻지 못했을 때 던진다(빈 비밀번호는 가릴 것이 없어 실패가 아니다). */
+    private List<EnvVar> doSecrets(Task t, boolean strict) {
         List<EnvVar> out = new ArrayList<>();
         {
             if (t == null || t.getDeployDbSelection() == null) {
@@ -108,8 +123,11 @@ public class DeployOverrideService {
                 if (c == null || c.slot() == null || c.connectionId() == null) {
                     continue;
                 }
-                resolve(c.connectionId()).map(r -> r.values().password())
-                        .filter(pw -> pw != null && !pw.isEmpty())
+                Optional<String> password = resolve(c.connectionId()).map(r -> r.values().password());
+                if (strict && password.isEmpty()) {
+                    throw new IllegalStateException("배포 DB 연결 #" + c.connectionId() + "의 비밀번호를 얻지 못했습니다");
+                }
+                password.filter(pw -> pw != null && !pw.isEmpty())
                         .ifPresent(pw -> {
                             out.add(new EnvVar("deploy-db:" + c.slot(), pw, true));
                             // {password:url} 템플릿이 만드는 퍼센트 인코딩 형태도 로그에서 가린다

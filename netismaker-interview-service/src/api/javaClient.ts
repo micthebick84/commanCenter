@@ -1,3 +1,4 @@
+import type { DeployToolBody } from '../sdk/deployArgs.js';
 import type {
   InterviewClaimResponse,
   WorkerActivityRequest,
@@ -18,6 +19,13 @@ interface ClientConfig {
 
 /** 목업 게시 1회 상한(ms) — 200KB 본문 + DB 쓰기. */
 export const MOCKUP_POST_TIMEOUT_MS = 30_000;
+
+/** 배포 작업 도구 1회 상한(ms) — API가 docker 20초 + HTTP 15초까지 걸리고 동시 실행 자리를 5초 기다린다. */
+export const DEPLOY_TOOL_TIMEOUT_MS = 45_000;
+
+export type CallDeployToolResult =
+  | { ok: true; toolOk: boolean; text: string; truncated: boolean }
+  | { ok: false; status: number | null; message: string };
 
 export type PostMockupResult =
   | { ok: true; mockup: WorkerMockupResponse }
@@ -171,6 +179,42 @@ export class JavaApiClient {
       });
       if (res.ok) {
         return { ok: true, mockup: (await res.json()) as WorkerMockupResponse };
+      }
+      let message = `HTTP ${res.status}`;
+      try {
+        const parsed = (await res.json()) as { message?: unknown } | null;
+        const m = parsed && typeof parsed === 'object' ? parsed.message : undefined;
+        if (typeof m === 'string' && m.trim() !== '') message = m;
+      } catch {
+        // JSON이 아닌 오류 바디(프록시 HTML 등) — 상태 코드로 대신한다
+      }
+      return { ok: false, status: res.status, message };
+    } catch {
+      return { ok: false, status: null, message: '네트워크 오류' };
+    }
+  }
+
+  /**
+   * 배포 작업 도구 호출 — 던지지 않고 재시도하지 않는다(도구 호출은 에이전트가 결과를 보고 다시 정한다).
+   * 200이면 도구 결과(`ok:false`도 200), 그 밖은 서버 JSON `message`(비어 있지 않은 문자열), 없으면 `HTTP {status}`,
+   * 네트워크 오류·시간 초과는 status null.
+   */
+  async callDeployTool(sessionId: number, taskId: number, body: DeployToolBody): Promise<CallDeployToolResult> {
+    try {
+      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/deploy-tools/${taskId}?${this.wq()}`), {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(DEPLOY_TOOL_TIMEOUT_MS),
+      });
+      if (res.ok) {
+        const j = (await res.json()) as { ok?: unknown; text?: unknown; truncated?: unknown } | null;
+        return {
+          ok: true,
+          toolOk: j?.ok === true,
+          text: typeof j?.text === 'string' ? j.text : '',
+          truncated: j?.truncated === true,
+        };
       }
       let message = `HTTP ${res.status}`;
       try {

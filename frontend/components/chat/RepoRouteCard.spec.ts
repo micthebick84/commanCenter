@@ -4,6 +4,7 @@ import RepoRouteCard from './RepoRouteCard.vue'
 import DbConnectionDialog from '~/components/DbConnectionDialog.vue'
 import type { QuestionRoute, RouteCatalogEntry } from '~/composables/questionRoute'
 import type { DbConnectionList, DbConnectionView } from '~/composables/dbConnections'
+import type { DeployTaskList } from '~/composables/deployTasks'
 import { useApiMock } from '~/test/mocks/nuxt'
 import { setViewportWidth } from '~/test/mocks/screen'
 
@@ -62,6 +63,7 @@ const conn = (id: number, scope: 'REPO' | 'USER', over: Partial<DbConnectionView
 interface ApiSetup {
   branches?: Record<number, () => Promise<unknown>>
   db?: Record<number, () => Promise<DbConnectionList>>
+  deploy?: Record<number, () => Promise<DeployTaskList>>
 }
 const branchRes = (names: string[] = ['main', 'develop'], def: string | null = 'main') => ({
   repo: 'x',
@@ -78,6 +80,11 @@ function api(setup: ApiSetup = {}) {
     if (m) {
       const id = Number(m[1])
       return (setup.db?.[id] ?? (() => Promise.resolve({ enabled: false, items: [] })))()
+    }
+    const d = /^\/api\/questions\/deploy-tasks\?repoCatalogId=(\d+)$/.exec(url)
+    if (d) {
+      const id = Number(d[1])
+      return (setup.deploy?.[id] ?? (() => Promise.resolve({ enabled: false, items: [] })))()
     }
     return Promise.reject(new Error(`unexpected ${url}`))
   })
@@ -202,7 +209,7 @@ describe('RepoRouteCard (스펙 2026-11-20 §5.3·§5.4)', () => {
     const w = await mountCard(route({ dbNeeded: true }))
     expect(w.emitted('start')).toBeUndefined() // 자동 확정 없음
     await startBtn(w).trigger('click')
-    expect(w.emitted('start')![0][0]).toEqual({ repoCatalogId: 1, githubBranch: 'main', dbConnectionIds: [10, 11] })
+    expect(w.emitted('start')![0][0]).toEqual({ repoCatalogId: 1, githubBranch: 'main', dbConnectionIds: [10, 11] , deployTaskIds: [] })
     w.unmount()
   })
 
@@ -253,7 +260,7 @@ describe('RepoRouteCard (스펙 2026-11-20 §5.3·§5.4)', () => {
     expect(options()).toEqual(['main', 'dev2'])
     expect((w.vm as any).dbIds).toEqual([20])
     await startBtn(w).trigger('click')
-    expect(w.emitted('start')![0][0]).toEqual({ repoCatalogId: 2, githubBranch: 'dev2', dbConnectionIds: [20] })
+    expect(w.emitted('start')![0][0]).toEqual({ repoCatalogId: 2, githubBranch: 'dev2', dbConnectionIds: [20] , deployTaskIds: [] })
     w.unmount()
   })
 
@@ -336,7 +343,7 @@ describe('RepoRouteCard (스펙 2026-11-20 §5.3·§5.4)', () => {
     const w = await mountCard(route({ dbNeeded: true })) // 기본 api(): enabled=false
     expect(w.find('[data-test="route-db-row"]').exists()).toBe(false)
     await startBtn(w).trigger('click')
-    expect(w.emitted('start')![0][0]).toEqual({ repoCatalogId: 1, githubBranch: 'main', dbConnectionIds: null })
+    expect(w.emitted('start')![0][0]).toEqual({ repoCatalogId: 1, githubBranch: 'main', dbConnectionIds: null , deployTaskIds: [] })
     w.unmount()
   })
 
@@ -422,6 +429,86 @@ describe('RepoRouteCard (스펙 2026-11-20 §5.3·§5.4)', () => {
     const classes = new Set<string>()
     w.element.querySelectorAll('[class]').forEach((el: Element) => el.classList.forEach((c: string) => classes.add(c)))
     expect([...classes].filter((c) => bad.test(c))).toEqual([])
+    w.unmount()
+  })
+})
+
+const dep = (id: number, over: Record<string, unknown> = {}) => ({
+  id,
+  title: `배포${id}`,
+  status: 'DEPLOYED',
+  statusLabel: '배포완료',
+  deployedAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
+  usable: true,
+  ...over,
+})
+const deployList = (items: ReturnType<typeof dep>[]) => () => Promise.resolve({ enabled: true, items })
+
+describe('RepoRouteCard 배포 작업 고르기', () => {
+  beforeEach(() => api())
+
+  it('목록이 비었거나 꺼졌으면 칸이 없다', async () => {
+    api({ deploy: { 1: () => Promise.resolve({ enabled: true, items: [] }) } })
+    let w = await mountCard(route())
+    expect(w.find('[data-test="route-deploy-row"]').exists()).toBe(false)
+    w.unmount()
+    api({ deploy: { 1: () => Promise.resolve({ enabled: false, items: [dep(12)] }) } })
+    w = await mountCard(route())
+    expect(w.find('[data-test="route-deploy-row"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('미리 고르지 않고, 고른 것만 start에 싣는다', async () => {
+    api({ deploy: { 1: deployList([dep(12)]) } })
+    const w = await mountCard(route())
+    expect(w.find('[data-test="route-deploy-row"]').exists()).toBe(true)
+    expect(w.find('[data-test="route-deploy-row"]').text()).toContain('#12 배포12 · 배포완료 · 3시간 전')
+    await w.find('[data-test="route-start"]').trigger('click')
+    expect((w.emitted('start')![0][0] as any).deployTaskIds).toEqual([])
+    await w.find('[data-test="deploy-item-12"]').trigger('click')
+    await flushPromises()
+    await w.find('[data-test="route-start"]').trigger('click')
+    expect((w.emitted('start')![1][0] as any).deployTaskIds).toEqual([12])
+    w.unmount()
+  })
+
+  it('레포를 바꾸면 선택을 비우고 늦게 온 앞 레포 목록을 버린다', async () => {
+    const first = deferred<DeployTaskList>()
+    api({ deploy: { 1: () => first.promise, 2: deployList([dep(22)]) } })
+    const w = await mountCard(route())
+    ;(w.vm as any).pick(2)
+    await flushPromises()
+    first.resolve({ enabled: true, items: [dep(11)] })
+    await flushPromises()
+    const row = w.find('[data-test="route-deploy-row"]')
+    expect(row.text()).toContain('배포22')
+    expect(row.text()).not.toContain('배포11')
+    w.unmount()
+  })
+
+  it('레포를 바꾸면 고른 배포 작업을 비운다', async () => {
+    api({ deploy: { 1: deployList([dep(12)]), 2: deployList([dep(22)]) } })
+    const w = await mountCard(route())
+    await w.find('[data-test="deploy-item-12"]').trigger('click')
+    ;(w.vm as any).pick(2)
+    await flushPromises()
+    await w.find('[data-test="route-start"]').trigger('click')
+    expect((w.emitted('start')![0][0] as any).deployTaskIds).toEqual([])
+    w.unmount()
+  })
+
+  it('목록 조회가 안 끝나거나 실패해도 시작할 수 있다', async () => {
+    const never = deferred<DeployTaskList>()
+    api({ deploy: { 1: () => never.promise } })
+    let w = await mountCard(route())
+    expect(isDisabled(startBtn(w))).toBe(false)
+    expect(w.find('[data-test="route-deploy-row"]').exists()).toBe(false)
+    w.unmount()
+    api({ deploy: { 1: () => Promise.reject(new Error('boom')) } })
+    w = await mountCard(route())
+    expect(isDisabled(startBtn(w))).toBe(false)
+    await startBtn(w).trigger('click')
+    expect((w.emitted('start')![0][0] as any).deployTaskIds).toEqual([])
     w.unmount()
   })
 })

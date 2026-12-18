@@ -163,3 +163,22 @@ describe('contextTokensOf / contextWindowOf', () => {
     expect(contextWindowOf('nope')).toBeNull();
   });
 });
+
+describe('summarizeToolUse — 배포 작업 도구', () => {
+  it('logs·http_get·status 요약', () => {
+    expect(summarizeToolUse('mcp__deploy-12__logs', { tail: 200, since: '10m' })).toBe('logs --tail 200 --since 10m');
+    expect(summarizeToolUse('mcp__deploy-12__logs', {})).toBe('logs --tail 200');
+    expect(summarizeToolUse('mcp__deploy-12__logs', { tail: 50, timestamps: true })).toBe('logs --tail 50 --timestamps');
+    expect(summarizeToolUse('mcp__deploy-12__http_get', { path: '/health' })).toBe('http_get /health');
+    expect(summarizeToolUse('mcp__deploy-12__status', {})).toBe('status');
+  });
+
+  it('http_get 쿼리 문자열은 활동에 싣지 않는다', () => {
+    expect(summarizeToolUse('mcp__deploy-12__http_get', { path: '/a/b?token=secret' })).toBe('http_get /a/b');
+  });
+
+  it('deploy-N이 아닌 서버·알 수 없는 도구는 요약하지 않는다', () => {
+    expect(summarizeToolUse('mcp__deploy__logs', {})).toBeUndefined();
+    expect(summarizeToolUse('mcp__deploy-12__exec', {})).toBeUndefined();
+  });
+});

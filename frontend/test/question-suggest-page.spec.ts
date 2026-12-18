@@ -56,6 +56,8 @@ const detail = {
   repoCatalogId: 1,
   mcpCatalogIds: [5],
   dbConnectionIds: [3],
+  deployTaskIds: [],
+  deployTasks: [],
   dbConnections: [{ id: 3, name: '운영', dbType: 'MYSQL' }],
   attachments: [],
   refRepos: [REF_PINNED],
@@ -113,6 +115,23 @@ describe('pages/questions/[id] — 대화 중 제안 받아들이기 (스펙 202
       },
     })
     expect((w.vm as unknown as { pickedDb: number[] }).pickedDb).toEqual([3, 4])
+    w.unmount()
+  })
+
+  it('제안 받아들이기로 보낼 때도 바꾼 배포 작업이 함께 간다', async () => {
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    ;(w.vm as unknown as { pickedDeploy: number[] }).pickedDeploy.push(21)
+    await accept(w, { dbConnectionIds: [4], refs: [], suggestionIds: [1] })
+    expect(askCall()![1].body.deployTaskIds).toEqual([21])
+    w.unmount()
+  })
+
+  it('배포 작업을 안 바꿨으면 받아들여도 deployTaskIds 키가 없다', async () => {
+    const w = mount(QuestionDetail)
+    await flushPromises()
+    await accept(w, { dbConnectionIds: [4], refs: [], suggestionIds: [1] })
+    expect(askCall()![1].body).not.toHaveProperty('deployTaskIds')
     w.unmount()
   })
 

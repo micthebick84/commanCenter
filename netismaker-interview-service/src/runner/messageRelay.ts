@@ -1,5 +1,6 @@
 import type { SdkMessage } from '../sdk/sdkAdapter.js';
 import { MOCKUP_SERVER, MOCKUP_TOOL } from '../sdk/mockupMcp.js';
+import { deployToolOf } from '../sdk/deployArgs.js';
 import type { ActivityInput, RateLimitInfo } from '../types.js';
 
 export interface RelayResult {
@@ -32,6 +33,23 @@ const MAX_DETAIL = 120;
 /** 켬 인터뷰의 목업 도구 전체 이름(`mcp__<서버>__<도구>`) — 스펙 2026-11-03 인터뷰 목업 §4. */
 const MOCKUP_TOOL_USE = `mcp__${MOCKUP_SERVER}__${MOCKUP_TOOL}`;
 
+/** 배포 작업 도구 활동 요약 — 쿼리 문자열(토큰이 실릴 수 있다)은 싣지 않는다. */
+function summarizeDeployTool(tool: string, input: Record<string, unknown>): string {
+  if (tool === 'logs') {
+    const tail = typeof input.tail === 'number' ? input.tail : 200;
+    const parts = ['logs', `--tail ${tail}`];
+    if (typeof input.since === 'string' && input.since) parts.push(`--since ${input.since}`);
+    if (input.timestamps === true) parts.push('--timestamps');
+    return parts.join(' ');
+  }
+  if (tool === 'http_get') {
+    const path = typeof input.path === 'string' ? input.path.split('?')[0]! : '';
+    const detail = `http_get ${path}`.trimEnd();
+    return detail.length > MAX_DETAIL ? `${detail.slice(0, MAX_DETAIL)}…` : detail;
+  }
+  return 'status';
+}
+
 /**
  * tool_use input에서 사람이 읽을 detail 추출 (Read→file_path, Grep/Glob→pattern, Skill→skill, 목업 도구→title).
  * 목업 도구는 제목만 싣는다 — html은 활동 스트림에 넣지 않는다(Global Constraints 보안).
@@ -42,6 +60,8 @@ export function summarizeToolUse(
   workDir?: string,
 ): string | undefined {
   if (!input) return undefined;
+  const deployTool = deployToolOf(name);
+  if (deployTool) return summarizeDeployTool(deployTool, input);
   const raw =
     name === 'Read'
       ? input.file_path

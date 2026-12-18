@@ -88,7 +88,11 @@ public record InterviewClaimResponse(
          * 질문 세션 대화 중 제안 후보 — QuestionSuggestService.claimCandidates 결과를 컨트롤러가 withSuggest로 채운다.
          * null이면 제안할 것이 없다(기능 꺼짐·후보 없음·옛 API와 같은 뜻).
          */
-        Suggest suggest
+        Suggest suggest,
+        /** 질문 세션에 붙은 배포 작업 중 지금 쓸 수 있는 것 — 컨트롤러가 withDeploy로 채운다. 항상 non-null. 러너가 작업마다 deploy-<id> 서버를 만든다. */
+        List<DeployTargetRef> deployTargets,
+        /** 빼거나 못 불러온 배포 작업 안내(프롬프트에 붙일 문장). 항상 non-null. */
+        List<String> deployNotices
 ) {
     /** 어느 경로로 생성돼도 non-null 계약 유지 (스펙 §5.4). */
     public InterviewClaimResponse {
@@ -100,6 +104,8 @@ public record InterviewClaimResponse(
         refRepos = refRepos == null ? List.of() : List.copyOf(refRepos);
         writableDbConnections = writableDbConnections == null ? List.of() : List.copyOf(writableDbConnections);
         superpowersEnabled = superpowersEnabled == null ? Boolean.TRUE : superpowersEnabled;
+        deployTargets = deployTargets == null ? List.of() : List.copyOf(deployTargets);
+        deployNotices = deployNotices == null ? List.of() : List.copyOf(deployNotices);
     }
 
     public RepoRef repoRef() {
@@ -113,6 +119,10 @@ public record InterviewClaimResponse(
             refCandidates = refCandidates == null ? List.of() : List.copyOf(refCandidates);
         }
     }
+
+    /** claim에 실리는 배포 작업 1개 — serverName은 deploy-<taskId>. headBranch·headSha는 null 가능. */
+    public record DeployTargetRef(String serverName, long taskId, String label, String status,
+                                  String headBranch, String headSha) {}
 
     public record DbCandidate(long id, String name, String dbType) {}
 
@@ -214,7 +224,7 @@ public record InterviewClaimResponse(
                 attachmentRoot,
                 s.getGitUrl(), RepoRef.fromSnapshot(s.getGithubRepo(), s.getGitUrl()).host(),
                 s.getDbConnectionIds() == null ? List.of() : List.copyOf(s.getDbConnectionIds()), List.of(), List.of(),
-                List.of(), false, null, List.of(), s.isSuperpowersEnabled(), null);
+                List.of(), false, null, List.of(), s.isSuperpowersEnabled(), null, List.of(), List.of());
     }
 
     /** DB 접속정보만 채운 사본 (스펙 §5.4). 참조 repo·refsCleared·taskType·writableDbConnections·superpowersEnabled는 그대로 실어 나른다. */
@@ -222,7 +232,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, refs, notices, refRepos,
-                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest);
+                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
     }
 
     /** 참조 repo만 채운 사본 (스펙 2026-10-22 §4.4). DB 접속정보·refsCleared·taskType·writableDbConnections·superpowersEnabled는 그대로 실어 나른다. */
@@ -230,7 +240,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices, refs,
-                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest);
+                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
     }
 
     /** refsCleared만 바꾼 사본 (스펙 2026-10-24 §4.4). 나머지는 그대로 실어 나른다. */
@@ -238,7 +248,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, cleared, taskType, writableDbConnections, superpowersEnabled, suggest);
+                refRepos, cleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
     }
 
     /** taskType만 바꾼 사본 (스펙 2026-11-03 §5.1). 나머지는 그대로 실어 나른다. */
@@ -246,7 +256,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
     }
 
     /** writableDbConnections만 바꾼 사본 (스펙 2026-11-03 §5.1). 나머지는 그대로 실어 나른다. null은 빈 목록. */
@@ -254,7 +264,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, labels, superpowersEnabled, suggest);
+                refRepos, refsCleared, taskType, labels, superpowersEnabled, suggest, deployTargets, deployNotices);
     }
 
     /** suggest만 바꾼 사본. 나머지는 그대로 실어 나른다. */
@@ -262,6 +272,14 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
+    }
+
+    /** 배포 작업 대상·안내만 바꾼 사본. 나머지는 그대로 실어 나른다. null은 빈 목록. */
+    public InterviewClaimResponse withDeploy(List<DeployTargetRef> targets, List<String> notices) {
+        return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
+                currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
+                attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, targets, notices);
     }
 }

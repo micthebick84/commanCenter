@@ -123,6 +123,22 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     List<Task> findOpenByRepo(@Param("githubRepo") String githubRepo, @Param("excludeId") Long excludeId);
 
     /**
+     * 질문에 붙일 수 있는 배포 작업 후보 — 같은 레포 카탈로그, 삭제 안 됨, 보는 사람 것(관리자는 전부), 허용 상태이거나 열린 수정 회차.
+     * 배포 시각 최신순. 마지막 판정(배포 기록·진행 상태 제외)은 DeployTargetPolicy가 한다 — 여기서 자르지 않는다.
+     */
+    @Query("""
+        SELECT t FROM Task t
+        WHERE t.deletedAt IS NULL
+          AND t.repoCatalogId = :repoCatalogId
+          AND (:admin = true OR t.requesterId = :viewerId)
+          AND (t.status IN :statuses OR t.activeFixRequestId IS NOT NULL)
+        ORDER BY t.deployedAt DESC NULLS LAST, t.id DESC
+        """)
+    List<Task> findDeployTargets(@Param("repoCatalogId") Long repoCatalogId, @Param("viewerId") String viewerId,
+                                 @Param("admin") boolean admin,
+                                 @Param("statuses") java.util.Collection<com.hamonsoft.netismaker.entity.TaskStatus> statuses);
+
+    /**
      * 같은 레포에서 env를 넣어 배포 요청한 다른 작업 — '배포대기' 진입이 최근인 순, 최대 20건 (스펙 2026-10-07 §6.2).
      * 배포 중지가 deployed_at을 지우므로 상태 이력으로 정렬한다. env_vars는 배포·재배포 요청 때만 저장되므로
      * "비어 있지 않음" = "배포 요청된 적 있음". 호스트(GitHub/GitLab) 비교는 호출부(TaskService)에서 한다.

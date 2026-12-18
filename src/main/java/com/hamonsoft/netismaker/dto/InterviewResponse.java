@@ -59,7 +59,11 @@ public record InterviewResponse(
          */
         List<InterviewMockupSummary> mockups,
         /** 대화 중 제안 (스펙 2026-11-22 §6.2) — id 순. QuestionController가 응답 직전에 withSuggestions로 붙인다(조회 트랜잭션 밖). 항상 non-null. */
-        List<SuggestionView> suggestions
+        List<SuggestionView> suggestions,
+        /** 붙인 배포 작업 id(질문 세션, 선택 순서). 항상 non-null. */
+        List<Long> deployTaskIds,
+        /** 배포 작업 칩 — 현재 행 기준. QuestionService.get이 withDeployTasks로 채운다. 항상 non-null. */
+        List<DeployTaskView> deployTasks
 ) {
     public InterviewResponse {
         mcpCatalogIds = mcpCatalogIds == null ? List.of() : List.copyOf(mcpCatalogIds);
@@ -71,6 +75,9 @@ public record InterviewResponse(
         refRepos = refRepos == null ? List.of() : List.copyOf(refRepos);
         mockups = mockups == null ? List.of() : List.copyOf(mockups);
         suggestions = suggestions == null ? List.of() : List.copyOf(suggestions);
+        deployTaskIds = deployTaskIds == null ? List.of() : ((List<?>) deployTaskIds).stream()
+                .map(o -> ((Number) o).longValue()).toList();
+        deployTasks = deployTasks == null ? List.of() : List.copyOf(deployTasks);
     }
 
     /** 칩만 바꾼 사본 (QuestionService.get이 DbConnectionService.chipsFor 결과로 채운다). */
@@ -78,7 +85,15 @@ public record InterviewResponse(
         return new InterviewResponse(id, githubRepo, githubBranch, title, description, status, statusName, currentPhase,
                 workDir, taskId, model, effort, turns, plan, createdAt, updatedAt, kind, totalCostUsd, contextTokens,
                 contextWindow, mcpCatalogIds, attachments, repoCatalogId, dbConnectionIds, chips, refRepos,
-                superpowersEnabled, mockups, suggestions);
+                superpowersEnabled, mockups, suggestions, deployTaskIds, deployTasks);
+    }
+
+    /** 배포 작업 칩만 바꾼 사본 (QuestionService.get이 QuestionDeployTaskService.chipsFor 결과로 채운다). */
+    public InterviewResponse withDeployTasks(List<DeployTaskView> chips) {
+        return new InterviewResponse(id, githubRepo, githubBranch, title, description, status, statusName, currentPhase,
+                workDir, taskId, model, effort, turns, plan, createdAt, updatedAt, kind, totalCostUsd, contextTokens,
+                contextWindow, mcpCatalogIds, attachments, repoCatalogId, dbConnectionIds, dbConnections, refRepos,
+                superpowersEnabled, mockups, suggestions, deployTaskIds, chips);
     }
 
     /** 목업 요약만 바꾼 사본 (InterviewService.getResponse가 INTERVIEW 세션에 채운다). withDbConnections가 그대로 실어 나른다. */
@@ -86,7 +101,7 @@ public record InterviewResponse(
         return new InterviewResponse(id, githubRepo, githubBranch, title, description, status, statusName, currentPhase,
                 workDir, taskId, model, effort, turns, plan, createdAt, updatedAt, kind, totalCostUsd, contextTokens,
                 contextWindow, mcpCatalogIds, attachments, repoCatalogId, dbConnectionIds, dbConnections, refRepos,
-                superpowersEnabled, mockups, suggestions);
+                superpowersEnabled, mockups, suggestions, deployTaskIds, deployTasks);
     }
 
     /** 제안 뷰만 바꾼 사본 (QuestionController가 붙인다 — QuestionService.get은 제안을 건드리지 않는다). */
@@ -94,7 +109,7 @@ public record InterviewResponse(
         return new InterviewResponse(id, githubRepo, githubBranch, title, description, status, statusName, currentPhase,
                 workDir, taskId, model, effort, turns, plan, createdAt, updatedAt, kind, totalCostUsd, contextTokens,
                 contextWindow, mcpCatalogIds, attachments, repoCatalogId, dbConnectionIds, dbConnections, refRepos,
-                superpowersEnabled, mockups, suggestions);
+                superpowersEnabled, mockups, suggestions, deployTaskIds, deployTasks);
     }
 
     /**
@@ -168,7 +183,8 @@ public record InterviewResponse(
                 s.getModel(), s.getEffort(), tvs, pv, s.getCreatedAt(), s.getUpdatedAt(),
                 s.getKind().name(), s.getTotalCostUsd(), s.getContextTokens(), s.getContextWindow(),
                 s.getMcpCatalogIds(), attachments,
-                s.getRepoCatalogId(), s.getDbConnectionIds(), List.of(), refViews(s), s.isSuperpowersEnabled(), List.of(), List.of());
+                s.getRepoCatalogId(), s.getDbConnectionIds(), List.of(), refViews(s), s.isSuperpowersEnabled(), List.of(), List.of(),
+                s.getDeployTaskIds(), List.of());
     }
 
     /** 세션의 참조 repo → 칩 뷰. 세션 쪽 값이 null이어도 []. */

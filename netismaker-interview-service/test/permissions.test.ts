@@ -960,3 +960,56 @@ describe('canUseTool — kind=QUESTION WebFetch 허용 호스트 (2026-12-18)', 
     expect(r.behavior).toBe('deny');
   });
 });
+
+describe('deploy-<id> 서버 게이트 (스펙 2026-12-18 질문 세션 배포 작업 도구)', () => {
+  const q = buildCanUseTool('/tmp/repo', 'QUESTION', null, {}, [], [], ['deploy-12']);
+  const behavior = async (g: CanUseTool, name: string, input: Record<string, unknown> = {}) => (await g(name, input)).behavior;
+
+  it('QUESTION: 붙인 deploy-12의 세 도구만 허용하고 인자도 본다', async () => {
+    expect(await behavior(q, 'mcp__deploy-12__status', {})).toBe('allow');
+    expect(await behavior(q, 'mcp__deploy-12__logs', { tail: 200 })).toBe('allow');
+    expect(await behavior(q, 'mcp__deploy-12__logs', {})).toBe('allow');
+    expect(await behavior(q, 'mcp__deploy-12__logs', { tail: 99999 })).toBe('deny');
+    expect(await behavior(q, 'mcp__deploy-12__logs', { since: '5d' })).toBe('deny');
+    expect(await behavior(q, 'mcp__deploy-12__exec', { command: 'ls' })).toBe('deny');
+    expect(await behavior(q, 'mcp__deploy-12__http_get', { path: '/x' })).toBe('allow');
+    expect(await behavior(q, 'mcp__deploy-12__http_get', { path: '/x', method: 'POST' })).toBe('deny');
+    expect(await behavior(q, 'mcp__deploy-12__http_get', { path: 'http://evil/' })).toBe('deny');
+    expect(await behavior(q, 'mcp__deploy-12__http_get', {})).toBe('deny');
+  });
+
+  it('붙이지 않은 deploy-99는 QUESTION·INTERVIEW 둘 다 deny', async () => {
+    expect(await behavior(q, 'mcp__deploy-99__status', {})).toBe('deny');
+    const iv = buildCanUseTool('/tmp/repo', 'INTERVIEW', null, {}, [], [], ['deploy-12']);
+    expect(await behavior(iv, 'mcp__deploy-99__status', {})).toBe('deny');
+    // 인터뷰는 붙은 서버 이름이어도 deny (인터뷰에는 붙이지 않는다)
+    expect(await behavior(iv, 'mcp__deploy-12__status', {})).toBe('deny');
+    expect(await behavior(buildCanUseTool('/tmp/repo', 'INTERVIEW'), 'mcp__deploy-1__logs', {})).toBe('deny');
+  });
+
+  it('대상이 없을 때 기존 판정은 그대로', async () => {
+    const none = buildCanUseTool('/tmp/repo', 'QUESTION');
+    expect(await behavior(none, 'mcp__deploy-12__status', {})).toBe('deny');
+    expect(await behavior(none, 'mcp__some-server__get_thing', {})).toBe('allow');
+    expect(await behavior(none, 'mcp__some-server__delete_thing', {})).toBe('deny');
+    expect(await behavior(q, 'mcp__some-server__get_thing', {})).toBe('allow');
+    const iv = buildCanUseTool('/tmp/repo', 'INTERVIEW');
+    expect(await behavior(iv, 'mcp__some-server__delete_thing', {})).toBe('allow');
+  });
+
+  it('deploy로 시작하지만 규칙 밖 이름은 기존 규칙(동사 denylist)을 따른다', async () => {
+    expect(await behavior(q, 'mcp__deployer__status', {})).toBe('allow');
+    expect(await behavior(q, 'mcp__deploy-12x__status', {})).toBe('allow');
+  });
+});
+
+describe('canUseTool — kind=QUESTION 웹 조회 호스트와 배포 서버를 한 게이트에 (인자 순서)', () => {
+  // 둘 다 string[]이라 순서가 바뀌어도 tsc는 통과하고 두 기능이 함께 조용히 거부된다 — 6번째 webFetchHosts, 7번째 deployServers.
+  it('6번째 인자의 호스트로 WebFetch를, 7번째 인자의 서버로 배포 작업 도구를 함께 허용한다', async () => {
+    const gate = buildCanUseTool('/tmp/repo', 'QUESTION', null, {}, [], ['spring.io'], ['deploy-12']);
+    expect((await gate('WebFetch', { url: 'https://spring.io/security', prompt: '요약' })).behavior).toBe('allow');
+    expect((await gate('mcp__deploy-12__status', {})).behavior).toBe('allow');
+    expect((await gate('WebFetch', { url: 'https://example.com/', prompt: '요약' })).behavior).toBe('deny');
+    expect((await gate('mcp__deploy-13__status', {})).behavior).toBe('deny');
+  });
+});

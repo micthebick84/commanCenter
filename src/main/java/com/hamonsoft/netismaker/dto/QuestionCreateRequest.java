@@ -42,25 +42,35 @@ public record QuestionCreateRequest(
         List<RefRepoInput> refRepos,
 
         /** 선택. 추천 응답의 routeId — 있으면 고른 레포·세션을 추천 기록에 연결한다(없거나 남의 것이면 조용히 무시). */
-        Long routeId
+        Long routeId,
+
+        /** 선택. 질문에 붙일 배포 작업 id(최대 2개) — null/빈 = 없음. 등록자 기준으로 검증한다. */
+        List<Long> deployTaskIds
 ) {
+    /** 배포 작업 없는 등록 — 기존 호출처/테스트 호환. */
+    public QuestionCreateRequest(Long repoCatalogId, String githubBranch, String title, String question,
+                                 String model, String effort, List<Long> mcpCatalogIds,
+                                 List<Long> dbConnectionIds, List<RefRepoInput> refRepos, Long routeId) {
+        this(repoCatalogId, githubBranch, title, question, model, effort, mcpCatalogIds, dbConnectionIds, refRepos, routeId, null);
+    }
+
     /** routeId 없는 등록 — 기존 호출처/테스트 호환. */
     public QuestionCreateRequest(Long repoCatalogId, String githubBranch, String title, String question,
                                  String model, String effort, List<Long> mcpCatalogIds,
                                  List<Long> dbConnectionIds, List<RefRepoInput> refRepos) {
-        this(repoCatalogId, githubBranch, title, question, model, effort, mcpCatalogIds, dbConnectionIds, refRepos, null);
+        this(repoCatalogId, githubBranch, title, question, model, effort, mcpCatalogIds, dbConnectionIds, refRepos, null, null);
     }
 
     /** 참조 repo 없는 등록 — 기존 호출처/테스트 호환. */
     public QuestionCreateRequest(Long repoCatalogId, String githubBranch, String title, String question,
                                  String model, String effort, List<Long> mcpCatalogIds,
                                  List<Long> dbConnectionIds) {
-        this(repoCatalogId, githubBranch, title, question, model, effort, mcpCatalogIds, dbConnectionIds, null, null);
+        this(repoCatalogId, githubBranch, title, question, model, effort, mcpCatalogIds, dbConnectionIds, null, null, null);
     }
 
     /** DB·참조 선택 없는 등록 — 기존 호출처/테스트 호환. */
     public QuestionCreateRequest(Long repoCatalogId, String githubBranch, String title, String question,
                                  String model, String effort, List<Long> mcpCatalogIds) {
-        this(repoCatalogId, githubBranch, title, question, model, effort, mcpCatalogIds, null, null, null);
+        this(repoCatalogId, githubBranch, title, question, model, effort, mcpCatalogIds, null, null, null, null);
     }
 }

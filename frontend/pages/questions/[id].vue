@@ -7,6 +7,7 @@ import QuestionComposer from '~/components/chat/QuestionComposer.vue'
 import ClaudeUsagePanel from '~/components/ClaudeUsagePanel.vue'
 import McpPicker from '~/components/McpPicker.vue'
 import DbConnectionPicker from '~/components/DbConnectionPicker.vue'
+import DeployTaskPicker from '~/components/DeployTaskPicker.vue'
 import RefRepoChips from '~/components/RefRepoChips.vue'
 import RefRepoAddForm from '~/components/RefRepoAddForm.vue'
 import SessionSuggestCard from '~/components/chat/SessionSuggestCard.vue'
@@ -20,6 +21,7 @@ import {
 import { interviewStatusLabel, interviewStatusChip } from '~/composables/interviewLabels'
 import { contextPercent, EXPIRED_ATTACHMENT_TIP, type QuestionDetail, type AttachmentView } from '~/composables/questions'
 import { dbTypeLabel, fetchDbConnections, type DbConnectionView } from '~/composables/dbConnections'
+import { deployTaskLabel, fetchSessionDeployTasks, type DeployTaskItem } from '~/composables/deployTasks'
 import { sameRefSet, toInputs, type RefRepoInput, type RefRepoView, type RepoCatalogOption } from '~/composables/refRepos'
 import { usageColor } from '~/composables/claudeUsage'
 import { DEFAULT_MODEL, DEFAULT_EFFORT } from '~/composables/modelEffort'
@@ -72,6 +74,31 @@ async function loadDb(repoId: number) {
 function reloadDb() {
   if (detail.value?.repoCatalogId) loadDb(detail.value.repoCatalogId)
 }
+// 대화 중 배포 작업 변경(스펙 2026-12-18): DB와 같은 원리 — 세션 값으로 1회 시드, 이후엔 "다음 질문에 쓸 초안".
+// 목록은 레포가 아니라 이 질문(요청자) 기준으로 받는다. 칸이 없는 옛 API 응답이면 받지도 보이지도 않는다.
+const pickedDeploy = ref<number[]>([])
+const deployState = reactive({ enabled: false, items: [] as DeployTaskItem[] })
+async function loadDeploy() {
+  const r = await fetchSessionDeployTasks(sessionId.value)
+  deployState.enabled = r.enabled
+  deployState.items = r.items
+}
+// 목록이 꺼졌거나 실패해도 이미 붙은 작업은 보이고 뺄 수 있어야 한다 — 붙은 것이 있으면 버튼을 남긴다.
+const deployAvailable = computed(
+  () => Array.isArray(detail.value?.deployTaskIds) && ((deployState.enabled && deployState.items.length > 0) || pickedDeploy.value.length > 0),
+)
+// 서버 값과 다른 집합일 때만 싣는다 — 안 건드린 질문의 ask 바디는 예전과 똑같다(서버도 같은 집합이면 no-op).
+function deployChanged(): boolean {
+  const cur = detail.value?.deployTaskIds
+  if (!pickedSeeded.value || !Array.isArray(cur)) return false
+  const a = [...pickedDeploy.value].sort((x, y) => x - y)
+  const b = [...cur].sort((x, y) => x - y)
+  return a.length !== b.length || a.some((v, i) => v !== b[i])
+}
+// navigateTo는 템플릿에서 직접 부르지 않는다(pages/tasks/index.vue openTaskDetail 주석)
+function openDeployTask(id: number) {
+  navigateTo(`/tasks/${id}`)
+}
 // 대화 중 참조 repo 변경(스펙 2026-10-22 §7.3): 같은 원리 — 세션 값으로 1회 시드, 이후엔 "다음 질문에 쓸 초안".
 // 헤더 아래 칩 줄은 서버 값(커밋·상태)을, "✎ 참조 변경" 메뉴는 이 초안을 보여 준다 — 폴링이 서버 값으로 되돌리면 보내기 전의 변경이 지워진다.
 const pickedRefs = ref<RefRepoView[]>([])
@@ -84,6 +111,10 @@ watch(detail, (d) => {
   pickedDb.value = [...(d.dbConnectionIds ?? [])]
   pickedRefs.value = [...(d.refRepos ?? [])]
   if (d.repoCatalogId) loadDb(d.repoCatalogId)
+  if (Array.isArray(d.deployTaskIds)) {
+    pickedDeploy.value = [...d.deployTaskIds]
+    loadDeploy()
+  }
   pickedSeeded.value = true
 })
 
@@ -94,6 +125,7 @@ type SendFn = (extra: {
   effort: string
   mcpCatalogIds: number[]
   dbConnectionIds?: number[]
+  deployTaskIds?: number[]
   refRepos?: RefRepoInput[]
   files?: File[]
   text?: string
@@ -110,6 +142,7 @@ async function onSend(send: SendFn) {
     effort: picked.effort,
     mcpCatalogIds: pickedMcp.value,
     ...(dbState.enabled ? { dbConnectionIds: pickedDb.value } : {}),
+    ...(deployChanged() ? { deployTaskIds: pickedDeploy.value } : {}),
     ...(refsChanged() ? { refRepos: toInputs(pickedRefs.value) } : {}),
     files: files.value,
   })
@@ -133,6 +166,7 @@ async function onAcceptSuggestion(send: SendFn, picks: SuggestPicks, shown: Sess
     // DB를 골랐으면 늘 싣는다 — 서버가 선택지를 줬으니 기능은 켜져 있고 ask가 id를 검증한다.
     // dbState.enabled는 목록 조회가 끝나야(실패하면 영영) true라, 그것에 걸면 고른 연결 없이 '받아들임'만 기록된다.
     ...(picks.dbConnectionIds.length > 0 || dbState.enabled ? { dbConnectionIds: dbIds } : {}),
+    ...(deployChanged() ? { deployTaskIds: pickedDeploy.value } : {}),
     ...(picks.refs.length > 0 || refsChanged() ? { refRepos: refInputs } : {}),
     text: followUpText(picks.dbConnectionIds.length > 0, picks.refs.length > 0),
     acceptSuggestionIds: picks.suggestionIds,
@@ -370,6 +404,21 @@ function goToTask() {
         :label="`${c.name} · ${dbTypeLabel(c.dbType)}`"
       />
     </div>
+    <!-- 붙은 배포 작업 — 서버 값(상태 라벨·삭제됨)을 보인다. 누르면 작업 상세. 쓸 수 없게 된 작업은 ⚠로 표시 -->
+    <div v-if="detail?.deployTasks?.length" class="row items-center session-attachments" data-test="session-deploy-chips">
+      <q-chip
+        v-for="t in detail.deployTasks"
+        :key="t.id"
+        clickable
+        dense
+        size="sm"
+        :icon="t.usable ? 'rocket_launch' : 'warning'"
+        :color="t.usable ? 'indigo-1' : 'orange-2'"
+        :text-color="t.usable ? 'indigo-10' : 'orange-10'"
+        :label="t.usable ? deployTaskLabel(t) : `⚠ ${deployTaskLabel(t)} · 지금은 볼 수 없음`"
+        @click="openDeployTask(t.id)"
+      />
+    </div>
     <!-- 등록 시 첨부 — 첫 질문은 말풍선이 없으므로 헤더 아래 칩 줄로 (스펙 2026-09-13 §2). 비면 숨김. -->
     <div
       v-if="detail?.attachments?.length"
@@ -474,6 +523,25 @@ function goToTask() {
                   />
                 </q-menu>
               </q-btn>
+              <q-btn
+                v-if="deployAvailable"
+                flat
+                dense
+                no-caps
+                icon="rocket_launch"
+                :label="$q.screen.xs ? undefined : '배포 작업'"
+                aria-label="배포 작업"
+                :disable="!awaiting"
+                data-test="deploy-button"
+              >
+                <q-badge v-if="pickedDeploy.length" color="primary" floating>{{ pickedDeploy.length }}</q-badge>
+                <q-tooltip>대화 중 변경 — 다음 질문부터 적용</q-tooltip>
+                <q-menu>
+                  <div class="deploy-menu">
+                    <DeployTaskPicker v-model="pickedDeploy" :items="deployState.items" :known="detail?.deployTasks" />
+                  </div>
+                </q-menu>
+              </q-btn>
             </template>
           </QuestionComposer>
           <ClaudeUsagePanel v-if="$q.screen.lt.md" variant="strip" :context-pct="contextPct" class="q-mt-xs" />
@@ -502,6 +570,10 @@ function goToTask() {
 .session-attachments {
   gap: 2px;
   padding: 6px 20px 0;
+}
+.deploy-menu {
+  min-width: 320px;
+  max-width: min(480px, calc(100vw - 32px));
 }
 .mcp-menu {
   min-width: 360px;

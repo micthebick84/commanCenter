@@ -8,6 +8,8 @@ import QuestionComposer from '~/components/chat/QuestionComposer.vue'
 import ClaudeUsagePanel from '~/components/ClaudeUsagePanel.vue'
 import DbConnectionPicker from '~/components/DbConnectionPicker.vue'
 import { MAX_DB_SELECTION, fetchDbConnections, type DbConnectionView } from '~/composables/dbConnections'
+import DeployTaskPicker from '~/components/DeployTaskPicker.vue'
+import { fetchDeployTasks, type DeployTaskItem } from '~/composables/deployTasks'
 import RefRepoChips from '~/components/RefRepoChips.vue'
 import RefRepoAddForm from '~/components/RefRepoAddForm.vue'
 import { toInputs, type RefRepoView } from '~/composables/refRepos'
@@ -34,6 +36,8 @@ const draft = reactive({
   effort: DEFAULT_EFFORT,
   mcpCatalogIds: [] as number[],
   dbConnectionIds: [] as number[],
+  // 배포 작업(스펙 2026-12-18): 미리 고르지 않는다 — 고른 것만 등록 바디에 싣는다
+  deployTaskIds: [] as number[],
   // 참조 repo(스펙 2026-10-22 §7.2): 대상과 별개로 읽기만 하는 다른 레포 — 상한 3은 칩 줄(RefRepoChips)이 건다
   refRepos: [] as RefRepoView[],
 })
@@ -53,6 +57,14 @@ async function loadDb(repoId: number, seedDefaults: boolean) {
   draft.dbConnectionIds = seedDefaults
     ? r.items.filter((i) => i.scope === 'REPO' && i.enabled).slice(0, MAX_DB_SELECTION).map((i) => i.id)
     : draft.dbConnectionIds.filter((id) => ids.has(id))
+}
+// 배포 작업: 레포를 고를 때마다 목록을 새로 받고(늦게 온 이전 레포 응답은 버림), 꺼졌거나 비면 버튼을 숨긴다.
+const deploy = reactive({ enabled: false, items: [] as DeployTaskItem[] })
+async function loadDeploy(repoId: number) {
+  const r = await fetchDeployTasks(repoId)
+  if (draft.repoCatalogId !== repoId) return
+  deploy.enabled = r.enabled
+  deploy.items = r.items
 }
 function reloadDb() {
   if (draft.repoCatalogId !== null) loadDb(draft.repoCatalogId, false)
@@ -145,6 +157,9 @@ function onRepoSelected(catalogId: number | null) {
   db.enabled = false
   db.items = []
   draft.dbConnectionIds = []
+  deploy.enabled = false
+  deploy.items = []
+  draft.deployTaskIds = []
   removeRef(catalogId) // 새 대상과 같은 레포를 참조로 두지 않는다 — 그 참조만 빠지고 나머지는 유지 (스펙 2026-10-22 §7.2)
   const entry = repoCatalog.value.find((r) => r.id === catalogId)
   if (!entry) return
@@ -154,6 +169,7 @@ function onRepoSelected(catalogId: number | null) {
     return
   }
   loadDb(entry.id, true)
+  loadDeploy(entry.id)
   loadBranches(entry.id).then(() => {
     // 늦게 도착한 이전 레포의 콜백이 현재 선택을 덮어쓰지 않게 — loadBranches 내부 가드와 동일 기준.
     if (inflightRepo !== entry.id) return
@@ -262,6 +278,7 @@ async function submit() {
     effort: draft.effort,
     mcpCatalogIds: draft.mcpCatalogIds,
     ...(db.enabled ? { dbConnectionIds: draft.dbConnectionIds } : {}),
+    ...(deploy.enabled && draft.deployTaskIds.length > 0 ? { deployTaskIds: draft.deployTaskIds } : {}),
     // 참조는 하나라도 골랐을 때만 싣는다 — 없으면 필드를 생략해 등록 바디가 예전과 같다 (스펙 2026-10-22 §7.2)
     ...(draft.refRepos.length > 0 ? { refRepos: toInputs(draft.refRepos) } : {}),
   })
@@ -286,7 +303,12 @@ function editQuestion() {
   phase.value = 'compose'
 }
 
-function startFromCard(payload: { repoCatalogId: number; githubBranch: string; dbConnectionIds: number[] | null }) {
+function startFromCard(payload: {
+  repoCatalogId: number
+  githubBranch: string
+  dbConnectionIds: number[] | null
+  deployTaskIds?: number[]
+}) {
   const current = route.value
   if (submitting.value || phase.value !== 'card' || !current) return
   // 참조 repo는 싣지 않는다(자동 모드에는 참조 선택이 없다)
@@ -298,6 +320,7 @@ function startFromCard(payload: { repoCatalogId: number; githubBranch: string; d
     effort: draft.effort,
     mcpCatalogIds: draft.mcpCatalogIds,
     ...(payload.dbConnectionIds !== null ? { dbConnectionIds: payload.dbConnectionIds } : {}),
+    ...(payload.deployTaskIds && payload.deployTaskIds.length > 0 ? { deployTaskIds: payload.deployTaskIds } : {}),
     ...(current.routeId !== null ? { routeId: current.routeId } : {}),
   })
 }
@@ -335,7 +358,7 @@ async function createQuestion(meta: Record<string, unknown>) {
 }
 
 // 테스트에서 q-select/입력창 조작 대신 직접 호출 (McpPicker.toggle 선례)
-defineExpose({ draft, submit, onRepoSelected, db, mode, phase, route, startFromCard })
+defineExpose({ draft, submit, onRepoSelected, db, deploy, mode, phase, route, startFromCard })
 </script>
 
 <template>
@@ -535,6 +558,25 @@ defineExpose({ draft, submit, onRepoSelected, db, mode, phase, route, startFromC
                 />
               </q-menu>
             </q-btn>
+            <q-btn
+              v-if="deploy.enabled && deploy.items.length > 0 && draft.repoCatalogId !== null"
+              flat
+              dense
+              no-caps
+              icon="rocket_launch"
+              :label="$q.screen.xs ? undefined : '배포 작업'"
+              aria-label="배포 작업"
+              data-test="deploy-button"
+            >
+              <q-badge v-if="draft.deployTaskIds.length" color="primary" floating>
+                {{ draft.deployTaskIds.length }}
+              </q-badge>
+              <q-menu>
+                <div class="deploy-menu">
+                  <DeployTaskPicker v-model="draft.deployTaskIds" :items="deploy.items" />
+                </div>
+              </q-menu>
+            </q-btn>
           </template>
         </QuestionComposer>
         <ClaudeUsagePanel v-if="$q.screen.lt.md" variant="strip" class="q-mt-sm" />
@@ -544,6 +586,11 @@ defineExpose({ draft, submit, onRepoSelected, db, mode, phase, route, startFromC
 </template>
 
 <style scoped>
+.deploy-menu {
+  min-width: 280px;
+  max-width: min(420px, 90vw);
+  padding: 8px;
+}
 .new-question {
   height: 100%;
 }

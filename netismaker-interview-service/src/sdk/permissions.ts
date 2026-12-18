@@ -2,6 +2,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { existsSync, realpathSync } from 'node:fs';
 import type { SessionKind } from '../types.js';
 import { checkReadOnlySql, type SqlDialect } from './sqlReadOnly.js';
+import { checkDeployArgs, DEPLOY_SERVER_RE, DEPLOY_TOOLS } from './deployArgs.js';
 
 export interface PermissionResult {
   behavior: 'allow' | 'deny';
@@ -397,6 +398,8 @@ function interviewDbGate(
   const dialect = dbServers[server];
   if (dialect) return dbToolGate(toolName, tool, input, dialect, '인터뷰');
   if (/^db-\d+$/.test(server)) return { behavior: 'deny', message: `이번 인터뷰에 붙이지 않은 DB 서버입니다: ${toolName}` };
+  // 배포 작업 도구는 질문 세션 전용 — 인터뷰에는 붙이지 않으므로 이름을 흉내 낸 서버는 모두 deny.
+  if (DEPLOY_SERVER_RE.test(server)) return { behavior: 'deny', message: `인터뷰에서는 배포 작업 도구를 사용할 수 없습니다: ${toolName}` };
   return null;
 }
 
@@ -414,6 +417,7 @@ function questionMcpGate(
   toolName: string,
   input: Record<string, unknown>,
   dbServers: Record<string, SqlDialect>,
+  deployServers: string[],
 ): PermissionResult {
   const deny: PermissionResult = {
     behavior: 'deny',
@@ -430,6 +434,15 @@ function questionMcpGate(
   const dialect = dbServers[server];
   if (dialect) return dbToolGate(toolName, tool, input, dialect);
   if (/^db-\d+$/.test(server)) return deny; // 이번 턴에 붙이지 않은 db-N — 다른 소스가 이름을 흉내 낸 서버
+
+  // 배포 작업 서버(`deploy-<taskId>`, deployMcp.ts): 이번 턴에 붙인 서버의 세 도구만, 인자도 API와 같은 규칙으로 본다.
+  // 붙이지 않은 deploy-N은 다른 소스가 이름을 흉내 낸 서버라 deny.
+  if (DEPLOY_SERVER_RE.test(server)) {
+    if (!deployServers.includes(server)) return { behavior: 'deny', message: `이번 질문에 붙이지 않은 배포 작업 서버입니다: ${toolName}` };
+    if (!DEPLOY_TOOLS.has(tool)) return { behavior: 'deny', message: `질문 세션에서 허용되지 않은 배포 작업 도구입니다: ${toolName}` };
+    const r = checkDeployArgs(tool, input);
+    return r.ok ? { behavior: 'allow' } : { behavior: 'deny', message: `배포 작업 도구 인자가 맞지 않습니다 — ${r.message}` };
+  }
 
   if (server.toLowerCase().startsWith('obsidian')) {
     return OBSIDIAN_READ_ALLOWLIST.has(tool) ? { behavior: 'allow' } : deny;
@@ -496,6 +509,7 @@ export function buildCanUseTool(
   dbServers: Record<string, SqlDialect> = {},
   refRoots: string[] = [],
   webFetchHosts: string[] = [],
+  deployServers: string[] = [],
 ): CanUseTool {
   if (kind === 'QUESTION') {
     const refs = refRoots.filter((r) => typeof r === 'string' && isAbsolute(r));
@@ -505,7 +519,7 @@ export function buildCanUseTool(
       if (toolName === 'Read') return questionReadGate(repoDir, attachmentRoot, refs, input);
       if (toolName === 'Grep') return questionPathScopedGate(repoDir, refs, input, 'Grep');
       if (toolName === 'Glob') return questionGlobGate(repoDir, refs, input);
-      if (toolName.startsWith('mcp__')) return questionMcpGate(toolName, input, dbServers);
+      if (toolName.startsWith('mcp__')) return questionMcpGate(toolName, input, dbServers, deployServers);
       return { behavior: 'deny', message: `질문 세션에서는 ${toolName} 도구를 사용할 수 없습니다 (읽기 전용 Q&A)` };
     };
   }

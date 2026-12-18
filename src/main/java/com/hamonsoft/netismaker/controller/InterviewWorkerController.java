@@ -13,8 +13,10 @@ import com.hamonsoft.netismaker.entity.InterviewTurn;
 import com.hamonsoft.netismaker.service.DbConnectionService;
 import com.hamonsoft.netismaker.service.InterviewService;
 import com.hamonsoft.netismaker.service.InterviewStreamService;
+import com.hamonsoft.netismaker.service.QuestionDeployTaskService;
 import com.hamonsoft.netismaker.service.suggest.QuestionSuggestService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
@@ -51,6 +53,7 @@ public class InterviewWorkerController {
     private final InterviewStreamService interviewStream;
     private final DbConnectionService dbConnectionService;
     private final QuestionSuggestService suggestService;
+    private QuestionDeployTaskService deployTaskService;
 
     public InterviewWorkerController(InterviewService interviewService, InterviewStreamService interviewStream,
                                      DbConnectionService dbConnectionService, QuestionSuggestService suggestService) {
@@ -60,9 +63,15 @@ public class InterviewWorkerController {
         this.dbConnectionService = dbConnectionService;
     }
 
+    /** 시험이 쓰는 4-인자 생성자를 건드리지 않으려 세터로 받는다. 없으면(null) claim에 배포 작업을 싣지 않는다. */
+    @Autowired(required = false)
+    public void setQuestionDeployTaskService(QuestionDeployTaskService deployTaskService) {
+        this.deployTaskService = deployTaskService;
+    }
+
     @PostMapping("/claim")
     public ResponseEntity<InterviewClaimResponse> claim(@RequestParam String workerId) {
-        Optional<InterviewClaimResponse> claimed = interviewService.claim(workerId).map(this::withDb).map(this::withSuggest);
+        Optional<InterviewClaimResponse> claimed = interviewService.claim(workerId).map(this::withDb).map(this::withSuggest).map(this::withDeploy);
         return claimed.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
@@ -96,6 +105,21 @@ public class InterviewWorkerController {
         } catch (RuntimeException e) {
             log.warn("claim 제안 후보 조회 실패 session={}: {}", c.sessionId(), e.getClass().getSimpleName());
             return c;
+        }
+    }
+
+    /**
+     * 질문 세션이면 붙은 배포 작업 대상을 싣는다. withDb와 같은 원칙 — 실패해도 claim은 성공하고 대상 없이 안내만 싣는다.
+     * 로그에는 예외 종류만 남긴다(메시지·작업 id 제외).
+     */
+    private InterviewClaimResponse withDeploy(InterviewClaimResponse c) {
+        if (deployTaskService == null || !"QUESTION".equals(c.kind())) return c;
+        try {
+            QuestionDeployTaskService.ClaimTargets t = deployTaskService.claimTargets(c.sessionId());
+            return c.withDeploy(t.targets(), t.notices());
+        } catch (RuntimeException e) {
+            log.warn("claim 배포 작업 조회 실패 session={}: {}", c.sessionId(), e.getClass().getSimpleName());
+            return c.withDeploy(List.of(), List.of("배포 작업을 불러오지 못해 배포 작업 없이 답합니다"));
         }
     }
 

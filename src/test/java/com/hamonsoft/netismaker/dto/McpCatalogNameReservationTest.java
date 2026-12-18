@@ -38,4 +38,13 @@ class McpCatalogNameReservationTest {
     void db_로_시작하면_거절한다() {
         assertThat(v.validate(req("db-x"))).isNotEmpty();
     }
+
+    @Test
+    void deploy_로_시작하는_MCP_이름은_등록할_수_없다() {
+        var violations = v.validate(req("deploy-12"));
+        assertThat(violations).extracting(c -> c.getMessage())
+                .contains("'deploy-'로 시작하는 이름은 배포 작업 도구용으로 예약되어 있습니다");
+        assertThat(v.validate(req("deploy"))).isEmpty();
+        assertThat(v.validate(req("mydeploy-1"))).isEmpty();
+    }
 }

@@ -425,7 +425,7 @@ class InterviewClaimResponseTest {
                 r.claudeSessionId(), r.currentPhase(), r.workDir(), r.lastAnswer(), r.replyToSeq(), r.mcpsExtra(),
                 r.turns(), r.model(), r.effort(), r.totalCostUsd(), r.attachments(), r.kind(), r.attachmentRoot(),
                 r.gitUrl(), r.repoHost(), r.dbConnectionIds(), r.dbConnections(), r.dbNotices(), r.refRepos(),
-                r.refsCleared(), r.taskType(), r.writableDbConnections(), null, null);
+                r.refsCleared(), r.taskType(), r.writableDbConnections(), null, null, null, null);
     }
 
     // ── 대화 중 제안 후보 ──────────────────────────────────────────────────
@@ -515,5 +515,33 @@ class InterviewClaimResponseTest {
                 .contains("\"superpowersEnabled\":true");
         // null로 만든 것에서 사본을 떠도 켬이 남는다
         assertThat(r.withRefsCleared(true).superpowersEnabled()).isTrue();
+    }
+
+    @Test
+    void withSuggest_뒤에도_배포_대상이_남는다() {
+        var target = new InterviewClaimResponse.DeployTargetRef("deploy-12", 12L, "#12 제목", "배포완료", "feat/x", "abc123");
+        InterviewClaimResponse base = InterviewClaimResponse.of(session(), List.of(), List.of());
+        assertThat(base.deployTargets()).isEmpty();
+        assertThat(base.deployNotices()).isEmpty();
+
+        InterviewClaimResponse r = base.withDeploy(List.of(target), List.of("알림"))
+                .withSuggest(new InterviewClaimResponse.Suggest(List.of(), List.of()))
+                .withDb(List.of(), List.of("참고"))
+                .withRefRepos(List.of())
+                .withRefsCleared(false)
+                .withTaskType(null)
+                .withWritableDbConnections(List.of());
+        assertThat(r.deployTargets()).containsExactly(target);
+        assertThat(r.deployNotices()).containsExactly("알림");
+    }
+
+    @Test
+    void 배포_칸은_null이면_빈_목록이고_JSON에_배열로_나간다() {
+        InterviewClaimResponse r = InterviewClaimResponse.of(session(), List.of(), List.of()).withDeploy(null, null);
+        assertThat(r.deployTargets()).isEmpty();
+        assertThat(r.deployNotices()).isEmpty();
+        JsonNode json = new ObjectMapper().findAndRegisterModules().valueToTree(r);
+        assertThat(json.get("deployTargets").isArray()).isTrue();
+        assertThat(json.get("deployNotices").isArray()).isTrue();
     }
 }

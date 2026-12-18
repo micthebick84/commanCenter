@@ -19,8 +19,9 @@ import java.util.stream.Stream;
  * 끝나면 다음 read가 `Write end dead`로 깨져 시험이 들쭉날쭉해진다. EOF는 {@link #exit}·{@link #destroyForcibly} 때만 낸다.
  * stderr는 실제 파이프처럼 64KB로 묶여 있어, 아무도 읽지 않으면 {@link #writeErr}가 읽힐 때까지 막힌다
  * (stderr를 안 읽는 구현이 docker를 세우는 교착을 시험이 흉내 낼 수 있게). stdout은 묶지 않는다.
+ * 배포 작업 도구 시험(service.deploytool)도 쓰므로 클래스(기본 생성자 포함)와 조작 메서드는 public이다.
  */
-final class FakeDockerProcess extends Process {
+public final class FakeDockerProcess extends Process {
 
     private static final int CHUNK_BYTES = 1024;
     private static final int ERR_PIPE_CHUNKS = 64; // 64 × 1KB = 64KB
@@ -33,17 +34,17 @@ final class FakeDockerProcess extends Process {
     private final Object exitLock = new Object();
     private int exitCode;
 
-    void writeOut(String text) {
+    public void writeOut(String text) {
         out.write(text.getBytes(StandardCharsets.UTF_8));
     }
 
     /** 64KB가 차 있으면 읽힐 때까지 막힌다. 프로세스가 끝나면 남은 것은 버리고 돌아온다. */
-    void writeErr(String text) {
+    public void writeErr(String text) {
         err.write(text.getBytes(StandardCharsets.UTF_8));
     }
 
     /** 두 스트림에 EOF를 넣고 exit 코드를 정한다. 두 번째부터는 아무것도 안 한다. */
-    void exit(int code) {
+    public void exit(int code) {
         synchronized (exitLock) {
             if (exited.getCount() == 0) return;
             exitCode = code;
@@ -54,7 +55,7 @@ final class FakeDockerProcess extends Process {
         onExit.complete(this);
     }
 
-    int destroyForciblyCount() {
+    public int destroyForciblyCount() {
         return destroyForciblyCount.get();
     }
 

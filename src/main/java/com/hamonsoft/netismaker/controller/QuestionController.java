@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.hamonsoft.netismaker.dto.DeployTaskListResponse;
 import com.hamonsoft.netismaker.dto.InterviewResponse;
 import com.hamonsoft.netismaker.dto.QuestionAskRequest;
 import com.hamonsoft.netismaker.dto.QuestionCreateRequest;
@@ -14,6 +15,7 @@ import com.hamonsoft.netismaker.entity.InterviewStatus;
 import com.hamonsoft.netismaker.entity.InterviewTurn;
 import com.hamonsoft.netismaker.entity.QuestionAttachment;
 import com.hamonsoft.netismaker.service.InterviewStreamService;
+import com.hamonsoft.netismaker.service.QuestionDeployTaskService;
 import com.hamonsoft.netismaker.service.QuestionService;
 import com.hamonsoft.netismaker.service.suggest.QuestionSuggestService;
 import jakarta.validation.Valid;
@@ -79,6 +81,14 @@ public class QuestionController {
         }
     }
 
+    /** 배포 작업 도구(스펙 2026-10-28 §4.1). 생성자를 바꾸지 않으려고 setter 주입 - 없는 구성(단위 시험)에서는 꺼짐으로 답한다. */
+    private QuestionDeployTaskService deployTaskService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDeployTaskService(QuestionDeployTaskService deployTaskService) {
+        this.deployTaskService = deployTaskService;
+    }
+
     /** 질문 등록 전 레포 추천 (스펙 2026-11-20 §6.1). 추천 쪽 문제는 오류가 아니라 200 + UNAVAILABLE. */
     @PostMapping("/route")
     public QuestionRouteResponse route(@RequestBody @Valid QuestionRouteRequest req, JwtAuthenticationToken auth) {
@@ -89,7 +99,7 @@ public class QuestionController {
     public ResponseEntity<QuestionSummaryResponse> create(@RequestBody @Valid QuestionCreateRequest req,
                                                           JwtAuthenticationToken auth) {
         String userId = AuthContext.requireUserId(auth);
-        InterviewSession s = questionService.create(req, userId);
+        InterviewSession s = questionService.create(req, null, userId, AuthContext.isAdmin(auth));
         return ResponseEntity.created(URI.create("/api/questions/" + s.getId()))
                 .body(QuestionSummaryResponse.of(s));
     }
@@ -104,7 +114,7 @@ public class QuestionController {
             @RequestPart(value = "files", required = false) List<MultipartFile> files,
             JwtAuthenticationToken auth) {
         String userId = AuthContext.requireUserId(auth);
-        InterviewSession s = questionService.create(req, files, userId);
+        InterviewSession s = questionService.create(req, files, userId, AuthContext.isAdmin(auth));
         return ResponseEntity.created(URI.create("/api/questions/" + s.getId()))
                 .body(QuestionSummaryResponse.of(s));
     }
@@ -113,6 +123,20 @@ public class QuestionController {
     public List<QuestionSummaryResponse> list(@RequestParam(defaultValue = "false") boolean all,
                                               JwtAuthenticationToken auth) {
         return questionService.list(AuthContext.requireUserId(auth), AuthContext.isAdmin(auth), all);
+    }
+
+    /** 새 질문에 붙일 수 있는 배포 작업 - 보는 사람 기준. 리터럴 경로라 /{id}보다 먼저 잡힌다. */
+    @GetMapping("/deploy-tasks")
+    public DeployTaskListResponse deployTasks(@RequestParam(required = false) Long repoCatalogId, JwtAuthenticationToken auth) {
+        if (deployTaskService == null) return new DeployTaskListResponse(false, List.of());
+        return deployTaskService.list(repoCatalogId, AuthContext.requireUserId(auth), AuthContext.isAdmin(auth));
+    }
+
+    /** 대화 화면용 - 질문 상세와 같은 볼 권한(403·404), 목록은 세션 요청자 기준. */
+    @GetMapping("/{id}/deploy-tasks")
+    public DeployTaskListResponse sessionDeployTasks(@PathVariable Long id, JwtAuthenticationToken auth) {
+        if (deployTaskService == null) return new DeployTaskListResponse(false, List.of());
+        return deployTaskService.listForSession(id, AuthContext.requireUserId(auth), AuthContext.isAdmin(auth));
     }
 
     @GetMapping("/{id}")
@@ -159,6 +183,8 @@ public class QuestionController {
         if (dbNote != null) interviewStream.pushNote(id, dbNote.getSeq(), dbNote.getContent());
         InterviewTurn refNote = result.refNote();
         if (refNote != null) interviewStream.pushNote(id, refNote.getSeq(), refNote.getContent());
+        InterviewTurn deployNote = result.deployNote();
+        if (deployNote != null) interviewStream.pushNote(id, deployNote.getSeq(), deployNote.getContent());
         pushChangedSuggestions(id, result.changedSuggestionIds());
         return withSuggestions(questionService.get(id, userId, isAdmin));
     }

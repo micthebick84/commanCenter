@@ -51,11 +51,11 @@ class InterviewWorkerControllerMockupPushTest {
     void 보고_push는_턴_뒤_status_앞에_목업() {
         InterviewMockupSummary a = mockup(10L, 1, 7, "question");
         InterviewMockupSummary b = mockup(11L, 2, 7, "question");
-        when(interviewService.recordQuestion(1L, "w1", QUESTION))
+        when(interviewService.recordQuestion(1L, "w1", null, QUESTION))
                 .thenReturn(InterviewTurn.of(1L, 7, "assistant", "question", QUESTION.content(), null));
         when(interviewService.mockupSummaries(1L)).thenReturn(List.of(a, b));
 
-        controller.question(1L, "w1", QUESTION);
+        controller.question(1L, "w1", null, QUESTION);
 
         InOrder order = inOrder(stream);
         order.verify(stream).pushQuestion(1L, 7, QUESTION.content(), null);
@@ -67,11 +67,11 @@ class InterviewWorkerControllerMockupPushTest {
     @Test
     void design_kind_질문_보고도_design_뒤_status_앞에_목업() {
         InterviewMockupSummary a = mockup(10L, 1, 7, "design");
-        when(interviewService.recordQuestion(1L, "w1", QUESTION))
+        when(interviewService.recordQuestion(1L, "w1", null, QUESTION))
                 .thenReturn(InterviewTurn.of(1L, 7, "assistant", "design", "# 설계 초안", null));
         when(interviewService.mockupSummaries(1L)).thenReturn(List.of(a));
 
-        controller.question(1L, "w1", QUESTION);
+        controller.question(1L, "w1", null, QUESTION);
 
         InOrder order = inOrder(stream);
         order.verify(stream).pushDesign(1L, 7, "# 설계 초안");
@@ -83,10 +83,10 @@ class InterviewWorkerControllerMockupPushTest {
     void 계획_보고_push는_plan_ready_뒤_status_앞에_목업() {
         InterviewMockupSummary a = mockup(10L, 1, 9, "design");
         InterviewPlan p = plan();
-        when(interviewService.recordPlan(1L, "w1", PLAN)).thenReturn(p);
+        when(interviewService.recordPlan(1L, "w1", null, PLAN)).thenReturn(p);
         when(interviewService.mockupSummaries(1L)).thenReturn(List.of(a));
 
-        controller.plan(1L, "w1", PLAN);
+        controller.plan(1L, "w1", null, PLAN);
 
         InOrder order = inOrder(stream);
         order.verify(stream).pushPlanReady(1L, p.getDesignMarkdown(), p.getPlanMarkdown(), p.getPlanJson());
@@ -98,24 +98,24 @@ class InterviewWorkerControllerMockupPushTest {
     @Test
     void 질문_턴의_surface를_pushQuestion에_그대로_싣는다() {
         java.util.Map<String, Object> surface = java.util.Map.of("version", "1.0");
-        when(interviewService.recordQuestion(1L, "w1", QUESTION))
+        when(interviewService.recordQuestion(1L, "w1", null, QUESTION))
                 .thenReturn(InterviewTurn.of(1L, 7, "assistant", "question", QUESTION.content(), null).withSurface(surface));
         when(interviewService.mockupSummaries(1L)).thenReturn(List.of());
 
-        controller.question(1L, "w1", QUESTION);
+        controller.question(1L, "w1", null, QUESTION);
 
         verify(stream).pushQuestion(1L, 7, QUESTION.content(), surface);
     }
 
     @Test
     void 목업이_없으면_pushMockup을_부르지_않는다() {
-        when(interviewService.recordQuestion(1L, "w1", QUESTION))
+        when(interviewService.recordQuestion(1L, "w1", null, QUESTION))
                 .thenReturn(InterviewTurn.of(1L, 7, "assistant", "question", QUESTION.content(), null));
-        when(interviewService.recordPlan(1L, "w1", PLAN)).thenReturn(plan());
+        when(interviewService.recordPlan(1L, "w1", null, PLAN)).thenReturn(plan());
         when(interviewService.mockupSummaries(1L)).thenReturn(List.of());
 
-        controller.question(1L, "w1", QUESTION);
-        controller.plan(1L, "w1", PLAN);
+        controller.question(1L, "w1", null, QUESTION);
+        controller.plan(1L, "w1", null, PLAN);
 
         verify(stream, never()).pushMockup(anyLong(), any());
         verify(stream).pushStatus(1L, InterviewStatus.AWAITING_INPUT);
@@ -124,13 +124,13 @@ class InterviewWorkerControllerMockupPushTest {
 
     @Test
     void 목업_조회가_던져도_status는_보낸다() {
-        when(interviewService.recordQuestion(1L, "w1", QUESTION))
+        when(interviewService.recordQuestion(1L, "w1", null, QUESTION))
                 .thenReturn(InterviewTurn.of(1L, 7, "assistant", "question", QUESTION.content(), null));
-        when(interviewService.recordPlan(1L, "w1", PLAN)).thenReturn(plan());
+        when(interviewService.recordPlan(1L, "w1", null, PLAN)).thenReturn(plan());
         when(interviewService.mockupSummaries(1L)).thenThrow(new IllegalStateException("DB 연결 끊김"));
 
-        assertThatCode(() -> controller.question(1L, "w1", QUESTION)).doesNotThrowAnyException();
-        assertThatCode(() -> controller.plan(1L, "w1", PLAN)).doesNotThrowAnyException();
+        assertThatCode(() -> controller.question(1L, "w1", null, QUESTION)).doesNotThrowAnyException();
+        assertThatCode(() -> controller.plan(1L, "w1", null, PLAN)).doesNotThrowAnyException();
 
         verify(stream).pushQuestion(1L, 7, QUESTION.content(), null);
         verify(stream).pushStatus(1L, InterviewStatus.AWAITING_INPUT);

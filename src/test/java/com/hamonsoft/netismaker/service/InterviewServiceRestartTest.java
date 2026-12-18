@@ -142,7 +142,7 @@ class InterviewServiceRestartTest {
     void record_question_resets_restart_count() {
         InterviewSession s = running(6L, "iw-1", 2);
 
-        service.recordQuestion(6L, "iw-1", new WorkerQuestionRequest("답", "sess", "question",
+        service.recordQuestion(6L, "iw-1", null, new WorkerQuestionRequest("답", "sess", "question",
                 new BigDecimal("0.01"), null, null, null, null, null, null));
 
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);

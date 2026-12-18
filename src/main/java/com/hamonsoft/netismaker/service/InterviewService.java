@@ -246,6 +246,8 @@ public class InterviewService {
         }
         s.setStatus(InterviewStatus.RUNNING);
         s.setWorkerId(workerId);
+        s.setPinnedWorkerId(workerId);
+        s.setClaimSeq(s.getClaimSeq() + 1);
         s.setClaimedAt(OffsetDateTime.now());
         // 첫 claim에만 work_dir 배정. resume이면 기존 값 유지.
         if (s.getWorkDir() == null || s.getWorkDir().isBlank()) {
@@ -429,13 +431,13 @@ public class InterviewService {
      * 간단 인터뷰의 질문 보고에 입력 폼(surface)이 실려 오면 {@link TurnSurfaceGuard}를 통과한 것만 그 턴에 저장한다.
      */
     @Transactional
-    public InterviewTurn recordQuestion(Long sessionId, String workerId, WorkerQuestionRequest req) {
+    public InterviewTurn recordQuestion(Long sessionId, String workerId, Integer claimSeq, WorkerQuestionRequest req) {
         InterviewSession s = requireSessionForUpdate(sessionId);
         if (s.getStatus() != InterviewStatus.RUNNING) {
             throw TaskException.conflict("인터뷰중 상태에서만 질문을 보고할 수 있습니다 (현재: "
                     + s.getStatus().dbValue() + ")");
         }
-        requireWorker(s, workerId);
+        requireWorker(s, workerId, claimSeq);
         if (req.claudeSessionId() != null && !req.claudeSessionId().isBlank()) {
             s.setClaudeSessionId(req.claudeSessionId());
         }
@@ -534,14 +536,14 @@ public class InterviewService {
      * </ul>
      */
     @Transactional
-    public InterviewPlan recordPlan(Long sessionId, String workerId, WorkerPlanRequest req) {
+    public InterviewPlan recordPlan(Long sessionId, String workerId, Integer claimSeq, WorkerPlanRequest req) {
         InterviewSession s = requireSessionForUpdate(sessionId);
         requireNotQuestion(s, "플랜 보고");
         if (s.getStatus() != InterviewStatus.RUNNING) {
             throw TaskException.conflict("인터뷰중 상태에서만 플랜을 보고할 수 있습니다 (현재: "
                     + s.getStatus().dbValue() + ")");
         }
-        requireWorker(s, workerId);
+        requireWorker(s, workerId, claimSeq);
         if (req.claudeSessionId() != null && !req.claudeSessionId().isBlank()) {
             s.setClaudeSessionId(req.claudeSessionId());
         }
@@ -584,9 +586,14 @@ public class InterviewService {
      * (워커 프로세스는 살아서 계속 heartbeat) stale-RUNNING 회수가 영영 발동하지 않는다.
      */
     @Transactional
-    public void heartbeat(Long sessionId, String workerId) {
+    public void heartbeat(Long sessionId, String workerId, Integer claimSeq) {
         InterviewSession s = requireSessionForUpdate(sessionId);
-        requireWorker(s, workerId);
+        // 큐에 돌아간(QUEUED, 주인 없음) 세션을 touch하면 재claim 대기 시각만 밀린다 — RUNNING일 때만 받는다
+        if (s.getStatus() != InterviewStatus.RUNNING) {
+            throw TaskException.conflict("인터뷰중 상태에서만 heartbeat를 받을 수 있습니다 (현재: "
+                    + s.getStatus().dbValue() + ")");
+        }
+        requireWorker(s, workerId, claimSeq);
         touch(s);
     }
 
@@ -611,13 +618,13 @@ public class InterviewService {
      * 스윕/시스템 경로는 기존 fail()을 그대로 쓴다.
      */
     @Transactional
-    public FailOutcome failFromWorker(Long sessionId, String workerId, String reason) {
+    public FailOutcome failFromWorker(Long sessionId, String workerId, Integer claimSeq, String reason) {
         InterviewSession s = requireSessionForUpdate(sessionId);
         if (s.getStatus() != InterviewStatus.RUNNING) {
             throw TaskException.conflict("인터뷰중(워커 소유) 상태에서만 워커 실패 보고를 받을 수 있습니다 (현재: "
                     + s.getStatus().dbValue() + ")");
         }
-        requireWorker(s, workerId);
+        requireWorker(s, workerId, claimSeq);
         return doFail(s, workerId, reason);
     }
 
@@ -1037,8 +1044,19 @@ public class InterviewService {
 
     /** 그 세션을 잡은 워커만 쓸 수 있다. 목업 업로드({@link InterviewMockupService#upload})도 같은 규칙·문구를 쓰려고 package-private static이다. */
     static void requireWorker(InterviewSession s, String workerId) {
+        requireWorker(s, workerId, null);
+    }
+
+    /**
+     * 3인자: 위 검사에 더해 보고가 들고 온 claim 순번이 세션의 현재 순번과 다르면 지난 claim의 늦은 보고라 409로 거른다.
+     * {@code claimSeq == null}이면 순번 검사를 건너뛴다 — 옛 인터뷰 서비스(순번을 안 보내는 쪽)와의 롤아웃 호환.
+     */
+    static void requireWorker(InterviewSession s, String workerId, Integer claimSeq) {
         if (s.getWorkerId() != null && !s.getWorkerId().equals(workerId)) {
             throw TaskException.conflict("다른 워커가 잡은 인터뷰입니다 (소유: " + s.getWorkerId() + ")");
+        }
+        if (claimSeq != null && claimSeq != s.getClaimSeq()) {
+            throw TaskException.conflict("지난 claim의 보고입니다 (현재 " + s.getClaimSeq() + ")");
         }
     }
 

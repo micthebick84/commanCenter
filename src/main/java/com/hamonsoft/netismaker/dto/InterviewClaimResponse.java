@@ -92,7 +92,9 @@ public record InterviewClaimResponse(
         /** 질문 세션에 붙은 배포 작업 중 지금 쓸 수 있는 것 — 컨트롤러가 withDeploy로 채운다. 항상 non-null. 러너가 작업마다 deploy-<id> 서버를 만든다. */
         List<DeployTargetRef> deployTargets,
         /** 빼거나 못 불러온 배포 작업 안내(프롬프트에 붙일 문장). 항상 non-null. */
-        List<String> deployNotices
+        List<String> deployNotices,
+        /** 이번 claim의 순번(세션의 claim_seq) — 보고 엔드포인트가 되돌려 보내 지난 claim의 늦은 보고를 거른다. */
+        int claimSeq
 ) {
     /** 어느 경로로 생성돼도 non-null 계약 유지 (스펙 §5.4). */
     public InterviewClaimResponse {
@@ -224,7 +226,8 @@ public record InterviewClaimResponse(
                 attachmentRoot,
                 s.getGitUrl(), RepoRef.fromSnapshot(s.getGithubRepo(), s.getGitUrl()).host(),
                 s.getDbConnectionIds() == null ? List.of() : List.copyOf(s.getDbConnectionIds()), List.of(), List.of(),
-                List.of(), false, null, List.of(), s.isSuperpowersEnabled(), null, List.of(), List.of());
+                List.of(), false, null, List.of(), s.isSuperpowersEnabled(), null, List.of(), List.of(),
+                s.getClaimSeq());
     }
 
     /** DB 접속정보만 채운 사본 (스펙 §5.4). 참조 repo·refsCleared·taskType·writableDbConnections·superpowersEnabled는 그대로 실어 나른다. */
@@ -232,7 +235,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, refs, notices, refRepos,
-                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
+                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq);
     }
 
     /** 참조 repo만 채운 사본 (스펙 2026-10-22 §4.4). DB 접속정보·refsCleared·taskType·writableDbConnections·superpowersEnabled는 그대로 실어 나른다. */
@@ -240,7 +243,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices, refs,
-                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
+                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq);
     }
 
     /** refsCleared만 바꾼 사본 (스펙 2026-10-24 §4.4). 나머지는 그대로 실어 나른다. */
@@ -248,7 +251,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, cleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
+                refRepos, cleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq);
     }
 
     /** taskType만 바꾼 사본 (스펙 2026-11-03 §5.1). 나머지는 그대로 실어 나른다. */
@@ -256,7 +259,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq);
     }
 
     /** writableDbConnections만 바꾼 사본 (스펙 2026-11-03 §5.1). 나머지는 그대로 실어 나른다. null은 빈 목록. */
@@ -264,7 +267,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, labels, superpowersEnabled, suggest, deployTargets, deployNotices);
+                refRepos, refsCleared, taskType, labels, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq);
     }
 
     /** suggest만 바꾼 사본. 나머지는 그대로 실어 나른다. */
@@ -272,7 +275,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq);
     }
 
     /** 배포 작업 대상·안내만 바꾼 사본. 나머지는 그대로 실어 나른다. null은 빈 목록. */
@@ -280,6 +283,6 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, targets, notices);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, targets, notices, claimSeq);
     }
 }

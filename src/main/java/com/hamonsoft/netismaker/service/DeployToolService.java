@@ -163,7 +163,7 @@ public class DeployToolService {
      * 도구 한 번. 호출 자체가 틀렸으면 {@link TaskException}(400 인자, 404 세션 없음, 409 질문 아님·답변 중 아님·다른 워커,
      * 429 동시 실행 초과)을 던지고, 그 밖의 결과는 모두 응답의 ok로 알린다.
      */
-    public DeployToolResponse run(long sessionId, String workerId, long taskId, DeployToolRequest request) {
+    public DeployToolResponse run(long sessionId, String workerId, Integer claimSeq, long taskId, DeployToolRequest request) {
         long started = System.nanoTime();
         String tool = "-";
         String ok = "error";
@@ -171,7 +171,7 @@ public class DeployToolService {
         try {
             DeployToolRequest req = DeployToolArgs.normalize(request);
             tool = req.tool();
-            DeployToolResponse res = execute(sessionId, workerId, taskId, req);
+            DeployToolResponse res = execute(sessionId, workerId, claimSeq, taskId, req);
             ok = Boolean.toString(res.ok());
             bytes = res.text() == null ? 0 : res.text().getBytes(StandardCharsets.UTF_8).length;
             return res;
@@ -193,8 +193,8 @@ public class DeployToolService {
 
     // ---- 확인 ----
 
-    private DeployToolResponse execute(long sessionId, String workerId, long taskId, DeployToolRequest req) {
-        Target target = Objects.requireNonNull(readTx.execute(st -> check(sessionId, workerId, taskId)));
+    private DeployToolResponse execute(long sessionId, String workerId, Integer claimSeq, long taskId, DeployToolRequest req) {
+        Target target = Objects.requireNonNull(readTx.execute(st -> check(sessionId, workerId, claimSeq, taskId)));
         if (target.refusal() != null) return fail(target.refusal());
         Optional<Path> dockerPath = appLog.docker();
         if (dockerPath.isEmpty()) return fail(UNAVAILABLE);
@@ -222,7 +222,7 @@ public class DeployToolService {
     }
 
     /** 읽기 전용 트랜잭션 안 — 세션이 틀리면 던지고, 작업을 못 쓰면 거절 문구를 돌려준다. */
-    private Target check(long sessionId, String workerId, long taskId) {
+    private Target check(long sessionId, String workerId, Integer claimSeq, long taskId) {
         InterviewSession s = sessionRepo.findActiveById(sessionId)
                 .orElseThrow(() -> new TaskException(HttpStatus.NOT_FOUND, "질문 세션을 찾을 수 없습니다"));
         if (!s.isQuestion()) {
@@ -232,7 +232,7 @@ public class DeployToolService {
             throw TaskException.conflict("답변 중인 질문에서만 배포 작업 도구를 쓸 수 있습니다 (현재: "
                     + s.getStatus().dbValue() + ")");
         }
-        InterviewService.requireWorker(s, workerId);
+        InterviewService.requireWorker(s, workerId, claimSeq);
         if (!deployTasks.active()) return new Target(null, UNAVAILABLE);
         return deployTasks.usableTask(s, taskId)
                 .map(t -> new Target(t, null))

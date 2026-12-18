@@ -79,7 +79,7 @@ public class InterviewMockupService {
      * @return 저장된 목업의 요약(html 없음) — 호출자가 커밋 뒤 SSE로 보낸다
      */
     @Transactional
-    public InterviewMockupSummary upload(Long sessionId, String workerId, WorkerMockupRequest req) {
+    public InterviewMockupSummary upload(Long sessionId, String workerId, Integer claimSeq, WorkerMockupRequest req) {
         InterviewSession s = sessionRepo.findByIdForUpdate(sessionId).orElseThrow(TaskException::notFound);
         if (s.isQuestion()) throw TaskException.notFound();
         if (!s.isSuperpowersEnabled()) throw bad("간단 인터뷰에는 목업을 올리지 않습니다");
@@ -87,7 +87,7 @@ public class InterviewMockupService {
             throw TaskException.conflict("인터뷰 턴이 진행 중일 때만 목업을 올릴 수 있습니다 (현재: "
                     + s.getStatus().dbValue() + ")");
         }
-        InterviewService.requireWorker(s, workerId);
+        InterviewService.requireWorker(s, workerId, claimSeq);
 
         String name = req.name();
         if (name == null || !NAME.matcher(name).matches()) { // matches(): $가 끝의 줄바꿈 앞에서도 맞는 find()를 쓰지 않는다

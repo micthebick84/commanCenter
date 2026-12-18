@@ -180,7 +180,7 @@ class DeployToolServiceTest {
         launcher.responder = cmd -> done(0, "state={\"Status\":\"running\",\"Health\":{\"Log\":[{\"Output\":\"pw=dbPassw0rd\"}]}}"
                 + " restarts=0 created=2026-12-18T01:09:00Z image=netis-task-12:abc1234\n", "");
 
-        DeployToolResponse r = service().run(SID, "w1", TID, status());
+        DeployToolResponse r = service().run(SID, "w1", null, TID, status());
 
         assertThat(launcher.commands).containsExactly(inspect(STATUS_FORMAT));
         assertThat(r.ok()).isTrue();
@@ -199,7 +199,7 @@ class DeployToolServiceTest {
         task.setDeployUrl("http://localhost:19001"); // 배포 기록은 URL로 남긴다
         launcher.responder = cmd -> done(0, "state={} restarts=0\n", "");
 
-        DeployToolResponse r = service().run(SID, "w1", TID, status());
+        DeployToolResponse r = service().run(SID, "w1", null, TID, status());
 
         assertThat(r.text().split("\n")[0]).isEqualTo("작업 #12 · 배포완료");
     }
@@ -211,8 +211,8 @@ class DeployToolServiceTest {
         launcher.responder = cmd -> done(0, TS + " out line\n", TS2 + " err line pw=dbPassw0rd\n");
         DeployToolService s = service();
 
-        DeployToolResponse withSince = s.run(SID, "w1", TID, logs(null, "10m", null));
-        DeployToolResponse plain = s.run(SID, "w1", TID, logs(50, null, true));
+        DeployToolResponse withSince = s.run(SID, "w1", null, TID, logs(null, "10m", null));
+        DeployToolResponse plain = s.run(SID, "w1", null, TID, logs(50, null, true));
 
         assertThat(launcher.commands).containsExactly(
                 List.of("docker", "logs", "--tail", "200", "--timestamps", "--since", "10m", "netis-task-12"),
@@ -227,7 +227,7 @@ class DeployToolServiceTest {
         // 1MB가 넘는 한 줄 뒤의 짧은 줄 — docker 출력 버퍼가 앞을 버려 truncated지만 글 만들기는 아무것도 자르지 않는다
         launcher.responder = cmd -> done(0, "x".repeat(DeployToolLimits.MAX_STREAM_BYTES + 1000) + "\n" + TS + " hello\n", "");
 
-        DeployToolResponse r = service().run(SID, "w1", TID, logs(null, null, null));
+        DeployToolResponse r = service().run(SID, "w1", null, TID, logs(null, null, null));
 
         assertThat(r.ok()).isTrue();
         assertThat(r.text()).isEqualTo("hello");
@@ -240,7 +240,7 @@ class DeployToolServiceTest {
     void http_get은_데몬이_알려_준_포트로만_요청한다() {
         launcher.responder = cmd -> done(0, RUNNING_19007, "");
 
-        DeployToolResponse r = service().run(SID, "w1", TID, get("/health"));
+        DeployToolResponse r = service().run(SID, "w1", null, TID, get("/health"));
 
         assertThat(task.getDeployHostPort()).isEqualTo(19001);
         assertThat(launcher.commands).containsExactly(inspect(RUNNING_FORMAT));
@@ -253,7 +253,7 @@ class DeployToolServiceTest {
     void 두_빗금_경로도_설정한_호스트와_데몬_포트로만_간다() {
         launcher.responder = cmd -> done(0, RUNNING_19007, "");
 
-        service().run(SID, "w1", TID, new DeployToolRequest("http_get", null, null, null, "//evil.example/x", "HEAD"));
+        service().run(SID, "w1", null, TID, new DeployToolRequest("http_get", null, null, null, "//evil.example/x", "HEAD"));
 
         assertThat(http.uris).hasSize(1);
         URI uri = http.uris.get(0);
@@ -288,7 +288,7 @@ class DeployToolServiceTest {
                     new QuestionDeployTaskService(props, appLog, taskRepo, mock(InterviewService.class)), sessionRepo,
                     appLog, launcher, tx, new DeployHttpClient(), Map.of(), timeouts(Duration.ofSeconds(5)));
 
-            DeployToolResponse r = s.run(SID, "w1", TID, get("//evil.example/x"));
+            DeployToolResponse r = s.run(SID, "w1", null, TID, get("//evil.example/x"));
 
             List<String> lines = head.get(5, TimeUnit.SECONDS);
             assertThat(lines.get(0)).isEqualTo("GET //evil.example/x HTTP/1.1");
@@ -303,15 +303,15 @@ class DeployToolServiceTest {
         DeployToolService s = service();
 
         launcher.responder = cmd -> done(0, "false {}\n", "");
-        DeployToolResponse stopped = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse stopped = s.run(SID, "w1", null, TID, get("/"));
         launcher.responder = cmd -> done(0, "true {\"8080/tcp\":null}\n", "");
-        DeployToolResponse nullPort = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse nullPort = s.run(SID, "w1", null, TID, get("/"));
         launcher.responder = cmd -> done(0, "true {}\n", "");
-        DeployToolResponse noPorts = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse noPorts = s.run(SID, "w1", null, TID, get("/"));
         launcher.responder = cmd -> done(0, "true {\"8080/tcp\":[{\"HostIp\":\"0.0.0.0\",\"HostPort\":\"\"}]}\n", "");
-        DeployToolResponse blankPort = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse blankPort = s.run(SID, "w1", null, TID, get("/"));
         launcher.responder = cmd -> done(0, "true not-json\n", "");
-        DeployToolResponse garbled = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse garbled = s.run(SID, "w1", null, TID, get("/"));
 
         assertThat(stopped).isEqualTo(new DeployToolResponse(false, "앱이 실행 중이 아닙니다", false));
         assertThat(nullPort).isEqualTo(new DeployToolResponse(false, "게시 포트가 없습니다", false));
@@ -328,12 +328,12 @@ class DeployToolServiceTest {
 
         http.reply = new DeployHttpClient.Reply(200, List.of("content-length: 1234", "content-type: image/png"),
                 "image/png", new byte[1234], false);
-        DeployToolResponse png = s.run(SID, "w1", TID, get("/logo.png"));
+        DeployToolResponse png = s.run(SID, "w1", null, TID, get("/logo.png"));
 
         http.reply = new DeployHttpClient.Reply(404, List.of("Content-Type: application/json; charset=utf-8",
                 "set-cookie: sid=dbPassw0rd"), "application/json; charset=utf-8",
                 "{\"error\":\"없음\"}".getBytes(StandardCharsets.UTF_8), false);
-        DeployToolResponse json = s.run(SID, "w1", TID, get("/api/x"));
+        DeployToolResponse json = s.run(SID, "w1", null, TID, get("/api/x"));
 
         assertThat(png).isEqualTo(new DeployToolResponse(true,
                 "HTTP 200\ncontent-length: 1234\ncontent-type: image/png\n\n(본문 생략: image/png, 1234바이트)", false));
@@ -347,19 +347,19 @@ class DeployToolServiceTest {
         DeployToolService s = service();
 
         http.reply = new DeployHttpClient.Reply(200, List.of(), null, "plain body".getBytes(StandardCharsets.UTF_8), false);
-        DeployToolResponse noTypeText = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse noTypeText = s.run(SID, "w1", null, TID, get("/"));
         http.reply = new DeployHttpClient.Reply(200, List.of(), null, new byte[]{'a', 0, 'b'}, false);
-        DeployToolResponse noTypeNul = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse noTypeNul = s.run(SID, "w1", null, TID, get("/"));
         http.reply = new DeployHttpClient.Reply(200, List.of(), "application/javascript", "let a=1".getBytes(StandardCharsets.UTF_8), false);
-        DeployToolResponse js = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse js = s.run(SID, "w1", null, TID, get("/"));
         http.reply = new DeployHttpClient.Reply(200, List.of(), "application/xhtml+xml", "<p/>".getBytes(StandardCharsets.UTF_8), false);
-        DeployToolResponse xml = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse xml = s.run(SID, "w1", null, TID, get("/"));
         http.reply = new DeployHttpClient.Reply(200, List.of(), "application/octet-stream", "abc".getBytes(StandardCharsets.UTF_8), false);
-        DeployToolResponse binary = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse binary = s.run(SID, "w1", null, TID, get("/"));
         http.reply = new DeployHttpClient.Reply(200, List.of(), "text/html; charset=EUC-KR", "한글".getBytes(Charset.forName("EUC-KR")), false);
-        DeployToolResponse euckr = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse euckr = s.run(SID, "w1", null, TID, get("/"));
         http.reply = new DeployHttpClient.Reply(204, List.of(), null, new byte[0], false);
-        DeployToolResponse empty = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse empty = s.run(SID, "w1", null, TID, get("/"));
 
         assertThat(noTypeText.text()).isEqualTo("HTTP 200\n\nplain body");
         assertThat(noTypeNul.text()).isEqualTo("HTTP 200\n\n(본문 생략: 형식 없음, 3바이트)");
@@ -377,7 +377,7 @@ class DeployToolServiceTest {
         http.reply = new DeployHttpClient.Reply(200, List.of("content-type: text/plain"), "text/plain",
                 "first line\ntoken=s3cr".getBytes(StandardCharsets.UTF_8), true);
 
-        DeployToolResponse r = service().run(SID, "w1", TID, get("/"));
+        DeployToolResponse r = service().run(SID, "w1", null, TID, get("/"));
 
         assertThat(r.ok()).isTrue();
         assertThat(r.truncated()).isTrue();
@@ -392,7 +392,7 @@ class DeployToolServiceTest {
         http.reply = new DeployHttpClient.Reply(200, List.of("content-type: application/json"), "application/json",
                 body.substring(0, DeployToolLimits.MAX_BODY_BYTES).getBytes(StandardCharsets.UTF_8), true);
 
-        DeployToolResponse r = service().run(SID, "w1", TID, get("/api/list"));
+        DeployToolResponse r = service().run(SID, "w1", null, TID, get("/api/list"));
 
         assertThat(r.ok()).isTrue();
         assertThat(r.truncated()).isTrue();
@@ -406,7 +406,7 @@ class DeployToolServiceTest {
         launcher.responder = cmd -> done(0, RUNNING_19007, "");
         http.reply = new DeployHttpClient.Reply(200, List.of(), "image/png", new byte[DeployToolLimits.MAX_BODY_BYTES], true);
 
-        DeployToolResponse r = service().run(SID, "w1", TID, get("/"));
+        DeployToolResponse r = service().run(SID, "w1", null, TID, get("/"));
 
         assertThat(r.text()).endsWith("(본문 생략: image/png, " + DeployToolLimits.MAX_BODY_BYTES + "바이트 이상)");
         assertThat(r.truncated()).isTrue();
@@ -418,9 +418,9 @@ class DeployToolServiceTest {
         DeployToolService s = service();
 
         http.failure = new ConnectException("Connection refused: localhost/127.0.0.1:19007");
-        DeployToolResponse refused = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse refused = s.run(SID, "w1", null, TID, get("/"));
         http.failure = new HttpTimeoutException("15000ms 안에 응답이 끝나지 않았습니다");
-        DeployToolResponse slow = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse slow = s.run(SID, "w1", null, TID, get("/"));
 
         assertThat(refused.ok()).isFalse();
         assertThat(refused.text()).contains("ConnectException").doesNotContain("localhost").doesNotContain("19007");
@@ -434,7 +434,7 @@ class DeployToolServiceTest {
         launcher.responder = cmd -> done(1, "", NO_SUCH);
         DeployToolService s = service();
 
-        DeployToolResponse st = s.run(SID, "w1", TID, status());
+        DeployToolResponse st = s.run(SID, "w1", null, TID, status());
         assertThat(st.ok()).isTrue();
         assertThat(st.text()).contains("컨테이너 없음");
         assertThat(st.text().split("\n")[0]).startsWith("작업 #12 · 배포완료");
@@ -443,7 +443,7 @@ class DeployToolServiceTest {
         String stored = IntStream.rangeClosed(1, 250).mapToObj(i -> "build " + i + (i == 250 ? " pw=dbPassw0rd" : ""))
                 .collect(Collectors.joining("\n"));
         task.setDeployLog(stored);
-        DeployToolResponse failedLogs = s.run(SID, "w1", TID, logs(null, null, null));
+        DeployToolResponse failedLogs = s.run(SID, "w1", null, TID, logs(null, null, null));
         assertThat(failedLogs.ok()).isTrue();
         List<String> lines = List.of(failedLogs.text().split("\n"));
         assertThat(lines.get(0)).isEqualTo("컨테이너 없음 — 저장된 배포 로그");
@@ -452,18 +452,18 @@ class DeployToolServiceTest {
         assertThat(lines.get(200)).isEqualTo("build 250 pw=••••");
 
         task.setDeployLog("  \n");
-        DeployToolResponse emptyStored = s.run(SID, "w1", TID, logs(null, null, null));
+        DeployToolResponse emptyStored = s.run(SID, "w1", null, TID, logs(null, null, null));
         assertThat(emptyStored.ok()).isFalse();
 
         task.setStatus(TaskStatus.DEPLOY_LOST);
         task.setDeployLog(stored);
-        DeployToolResponse lostLogs = s.run(SID, "w1", TID, logs(null, null, null));
+        DeployToolResponse lostLogs = s.run(SID, "w1", null, TID, logs(null, null, null));
         assertThat(lostLogs.ok()).isFalse();
         assertThat(lostLogs.text()).contains("컨테이너 없음");
 
         launcher.responder = cmd -> done(1, "", NO_SUCH);
         task.setStatus(TaskStatus.DEPLOYED);
-        DeployToolResponse httpNoContainer = s.run(SID, "w1", TID, get("/"));
+        DeployToolResponse httpNoContainer = s.run(SID, "w1", null, TID, get("/"));
         assertThat(httpNoContainer.ok()).isFalse();
         assertThat(httpNoContainer.text()).contains("컨테이너 없음");
         assertThat(http.uris).isEmpty();
@@ -476,10 +476,10 @@ class DeployToolServiceTest {
         DeployToolService s = service();
         String noContainer = "컨테이너 없음 — 정리되었거나 회수되었습니다";
 
-        assertThat(s.run(SID, "w1", TID, status()).text().split("\n")).containsExactly(
+        assertThat(s.run(SID, "w1", null, TID, status()).text().split("\n")).containsExactly(
                 "작업 #12 · 배포완료 · 배포 2026-12-18 10:10 · 브랜치 netismaker/task-12-x · 커밋 abc1234", noContainer);
-        assertThat(s.run(SID, "w1", TID, logs(null, null, null))).isEqualTo(new DeployToolResponse(false, noContainer, false));
-        assertThat(s.run(SID, "w1", TID, get("/"))).isEqualTo(new DeployToolResponse(false, noContainer, false));
+        assertThat(s.run(SID, "w1", null, TID, logs(null, null, null))).isEqualTo(new DeployToolResponse(false, noContainer, false));
+        assertThat(s.run(SID, "w1", null, TID, get("/"))).isEqualTo(new DeployToolResponse(false, noContainer, false));
     }
 
     @Test
@@ -488,7 +488,7 @@ class DeployToolServiceTest {
         task.setStatus(TaskStatus.DEPLOY_FAILED);
         task.setDeployLog(IntStream.rangeClosed(1, 2500).mapToObj(i -> "build " + i).collect(Collectors.joining("\n")));
 
-        DeployToolResponse r = service().run(SID, "w1", TID, logs(DeployToolLimits.MAX_TAIL, null, null));
+        DeployToolResponse r = service().run(SID, "w1", null, TID, logs(DeployToolLimits.MAX_TAIL, null, null));
 
         List<String> lines = List.of(r.text().split("\n"));
         assertThat(lines).hasSize(DeployToolLimits.MAX_TEXT_LINES);
@@ -503,13 +503,13 @@ class DeployToolServiceTest {
     void docker_오류와_시간_초과는_ok_false() {
         // 비밀이 500자 경계에 걸친다 — 먼저 가리고 자르므로 앞부분도 안 보인다
         launcher.responder = cmd -> done(1, "", "a".repeat(497) + "dbPassw0rd and more\n");
-        DeployToolResponse err = service().run(SID, "w1", TID, status());
+        DeployToolResponse err = service().run(SID, "w1", null, TID, status());
         assertThat(err.ok()).isFalse();
         assertThat(err.text()).startsWith("docker 오류: ").doesNotContain("dbP");
         assertThat(err.text().length()).isLessThanOrEqualTo("docker 오류: ".length() + 500);
 
         launcher.responder = cmd -> done(125, "", "");
-        assertThat(service().run(SID, "w1", TID, logs(null, null, null)).text()).isEqualTo("docker 오류(종료 코드 125)");
+        assertThat(service().run(SID, "w1", null, TID, logs(null, null, null)).text()).isEqualTo("docker 오류(종료 코드 125)");
 
         Duration shortLimit = Duration.ofMillis(300);
         launcher.responder = cmd -> {
@@ -518,8 +518,8 @@ class DeployToolServiceTest {
             return p;
         };
         DeployToolService slow = service(timeouts(shortLimit), 4, true, "localhost");
-        DeployToolResponse timedOut = slow.run(SID, "w1", TID, logs(null, null, null));
-        DeployToolResponse runningCheckTimedOut = slow.run(SID, "w1", TID, get("/"));
+        DeployToolResponse timedOut = slow.run(SID, "w1", null, TID, logs(null, null, null));
+        DeployToolResponse runningCheckTimedOut = slow.run(SID, "w1", null, TID, get("/"));
 
         assertThat(timedOut).isEqualTo(new DeployToolResponse(false, DeployToolService.timeoutMessage(shortLimit), false));
         assertThat(runningCheckTimedOut.text()).isEqualTo(DeployToolService.timeoutMessage(shortLimit));
@@ -541,7 +541,7 @@ class DeployToolServiceTest {
     void docker를_실행하지_못하면_ok_false이고_경로를_싣지_않는다() {
         launcher.startFailure = new IOException("Cannot run program \"C:\\Users\\someone\\docker.exe\"");
 
-        DeployToolResponse r = service().run(SID, "w1", TID, status());
+        DeployToolResponse r = service().run(SID, "w1", null, TID, status());
 
         assertThat(r.ok()).isFalse();
         assertThat(r.text()).doesNotContain("Users").doesNotContain("docker.exe");
@@ -563,9 +563,9 @@ class DeployToolServiceTest {
         launcher.responder = cmd -> done(0, RUNNING_19007, "");
         DeployToolResponse refused = new DeployToolResponse(false, "비밀 가리기 재료를 준비하지 못해 실행하지 않았습니다", false);
 
-        assertThat(s.run(SID, "w1", TID, status())).isEqualTo(refused);
-        assertThat(s.run(SID, "w1", TID, logs(null, null, null))).isEqualTo(refused);
-        assertThat(s.run(SID, "w1", TID, get("/"))).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", null, TID, status())).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", null, TID, logs(null, null, null))).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", null, TID, get("/"))).isEqualTo(refused);
         assertThat(launcher.commands).isEmpty();
         assertThat(http.uris).isEmpty();
         assertThat(s.availablePermits()).isEqualTo(4);
@@ -583,8 +583,8 @@ class DeployToolServiceTest {
         http.reply = new DeployHttpClient.Reply(200, List.of(), "text/plain",
                 "datasource secret connPw#77 end".getBytes(StandardCharsets.UTF_8), false);
 
-        DeployToolResponse logged = s.run(SID, "w1", TID, logs(null, null, null));
-        DeployToolResponse page = s.run(SID, "w1", TID, get("/env"));
+        DeployToolResponse logged = s.run(SID, "w1", null, TID, logs(null, null, null));
+        DeployToolResponse page = s.run(SID, "w1", null, TID, get("/env"));
 
         assertThat(logged.text()).isEqualTo("login as app with ••••");
         assertThat(page.text()).endsWith("datasource secret •••• end").doesNotContain("connPw");
@@ -626,27 +626,27 @@ class DeployToolServiceTest {
         DeployToolService s = service();
         DeployToolResponse refused = new DeployToolResponse(false, "지금은 볼 수 없는 작업입니다: #12", false);
 
-        assertThat(s.run(SID, "w1", TID, status()).ok()).isTrue();
+        assertThat(s.run(SID, "w1", null, TID, status()).ok()).isTrue();
         assertThat(launcher.commands).hasSize(1);
 
         session.setDeployTaskIds(new ArrayList<>(List.of(13L)));
-        assertThat(s.run(SID, "w1", TID, status())).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", null, TID, status())).isEqualTo(refused);
         session.setDeployTaskIds(new ArrayList<>(List.of(TID)));
 
         task.setDeletedAt(OffsetDateTime.now());
-        assertThat(s.run(SID, "w1", TID, status())).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", null, TID, status())).isEqualTo(refused);
         task.setDeletedAt(null);
 
         task.setStatus(TaskStatus.DEPLOYING);
-        assertThat(s.run(SID, "w1", TID, status())).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", null, TID, status())).isEqualTo(refused);
         task.setStatus(TaskStatus.DEPLOYED);
 
         task.setRepoCatalogId(8L);
-        assertThat(s.run(SID, "w1", TID, get("/"))).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", null, TID, get("/"))).isEqualTo(refused);
         task.setRepoCatalogId(7L);
 
         when(taskRepo.findById(TID)).thenReturn(Optional.empty());
-        assertThat(s.run(SID, "w1", TID, logs(null, null, null))).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", null, TID, logs(null, null, null))).isEqualTo(refused);
 
         assertThat(launcher.commands).hasSize(1);
         assertThat(http.uris).isEmpty();
@@ -654,7 +654,7 @@ class DeployToolServiceTest {
 
     @Test
     void 기능이_꺼졌으면_docker를_부르지_않는다() {
-        DeployToolResponse r = service(timeouts(Duration.ofSeconds(5)), 4, false, "localhost").run(SID, "w1", TID, status());
+        DeployToolResponse r = service(timeouts(Duration.ofSeconds(5)), 4, false, "localhost").run(SID, "w1", null, TID, status());
 
         assertThat(r).isEqualTo(new DeployToolResponse(false, "배포 작업 도구를 쓸 수 없습니다", false));
         assertThat(launcher.commands).isEmpty();
@@ -667,20 +667,20 @@ class DeployToolServiceTest {
         DeployToolService s = service();
 
         when(sessionRepo.findActiveById(99L)).thenReturn(Optional.empty());
-        assertStatus(() -> s.run(99L, "w1", TID, status()), HttpStatus.NOT_FOUND);
+        assertStatus(() -> s.run(99L, "w1", null, TID, status()), HttpStatus.NOT_FOUND);
 
         InterviewSession interview = InterviewSession.create("owner/repo", "main", "t", "q", "owner", new ArrayList<>(),
                 "claude-opus-5", "high");
         interview.setStatus(InterviewStatus.RUNNING);
         interview.setWorkerId("w1");
         when(sessionRepo.findActiveById(6L)).thenReturn(Optional.of(interview));
-        assertStatus(() -> s.run(6L, "w1", TID, status()), HttpStatus.CONFLICT);
+        assertStatus(() -> s.run(6L, "w1", null, TID, status()), HttpStatus.CONFLICT);
 
         session.setStatus(InterviewStatus.AWAITING_INPUT);
-        assertStatus(() -> s.run(SID, "w1", TID, status()), HttpStatus.CONFLICT);
+        assertStatus(() -> s.run(SID, "w1", null, TID, status()), HttpStatus.CONFLICT);
         session.setStatus(InterviewStatus.RUNNING);
 
-        assertStatus(() -> s.run(SID, "w2", TID, status()), HttpStatus.CONFLICT);
+        assertStatus(() -> s.run(SID, "w2", null, TID, status()), HttpStatus.CONFLICT);
 
         assertThat(launcher.commands).isEmpty();
         verify(taskRepo, never()).findById(anyLong());
@@ -688,9 +688,9 @@ class DeployToolServiceTest {
 
     @Test
     void 인자가_틀리면_DB를_보기_전에_400() {
-        assertStatus(() -> service().run(SID, "w1", TID, new DeployToolRequest("exec", null, null, null, null, null)),
+        assertStatus(() -> service().run(SID, "w1", null, TID, new DeployToolRequest("exec", null, null, null, null, null)),
                 HttpStatus.BAD_REQUEST);
-        assertStatus(() -> service().run(SID, "w1", TID, null), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service().run(SID, "w1", null, TID, null), HttpStatus.BAD_REQUEST);
 
         assertThat(sessionReadTx).isEmpty();
         assertThat(launcher.commands).isEmpty();
@@ -711,12 +711,12 @@ class DeployToolServiceTest {
         ExecutorService pool = Executors.newFixedThreadPool(4); // 공용 풀은 코어가 적으면 넷을 동시에 못 돌린다
         List<CompletableFuture<DeployToolResponse>> calls = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
-            calls.add(CompletableFuture.supplyAsync(() -> s.run(SID, "w1", TID, status()), pool));
+            calls.add(CompletableFuture.supplyAsync(() -> s.run(SID, "w1", null, TID, status()), pool));
         }
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(s.availablePermits()).isZero();
 
-        assertStatus(() -> s.run(SID, "w1", TID, status()), HttpStatus.TOO_MANY_REQUESTS);
+        assertStatus(() -> s.run(SID, "w1", null, TID, status()), HttpStatus.TOO_MANY_REQUESTS);
         assertThat(launcher.commands).hasSize(4);
 
         running.forEach(p -> {
@@ -733,7 +733,7 @@ class DeployToolServiceTest {
         launcher.responder = cmd -> {
             throw new IllegalStateException("launcher broke");
         };
-        assertThatThrownBy(() -> s.run(SID, "w1", TID, status())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> s.run(SID, "w1", null, TID, status())).isInstanceOf(IllegalStateException.class);
         assertThat(s.availablePermits()).isEqualTo(4);
     }
 
@@ -742,8 +742,8 @@ class DeployToolServiceTest {
         launcher.responder = cmd -> done(0, RUNNING_19007, "");
         DeployToolService s = service();
 
-        s.run(SID, "w1", TID, status());
-        s.run(SID, "w1", TID, get("/"));
+        s.run(SID, "w1", null, TID, status());
+        s.run(SID, "w1", null, TID, get("/"));
 
         assertThat(sessionReadTx).isNotEmpty().containsOnly(true); // 세션·작업 확인은 읽기 전용 트랜잭션 안
         assertThat(tx.begun()).isEqualTo(2);
@@ -761,7 +761,7 @@ class DeployToolServiceTest {
         appender.start();
         logger.addAppender(appender);
         try {
-            service().run(SID, "w1", TID, get("/health?token=abc"));
+            service().run(SID, "w1", null, TID, get("/health?token=abc"));
         } finally {
             logger.detachAppender(appender);
         }
@@ -791,7 +791,7 @@ class DeployToolServiceTest {
             ctx.register(DeployToolService.class, DeployToolWorkerController.class);
             ctx.refresh();
 
-            DeployToolResponse r = ctx.getBean(DeployToolService.class).run(SID, "w1", TID, status());
+            DeployToolResponse r = ctx.getBean(DeployToolService.class).run(SID, "w1", null, TID, status());
 
             assertThat(r.ok()).isTrue();
             assertThat(ctx.getBean(DeployToolWorkerController.class)).isNotNull();

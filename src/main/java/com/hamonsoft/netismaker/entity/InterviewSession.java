@@ -191,6 +191,21 @@ public class InterviewSession {
     @Setter
     private int restartRequeueCount;
 
+    /** 이 세션을 고정해 둔 인터뷰 서비스(워커) id — claim마다 갱신. 다른 PC가 이어받을 때의 기준(스펙 2026-12-18 §5.2). */
+    @Column(name = "pinned_worker_id", length = 50)
+    @Setter
+    private String pinnedWorkerId;
+
+    /** claim 순번 — claim마다 +1. 보고가 되돌려 보낸 값이 다르면 지난 claim의 늦은 보고라 거른다. */
+    @Column(name = "claim_seq", nullable = false)
+    @Setter
+    private int claimSeq;
+
+    /** 세션 전용 DB MCP 토큰의 SHA-256 해시(hex 64자). 쓰는 쪽은 이후 작업. */
+    @Column(name = "db_mcp_token_hash", length = 64)
+    @Setter
+    private String dbMcpTokenHash;
+
     @Column(name = "git_url", columnDefinition = "TEXT")
     @Setter
     private String gitUrl;

@@ -51,12 +51,12 @@ class InterviewWorkerControllerSuggestPushTest {
         var sug = List.of(new WorkerQuestionRequest.Suggestion("REF_REPO", null, 11L, "이유", null));
         var r = req(sug);
         InterviewTurn t = turn();
-        when(interviewService.recordQuestion(9L, "w1", r)).thenReturn(t);
+        when(interviewService.recordQuestion(9L, "w1", null, r)).thenReturn(t);
 
-        controller.question(9L, "w1", r);
+        controller.question(9L, "w1", null, r);
 
         var order = inOrder(interviewService, suggest, stream);
-        order.verify(interviewService).recordQuestion(9L, "w1", r);
+        order.verify(interviewService).recordQuestion(9L, "w1", null, r);
         order.verify(suggest).record(9L, 4, sug);
         order.verify(stream).pushQuestion(9L, 4, "답", null);
         order.verify(stream).pushStatus(9L, InterviewStatus.AWAITING_INPUT);
@@ -67,10 +67,10 @@ class InterviewWorkerControllerSuggestPushTest {
         var sug = List.of(new WorkerQuestionRequest.Suggestion("REF_REPO", null, 11L, "이유", null));
         var r = req(sug);
         InterviewTurn t = turn();
-        when(interviewService.recordQuestion(9L, "w1", r)).thenReturn(t);
+        when(interviewService.recordQuestion(9L, "w1", null, r)).thenReturn(t);
         when(suggest.record(9L, 4, sug)).thenThrow(new RuntimeException("boom"));
 
-        controller.question(9L, "w1", r);
+        controller.question(9L, "w1", null, r);
 
         verify(stream).pushQuestion(9L, 4, "답", null);
         verify(stream).pushStatus(9L, InterviewStatus.AWAITING_INPUT);
@@ -81,9 +81,9 @@ class InterviewWorkerControllerSuggestPushTest {
         for (var none : java.util.Arrays.<List<WorkerQuestionRequest.Suggestion>>asList(null, List.of())) {
             var r = req(none);
             InterviewTurn t = turn();
-            when(interviewService.recordQuestion(9L, "w1", r)).thenReturn(t);
+            when(interviewService.recordQuestion(9L, "w1", null, r)).thenReturn(t);
 
-            controller.question(9L, "w1", r);
+            controller.question(9L, "w1", null, r);
         }
 
         verify(suggest, never()).record(anyLong(), anyInt(), any());
@@ -94,10 +94,10 @@ class InterviewWorkerControllerSuggestPushTest {
         var sug = List.of(new WorkerQuestionRequest.Suggestion("REF_REPO", null, 11L, "이유", null));
         var r = req(sug);
         InterviewTurn t = turn();
-        when(interviewService.recordQuestion(9L, "w1", r)).thenReturn(t);
+        when(interviewService.recordQuestion(9L, "w1", null, r)).thenReturn(t);
         when(suggest.views(9L)).thenReturn(List.of(view(1, 2), view(2, 4)));
 
-        controller.question(9L, "w1", r);
+        controller.question(9L, "w1", null, r);
 
         var order = inOrder(stream);
         order.verify(stream).pushSuggestion(eq(9L), eq(view(2, 4)));
@@ -109,10 +109,10 @@ class InterviewWorkerControllerSuggestPushTest {
     void 제안_조회가_실패해도_status는_보낸다() {
         var r = req(List.of(new WorkerQuestionRequest.Suggestion("REF_REPO", null, 11L, "이유", null)));
         InterviewTurn t = turn();
-        when(interviewService.recordQuestion(9L, "w1", r)).thenReturn(t);
+        when(interviewService.recordQuestion(9L, "w1", null, r)).thenReturn(t);
         when(suggest.views(9L)).thenThrow(new RuntimeException("boom"));
 
-        controller.question(9L, "w1", r);
+        controller.question(9L, "w1", null, r);
 
         verify(stream).pushStatus(9L, InterviewStatus.AWAITING_INPUT);
         verify(stream, never()).pushSuggestion(any(), any());
@@ -122,9 +122,9 @@ class InterviewWorkerControllerSuggestPushTest {
     void 제안이_없는_보고는_제안을_조회하지_않는다() {
         var r = req(null);
         InterviewTurn t = turn();
-        when(interviewService.recordQuestion(9L, "w1", r)).thenReturn(t);
+        when(interviewService.recordQuestion(9L, "w1", null, r)).thenReturn(t);
 
-        controller.question(9L, "w1", r);
+        controller.question(9L, "w1", null, r);
 
         verifyNoInteractions(suggest);
     }

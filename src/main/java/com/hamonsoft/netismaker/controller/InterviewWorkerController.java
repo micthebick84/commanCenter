@@ -160,8 +160,9 @@ public class InterviewWorkerController {
     @PostMapping("/{id}/question")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void question(@PathVariable Long id, @RequestParam String workerId,
+                         @RequestParam(required = false) Integer claimSeq,
                          @RequestBody @Valid WorkerQuestionRequest req) {
-        InterviewTurn turn = interviewService.recordQuestion(id, workerId, req);
+        InterviewTurn turn = interviewService.recordQuestion(id, workerId, claimSeq, req);
         saveSuggestions(id, turn.getSeq(), req); // 답변 턴이 커밋된 뒤 별도 트랜잭션으로
         if ("design".equals(turn.getKind())) interviewStream.pushDesign(id, turn.getSeq(), turn.getContent());
         else interviewStream.pushQuestion(id, turn.getSeq(), turn.getContent(), turn.getSurface());
@@ -173,8 +174,9 @@ public class InterviewWorkerController {
     @PostMapping("/{id}/plan")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void plan(@PathVariable Long id, @RequestParam String workerId,
+                     @RequestParam(required = false) Integer claimSeq,
                      @RequestBody @Valid WorkerPlanRequest req) {
-        InterviewPlan plan = interviewService.recordPlan(id, workerId, req);
+        InterviewPlan plan = interviewService.recordPlan(id, workerId, claimSeq, req);
         // plan_ready = {designMarkdown, planMarkdown, planJson} JSON 객체 (LOCKED CONTRACT v2)
         interviewStream.pushPlanReady(id,
                 plan.getDesignMarkdown(), plan.getPlanMarkdown(), plan.getPlanJson());
@@ -242,15 +244,17 @@ public class InterviewWorkerController {
 
     @PostMapping("/{id}/heartbeat")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void heartbeat(@PathVariable Long id, @RequestParam String workerId) {
-        interviewService.heartbeat(id, workerId);
+    public void heartbeat(@PathVariable Long id, @RequestParam String workerId,
+                          @RequestParam(required = false) Integer claimSeq) {
+        interviewService.heartbeat(id, workerId, claimSeq);
     }
 
     @PostMapping("/{id}/fail")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void fail(@PathVariable Long id, @RequestParam String workerId,
+                     @RequestParam(required = false) Integer claimSeq,
                      @RequestParam(required = false) String reason) {
-        InterviewService.FailOutcome out = interviewService.failFromWorker(id, workerId, reason);
+        InterviewService.FailOutcome out = interviewService.failFromWorker(id, workerId, claimSeq, reason);
         // 사유 노트가 먼저 — 프론트는 FAILED status를 받는 즉시 스트림을 닫는다.
         interviewStream.pushNote(id, out.note().getSeq(), out.note().getContent());
         interviewStream.pushStatus(id, InterviewStatus.FAILED);

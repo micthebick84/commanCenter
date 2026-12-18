@@ -36,7 +36,8 @@ public class DeployToolWorkerController {
 
     @PostMapping("/{id}/deploy-tools/{taskId}")
     public DeployToolResponse run(@PathVariable long id, @PathVariable long taskId, @RequestParam String workerId,
+                                  @RequestParam(required = false) Integer claimSeq,
                                   @RequestBody(required = false) DeployToolRequest request) {
-        return service.run(id, workerId, taskId, request);
+        return service.run(id, workerId, claimSeq, taskId, request);
     }
 }

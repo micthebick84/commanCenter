@@ -55,7 +55,7 @@ class QuestionSuggestFlowIntegrationTest {
         s.setWorkerId("w-suggest");
         s = sessionRepo.saveAndFlush(s);
         var sug = List.of(new WorkerQuestionRequest.Suggestion("REF_REPO", null, suggested.getId(), "이 레포도 봐야 합니다", null));
-        InterviewTurn turn = interviewService.recordQuestion(s.getId(), "w-suggest", new WorkerQuestionRequest("답", "sess",
+        InterviewTurn turn = interviewService.recordQuestion(s.getId(), "w-suggest", null, new WorkerQuestionRequest("답", "sess",
                 "question", BigDecimal.ZERO, null, null, null, null, null, null, null, sug));
         suggestService.record(s.getId(), turn.getSeq(), sug);
         return s;
@@ -110,7 +110,7 @@ class QuestionSuggestFlowIntegrationTest {
         s = sessionRepo.saveAndFlush(s);
 
         var sug = List.of(new WorkerQuestionRequest.Suggestion("REF_REPO", null, other.getId(), "이 레포도 봐야 합니다", null));
-        InterviewTurn turn = interviewService.recordQuestion(s.getId(), "w-suggest", new WorkerQuestionRequest("답", "sess",
+        InterviewTurn turn = interviewService.recordQuestion(s.getId(), "w-suggest", null, new WorkerQuestionRequest("답", "sess",
                 "question", BigDecimal.ZERO, null, null, null, null, null, null, null, sug));
         // 컨트롤러가 하는 순서 그대로 - 답변이 커밋된 뒤 제안 저장, 화면 스냅샷에는 컨트롤러가 제안을 붙인다
         suggestService.record(s.getId(), turn.getSeq(), sug);

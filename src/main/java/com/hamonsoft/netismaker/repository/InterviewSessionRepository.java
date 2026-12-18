@@ -29,6 +29,9 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
     """)
     List<Long> findRecentQuestionRepoCatalogIds(@Param("requesterId") String requesterId, Pageable pageable);
 
+    /** 세션 단위 DB MCP 토큰의 해시로 찾는다 (스펙 2026-12-18 §5.7). 해시 칸에는 부분 유니크 인덱스(V54)가 있다. */
+    Optional<InterviewSession> findByDbMcpTokenHash(String dbMcpTokenHash);
+
     /** 단건 조회 (인터뷰는 soft-delete 없음 — id로 직접). */
     @Query("SELECT s FROM InterviewSession s WHERE s.id = :id")
     Optional<InterviewSession> findActiveById(@Param("id") Long id);

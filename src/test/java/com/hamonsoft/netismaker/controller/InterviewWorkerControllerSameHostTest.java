@@ -1,5 +1,7 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hamonsoft.netismaker.dbmcp.SessionDbMcpTokens;
 import com.hamonsoft.netismaker.dto.InterviewClaimResponse;
 import com.hamonsoft.netismaker.entity.InterviewKind;
 import com.hamonsoft.netismaker.entity.InterviewSession;
@@ -45,8 +47,10 @@ class InterviewWorkerControllerSameHostTest {
     private final InterviewWorkerController controller =
             new InterviewWorkerController(interviewService, stream, db, mock(QuestionSuggestService.class));
 
+    private final SessionDbMcpTokens sessionTokens = mock(SessionDbMcpTokens.class);
+
     private static final InterviewClaimResponse.DbConnectionRef REF =
-            new InterviewClaimResponse.DbConnectionRef("db-7", "운영 (MySQL)", "MYSQL", "h", 3306, "app", "u", "pw");
+            new InterviewClaimResponse.DbConnectionRef("db-7", "운영 (MySQL)", "MYSQL", "db.example.test", 3306, "app", "dbuser", "s3cr3t-PW-9");
 
     private static MockHttpServletRequest from(String remoteAddr) {
         MockHttpServletRequest req = new MockHttpServletRequest();
@@ -218,5 +222,96 @@ class InterviewWorkerControllerSameHostTest {
 
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(res.getBody().takeover()).isTrue();
+    }
+
+    // ── 원격 DB 도구: 세션 단위 읽기 전용 토큰 (스펙 2026-12-18 §5.7) ──────────────────────────────
+
+    @Test
+    void remote_claim_with_db_gets_token_not_password() throws Exception {
+        controller.setSessionDbMcpTokens(sessionTokens);
+        serviceEchoes("w1", ALL, false);
+        when(db.resolveForClaim(List.of(7L))).thenReturn(
+                new DbConnectionService.ClaimDb(List.of(REF), List.of("참고 안내")));
+        when(sessionTokens.issue(7L)).thenReturn("tok-plain");
+
+        var body = controller.claim("w1", null, true, from(REMOTE)).getBody();
+
+        assertThat(body.dbConnections()).isEmpty();
+        assertThat(body.dbNotices()).containsExactly("참고 안내");
+        assertThat(body.writableDbConnections()).isEmpty();
+        assertThat(body.dbMcp()).isNotNull();
+        assertThat(body.dbMcp().token()).isEqualTo("tok-plain");
+        assertThat(body.dbMcp().connections()).containsExactly(
+                new InterviewClaimResponse.RemoteDbRef(7L, "db-7", "운영 (MySQL)", "MYSQL"));
+        String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(body);
+        assertThat(json).doesNotContain("s3cr3t-PW-9").doesNotContain("db.example.test").doesNotContain("dbuser");
+    }
+
+    @Test
+    void remote_claim_forces_writable_connections_empty() {
+        controller.setSessionDbMcpTokens(sessionTokens);
+        when(interviewService.claim(eq("w1"), eq(ALL), eq(false))).thenReturn(Optional.of(
+                InterviewClaimResponse.of(question(), List.of(), List.of())
+                        .withPlacement(false, "a/b", false, null).withWritableDbConnections(List.of("운영 (MySQL)"))));
+        when(db.resolveForClaim(List.of(7L))).thenReturn(new DbConnectionService.ClaimDb(List.of(REF), List.of()));
+        when(sessionTokens.issue(7L)).thenReturn("tok");
+
+        assertThat(controller.claim("w1", null, true, from(REMOTE)).getBody().writableDbConnections()).isEmpty();
+    }
+
+    @Test
+    void remote_claim_without_db_ids_gets_no_token() {
+        controller.setSessionDbMcpTokens(sessionTokens);
+        InterviewSession s = question();
+        s.setDbConnectionIds(new ArrayList<>());
+        when(interviewService.claim(eq("w1"), eq(ALL), eq(false))).thenReturn(Optional.of(
+                InterviewClaimResponse.of(s, List.of(), List.of()).withPlacement(false, "a/b", false, null)));
+
+        var body = controller.claim("w1", null, true, from(REMOTE)).getBody();
+
+        assertThat(body.dbMcp()).isNull();
+        verifyNoInteractions(sessionTokens);
+    }
+
+    @Test
+    void remote_claim_with_no_resolvable_ref_gets_no_token_but_keeps_notices() {
+        controller.setSessionDbMcpTokens(sessionTokens);
+        serviceEchoes("w1", ALL, false);
+        when(db.resolveForClaim(List.of(7L))).thenReturn(
+                new DbConnectionService.ClaimDb(List.of(), List.of("DB 연결 #7를 사용할 수 없습니다")));
+
+        var body = controller.claim("w1", null, true, from(REMOTE)).getBody();
+
+        assertThat(body.dbMcp()).isNull();
+        assertThat(body.dbNotices()).containsExactly("DB 연결 #7를 사용할 수 없습니다");
+        verifyNoInteractions(sessionTokens);
+    }
+
+    @Test
+    void token_issue_failure_still_claims_without_db_tools() {
+        controller.setSessionDbMcpTokens(sessionTokens);
+        serviceEchoes("w1", ALL, false);
+        when(db.resolveForClaim(List.of(7L))).thenReturn(new DbConnectionService.ClaimDb(List.of(REF), List.of()));
+        when(sessionTokens.issue(7L)).thenThrow(new IllegalStateException("boom"));
+
+        var res = controller.claim("w1", null, true, from(REMOTE));
+
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(res.getBody().dbMcp()).isNull();
+        assertThat(res.getBody().dbConnections()).isEmpty();
+        assertThat(res.getBody().dbNotices()).containsExactly("DB 접속정보를 불러오지 못해 DB 도구 없이 답합니다");
+    }
+
+    @Test
+    void loopback_claim_gets_no_remote_token() {
+        controller.setSessionDbMcpTokens(sessionTokens);
+        serviceEchoes("w1", ALL, true);
+        when(db.resolveForClaim(List.of(7L))).thenReturn(new DbConnectionService.ClaimDb(List.of(REF), List.of()));
+
+        var body = controller.claim("w1", null, null, from("127.0.0.1")).getBody();
+
+        assertThat(body.dbMcp()).isNull();
+        assertThat(body.dbConnections()).containsExactly(REF);
+        verifyNoInteractions(sessionTokens);
     }
 }

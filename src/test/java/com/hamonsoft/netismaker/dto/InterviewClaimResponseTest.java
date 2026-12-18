@@ -425,7 +425,7 @@ class InterviewClaimResponseTest {
                 r.claudeSessionId(), r.currentPhase(), r.workDir(), r.lastAnswer(), r.replyToSeq(), r.mcpsExtra(),
                 r.turns(), r.model(), r.effort(), r.totalCostUsd(), r.attachments(), r.kind(), r.attachmentRoot(),
                 r.gitUrl(), r.repoHost(), r.dbConnectionIds(), r.dbConnections(), r.dbNotices(), r.refRepos(),
-                r.refsCleared(), r.taskType(), r.writableDbConnections(), null, null, null, null, 0, true, null, false, null);
+                r.refsCleared(), r.taskType(), r.writableDbConnections(), null, null, null, null, 0, true, null, false, null, null);
     }
 
     // ── 대화 중 제안 후보 ──────────────────────────────────────────────────

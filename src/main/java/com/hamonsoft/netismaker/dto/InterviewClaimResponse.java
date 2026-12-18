@@ -117,7 +117,13 @@ public record InterviewClaimResponse(
          * 이번 claim이 이어받기 안내 턴을 새로 남겼을 때만 그 턴의 seq, 아니면 null — 컨트롤러가 안내를 화면에 한 번만 밀 때 쓴다.
          * API 안에서만 쓰는 값이라 JSON에는 싣지 않는다(인터뷰 서비스 claim 모양은 그대로).
          */
-        @JsonIgnore Integer takeoverNoteSeq
+        @JsonIgnore Integer takeoverNoteSeq,
+        /**
+         * 다른 PC의 인터뷰 서비스가 API의 읽기 전용 DB MCP(POST /mcp/db/{connectionId})를 부르는 데 쓰는 세션 단위 토큰과 연결 목록
+         * (스펙 2026-12-18 §5.7). 루프백이 아닌 claim이고 쓸 수 있는 DB 연결이 하나 이상일 때만 non-null이다. 접속정보(host·user·password)는
+         * 싣지 않는다. ⚠️ token은 평문이라 이 응답을 로그로 남기지 말 것. toString은 가린다.
+         */
+        RemoteDb dbMcp
 ) {
     /** 어느 경로로 생성돼도 non-null 계약 유지 (스펙 §5.4). */
     public InterviewClaimResponse {
@@ -148,6 +154,21 @@ public record InterviewClaimResponse(
     /** claim에 실리는 배포 작업 1개 — serverName은 deploy-<taskId>. headBranch·headSha는 null 가능. */
     public record DeployTargetRef(String serverName, long taskId, String label, String status,
                                   String headBranch, String headSha) {}
+
+    /** 원격 DB 도구용 — 세션 단위 읽기 전용 토큰과 그 세션이 고른 연결(접속정보 없음). */
+    public record RemoteDb(String token, List<RemoteDbRef> connections) {
+        public RemoteDb {
+            connections = connections == null ? List.of() : List.copyOf(connections);
+        }
+
+        @Override
+        public String toString() {
+            return "RemoteDb[token=**** connections=" + connections + "]";
+        }
+    }
+
+    /** 원격 DB 연결 1개 — serverName은 db-<connectionId>. host·username·password는 없다. */
+    public record RemoteDbRef(long connectionId, String serverName, String label, String dbType) {}
 
     public record DbCandidate(long id, String name, String dbType) {}
 
@@ -251,7 +272,7 @@ public record InterviewClaimResponse(
                 s.getGitUrl(), RepoRef.fromSnapshot(s.getGithubRepo(), s.getGitUrl()).host(),
                 s.getDbConnectionIds() == null ? List.of() : List.copyOf(s.getDbConnectionIds()), List.of(), List.of(),
                 List.of(), false, null, List.of(), s.isSuperpowersEnabled(), null, List.of(), List.of(),
-                s.getClaimSeq(), true, null, false, null);
+                s.getClaimSeq(), true, null, false, null, null);
     }
 
     /** DB 접속정보만 채운 사본 (스펙 §5.4). 참조 repo·refsCleared·taskType·writableDbConnections·superpowersEnabled는 그대로 실어 나른다. */
@@ -259,7 +280,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, refs, notices, refRepos,
-                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq);
+                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
     }
 
     /** 참조 repo만 채운 사본 (스펙 2026-10-22 §4.4). DB 접속정보·refsCleared·taskType·writableDbConnections·superpowersEnabled는 그대로 실어 나른다. */
@@ -267,7 +288,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices, refs,
-                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq);
+                refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
     }
 
     /** refsCleared만 바꾼 사본 (스펙 2026-10-24 §4.4). 나머지는 그대로 실어 나른다. */
@@ -275,7 +296,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, cleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq);
+                refRepos, cleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
     }
 
     /** taskType만 바꾼 사본 (스펙 2026-11-03 §5.1). 나머지는 그대로 실어 나른다. */
@@ -283,7 +304,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
     }
 
     /** writableDbConnections만 바꾼 사본 (스펙 2026-11-03 §5.1). 나머지는 그대로 실어 나른다. null은 빈 목록. */
@@ -291,7 +312,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, labels, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq);
+                refRepos, refsCleared, taskType, labels, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
     }
 
     /** suggest만 바꾼 사본. 나머지는 그대로 실어 나른다. */
@@ -299,7 +320,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
     }
 
     /** 같은 PC 여부·폴더 키·이어받기 표지·이번 claim의 안내 턴 seq만 바꾼 사본 (스펙 2026-12-18 §5.1~§5.4). 나머지는 그대로 실어 나른다. */
@@ -307,7 +328,7 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets, deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
     }
 
     /** 배포 작업 대상·안내만 바꾼 사본. 나머지는 그대로 실어 나른다. null은 빈 목록. */
@@ -315,6 +336,15 @@ public record InterviewClaimResponse(
         return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
                 currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
                 attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
-                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, targets, notices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq);
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, targets, notices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
+    }
+
+    /** dbMcp만 바꾼 사본 (스펙 2026-12-18 §5.7). 나머지는 그대로 실어 나른다. */
+    public InterviewClaimResponse withRemoteDbMcp(RemoteDb dbMcp) {
+        return new InterviewClaimResponse(sessionId, githubRepo, githubBranch, title, description, claudeSessionId,
+                currentPhase, workDir, lastAnswer, replyToSeq, mcpsExtra, turns, model, effort, totalCostUsd,
+                attachments, kind, attachmentRoot, gitUrl, repoHost, dbConnectionIds, dbConnections, dbNotices,
+                refRepos, refsCleared, taskType, writableDbConnections, superpowersEnabled, suggest, deployTargets,
+                deployNotices, claimSeq, sameHost, localKey, takeover, takeoverNoteSeq, dbMcp);
     }
 }

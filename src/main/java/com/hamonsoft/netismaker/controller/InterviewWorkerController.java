@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.hamonsoft.netismaker.dbmcp.SessionDbMcpTokens;
 import com.hamonsoft.netismaker.dto.InterviewClaimResponse;
 import com.hamonsoft.netismaker.dto.InterviewMockupSummary;
 import com.hamonsoft.netismaker.dto.InterviewStartupResponse;
@@ -69,6 +70,7 @@ public class InterviewWorkerController {
     private final DbConnectionService dbConnectionService;
     private final QuestionSuggestService suggestService;
     private QuestionDeployTaskService deployTaskService;
+    private SessionDbMcpTokens sessionDbMcpTokens;
 
     /** remoteReady 없이 루프백이 아닌 곳에서 claim한 워커 id — 경고를 워커마다 한 번만 남긴다. */
     private final Set<String> remoteNotReadyWarned = ConcurrentHashMap.newKeySet();
@@ -85,6 +87,12 @@ public class InterviewWorkerController {
     @Autowired(required = false)
     public void setQuestionDeployTaskService(QuestionDeployTaskService deployTaskService) {
         this.deployTaskService = deployTaskService;
+    }
+
+    /** 원격 claim의 세션 단위 DB 토큰 발급기 — 세터로 받는다(4-인자 생성자 유지). 없으면(null) 원격 claim에 DB 도구를 싣지 않는다. */
+    @Autowired(required = false)
+    public void setSessionDbMcpTokens(SessionDbMcpTokens sessionDbMcpTokens) {
+        this.sessionDbMcpTokens = sessionDbMcpTokens;
     }
 
     /**
@@ -108,7 +116,7 @@ public class InterviewWorkerController {
             return ResponseEntity.noContent().build();
         }
         Optional<InterviewClaimResponse> claimed = interviewService.claim(workerId, kindSet, sameHost)
-                .map(c -> sameHost ? withDb(c) : c) // 다른 PC에는 평문 접속정보를 싣지 않는다(원격 DB 도구는 이후 작업)
+                .map(c -> sameHost ? withDb(c) : withRemoteDb(c)) // 다른 PC에는 평문 접속정보 대신 세션 단위 읽기 전용 토큰을 싣는다
                 .map(this::withSuggest).map(this::withDeploy);
         claimed.ifPresent(this::pushTakeoverNote);
         return claimed.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
@@ -162,6 +170,36 @@ public class InterviewWorkerController {
                     : "DB 접속정보를 불러오지 못해 DB 도구 없이 진행합니다";
             // DB 도구가 없는 인터뷰에 "구현 때 이 연결에 쓰인다"고 알리면 읽을 수도 없는 연결 이야기가 된다 — 쓰기 목록도 비운다 (스펙 2026-11-03 §5.1)
             return c.withDb(List.of(), List.of(notice)).withWritableDbConnections(List.of());
+        }
+    }
+
+    /**
+     * 다른 PC(루프백 아님)의 claim — 평문 접속정보 대신 세션 단위 읽기 전용 토큰과 연결 목록(이름·종류만)을 싣는다 (스펙 2026-12-18 §5.7).
+     * 세션이 연결을 골랐고 쓸 수 있는 ref가 하나 이상일 때만 토큰을 발급한다. 원격 DB 경로는 읽기 전용이라 쓰기 연결 목록은 늘 비운다.
+     * withDb와 같은 원칙 — claim 트랜잭션은 이미 커밋됐으므로 실패해도 응답을 깨지 않고 DB 도구 없이 안내만 싣는다.
+     * ⚠️ 토큰·접속정보를 로그로 남기지 말 것(예외 종류만).
+     */
+    private InterviewClaimResponse withRemoteDb(InterviewClaimResponse c) {
+        InterviewClaimResponse base = c.withWritableDbConnections(List.of());
+        if (c.dbConnectionIds().isEmpty() || sessionDbMcpTokens == null) return base;
+        try {
+            DbConnectionService.ClaimDb db = dbConnectionService.resolveForClaim(c.dbConnectionIds());
+            if (db.refs().isEmpty()) return base.withDb(List.of(), db.notices());
+            List<InterviewClaimResponse.RemoteDbRef> refs = new ArrayList<>();
+            for (InterviewClaimResponse.DbConnectionRef r : db.refs()) {
+                String name = r.serverName();
+                refs.add(new InterviewClaimResponse.RemoteDbRef(
+                        Long.parseLong(name.substring(DbConnectionService.SERVER_PREFIX.length())),
+                        name, r.label(), r.dbType()));
+            }
+            String token = sessionDbMcpTokens.issue(c.sessionId());
+            return base.withDb(List.of(), db.notices()).withRemoteDbMcp(new InterviewClaimResponse.RemoteDb(token, refs));
+        } catch (RuntimeException e) {
+            log.warn("원격 claim DB 토큰 발급 실패 session={}: {}", c.sessionId(), e.getClass().getSimpleName());
+            String notice = "QUESTION".equals(c.kind())
+                    ? "DB 접속정보를 불러오지 못해 DB 도구 없이 답합니다"
+                    : "DB 접속정보를 불러오지 못해 DB 도구 없이 진행합니다";
+            return base.withDb(List.of(), List.of(notice));
         }
     }
 

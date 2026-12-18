@@ -6,12 +6,15 @@ import com.hamonsoft.netismaker.dbmcp.DbMcpTokenService;
 import com.hamonsoft.netismaker.dbmcp.DbMcpTools;
 import com.hamonsoft.netismaker.dbmcp.DbWriteGate;
 import com.hamonsoft.netismaker.dbmcp.DbWriteService;
+import com.hamonsoft.netismaker.dbmcp.SessionDbMcpTokens;
 import com.hamonsoft.netismaker.dto.InterviewClaimResponse.DbConnectionRef;
+import com.hamonsoft.netismaker.entity.InterviewSession;
 import com.hamonsoft.netismaker.entity.Task;
 import com.hamonsoft.netismaker.entity.WriteClassification;
 import com.hamonsoft.netismaker.service.DbConnectionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -46,9 +49,18 @@ public class DbMcpController {
     private final DbMcpTools tools;
     private final DbWriteGate writeGate;
     private final DbWriteService writes;
+    private final SessionDbMcpTokens sessionTokens;
 
+    /** 작업 토큰만 쓰는 호출처(시험)용 — 세션 토큰 경로는 꺼진다(인증이 항상 비어 401). */
     public DbMcpController(DbMcpTokenService tokens, DbConnectionService dbConnections, DbMcpTools tools,
                            DbWriteGate writeGate, DbWriteService writes) {
+        this(tokens, dbConnections, tools, writeGate, writes, null);
+    }
+
+    @Autowired
+    public DbMcpController(DbMcpTokenService tokens, DbConnectionService dbConnections, DbMcpTools tools,
+                           DbWriteGate writeGate, DbWriteService writes, SessionDbMcpTokens sessionTokens) {
+        this.sessionTokens = sessionTokens;
         this.tokens = tokens;
         this.dbConnections = dbConnections;
         this.tools = tools;
@@ -60,9 +72,13 @@ public class DbMcpController {
     public ResponseEntity<Object> handle(@PathVariable long connectionId,
                                          @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
                                          @RequestBody JsonNode body) {
-        Optional<DbMcpTokenService.TokenAuth> auth = tokens.authenticateWithGrant(bearer(authorization));
-        if (auth.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        List<Long> ids = auth.get().task().getDbConnectionIds();
+        String token = bearer(authorization);
+        Optional<DbMcpTokenService.TokenAuth> auth = tokens.authenticateWithGrant(token);
+        // 작업 토큰이 아니면 세션 단위 토큰(다른 PC의 인터뷰 서비스, 스펙 2026-12-18 §5.7)을 본다 — 읽기 전용 경로
+        Optional<InterviewSession> session = auth.isPresent() || sessionTokens == null
+                ? Optional.empty() : sessionTokens.authenticate(token);
+        if (auth.isEmpty() && session.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        List<Long> ids = auth.isPresent() ? auth.get().task().getDbConnectionIds() : session.get().getDbConnectionIds();
         boolean selected = ids != null && ids.stream().anyMatch(n -> n != null && ((Number) n).longValue() == connectionId);
         if (!selected) return ResponseEntity.notFound().build();
         if (body == null || !body.isObject()) {
@@ -75,8 +91,11 @@ public class DbMcpController {
         Object result = switch (method) {
             case "initialize" -> initialize(connectionId, body.path("params").path("protocolVersion").asText(""));
             case "ping" -> Map.of();
-            case "tools/list" -> Map.of("tools", tools.toolDefinitions(labelOf(connectionId), writable(auth.get(), connectionId)));
-            case "tools/call" -> callTool(auth.get(), connectionId, body.path("params"));
+            case "tools/list" -> Map.of("tools", tools.toolDefinitions(labelOf(connectionId),
+                    auth.isPresent() && writable(auth.get(), connectionId)));
+            case "tools/call" -> auth.isPresent()
+                    ? callTool(auth.get(), connectionId, body.path("params"))
+                    : callSessionTool(session.get(), connectionId, body.path("params"));
             default -> null;
         };
         if (result == null) return ResponseEntity.ok(error(id, -32601, "Method not found: " + method));
@@ -132,6 +151,26 @@ public class DbMcpController {
             r = readTool(connectionId, name, args);
         }
         log.info("db-mcp task={} conn={} tool={} sql={} error={} chars={} ms={}", task.getId(), connectionId,
+                logSafe(name, 100), sql instanceof String s ? logSafe(s, 200) : "-",
+                r.isError(), r.text().length(), System.currentTimeMillis() - start);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("content", List.of(Map.of("type", "text", "text", r.text())));
+        out.put("isError", r.isError());
+        return out;
+    }
+
+    /** 세션 토큰 호출 — 읽기 도구만. execute는 실행기를 부르지 않고 오류 결과로 거절한다(스펙 2026-12-18 §5.7). */
+    private Map<String, Object> callSessionTool(InterviewSession session, long connectionId, JsonNode params) {
+        String name = params.path("name").asText("");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> args = params.path("arguments").isObject()
+                ? JSON.convertValue(params.path("arguments"), Map.class) : Map.of();
+        long start = System.currentTimeMillis();
+        Object sql = args.get("sql");
+        DbMcpTools.ToolResult r = "execute".equals(name)
+                ? new DbMcpTools.ToolResult("읽기 전용 도구입니다", true)
+                : readTool(connectionId, name, args);
+        log.info("db-mcp session={} conn={} tool={} sql={} error={} chars={} ms={}", session.getId(), connectionId,
                 logSafe(name, 100), sql instanceof String s ? logSafe(s, 200) : "-",
                 r.isError(), r.text().length(), System.currentTimeMillis() - start);
         Map<String, Object> out = new LinkedHashMap<>();

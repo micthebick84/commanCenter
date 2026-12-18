@@ -13,6 +13,7 @@ import com.hamonsoft.netismaker.git.GitRemotes;
 import com.hamonsoft.netismaker.git.RepoRef;
 import com.hamonsoft.netismaker.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -21,12 +22,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -135,6 +141,30 @@ public class InterviewService {
         this.claimWaitSeconds = Math.max(0, props.claimWaitSeconds());
     }
 
+    /**
+     * 이어받기 기준(분, 스펙 2026-12-18 §5.2·§5.3) — 고정 워커의 하트비트가 이만큼 없으면(행이 없어도) 다른 워커가 질문 세션을 이어받고,
+     * API 기동 뒤 이만큼은 이어받기를 하지 않는다(API가 내려가 있던 동안 끊긴 하트비트를 PC 사망으로 보지 않게). 한 값이 둘을 함께 정한다.
+     * 필드 기본값은 setter를 안 거치는 단위 시험(Mockito 구성)용이다.
+     */
+    @Value("${app.interview.takeover-heartbeat-minutes:10}")
+    private long takeoverHeartbeatMinutes = 10;
+
+    /** 이어받기 판정의 시계 — 시험이 setClock으로 바꾼다. */
+    private Clock clock = Clock.systemDefaultZone();
+
+    /** API 기동 시각 — 생성 때의 시계 값. 이어받기 기동 유예의 기준. */
+    private Instant startedAt = clock.instant();
+
+    /** 시험용 시계 주입. 기동 시각도 이 시계의 지금으로 다시 잡는다(기동 시각 = 시계를 정한 때의 값). */
+    void setClock(Clock clock) {
+        this.clock = clock;
+        this.startedAt = clock.instant();
+    }
+
+    /** 이어받기 claim 때 세션에 남기고 화면에 미는 안내 (스펙 2026-12-18 §5.3). */
+    public static final String TAKEOVER_NOTE =
+            "이전 PC가 응답하지 않아 다른 PC가 앞 문답을 이어받아 답합니다. 앞에서 읽은 파일·도구 결과는 다시 확인합니다.";
+
     static final String RENDER_NOTE_PENDING = "슬라이드 그림 준비 중(대기 시간 초과)";
     static final String RENDER_NOTE_MISSING_PREFIX = "슬라이드 그림 없음: ";
     static final String RENDER_NOTE_CLEANED = RENDER_NOTE_MISSING_PREFIX + "파일이 정리됨";
@@ -225,24 +255,48 @@ public class InterviewService {
         return appendTurn(sessionId, "system", "note", content);
     }
 
+    /** 같은 PC의 모든 종류 claim — 파라미터 없는 예전 claim과 같다. */
+    @Transactional
+    public Optional<InterviewClaimResponse> claim(String workerId) {
+        return claim(workerId, EnumSet.allOf(InterviewKind.class), true);
+    }
+
     /**
      * QUEUED 1건을 atomic claim → RUNNING. 없으면 Optional.empty.
      * SELECT FOR UPDATE SKIP LOCKED, last_activity_at ASC (TaskRepository.claim 패턴).
      *
      * 첫 claim 시 work_dir를 결정적 경로로 배정/영속화하고,
      * resume claim에서는 저장된 값을 그대로 반환 (Claude Code 세션 스토어가 cwd 종속, 스파이크 02).
+     *
+     * 여러 PC(스펙 2026-12-18 §5.2~§5.3): kinds(null·빈 집합 = 전부)에 든 종류만, 이어 묻기는 고정 워커만(고정 칸이 비면 같은 PC만)
+     * 가져간다. 질문 세션의 고정 워커 하트비트가 끊겼으면(기동 유예 뒤) 다른 워커가 이어받는다 — 대화 id를 비우고 안내 턴을 남긴다.
+     * sameHost는 컨트롤러가 TCP 상대 주소로 정한 값이고 응답에 그대로 싣는다.
      */
     @Transactional
-    public Optional<InterviewClaimResponse> claim(String workerId) {
+    public Optional<InterviewClaimResponse> claim(String workerId, Set<InterviewKind> kinds, boolean sameHost) {
+        Set<InterviewKind> effectiveKinds = kinds == null || kinds.isEmpty() ? EnumSet.allOf(InterviewKind.class) : kinds;
         // 렌더링 중인 첨부가 있는 세션은 그 첨부를 올린 지 claimWaitSeconds가 지날 때까지 건너뛴다 (스펙 2026-10-27 §7.2)
         OffsetDateTime renderWaitCutoff = OffsetDateTime.now().minusSeconds(claimWaitSeconds);
-        List<InterviewSession> candidates =
-                sessionRepo.findClaimableForUpdateSkipLocked(renderWaitCutoff, PageRequest.of(0, 1));
+        // 이어받기 — 0 이하 설정이면 매 턴 이어받기가 되어 대화가 끊기므로 1분 아래로는 내리지 않는다
+        Duration takeoverWindow = Duration.ofMinutes(Math.max(1, takeoverHeartbeatMinutes));
+        Instant now = clock.instant();
+        boolean takeoverAllowed = !now.isBefore(startedAt.plus(takeoverWindow));
+        OffsetDateTime heartbeatCutoff = OffsetDateTime.ofInstant(now.minus(takeoverWindow), clock.getZone());
+        List<InterviewSession> candidates = sessionRepo.findClaimableForUpdateSkipLocked(renderWaitCutoff,
+                effectiveKinds, workerId, sameHost, takeoverAllowed, heartbeatCutoff, PageRequest.of(0, 1));
         if (candidates.isEmpty()) return Optional.empty();
         InterviewSession s = candidates.get(0);
         if (s.getStatus() != InterviewStatus.QUEUED) {
             throw new TaskException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "claim 후보가 처리 가능한 상태가 아님: " + s.getStatus());
+        }
+        // 이어받기: 이어 묻기인데 다른 워커에 고정돼 있었다 — 쿼리상 고정 워커의 하트비트가 끊긴 질문 세션뿐이다.
+        // 고정 칸을 덮어쓰기 전에 판정한다. 그 PC의 Claude 대화 기록은 여기서 쓸 수 없으므로 새 대화로 시작하게 대화 id를 비운다.
+        boolean takeover = s.getClaudeSessionId() != null && s.getPinnedWorkerId() != null
+                && !s.getPinnedWorkerId().equals(workerId);
+        if (takeover) {
+            s.setClaudeSessionId(null);
+            appendSystemNote(s.getId(), TAKEOVER_NOTE); // 아래 turns 조회보다 먼저 — 응답의 마지막 턴이 안내다
         }
         s.setStatus(InterviewStatus.RUNNING);
         s.setWorkerId(workerId);
@@ -262,7 +316,8 @@ public class InterviewService {
                 .withRefRepos(refsFor(s))
                 .withRefsCleared(refsCleared(s, turns))
                 .withTaskType(taskTypeOf(task))
-                .withWritableDbConnections(writableDbConnectionsOf(s, task)));
+                .withWritableDbConnections(writableDbConnectionsOf(s, task))
+                .withPlacement(sameHost, workPaths.localKeyFor(s.getGithubRepo(), s.getGitUrl()), takeover));
     }
 
     /** 세션의 소유 작업(삭제되지 않은 것). 질문 세션·작업 없는 레거시 세션·삭제된 작업은 null — 질문 세션은 작업을 읽지 않는다. */

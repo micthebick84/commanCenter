@@ -49,9 +49,17 @@ public class InterviewWorkPaths {
      * 단일 호스트/공유 FS 전제. 같은 세션은 resume마다 항상 같은 경로 → 동일 cwd 보장.
      */
     public String workDirFor(String githubRepo, String gitUrl, long sessionId) {
+        return root + "/" + localKeyFor(githubRepo, gitUrl) + "/" + SESSION_DIR_PREFIX + sessionId;
+    }
+
+    /**
+     * 대상 체크아웃의 루트 아래 폴더 키 — {@link #workDirFor}가 쓰는 값 그대로 (스펙 2026-12-18 §5.4).
+     * 다른 PC의 인터뷰 서비스가 자기 루트 아래 같은 규칙으로 경로를 만들도록 claim에 따로 싣는다(API 경로 문자열을 잘라 쓰지 않게).
+     */
+    public String localKeyFor(String githubRepo, String gitUrl) {
         String key = GitRemotes.localKey(RepoRef.fromSnapshot(githubRepo, gitUrl));
         if (!key.contains("/")) key = "_/" + key;   // 방어: 1단계 값(레거시 이상 데이터)
-        return root + "/" + key + "/" + SESSION_DIR_PREFIX + sessionId;
+        return key;
     }
 
     /** 참조 repo 폴더: {루트}/_refs/{세션 id}/{카탈로그 id}. 한 세션의 참조끼리는 카탈로그 id가 겹치지 않는다. */

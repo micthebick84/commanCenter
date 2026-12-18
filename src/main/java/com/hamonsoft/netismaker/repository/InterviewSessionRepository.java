@@ -60,12 +60,27 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
      * 슬라이드 렌더링이 PENDING·RUNNING이고 renderWaitCutoff보다 나중에 올린 것이 있으면 이번 claim에서 건너뛴다 —
      * 대기 상한(claim-wait-seconds)이 지나면 렌더링이 안 끝나도 claim된다. 하위 쿼리는 WHERE에만 있어
      * FOR UPDATE SKIP LOCKED는 세션 행에만 걸린다.
+     *
+     * 여러 PC(스펙 2026-12-18 §5.2): kinds에 든 종류만 후보다(빈 집합을 넘기지 말 것 — 호출자가 전부로 바꾼다). 이어 묻기
+     * (claude_session_id 있음)는 Claude 대화 기록이 그 PC에만 있으므로 고정 워커(pinned_worker_id)가 요청 워커일 때만,
+     * 고정 칸이 빈 이어 묻기(배포 전부터 있던 세션)는 같은 PC(sameHost)일 때만 후보다. 첫 턴은 누구나 가져간다.
+     * 이어받기(takeoverAllowed — API 기동 유예가 지났을 때만): 질문 세션이고 고정 워커의 하트비트가 heartbeatCutoff 이후로
+     * 없거나 행이 없으면 다른 워커도 가져간다.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@jakarta.persistence.QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     @Query("""
         SELECT s FROM InterviewSession s
         WHERE s.status = com.hamonsoft.netismaker.entity.InterviewStatus.QUEUED
+          AND s.kind IN :kinds
+          AND ( s.claudeSessionId IS NULL
+             OR s.pinnedWorkerId = :workerId
+             OR (s.pinnedWorkerId IS NULL AND :sameHost = true)
+             OR (:takeoverAllowed = true
+                 AND s.kind = com.hamonsoft.netismaker.entity.InterviewKind.QUESTION
+                 AND s.pinnedWorkerId IS NOT NULL
+                 AND NOT EXISTS (SELECT h.workerId FROM WorkerHeartbeat h
+                                 WHERE h.workerId = s.pinnedWorkerId AND h.lastSeenAt > :heartbeatCutoff)) )
           AND NOT EXISTS (
             SELECT ta.id FROM TaskAttachment ta
             WHERE s.taskId IS NOT NULL AND ta.taskId = s.taskId
@@ -81,6 +96,11 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
         ORDER BY s.lastActivityAt ASC
     """)
     List<InterviewSession> findClaimableForUpdateSkipLocked(@Param("renderWaitCutoff") OffsetDateTime renderWaitCutoff,
+                                                            @Param("kinds") Collection<InterviewKind> kinds,
+                                                            @Param("workerId") String workerId,
+                                                            @Param("sameHost") boolean sameHost,
+                                                            @Param("takeoverAllowed") boolean takeoverAllowed,
+                                                            @Param("heartbeatCutoff") OffsetDateTime heartbeatCutoff,
                                                             Pageable pageable);
 
     /**

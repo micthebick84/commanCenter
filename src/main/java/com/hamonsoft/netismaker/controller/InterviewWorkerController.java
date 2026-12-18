@@ -7,6 +7,7 @@ import com.hamonsoft.netismaker.dto.SuggestionView;
 import com.hamonsoft.netismaker.dto.WorkerActivityRequest;
 import com.hamonsoft.netismaker.dto.WorkerPlanRequest;
 import com.hamonsoft.netismaker.dto.WorkerQuestionRequest;
+import com.hamonsoft.netismaker.entity.InterviewKind;
 import com.hamonsoft.netismaker.entity.InterviewPlan;
 import com.hamonsoft.netismaker.entity.InterviewStatus;
 import com.hamonsoft.netismaker.entity.InterviewTurn;
@@ -14,7 +15,10 @@ import com.hamonsoft.netismaker.service.DbConnectionService;
 import com.hamonsoft.netismaker.service.InterviewService;
 import com.hamonsoft.netismaker.service.InterviewStreamService;
 import com.hamonsoft.netismaker.service.QuestionDeployTaskService;
+import com.hamonsoft.netismaker.service.TaskException;
 import com.hamonsoft.netismaker.service.suggest.QuestionSuggestService;
+import com.hamonsoft.netismaker.util.LoopbackAddresses;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
@@ -26,14 +30,19 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 인터뷰 워커 API (X-Worker-API-Key 인증, WorkerController 미러).
  *
  *   POST /worker/interviews/claim?workerId=…   ─► QUEUED 세션 1건 claim (SKIP LOCKED) 또는 204
  *                                                  (claim이 work_dir 할당/반환 — Phase 1)
+ *        &kinds=QUESTION&remoteReady=true          (여러 PC, 스펙 2026-12-18 §5.1 — 같은 PC는 상대 주소 루프백으로만 판정)
  *   POST /worker/interviews/startup?workerId=… ─► 재기동으로 중단된 RUNNING 세션을 QUEUED로 되돌림(턴당 2회, 소진 시 FAILED)
  *   POST /worker/interviews/{id}/question       ─► assistant turn 저장(+ 목업 묶기) + SSE question|design/mockup(목업마다)/status + AWAITING_INPUT
  *   POST /worker/interviews/{id}/plan           ─► interview_plan 저장(+ 목업 묶기) + SSE plan_ready(객체)/mockup(목업마다)/status + PLAN_READY
@@ -55,6 +64,9 @@ public class InterviewWorkerController {
     private final QuestionSuggestService suggestService;
     private QuestionDeployTaskService deployTaskService;
 
+    /** remoteReady 없이 루프백이 아닌 곳에서 claim한 워커 id — 경고를 워커마다 한 번만 남긴다. */
+    private final Set<String> remoteNotReadyWarned = ConcurrentHashMap.newKeySet();
+
     public InterviewWorkerController(InterviewService interviewService, InterviewStreamService interviewStream,
                                      DbConnectionService dbConnectionService, QuestionSuggestService suggestService) {
         this.suggestService = suggestService;
@@ -69,10 +81,67 @@ public class InterviewWorkerController {
         this.deployTaskService = deployTaskService;
     }
 
+    /**
+     * 여러 PC(스펙 2026-12-18 §5.1~§5.3): 같은 PC인지는 TCP 상대 주소가 루프백인지로만 정한다(인터뷰 서비스가 알리는 값을 믿지 않는다 —
+     * 원격 설정 한 줄이 빠져도 평문 DB 비밀번호가 나가지 않게). kinds = 받을 세션 종류(쉼표 구분, 대소문자 무시, 없거나 비면 전부,
+     * 모르는 이름은 400). 루프백이 아닌 claim은 remoteReady=true일 때만 세션을 받고(아니면 204 + 워커별 경고 한 번), 평문 DB 접속정보를 싣지 않는다.
+     * 파라미터 없는 루프백 claim은 예전과 같다.
+     */
     @PostMapping("/claim")
-    public ResponseEntity<InterviewClaimResponse> claim(@RequestParam String workerId) {
-        Optional<InterviewClaimResponse> claimed = interviewService.claim(workerId).map(this::withDb).map(this::withSuggest).map(this::withDeploy);
+    public ResponseEntity<InterviewClaimResponse> claim(@RequestParam String workerId,
+                                                        @RequestParam(required = false) String kinds,
+                                                        @RequestParam(required = false) Boolean remoteReady,
+                                                        HttpServletRequest request) {
+        Set<InterviewKind> kindSet = parseKinds(kinds);
+        boolean sameHost = LoopbackAddresses.isLoopback(request.getRemoteAddr());
+        if (!sameHost && !Boolean.TRUE.equals(remoteReady)) {
+            if (remoteNotReadyWarned.add(workerId)) {
+                log.warn("루프백이 아닌 곳의 인터뷰 claim을 받지 않습니다(remoteReady 없음 — 원격 준비가 안 된 인터뷰 서비스): worker={}",
+                        workerId);
+            }
+            return ResponseEntity.noContent().build();
+        }
+        Optional<InterviewClaimResponse> claimed = interviewService.claim(workerId, kindSet, sameHost)
+                .map(c -> sameHost ? withDb(c) : c) // 다른 PC에는 평문 접속정보를 싣지 않는다(원격 DB 도구는 이후 작업)
+                .map(this::withSuggest).map(this::withDeploy);
+        claimed.ifPresent(this::pushTakeoverNote);
         return claimed.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** kinds를 쉼표로 나눠 세션 종류 이름으로 읽는다(대소문자 무시). null·빈 값이면 전부, 모르는 이름이면 400 (WorkerController.parseKinds와 같은 규칙). */
+    static Set<InterviewKind> parseKinds(String kinds) {
+        Set<InterviewKind> out = EnumSet.noneOf(InterviewKind.class);
+        if (kinds != null) {
+            for (String token : kinds.split(",")) {
+                String name = token.trim().toUpperCase(Locale.ROOT);
+                if (name.isEmpty()) continue;
+                try {
+                    out.add(InterviewKind.valueOf(name));
+                } catch (IllegalArgumentException e) {
+                    throw new TaskException(HttpStatus.BAD_REQUEST, "모르는 세션 종류: " + token.trim());
+                }
+            }
+        }
+        return out.isEmpty() ? EnumSet.allOf(InterviewKind.class) : out;
+    }
+
+    /**
+     * 이어받기 claim이면 세션에 남긴 안내(마지막 system/note 턴)를 화면에 민다 (스펙 2026-12-18 §5.3).
+     * claim 트랜잭션은 이미 커밋됐으므로 실패해도 응답을 깨지 않는다(withDb와 같은 이유).
+     */
+    private void pushTakeoverNote(InterviewClaimResponse c) {
+        if (!c.takeover()) return;
+        try {
+            for (int i = c.turns().size() - 1; i >= 0; i--) {
+                InterviewClaimResponse.Turn t = c.turns().get(i);
+                if ("system".equals(t.role()) && "note".equals(t.kind())) {
+                    interviewStream.pushNote(c.sessionId(), t.seq(), t.content());
+                    return;
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("이어받기 안내 push 실패 session={}: {}", c.sessionId(), e.getClass().getSimpleName());
+        }
     }
 
     /**

@@ -94,7 +94,7 @@ class InterviewServiceTest {
     @Test
     void claim_moves_queued_to_running_and_sets_worker_and_assigns_work_dir() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         Optional<com.hamonsoft.netismaker.dto.InterviewClaimResponse> resp = service.claim("w1");
         assertThat(resp).isPresent();
@@ -112,7 +112,7 @@ class InterviewServiceTest {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         ReflectionTestUtils.setField(s, "githubRepo", "product/netis/web/package/netis-v7.0");
         s.setGitUrl("https://gitlab.hamon.vip/product/netis/web/package/netis-v7.0.git");
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         Optional<com.hamonsoft.netismaker.dto.InterviewClaimResponse> resp = service.claim("w1");
@@ -130,7 +130,7 @@ class InterviewServiceTest {
                 taskRepo, analysisRepo, historyRepo, attachmentRepo, attachmentStorage, stageUsageRepo,
                 questionAttachmentRepo, new InterviewWorkPaths("/data/interviews"));
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         Optional<com.hamonsoft.netismaker.dto.InterviewClaimResponse> resp = custom.claim("w1");
@@ -143,7 +143,7 @@ class InterviewServiceTest {
     void claim_resume_keeps_existing_work_dir() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setWorkDir("/preset/path/session-1");
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         Optional<com.hamonsoft.netismaker.dto.InterviewClaimResponse> resp = service.claim("w2");
         assertThat(s.getWorkDir()).isEqualTo("/preset/path/session-1");   // resume → 불변
@@ -152,7 +152,7 @@ class InterviewServiceTest {
 
     @Test
     void claim_empty_queue_returns_empty() {
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of());
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of());
         assertThat(service.claim("w1")).isEmpty();
     }
 
@@ -574,7 +574,7 @@ class InterviewServiceTest {
     @Test
     void claim_on_question_session_carries_attachment_root_kickoff_and_per_turn_attachments() {
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of(
                 com.hamonsoft.netismaker.entity.InterviewTurn.of(1L, 0, "assistant", "question", "답1", null),
                 com.hamonsoft.netismaker.entity.InterviewTurn.of(1L, 1, "user", "answer", "추가?", 0)));
@@ -604,7 +604,7 @@ class InterviewServiceTest {
     void claim_on_interview_session_keeps_task_attachment_path_and_null_attachment_root() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setTaskId(77L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of(
                 com.hamonsoft.netismaker.entity.InterviewTurn.of(1L, 0, "assistant", "question", "q", null)));
         when(attachmentRepo.findByTaskIdOrderByIdAsc(77L)).thenReturn(List.of());
@@ -824,7 +824,7 @@ class InterviewServiceTest {
                         "release/6.5", null, null, null),
                 new RefRepo(12L, "공통 UI", "acme/ui", "https://github.com/acme/ui.git", "main",
                         "c".repeat(40), "2026-10-22T10:00:00+09:00", null))));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -842,7 +842,7 @@ class InterviewServiceTest {
         s.setRefRepos(new ArrayList<>(List.of(
                 ref(12L, "main", SHA_A, "2026-10-22T10:00:00+09:00", null),
                 ref(11L, "release/6.5", null, null, "브랜치를 찾을 수 없음"))));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -858,7 +858,7 @@ class InterviewServiceTest {
     @Test
     void claim_question_session_without_refs_has_an_empty_list() {
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         assertThat(service.claim("w1").orElseThrow().refRepos()).isNotNull().isEmpty();
@@ -871,7 +871,7 @@ class InterviewServiceTest {
         // 2단계: INTERVIEW 세션도 질문과 같은 규칙({루트}/_refs/{세션 id}/{카탈로그 id})으로 참조를 싣는다
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setRefRepos(new ArrayList<>(List.of(ref(11L, "main", null, null, null))));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -887,7 +887,7 @@ class InterviewServiceTest {
     @Test
     void claim_interview_session_without_refs_has_an_empty_list_and_is_not_cleared() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -909,7 +909,7 @@ class InterviewServiceTest {
     void 작업_인터뷰_claim은_작업_타입() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setTaskId(77L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(typedTask(77L, TaskType.BUG_FIX)));
 
@@ -921,7 +921,7 @@ class InterviewServiceTest {
     @Test
     void 질문_세션_claim의_taskType은_null이고_작업을_읽지_않는다() {
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -935,21 +935,21 @@ class InterviewServiceTest {
         // 타입 없는 작업(기존 작업)
         InterviewSession untyped = session(1L, InterviewStatus.QUEUED);
         untyped.setTaskId(77L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(untyped));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(untyped));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(typedTask(77L, null)));
         assertThat(service.claim("w1").orElseThrow().taskType()).isNull();
 
         // 작업이 없는 레거시 인터뷰 세션 — 작업을 읽지 않는다
         InterviewSession noTask = session(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(noTask));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(noTask));
         assertThat(service.claim("w1").orElseThrow().taskType()).isNull();
         verify(taskRepo, times(1)).findActiveById(any());
 
         // 소프트 삭제된 작업 — 인터뷰는 계속 claim되고 타입만 없다
         InterviewSession deleted = session(1L, InterviewStatus.QUEUED);
         deleted.setTaskId(78L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(deleted));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(deleted));
         when(taskRepo.findActiveById(78L)).thenReturn(Optional.empty());
         assertThat(service.claim("w1").orElseThrow().taskType()).isNull();
     }
@@ -959,7 +959,7 @@ class InterviewServiceTest {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setTaskId(77L);
         s.setClaudeSessionId("sess-1");
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(typedTask(77L, TaskType.DB_WORK)));
 
@@ -973,7 +973,7 @@ class InterviewServiceTest {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setTaskId(77L);
         s.setDbConnectionIds(new ArrayList<>(List.of(7L)));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(task));
         return s;
@@ -1001,7 +1001,7 @@ class InterviewServiceTest {
         service.setDbWriteGate(gate);
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
         s.setDbConnectionIds(new ArrayList<>(List.of(7L)));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -1018,7 +1018,7 @@ class InterviewServiceTest {
         // 작업은 있는데 고른 연결이 없다
         InterviewSession noDb = session(1L, InterviewStatus.QUEUED);
         noDb.setTaskId(77L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(noDb));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(noDb));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(typedTask(77L, null)));
         assertThat(service.claim("w1").orElseThrow().writableDbConnections()).isNotNull().isEmpty();
@@ -1027,14 +1027,14 @@ class InterviewServiceTest {
         InterviewSession deleted = session(1L, InterviewStatus.QUEUED);
         deleted.setTaskId(78L);
         deleted.setDbConnectionIds(new ArrayList<>(List.of(7L)));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(deleted));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(deleted));
         when(taskRepo.findActiveById(78L)).thenReturn(Optional.empty());
         assertThat(service.claim("w1").orElseThrow().writableDbConnections()).isNotNull().isEmpty();
 
         // 작업 없는 레거시 인터뷰 세션
         InterviewSession legacy = session(1L, InterviewStatus.QUEUED);
         legacy.setDbConnectionIds(new ArrayList<>(List.of(7L)));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(legacy));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(legacy));
         assertThat(service.claim("w1").orElseThrow().writableDbConnections()).isNotNull().isEmpty();
 
         verifyNoInteractions(gate);
@@ -1078,7 +1078,7 @@ class InterviewServiceTest {
 
     /** 세션 1을 주어진 턴과 함께 claim해서 refsCleared를 돌려준다 — claim은 QUEUED에서만 되므로 세션은 호출마다 새로 만든다. */
     private boolean claimRefsCleared(InterviewSession s, InterviewTurn... turns) {
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of(turns));
         return service.claim("w1").orElseThrow().refsCleared();
     }
@@ -1937,7 +1937,7 @@ class InterviewServiceTest {
 
     private InterviewClaimResponse.AttachmentRef claimSingleQuestionAttachment(AttachmentRendition r) {
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(questionAttachmentRepo.findBySessionIdAndTurnSeqIsNullOrderByIdAsc(1L)).thenReturn(List.of(pptxAtt(r)));
         return service.claim("w1").orElseThrow().attachments().get(0);
@@ -2017,7 +2017,7 @@ class InterviewServiceTest {
         ReflectionTestUtils.setField(inherited, "id", 21L);
         TaskAttachment own = TaskAttachment.create(77L, "a.txt", "task-77/2-a.txt", "text/plain", 1L, "u1");
         ReflectionTestUtils.setField(own, "id", 22L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(attachmentRepo.findByTaskIdOrderByIdAsc(77L)).thenReturn(List.of(inherited, own));
 
@@ -2033,7 +2033,7 @@ class InterviewServiceTest {
 
     @Test
     void claim은_대기_상한만큼_이전_시각을_cutoff로_넘기고_0이면_지금() {
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of());
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of());
         ArgumentCaptor<java.time.OffsetDateTime> cutoff = ArgumentCaptor.forClass(java.time.OffsetDateTime.class);
 
         java.time.OffsetDateTime before = java.time.OffsetDateTime.now();
@@ -2043,7 +2043,7 @@ class InterviewServiceTest {
         service.claim("w1");
         java.time.OffsetDateTime after = java.time.OffsetDateTime.now();
 
-        verify(sessionRepo, times(2)).findClaimableForUpdateSkipLocked(cutoff.capture(), any());
+        verify(sessionRepo, times(2)).findClaimableForUpdateSkipLocked(cutoff.capture(), any(), any(), anyBoolean(), anyBoolean(), any(), any());
         assertThat(cutoff.getAllValues().get(0))
                 .isBetween(before.minusSeconds(180), after.minusSeconds(180));
         assertThat(cutoff.getAllValues().get(1)).isBetween(before, after);

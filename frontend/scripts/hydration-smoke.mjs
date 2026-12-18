@@ -228,6 +228,9 @@ function apiResponse(path) {
   if (path === '/api/mcp-catalog' || path === '/api/admin/mcp-catalog') return MCPS
   if (path === '/api/workers/health') return WORKERS
   if (path === '/api/db-connections') return []
+  if (path === '/api/questions/deploy-tasks') {
+    return { enabled: true, items: [{ id: 12, title: '배포된 작업', status: 'DEPLOYED', statusLabel: '배포완료', deployedAt: NOW, usable: true }] }
+  }
   if (path === '/api/admin/requests/summary') return { received: 1, attention: 1 }
   if (path === '/api/requests') return REQUESTS // pathname만 비교하므로 ?scope=dev 같은 쿼리 변형도 같은 목으로 답한다
   if (/^\/api\/requests\/\d+$/.test(path)) return REQUEST_DETAIL

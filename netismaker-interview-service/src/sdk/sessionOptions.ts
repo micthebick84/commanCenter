@@ -48,6 +48,8 @@ export interface SessionOptionsInput {
    * 대화 중 빠진 참조나 준비에 실패한 참조는 여기 없으므로 다음 턴부터 거부된다.
    */
   refRoots?: string[];
+  /** 질문 세션 WebFetch 허용 호스트(config questionWebFetchHosts). 비거나 없으면 WebFetch 거부(종전과 같음). INTERVIEW는 무시. */
+  webFetchHosts?: string[];
   /**
    * 이번 턴의 내장 DB MCP 서버(스펙 2026-10-02 §6.4) — dbMcp.createDbMcp 결과({type:'sdk', name, instance}).
    * SDK가 CLI에는 이름만 넘긴다. merge 순서 base → extras → db(마지막 우선).
@@ -182,6 +184,6 @@ export function buildOptions(input: SessionOptionsInput): Record<string, unknown
     ...(input.model ? { model: input.model } : {}),
     ...(input.effort ? { effort: input.effort } : {}),
     ...(input.abortController ? { abortController: input.abortController } : {}),
-    canUseTool: buildCanUseTool(input.workDir, input.sessionKind ?? 'INTERVIEW', input.attachmentRoot ?? null, input.dbDialects ?? {}, input.refRoots ?? []),
+    canUseTool: buildCanUseTool(input.workDir, input.sessionKind ?? 'INTERVIEW', input.attachmentRoot ?? null, input.dbDialects ?? {}, input.refRoots ?? [], input.webFetchHosts ?? []),
   };
 }

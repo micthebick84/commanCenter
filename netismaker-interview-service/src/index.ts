@@ -35,6 +35,7 @@ async function main(): Promise<void> {
     gitTokens: { githubPat: cfg.githubPat, gitlabToken: cfg.gitlabToken },
     formEnabled: cfg.formEnabled,
     formSuperpowersEnabled: cfg.formSuperpowersEnabled,
+    questionWebFetchHosts: cfg.questionWebFetchHosts,
   });
   const loop = new ClaimLoop(client, runner, {
     pollIntervalMs: cfg.claimPollIntervalMs,
@@ -59,7 +60,7 @@ async function main(): Promise<void> {
 
   // eslint-disable-next-line no-console
   console.log(
-    `[interview-service] worker=${cfg.workerId} concurrency=${cfg.concurrency} cli=${claudeCliPath} mcps=[${Object.keys(mcpsBase).join(', ')}] polling ${cfg.apiBaseUrl} git=[${cfg.githubPat ? 'github' : ''}${cfg.gitlabToken ? ' gitlab' : ''}] form=[${cfg.formEnabled ? 'simple' : ''}${cfg.formSuperpowersEnabled ? ' superpowers' : ''}]`,
+    `[interview-service] worker=${cfg.workerId} concurrency=${cfg.concurrency} cli=${claudeCliPath} mcps=[${Object.keys(mcpsBase).join(', ')}] polling ${cfg.apiBaseUrl} git=[${cfg.githubPat ? 'github' : ''}${cfg.gitlabToken ? ' gitlab' : ''}] form=[${cfg.formEnabled ? 'simple' : ''}${cfg.formSuperpowersEnabled ? ' superpowers' : ''}] webfetch=[${cfg.questionWebFetchHosts.join(', ')}]`,
   );
   workerHeartbeat.start();
   await loop.start();

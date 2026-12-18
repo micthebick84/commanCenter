@@ -138,4 +138,9 @@ describe('loadConfig', () => {
     }
     expect(loadConfig({ ...base, INTERVIEW_FORM_ENABLED: 'true' }).formSuperpowersEnabled).toBe(false);
   });
+  it('questionWebFetchHosts는 기본 세 호스트, 빈 값이면 끔, 잘못된 항목은 버린다 (2026-12-18)', () => {
+    expect(loadConfig(base).questionWebFetchHosts).toEqual(['boho.or.kr', 'spring.io', 'nvd.nist.gov']);
+    expect(loadConfig({ ...base, QUESTION_WEBFETCH_HOSTS: '' }).questionWebFetchHosts).toEqual([]);
+    expect(loadConfig({ ...base, QUESTION_WEBFETCH_HOSTS: ' Docs.Example.com. , https://x.com, a.b:443, localhost, ok.io ' }).questionWebFetchHosts).toEqual(['docs.example.com', 'ok.io']);
+  });
 });

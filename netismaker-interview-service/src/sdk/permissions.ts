@@ -462,16 +462,45 @@ function questionMcpGate(
  *   대상 체크아웃 안의 상대 경로만. 빈 배열/미지정이면 종전과 동일. 절대경로가 아닌 항목(빈 문자열 포함)은 버린다: 빈 루트는
  *   `path.relative`가 서비스 프로세스 cwd로 풀어 인터뷰 서비스 자신의 폴더를 열어 버린다. INTERVIEW 게이트는 이 인자도 무시한다.
  */
+/**
+ * 질문 세션 WebFetch(2026-12-18): https 주소이고 호스트가 허용 목록의 항목이거나 그 하위 도메인일 때만 허용한다.
+ * 사용자 정보(user:pass@)·기본이 아닌 포트·IP 주소는 거부한다. 목록이 비면 항상 거부(종전과 같음).
+ * WebFetch는 리다이렉트를 따라가지 않고 다른 호스트로의 이동을 모델에 알리므로, 다음 호출도 이 게이트를 다시 지난다.
+ */
+export function questionWebFetchGate(hosts: string[], input: Record<string, unknown>): PermissionResult {
+  const deny = (why: string): PermissionResult => ({
+    behavior: 'deny',
+    message: hosts.length === 0
+      ? '질문 세션에서는 WebFetch 도구를 사용할 수 없습니다 (읽기 전용 Q&A)'
+      : `질문 세션 WebFetch는 https://(${hosts.join(', ')}) 주소만 열 수 있습니다: ${why}`,
+  });
+  if (hosts.length === 0) return deny('허용 호스트 없음');
+  let u: URL;
+  try {
+    u = new URL(String(input.url ?? ''));
+  } catch {
+    return deny('주소 형식 오류');
+  }
+  if (u.protocol !== 'https:') return deny('https만 허용');
+  if (u.username || u.password) return deny('사용자 정보가 든 주소');
+  if (u.port !== '') return deny('기본이 아닌 포트');
+  const host = u.hostname.toLowerCase().replace(/\.$/, '');
+  if (!hosts.some((h) => host === h || host.endsWith('.' + h))) return deny(`허용되지 않은 호스트 ${host}`);
+  return { behavior: 'allow' };
+}
+
 export function buildCanUseTool(
   repoDir: string,
   kind: SessionKind = 'INTERVIEW',
   attachmentRoot: string | null = null,
   dbServers: Record<string, SqlDialect> = {},
   refRoots: string[] = [],
+  webFetchHosts: string[] = [],
 ): CanUseTool {
   if (kind === 'QUESTION') {
     const refs = refRoots.filter((r) => typeof r === 'string' && isAbsolute(r));
     return async (toolName, input) => {
+      if (toolName === 'WebFetch') return questionWebFetchGate(webFetchHosts, input);
       if (toolName === 'Bash') return questionBashGate(repoDir, input);
       if (toolName === 'Read') return questionReadGate(repoDir, attachmentRoot, refs, input);
       if (toolName === 'Grep') return questionPathScopedGate(repoDir, refs, input, 'Grep');

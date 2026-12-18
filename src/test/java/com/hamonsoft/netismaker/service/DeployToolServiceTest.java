@@ -376,6 +376,23 @@ class DeployToolServiceTest {
     }
 
     @Test
+    void 줄바꿈_없는_큰_JSON이_잘려도_본문_앞부분이_남는다() {
+        // 끝나지 않은 마지막 줄을 버리는 규칙이 한 줄짜리 본문 전체를 지우지 않는지 — 긴 줄은 앞 4000자로 남는다
+        launcher.responder = cmd -> done(0, RUNNING_19007, "");
+        String body = "{\"items\":[" + "\"x\",".repeat(DeployToolLimits.MAX_BODY_BYTES / 4);
+        http.reply = new DeployHttpClient.Reply(200, List.of("content-type: application/json"), "application/json",
+                body.substring(0, DeployToolLimits.MAX_BODY_BYTES).getBytes(StandardCharsets.UTF_8), true);
+
+        DeployToolResponse r = service().run(SID, "w1", TID, get("/api/list"));
+
+        assertThat(r.ok()).isTrue();
+        assertThat(r.truncated()).isTrue();
+        String shownBody = r.text().substring(r.text().indexOf("\n\n") + 2);
+        assertThat(shownBody).startsWith("{\"items\":[\"x\",");
+        assertThat(shownBody.length()).isBetween(DeployToolLimits.MAX_LINE_CHARS, DeployToolLimits.MAX_LINE_CHARS + 20);
+    }
+
+    @Test
     void 잘린_글이_아닌_본문은_크기에_이상을_붙인다() {
         launcher.responder = cmd -> done(0, RUNNING_19007, "");
         http.reply = new DeployHttpClient.Reply(200, List.of(), "image/png", new byte[DeployToolLimits.MAX_BODY_BYTES], true);

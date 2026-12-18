@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -42,5 +43,22 @@ class TaskMaskEnvTest {
 
         assertThat(TaskMaskEnv.of(task(List.of(env)), null)).containsExactly(env);
         assertThat(TaskMaskEnv.of(task(null), null)).isEmpty();
+        assertThat(TaskMaskEnv.ofOrThrow(task(List.of(env)), null)).containsExactly(env);
+        assertThat(TaskMaskEnv.ofOrThrow(task(null), null)).isEmpty();
+    }
+
+    @Test
+    void ofOrThrow는_같은_재료를_만들고_실패는_그대로_던진다() {
+        EnvVar env = new EnvVar("DB_PASSWORD", "dbPassw0rd", true);
+        EnvVar db = new EnvVar("deploy-db:main", "Secr3t!", true);
+        Task t = task(new ArrayList<>(List.of(env)));
+        DeployOverrideService overrides = mock(DeployOverrideService.class);
+        when(overrides.secretsForMaskingOrThrow(t)).thenReturn(List.of(db));
+
+        assertThat(TaskMaskEnv.ofOrThrow(t, overrides)).containsExactly(env, db);
+        assertThat(t.getEnvVars()).containsExactly(env);
+
+        when(overrides.secretsForMaskingOrThrow(t)).thenThrow(new IllegalStateException("no"));
+        assertThatThrownBy(() -> TaskMaskEnv.ofOrThrow(t, overrides)).isInstanceOf(IllegalStateException.class);
     }
 }

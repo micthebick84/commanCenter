@@ -7,16 +7,23 @@ import com.hamonsoft.netismaker.config.DeployToolProperties;
 import com.hamonsoft.netismaker.controller.DeployToolWorkerController;
 import com.hamonsoft.netismaker.dto.DeployToolRequest;
 import com.hamonsoft.netismaker.dto.DeployToolResponse;
+import com.hamonsoft.netismaker.entity.DbConnection;
+import com.hamonsoft.netismaker.entity.DbConnectionScope;
+import com.hamonsoft.netismaker.entity.DbType;
+import com.hamonsoft.netismaker.entity.DeployDbChoice;
 import com.hamonsoft.netismaker.entity.EnvVar;
 import com.hamonsoft.netismaker.entity.InterviewSession;
 import com.hamonsoft.netismaker.entity.InterviewStatus;
 import com.hamonsoft.netismaker.entity.Task;
 import com.hamonsoft.netismaker.entity.TaskStatus;
+import com.hamonsoft.netismaker.repository.DbConnectionRepository;
 import com.hamonsoft.netismaker.repository.InterviewSessionRepository;
+import com.hamonsoft.netismaker.repository.RepoCatalogRepository;
 import com.hamonsoft.netismaker.repository.TaskRepository;
 import com.hamonsoft.netismaker.service.applog.AppLogAvailability;
 import com.hamonsoft.netismaker.service.applog.DockerLogsLauncher;
 import com.hamonsoft.netismaker.service.applog.FakeDockerProcess;
+import com.hamonsoft.netismaker.service.deployconfig.DeployOverrideService;
 import com.hamonsoft.netismaker.service.deploytool.DeployHttpClient;
 import com.hamonsoft.netismaker.service.deploytool.DeployToolLimits;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +33,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -62,6 +70,7 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -536,6 +545,77 @@ class DeployToolServiceTest {
 
         assertThat(r.ok()).isFalse();
         assertThat(r.text()).doesNotContain("Users").doesNotContain("docker.exe");
+    }
+
+    // ---- 비밀 가리기 재료 (판정 R6 — 배포 작업 도구는 fail closed) ----
+
+    /** 이 시험의 작업이 배포 DB 연결 43을 고른 것으로 두고, 실제 DeployOverrideService를 붙인 서비스를 만든다. */
+    private DeployToolService serviceWithOverrides(DbConnectionRepository dbRepo, PlatformTransactionManager overrideTx) {
+        task.setDeployDbSelection(new ArrayList<>(List.of(new DeployDbChoice("main", 43L))));
+        DeployOverrideService overrides = new DeployOverrideService(taskRepo, mock(RepoCatalogRepository.class), dbRepo,
+                new DbSecretCipher("test-key", "0123456789abcdef"), overrideTx);
+        DeployToolService s = service();
+        ReflectionTestUtils.setField(s, "deployOverrideService", overrides);
+        return s;
+    }
+
+    private void assertRefusedWithoutDocker(DeployToolService s) {
+        launcher.responder = cmd -> done(0, RUNNING_19007, "");
+        DeployToolResponse refused = new DeployToolResponse(false, "비밀 가리기 재료를 준비하지 못해 실행하지 않았습니다", false);
+
+        assertThat(s.run(SID, "w1", TID, status())).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", TID, logs(null, null, null))).isEqualTo(refused);
+        assertThat(s.run(SID, "w1", TID, get("/"))).isEqualTo(refused);
+        assertThat(launcher.commands).isEmpty();
+        assertThat(http.uris).isEmpty();
+        assertThat(s.availablePermits()).isEqualTo(4);
+    }
+
+    @Test
+    void 배포_DB_비밀번호는_로그와_HTTP_출력에서_가려진다() {
+        DeployOverrideService overrides = mock(DeployOverrideService.class);
+        when(overrides.secretsForMaskingOrThrow(task)).thenReturn(List.of(new EnvVar("deploy-db:main", "connPw#77", true)));
+        DeployToolService s = service();
+        ReflectionTestUtils.setField(s, "deployOverrideService", overrides);
+        launcher.responder = cmd -> cmd.contains("logs")
+                ? done(0, TS + " login as app with connPw#77\n", "")
+                : done(0, RUNNING_19007, "");
+        http.reply = new DeployHttpClient.Reply(200, List.of(), "text/plain",
+                "datasource secret connPw#77 end".getBytes(StandardCharsets.UTF_8), false);
+
+        DeployToolResponse logged = s.run(SID, "w1", TID, logs(null, null, null));
+        DeployToolResponse page = s.run(SID, "w1", TID, get("/env"));
+
+        assertThat(logged.text()).isEqualTo("login as app with ••••");
+        assertThat(page.text()).endsWith("datasource secret •••• end").doesNotContain("connPw");
+    }
+
+    @Test
+    void 배포_DB_비밀번호_목록_준비가_실패하면_docker를_부르지_않는다() {
+        PlatformTransactionManager broken = mock(PlatformTransactionManager.class);
+        when(broken.getTransaction(any())).thenThrow(new CannotCreateTransactionException("no tx"));
+
+        assertRefusedWithoutDocker(serviceWithOverrides(mock(DbConnectionRepository.class), broken));
+    }
+
+    @Test
+    void 고른_배포_DB_연결의_비밀번호를_풀지_못하면_docker를_부르지_않는다() {
+        // 다른 키로 암호화된 행 — 예외 없이 빈 값이 되는 길(키 교체·손상)도 실패로 본다
+        DbConnectionRepository dbRepo = mock(DbConnectionRepository.class);
+        DbConnection c = DbConnection.create(DbConnectionScope.REPO, 7L, null, "개발DB", DbType.MYSQL, "db.example.test",
+                3306, "app", "app", new DbSecretCipher("other-key", "fedcba9876543210").encrypt("connPw#77"), "admin");
+        ReflectionTestUtils.setField(c, "id", 43L);
+        when(dbRepo.findById(43L)).thenReturn(Optional.of(c));
+
+        assertRefusedWithoutDocker(serviceWithOverrides(dbRepo, tx));
+    }
+
+    @Test
+    void 고른_배포_DB_연결이_지워졌으면_docker를_부르지_않는다() {
+        DbConnectionRepository dbRepo = mock(DbConnectionRepository.class);
+        when(dbRepo.findById(43L)).thenReturn(Optional.empty());
+
+        assertRefusedWithoutDocker(serviceWithOverrides(dbRepo, tx));
     }
 
     // ---- 다시 확인 ----

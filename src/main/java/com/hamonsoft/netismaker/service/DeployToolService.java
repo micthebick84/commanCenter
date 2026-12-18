@@ -55,7 +55,8 @@ import java.util.regex.Pattern;
  * 가리고 자른 글로 돌려준다.
  * <p>
  * 순서: 인자 정규화(400) → 읽기 전용 트랜잭션에서 세션(404·409)·기능 스위치·작업 다시 확인 → 가리개 만들기(트랜잭션 밖 —
- * {@link DeployOverrideService#secretsForMasking}이 자체 트랜잭션을 열어 안에서 부르면 연결을 둘 쥔다) → 동시 실행 자리(5초, 429)
+ * {@link DeployOverrideService#secretsForMaskingOrThrow}가 자체 트랜잭션을 열어 안에서 부르면 연결을 둘 쥔다. 배포 DB 비밀번호
+ * 목록을 못 만들면 앱 로그 카드와 달리 빈 목록으로 대신하지 않고 docker·HTTP 없이 ok:false) → 동시 실행 자리(5초, 429)
  * → docker·HTTP(트랜잭션 밖) → 글.
  * <p>
  * 컨테이너 없음·docker 오류·시간 초과·앱 요청 실패는 200 {@code ok:false}다 — 4xx는 호출 자체가 틀렸을 때만 쓴다.
@@ -83,6 +84,7 @@ public class DeployToolService {
 
     static final String UNAVAILABLE = "배포 작업 도구를 쓸 수 없습니다";
     static final String NOT_USABLE = "지금은 볼 수 없는 작업입니다: #";
+    static final String NO_MASK_MATERIAL = "비밀 가리기 재료를 준비하지 못해 실행하지 않았습니다";
     /** 배포완료 작업에도 나오므로 작업 상태를 짐작해 말하지 않는다(판정 R7). */
     static final String NO_CONTAINER = "컨테이너 없음 — 정리되었거나 회수되었습니다";
     static final String STORED_LOG_HEADER = "컨테이너 없음 — 저장된 배포 로그";
@@ -126,7 +128,7 @@ public class DeployToolService {
     private final Timeouts timeouts;
     private final Semaphore permits;
 
-    /** 배포에 고른 DB 연결의 비밀번호를 가리기 위한 목록 제공자(AppLogStreamService와 같다). 시험 생성자에서는 null. */
+    /** 배포에 고른 DB 연결의 비밀번호를 가리기 위한 목록 제공자(AppLogStreamService와 같은 재료, 실패는 fail closed). 시험 생성자에서는 null. */
     @Autowired(required = false)
     private DeployOverrideService deployOverrideService;
 
@@ -197,7 +199,15 @@ public class DeployToolService {
         Optional<Path> dockerPath = appLog.docker();
         if (dockerPath.isEmpty()) return fail(UNAVAILABLE);
         Task task = target.task();
-        SecretMasker masker = SecretMasker.of(TaskMaskEnv.of(task, deployOverrideService), processEnv);
+        SecretMasker masker;
+        try {
+            masker = SecretMasker.of(TaskMaskEnv.ofOrThrow(task, deployOverrideService), processEnv);
+        } catch (RuntimeException e) {
+            // 출력이 질문 대화에 남으므로 빈 재료로 대신하지 않는다(판정 R6). 예외 메시지는 싣지 않는다.
+            log.warn("배포 도구: 비밀 가리기 재료 준비 실패 session={} task={} ({})", sessionId, taskId,
+                    e.getClass().getSimpleName());
+            return fail(NO_MASK_MATERIAL);
+        }
         acquire();
         try {
             String exe = dockerPath.get().toString();

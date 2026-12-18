@@ -104,6 +104,23 @@ public final class InterviewCheckoutCleanupPlanner {
         return olderThan(row.lastActivityAt(), now, p.retention()) ? Verdict.DELETE_CLOSED : Verdict.KEEP_RETENTION;
     }
 
+    /**
+     * 원격 PC가 디스크에 가진 세션 폴더 하나를 지워도 되는지 (스펙 2026-12-18 §5.6). 원격 PC는 폴더의 나이를 API에 알리지 않으므로
+     * 세션 행의 마지막 활동 시각으로만 본다.
+     *
+     * - 행이 없다: id가 테이블 최대 id 이하(이 DB가 발급했던 id)일 때만 true — 빈/다른 DB에 붙었을 때의 대량 오판정을 막는다.
+     * - 고정이 요청 워커가 아니다(다른 PC이거나 고정 없음): 상태와 무관하게 true — 이 PC에 남은 폴더는 쓰이지 않는다.
+     * - 고정이 요청 워커다: RUNNING·QUEUED·AWAITING_INPUT 같은 진행 중이면 false, 끝난 세션({@link #CLOSED})만 보존 기간 뒤 true.
+     * 판단할 수 없으면(값 없음 등) false — 모르면 안 지운다.
+     */
+    public static boolean remoteDeletable(long sessionId, SessionRow row, String pinnedWorkerId, String workerId,
+                                          Long maxSessionId, Instant now, Duration retention) {
+        if (row == null) return maxSessionId != null && sessionId <= maxSessionId;
+        if (pinnedWorkerId == null || !pinnedWorkerId.equals(workerId)) return true;
+        if (!CLOSED.contains(row.status())) return false;
+        return olderThan(row.lastActivityAt(), now, retention);
+    }
+
     private static Verdict orphan(CheckoutDir d, Long maxSessionId, Instant now, Policy p) {
         if (maxSessionId == null || d.sessionId() > maxSessionId) return Verdict.KEEP_ORPHAN_UNALLOCATED;
         if (d.modifiedAt() == null || !d.modifiedAt().isBefore(now.minus(p.retention()))) return Verdict.KEEP_ORPHAN_RECENT;

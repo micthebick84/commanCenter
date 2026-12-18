@@ -230,6 +230,21 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
     """)
     List<AttachmentOwnerState> findAttachmentOwnerStates(@Param("ids") Collection<Long> ids);
 
+    interface RemoteCleanupState {
+        Long getId();
+        InterviewStatus getStatus();
+        OffsetDateTime getLastActivityAt();
+        String getPinnedWorkerId();
+    }
+
+    /** 원격 PC 체크아웃 정리 후보 판정용 세션 상태 (스펙 2026-12-18 §5.6). 행이 없는 id는 결과에 없다. */
+    @Query("""
+        SELECT s.id AS id, s.status AS status, s.lastActivityAt AS lastActivityAt, s.pinnedWorkerId AS pinnedWorkerId
+        FROM InterviewSession s
+        WHERE s.id IN :ids
+    """)
+    List<RemoteCleanupState> findRemoteCleanupStates(@Param("ids") Collection<Long> ids);
+
     /** 첨부 정리 잡의 고아 판정 가드 — 이 DB가 발급한 적 있는 id의 상한. 빈 테이블이면 null. */
     @Query("SELECT MAX(s.id) FROM InterviewSession s")
     Long findMaxId();

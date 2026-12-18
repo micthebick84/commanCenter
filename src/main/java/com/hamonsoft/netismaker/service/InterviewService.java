@@ -431,6 +431,88 @@ public class InterviewService {
         return byTurn;
     }
 
+    private static final Pattern REMOTE_PART = Pattern.compile("(slide|media)-([1-9][0-9]{0,8})");
+    private static final int CLEANUP_MAX_IDS = 1000;
+    private static final int CLEANUP_CHUNK = 500;
+
+    /** 원격 정리 후보의 보존 기간 — 로컬 체크아웃 정리 잡과 같은 설정이다(스펙 2026-12-18 §5.6). 필드 기본값은 단위 시험용. */
+    @Value("${app.interview.checkout-cleanup.retention-days:7}")
+    private long checkoutRetentionDays = 7;
+
+    /**
+     * 원격 PC에 첨부 한 조각을 내려 준다 (스펙 2026-12-18 §5.5). part = original | text | slide-n | media-n (n은 1부터).
+     * 이 세션이 claim에 싣는 첨부({@link #attachmentRefsFor}·{@link #turnAttachmentsFor})의 id만 허용하고, 경로는 claim과 같은
+     * 계산을 재사용한다. 잘못된 id·part·없는 파일·루트 밖·일반 파일 아님은 이유를 알리지 않고 모두 404.
+     */
+    @Transactional(readOnly = true)
+    public java.nio.file.Path attachmentFile(Long sessionId, String workerId, int claimSeq, long attachmentId, String part) {
+        InterviewSession s = requireSession(sessionId);
+        requireWorker(s, workerId, claimSeq);
+        if (s.getStatus() != InterviewStatus.RUNNING) {
+            throw TaskException.conflict("진행 중인 세션이 아닙니다");
+        }
+        List<InterviewClaimResponse.AttachmentRef> all = new ArrayList<>(attachmentRefsFor(s));
+        turnAttachmentsFor(s).values().forEach(all::addAll);
+        InterviewClaimResponse.AttachmentRef ref = all.stream().filter(a -> a.id() == attachmentId).findFirst()
+                .orElseThrow(TaskException::notFound);
+        String raw = remotePartPath(ref, part);
+        if (raw == null || raw.isBlank()) throw TaskException.notFound();
+        java.nio.file.Path p;
+        try {
+            p = java.nio.file.Path.of(raw).toAbsolutePath().normalize();
+        } catch (RuntimeException e) {
+            throw TaskException.notFound();
+        }
+        if (!attachmentStorage.isRegularFileUnderRoot(p)) throw TaskException.notFound();
+        return p;
+    }
+
+    private static String remotePartPath(InterviewClaimResponse.AttachmentRef ref, String part) {
+        if (part == null) return null;
+        if ("original".equals(part)) return ref.absolutePath();
+        if ("text".equals(part)) return ref.extractedTextPath();
+        java.util.regex.Matcher m = REMOTE_PART.matcher(part);
+        if (!m.matches()) return null;
+        List<String> list = "slide".equals(m.group(1)) ? ref.slideImagePaths() : ref.mediaImagePaths();
+        long n = Long.parseLong(m.group(2));
+        return n <= list.size() ? list.get((int) n - 1) : null;
+    }
+
+    /**
+     * 원격 PC가 디스크에 가진 세션 폴더 id 중 지워도 되는 것 (스펙 2026-12-18 §5.6). 판정은
+     * {@link InterviewCheckoutCleanupPlanner#remoteDeletable} — 세션 상태는 500개씩 IN 조회하고 테이블 최대 id는 한 번만 읽는다.
+     * 조회가 실패하면 예외가 올라가 아무것도 지우라고 하지 않는다(fail-closed).
+     */
+    @Transactional(readOnly = true)
+    public List<Long> cleanupCandidates(String workerId, List<Long> sessionIds) {
+        if (sessionIds == null || sessionIds.isEmpty()) return List.of();
+        if (sessionIds.size() > CLEANUP_MAX_IDS) {
+            throw new TaskException(HttpStatus.BAD_REQUEST, "한 번에 " + CLEANUP_MAX_IDS + "개까지만 물을 수 있습니다");
+        }
+        List<Long> ids = sessionIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, InterviewSessionRepository.RemoteCleanupState> rows = new java.util.HashMap<>();
+        for (int i = 0; i < ids.size(); i += CLEANUP_CHUNK) {
+            for (InterviewSessionRepository.RemoteCleanupState r
+                    : sessionRepo.findRemoteCleanupStates(ids.subList(i, Math.min(i + CLEANUP_CHUNK, ids.size())))) {
+                rows.put(r.getId(), r);
+            }
+        }
+        Long maxId = sessionRepo.findMaxId();
+        Instant now = clock.instant();
+        Duration retention = Duration.ofDays(Math.max(1, checkoutRetentionDays));
+        List<Long> out = new ArrayList<>();
+        for (Long id : ids) {
+            InterviewSessionRepository.RemoteCleanupState r = rows.get(id);
+            InterviewCheckoutCleanupPlanner.SessionRow row = r == null ? null
+                    : new InterviewCheckoutCleanupPlanner.SessionRow(r.getStatus(), r.getLastActivityAt());
+            if (InterviewCheckoutCleanupPlanner.remoteDeletable(id, row, r == null ? null : r.getPinnedWorkerId(),
+                    workerId, maxId, now, retention)) {
+                out.add(id);
+            }
+        }
+        return out;
+    }
+
     /** QUESTION이면 {dir}/question-{sid} 절대경로(러너 Read 게이트의 두 번째 허용 루트), INTERVIEW면 null. */
     private String attachmentRootFor(InterviewSession s) {
         if (!s.isQuestion()) return null;

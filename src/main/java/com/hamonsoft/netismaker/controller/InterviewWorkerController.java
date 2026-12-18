@@ -24,11 +24,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -299,6 +305,36 @@ public class InterviewWorkerController {
      * 커넥션 풀을 만지지 않는다(과거 SSE+OSIV 풀 고갈 사고 재발 방지). 세션 소유 검증도
      * 생략 — 신뢰 경계는 X-Worker-API-Key(다른 워커 엔드포인트와 동일).
      */
+    /**
+     * 원격 PC용 첨부 내려받기 (스펙 2026-12-18 §5.5) — 지금 이 워커가 잡고 있는(RUNNING·claimSeq 일치) 세션의 첨부 한 조각.
+     * part = original | text | slide-n | media-n. 거부는 이유와 무관하게 404(409는 세션 상태·소유 불일치).
+     */
+    @GetMapping("/{id}/attachments/{attachmentId}/{part}")
+    public ResponseEntity<Resource> attachment(@PathVariable Long id, @PathVariable long attachmentId, @PathVariable String part,
+                                               @RequestParam String workerId, @RequestParam int claimSeq) {
+        Path file = interviewService.attachmentFile(id, workerId, claimSeq, attachmentId, part);
+        try {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .contentLength(Files.size(file))
+                    .body(new FileSystemResource(file));
+        } catch (IOException e) {
+            throw TaskException.notFound();
+        }
+    }
+
+    /** 원격 PC가 가진 세션 폴더 중 지워도 되는 id (스펙 2026-12-18 §5.6). 최대 1000개, 넘으면 400. */
+    @PostMapping("/cleanup-candidates")
+    public CleanupCandidatesResponse cleanupCandidates(@RequestParam String workerId,
+                                                       @RequestBody(required = false) CleanupCandidatesRequest req) {
+        return new CleanupCandidatesResponse(
+                interviewService.cleanupCandidates(workerId, req == null ? null : req.sessionIds()));
+    }
+
+    public record CleanupCandidatesRequest(List<Long> sessionIds) {}
+
+    public record CleanupCandidatesResponse(List<Long> deletable) {}
+
     @PostMapping("/{id}/activity")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void activity(@PathVariable Long id, @RequestParam String workerId,

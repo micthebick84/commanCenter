@@ -36,8 +36,8 @@
 1. `npm ci` → `npm run build`(`dist/` 생성).
 2. `dist/`, `package.json`, `package-lock.json`을 묶는다. `node_modules`는 두 방법 중 하나로 마련한다.
    - **Mac, 그리고 API PC와 운영체제·CPU 구조가 다른 PC:** 그 PC에서 `npm ci --omit=dev`를 돌린다. 일부 패키지가 플랫폼별이라 `node_modules`를 복사하면 안 된다.
-   - **API PC와 운영체제·CPU 구조가 같은 Windows 원격:** API PC 빌드의 `node_modules`를 묶음에 담아 복사해도 된다(스펙 §5.9). 맞지 않으면 위 방법(`npm ci --omit=dev`)으로 대신한다.
-   - `npm ci`는 npm 레지스트리에 접근할 수 있는 네트워크가 필요하다. 막힌 PC는 복사 방법을 쓴다.
+   - **API PC와 운영체제·CPU 구조가 같은 Windows 원격:** API PC 빌드의 `node_modules`를 묶음에 담아 복사해도 된다(스펙 §5.9의 묶음 방식). 맞지 않으면 위 방법(`npm ci --omit=dev`)으로 대신한다.
+   - `npm ci`는 npm 레지스트리에 접근할 수 있는 네트워크가 필요하다. 복사가 허용되는 것은 API PC와 운영체제·CPU 구조가 같은 Windows 원격뿐이고, 그 밖의 모든 PC(Mac 포함)는 레지스트리 접근이 있어야 설치할 수 있다.
 3. 실행은 `node dist/index.js`. Node는 22를 쓴다.
 
 인터뷰 서비스 코드가 바뀌면 원격 PC도 같은 커밋으로 다시 묶어 교체한다.

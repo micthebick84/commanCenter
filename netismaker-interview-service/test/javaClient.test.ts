@@ -477,3 +477,64 @@ describe('JavaApiClient 다중 PC: kinds · remoteReady · claimSeq', () => {
     await expect(client.heartbeat(42)).rejects.toMatchObject({ status: 500 });
   });
 });
+
+describe('JavaApiClient 원격 첨부·정리', () => {
+  it('downloadAttachment는 claimSeq를 붙여 받고 .part로 쓴 뒤 rename한다', async () => {
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dl-'));
+    try {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ ...freshClaim, claimSeq: 5 }), { status: 200 }))
+        .mockResolvedValueOnce(new Response('hello', { status: 200 }));
+      const client = new JavaApiClient(cfg, fetchMock);
+      await client.claim();
+      const dest = path.join(dir, 'sub', 'original.pptx');
+      await client.downloadAttachment(42, 7, 'slide-2', dest);
+      const [url, init] = fetchMock.mock.calls[1]!;
+      expect(url).toBe('http://api:8090/worker/interviews/42/attachments/7/slide-2?workerId=iw-1&claimSeq=5');
+      expect(init.signal).toBeDefined();
+      expect(await fs.readFile(dest, 'utf8')).toBe('hello');
+      expect(await fs.readdir(path.join(dir, 'sub'))).toEqual(['original.pptx']);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('downloadAttachment 409는 HttpStatusError(409)이고 .part를 남기지 않는다', async () => {
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dl-'));
+    try {
+      const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('no', { status: 409 })));
+      await expect(client.downloadAttachment(42, 7, 'original', path.join(dir, 'o.pptx'))).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(await fs.readdir(dir)).toEqual([]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('cleanupCandidates는 1000개씩 나눠 보내고 deletable을 합친다', async () => {
+    const ids = Array.from({ length: 1500 }, (_, i) => i + 1);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ deletable: [1, 2] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ deletable: [1500] }), { status: 200 }));
+    const client = new JavaApiClient(cfg, fetchMock);
+    expect(await client.cleanupCandidates(ids)).toEqual([1, 2, 1500]);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('http://api:8090/worker/interviews/cleanup-candidates?workerId=iw-1');
+    expect(JSON.parse(init.body).sessionIds).toHaveLength(1000);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).sessionIds).toHaveLength(500);
+  });
+
+  it('cleanupCandidates는 비정상 응답이면 던진다', async () => {
+    const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+    await expect(client.cleanupCandidates([1])).rejects.toThrow();
+  });
+});

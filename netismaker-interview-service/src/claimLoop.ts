@@ -33,11 +33,18 @@ export class ClaimLoop {
   /** 마지막 메모리 판정(부족이면 true) — 바뀔 때만 로그를 남긴다. */
   private memoryLow = false;
   private readonly inFlight = new Set<Promise<void>>();
+  /** 진행 중인 세션 id — 원격 체크아웃 정리기가 이 세션의 폴더를 건드리지 않게 한다. */
+  private readonly activeSessions = new Set<number>();
   constructor(
     private readonly client: JavaApiClient,
     private readonly runner: InterviewRunner,
     private readonly cfg: LoopConfig,
   ) {}
+
+  /** 지금 이 서비스가 돌리고 있는 세션 id(복사본). */
+  activeSessionIds(): Set<number> {
+    return new Set(this.activeSessions);
+  }
 
   stop(): void {
     this.running = false;
@@ -68,7 +75,12 @@ export class ClaimLoop {
         claim = null; // transient API error: back off and retry next tick
       }
       if (claim) {
-        const turn = this.runOne(claim).finally(() => this.inFlight.delete(turn));
+        this.activeSessions.add(claim.sessionId);
+        const sid = claim.sessionId;
+        const turn = this.runOne(claim).finally(() => {
+          this.inFlight.delete(turn);
+          this.activeSessions.delete(sid);
+        });
         this.inFlight.add(turn);
         // 남은 자리가 있으면 쉬지 않고 바로 다음 세션을 claim한다 — 쌓인 큐를 빨리 채운다.
         continue;

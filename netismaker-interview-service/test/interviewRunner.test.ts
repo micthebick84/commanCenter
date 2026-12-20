@@ -3382,3 +3382,86 @@ describe('InterviewRunner 소유 상실(heartbeat 409)', () => {
     }
   });
 });
+
+describe('InterviewRunner 원격 claim 지역화', () => {
+  const remoteClaim = { ...freshClaim, sameHost: false, localKey: 'owner/repo' } as InterviewClaimResponse;
+
+  it('workRoot가 없으면 safeFail(사유 그대로)로 끝내고 SDK·repo 준비에 들어가지 않는다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const client = { ...makeClient(), heartbeat: vi.fn().mockResolvedValue(undefined), downloadAttachment: vi.fn() };
+      const q = vi.fn(() => questionStream());
+      ensureRepo.mockClear();
+      await new InterviewRunner(client as never, q as never, deps as never).run(remoteClaim);
+      expect(client.fail).toHaveBeenCalledWith(42, 'INTERVIEW_WORK_ROOT가 없어 원격 질문을 처리할 수 없습니다');
+      expect(q).not.toHaveBeenCalled();
+      expect(ensureRepo).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('내려받기가 409면 fail 없이 소유 상실로 접는다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const client = {
+        ...makeClient(),
+        heartbeat: vi.fn().mockResolvedValue(undefined),
+        downloadAttachment: vi.fn().mockRejectedValue(new HttpStatusError(409, 'download failed: 409')),
+      };
+      const claim = {
+        ...remoteClaim,
+        attachments: [
+          { id: 7, fileName: 'a.docx', absolutePath: '/api/a.docx', contentType: null, sizeBytes: 3 },
+        ],
+      } as InterviewClaimResponse;
+      const root = await (await import('node:fs/promises')).mkdtemp((await import('node:path')).join((await import('node:os')).tmpdir(), 'rr-'));
+      await new InterviewRunner(client as never, vi.fn(() => questionStream()) as never, { ...deps, workRoot: root } as never).run(claim);
+      expect(client.downloadAttachment).toHaveBeenCalled();
+      expect(client.fail).not.toHaveBeenCalled();
+      expect(warn.mock.calls.map((c) => c.join(' ')).join('\n')).toContain('세션 소유를 잃음');
+      await (await import('node:fs/promises')).rm(root, { recursive: true, force: true });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('내려받기가 일반 오류면 safeFail로 보고한다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const client = {
+        ...makeClient(),
+        heartbeat: vi.fn().mockResolvedValue(undefined),
+        downloadAttachment: vi.fn().mockRejectedValue(new Error('첨부 내려받기 실패')),
+      };
+      const claim = {
+        ...remoteClaim,
+        attachments: [{ id: 7, fileName: 'a.docx', absolutePath: '/api/a.docx', contentType: null, sizeBytes: 3 }],
+      } as InterviewClaimResponse;
+      const fsp = await import('node:fs/promises');
+      const root = await fsp.mkdtemp((await import('node:path')).join((await import('node:os')).tmpdir(), 'rr-'));
+      await new InterviewRunner(client as never, vi.fn(() => questionStream()) as never, { ...deps, workRoot: root } as never).run(claim);
+      expect(client.fail).toHaveBeenCalledWith(42, '첨부 내려받기 실패');
+      await fsp.rm(root, { recursive: true, force: true });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('원격 claim은 지역 workDir로 repo를 준비하고 SDK cwd도 같다', async () => {
+    const fsp = await import('node:fs/promises');
+    const pth = await import('node:path');
+    const root = await fsp.mkdtemp(pth.join((await import('node:os')).tmpdir(), 'rr-'));
+    try {
+      const client = { ...makeClient(), heartbeat: vi.fn().mockResolvedValue(undefined), downloadAttachment: vi.fn() };
+      const q = vi.fn((_a: { options: { cwd?: string } }) => questionStream());
+      ensureRepo.mockClear();
+      await new InterviewRunner(client as never, q as never, { ...deps, workRoot: root } as never).run(remoteClaim);
+      const want = pth.join(root, 'owner/repo', 'session-42');
+      expect(ensureRepo).toHaveBeenCalledWith(expect.objectContaining({ workDir: want }));
+      expect(q.mock.calls[0]![0].options.cwd).toBe(want);
+    } finally {
+      await fsp.rm(root, { recursive: true, force: true });
+    }
+  });
+});

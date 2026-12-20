@@ -1,3 +1,8 @@
+import { createWriteStream } from 'node:fs';
+import * as fsp from 'node:fs/promises';
+import * as nodePath from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { DeployToolBody } from '../sdk/deployArgs.js';
 import type {
   InterviewClaimResponse,
@@ -26,6 +31,12 @@ export const MOCKUP_POST_TIMEOUT_MS = 30_000;
 
 /** 배포 작업 도구 1회 상한(ms) — API가 docker 20초 + HTTP 15초까지 걸리고 동시 실행 자리를 5초 기다린다. */
 export const DEPLOY_TOOL_TIMEOUT_MS = 45_000;
+
+/** 첨부 1개 내려받기 상한(ms) — 하나가 멈춰도 턴 상한(30분)까지 자리를 쥐지 않게 한다. */
+export const ATTACHMENT_DOWNLOAD_TIMEOUT_MS = 120_000;
+
+/** 정리 후보 조회 1회에 보낼 세션 id 상한 — API 한도와 같다. */
+const CLEANUP_BATCH = 1000;
 
 export type CallDeployToolResult =
   | { ok: true; toolOk: boolean; text: string; truncated: boolean }
@@ -303,5 +314,50 @@ export class JavaApiClient {
       { method: 'POST', headers: this.headers() },
       'fail',
     );
+  }
+
+  /**
+   * 첨부 파일 한 조각(`original`·`text`·`slide-N`·`media-N`)을 받아 dest에 둔다 — `dest + '.part'`에 먼저 쓰고 rename한다(중간에 끊겨도
+   * 반쪽 파일이 사본으로 남지 않는다). claimSeq는 맵에 있을 때만 붙는다. 비정상 응답은 HttpStatusError(409 = 소유 상실),
+   * 시간 초과·네트워크 오류는 그대로 던진다. 실패하면 `.part`를 지운다.
+   */
+  async downloadAttachment(sessionId: number, attachmentId: number, part: string, dest: string): Promise<void> {
+    const tmp = `${dest}.part`;
+    await fsp.mkdir(nodePath.dirname(dest), { recursive: true });
+    try {
+      const res = await this.fetchFn(
+        this.url(
+          `/worker/interviews/${sessionId}/attachments/${attachmentId}/${encodeURIComponent(part)}?${this.wq()}${this.seqQs(sessionId)}`,
+        ),
+        { method: 'GET', headers: { 'X-Worker-API-Key': this.cfg.workerApiKey }, signal: AbortSignal.timeout(ATTACHMENT_DOWNLOAD_TIMEOUT_MS) },
+      );
+      if (!res.ok || !res.body) {
+        throw new HttpStatusError(res.ok ? 502 : res.status, `attachment download failed: ${res.status}`);
+      }
+      await pipeline(Readable.fromWeb(res.body as never), createWriteStream(tmp));
+      await fsp.rename(tmp, dest);
+    } catch (err) {
+      await fsp.rm(tmp, { force: true }).catch(() => {});
+      throw err;
+    }
+  }
+
+  /**
+   * 지워도 되는 세션 id를 API에 묻는다(원격 PC 체크아웃 정리용). 1000개씩 나눠 보내고 `deletable`을 합친다.
+   * 어느 한 번이라도 실패하면 던진다 — 호출자는 그 회차에 아무것도 지우지 않는다.
+   */
+  async cleanupCandidates(ids: number[]): Promise<number[]> {
+    const out: number[] = [];
+    for (let i = 0; i < ids.length; i += CLEANUP_BATCH) {
+      const res = await this.fetchFn(this.url(`/worker/interviews/cleanup-candidates?${this.wq()}`), {
+        method: 'POST',
+        headers: this.headers(),
+        body: JSON.stringify({ sessionIds: ids.slice(i, i + CLEANUP_BATCH) }),
+      });
+      if (!res.ok) throw new HttpStatusError(res.status, `cleanup-candidates failed: ${res.status}`);
+      const j = (await res.json()) as { deletable?: unknown } | null;
+      if (Array.isArray(j?.deletable)) for (const n of j.deletable) if (typeof n === 'number') out.push(n);
+    }
+    return out;
   }
 }

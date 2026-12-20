@@ -10,6 +10,7 @@ import type {
   SuggestCandidates,
   WorkerMockupRequest,
 } from '../types.js';
+import { localizeClaim } from './remoteClaim.js';
 import { ActivityPoster } from './activityPoster.js';
 import { RateLimitReporter } from './rateLimitReport.js';
 import { buildOptions } from '../sdk/sessionOptions.js';
@@ -74,6 +75,8 @@ export interface RunnerDeps {
    * 디자인/구현 워커와 동일한 베이스 MCP를 인터뷰 세션에도 주입. 미지정이면 extras만.
    */
   mcpsBase?: Record<string, unknown>;
+  /** 이 PC의 체크아웃 루트(INTERVIEW_WORK_ROOT) — 원격 claim의 경로를 이 아래로 다시 쓴다. 없으면 원격 claim은 실패 처리. */
+  workRoot?: string;
   /** Injectable repo prepare (defaults to the real git clone/fetch). */
   ensureRepo?: (input: RepoInput) => Promise<void>;
   /**
@@ -546,7 +549,9 @@ export class InterviewRunner {
         : 1_800_000;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const turn = this.runTurn(claim, controller, meter, poster);
+    // 원격 PC면 경로를 이 PC 루트 아래로 다시 쓰고 첨부를 받아 온다 — 턴 promise 안에서 돌려 wall-clock 타임아웃·소유 상실 경쟁과
+    // 하트비트가 다운로드 동안에도 적용된다. 내려받기 409는 아래 catch에서 다른 409 보고와 같이 소유 상실로 접는다.
+    const turn = this.localize(claim).then((local) => this.runTurn(local, controller, meter, poster));
     try {
       const outcome = await Promise.race([
         turn.then(() => 'done' as const),
@@ -591,6 +596,14 @@ export class InterviewRunner {
       await poster.stop();
       await this.rateLimits.flush(); // 보고 큐 드레인 — fail/success 어느 경로든 턴 밖으로 새지 않게
     }
+  }
+
+  /** 원격 claim을 이 PC 기준으로 바꾼다(같은 PC claim은 그대로) — remoteClaim.localizeClaim. */
+  private localize(claim: InterviewClaimResponse): Promise<InterviewClaimResponse> {
+    return localizeClaim(claim, {
+      workRoot: this.deps.workRoot,
+      download: (sid, attId, part, dest) => this.client.downloadAttachment(sid, attId, part, dest),
+    });
   }
 
   /**

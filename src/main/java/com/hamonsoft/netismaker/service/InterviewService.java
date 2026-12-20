@@ -313,6 +313,8 @@ public class InterviewService {
         s.setPinnedWorkerId(workerId);
         s.setClaimSeq(s.getClaimSeq() + 1);
         s.setClaimedAt(OffsetDateTime.now());
+        // 앞 턴의 세션 단위 DB 토큰은 이 claim이 RUNNING으로 되돌리는 순간 무효 — 새 값은 원격 claim 경로(SessionDbMcpTokens.issue)만 쓴다 (스펙 2026-12-18 §5.7)
+        s.setDbMcpTokenHash(null);
         // 첫 claim에만 work_dir 배정. resume이면 기존 값 유지.
         if (s.getWorkDir() == null || s.getWorkDir().isBlank()) {
             s.setWorkDir(workPaths.workDirFor(s.getGithubRepo(), s.getGitUrl(), s.getId()));

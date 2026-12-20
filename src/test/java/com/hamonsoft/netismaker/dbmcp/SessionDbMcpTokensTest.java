@@ -30,7 +30,12 @@ class SessionDbMcpTokensTest {
                 "claude-sonnet-5", "medium");
         ReflectionTestUtils.setField(session, "id", 7L);
         session.setStatus(InterviewStatus.RUNNING);
-        when(repo.findActiveById(anyLong())).thenAnswer(inv -> Optional.of(session));
+        // 조건부 UPDATE 흉내 — RUNNING일 때만 해시를 바꾸고 바뀐 행 수를 돌려준다
+        when(repo.setDbMcpTokenHashIfRunning(org.mockito.ArgumentMatchers.eq(7L), anyString())).thenAnswer(inv -> {
+            if (session.getStatus() != InterviewStatus.RUNNING) return 0;
+            session.setDbMcpTokenHash(inv.getArgument(1));
+            return 1;
+        });
         when(repo.findByDbMcpTokenHash(anyString())).thenAnswer(inv ->
                 inv.getArgument(0).equals(session.getDbMcpTokenHash()) ? Optional.of(session) : Optional.empty());
     }
@@ -79,9 +84,17 @@ class SessionDbMcpTokensTest {
     }
 
     @Test
-    void issue_for_a_missing_session_throws() {
-        when(repo.findActiveById(99L)).thenReturn(Optional.empty());
+    void issue_on_a_session_that_is_not_running_fails_and_stores_nothing() {
+        session.setStatus(InterviewStatus.AWAITING_INPUT);
 
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> tokens.issue(7L))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(session.getDbMcpTokenHash()).isNull();
+    }
+
+    @Test
+    void issue_for_a_missing_session_throws() {
+        // 없는 세션 = 갱신된 행 0
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> tokens.issue(99L))
                 .isInstanceOf(IllegalStateException.class);
     }

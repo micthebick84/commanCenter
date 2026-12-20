@@ -7,6 +7,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
@@ -31,6 +32,17 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
 
     /** 세션 단위 DB MCP 토큰의 해시로 찾는다 (스펙 2026-12-18 §5.7). 해시 칸에는 부분 유니크 인덱스(V54)가 있다. */
     Optional<InterviewSession> findByDbMcpTokenHash(String dbMcpTokenHash);
+
+    /**
+     * 세션 단위 DB MCP 토큰 해시를 세션이 RUNNING일 때만 원자적으로 저장한다 (스펙 2026-12-18 §5.7). 반환 = 바뀐 행 수(0이면 세션이 없거나 RUNNING이 아님).
+     * 행 전체를 저장하지 않는 단일 UPDATE라 같은 순간의 취소·만료 같은 상태 변경을 RUNNING으로 되돌리지 않는다.
+     */
+    @Modifying
+    @Query("""
+        UPDATE InterviewSession s SET s.dbMcpTokenHash = :hash
+        WHERE s.id = :id AND s.status = com.hamonsoft.netismaker.entity.InterviewStatus.RUNNING
+    """)
+    int setDbMcpTokenHashIfRunning(@Param("id") Long id, @Param("hash") String hash);
 
     /** 단건 조회 (인터뷰는 soft-delete 없음 — id로 직접). */
     @Query("SELECT s FROM InterviewSession s WHERE s.id = :id")

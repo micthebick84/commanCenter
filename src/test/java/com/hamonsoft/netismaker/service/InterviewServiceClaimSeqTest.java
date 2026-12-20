@@ -91,6 +91,41 @@ class InterviewServiceClaimSeqTest {
     }
 
     @Test
+    void claim_clears_the_previous_turns_db_mcp_token_hash() {
+        // 원격 PC가 앞 턴에 받은 토큰은 이번 claim(루프백이든 토큰 없는 원격이든)이 RUNNING으로 되돌릴 때 무효여야 한다 (스펙 §5.7 — 수명은 그 턴)
+        InterviewSession s = session(1L, InterviewStatus.QUEUED, null, 0);
+        s.setDbMcpTokenHash("0".repeat(64));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
+        when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
+
+        service.claim("w1");
+
+        assertThat(s.getDbMcpTokenHash()).isNull();
+    }
+
+    @Test
+    void an_old_remote_token_does_not_authenticate_after_a_new_claim() {
+        InterviewSession s = session(1L, InterviewStatus.RUNNING, "remote", 1);
+        var tokens = new com.hamonsoft.netismaker.dbmcp.SessionDbMcpTokens(sessionRepo);
+        when(sessionRepo.setDbMcpTokenHashIfRunning(eq(1L), any())).thenAnswer(i -> {
+            s.setDbMcpTokenHash(i.getArgument(1));
+            return 1;
+        });
+        when(sessionRepo.findByDbMcpTokenHash(any())).thenAnswer(i ->
+                i.getArgument(0).equals(s.getDbMcpTokenHash()) ? Optional.of(s) : Optional.empty());
+        String old = tokens.issue(1L);
+        assertThat(tokens.authenticate(old)).isPresent();
+        s.setStatus(InterviewStatus.QUEUED); // 턴이 끝나고 다음 질문이 들어와 다시 대기
+
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
+        when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
+        service.claim("local"); // 토큰을 새로 싣지 않는 claim
+
+        assertThat(s.getStatus()).isEqualTo(InterviewStatus.RUNNING);
+        assertThat(tokens.authenticate(old)).isEmpty();
+    }
+
+    @Test
     void report_with_stale_claim_seq_is_409() {
         session(2L, InterviewStatus.RUNNING, "w1", 2);
 

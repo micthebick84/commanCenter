@@ -334,3 +334,92 @@ describe('ClaimLoop startup', () => {
     vi.restoreAllMocks();
   });
 });
+
+describe('ClaimLoop memory gate', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 15));
+
+  it('skips_claim_when_memory_low: 여유 메모리가 기준보다 낮으면 claim하지 않는다', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const client = {
+      startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
+      claim: vi.fn().mockResolvedValue(null),
+      fail: vi.fn(),
+    };
+    const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, {
+      pollIntervalMs: 1,
+      minFreeMb: 2048,
+      availableMemoryMb: async () => 1000,
+    });
+    const p = loop.start();
+    await settle();
+    loop.stop();
+    await p;
+    expect(client.claim).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('여유 메모리가 기준 이상이면 claim한다', async () => {
+    const client = {
+      startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
+      claim: vi.fn().mockResolvedValue(null),
+      fail: vi.fn(),
+    };
+    const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, {
+      pollIntervalMs: 1,
+      minFreeMb: 2048,
+      availableMemoryMb: async () => 3000,
+    });
+    const p = loop.start();
+    await settle();
+    loop.stop();
+    await p;
+    expect(client.claim).toHaveBeenCalled();
+  });
+
+  it('minFreeMb가 0이면 메모리를 재지 않고 claim한다', async () => {
+    const client = {
+      startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
+      claim: vi.fn().mockResolvedValue(null),
+      fail: vi.fn(),
+    };
+    const measure = vi.fn().mockResolvedValue(0);
+    const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, {
+      pollIntervalMs: 1,
+      minFreeMb: 0,
+      availableMemoryMb: measure,
+    });
+    const p = loop.start();
+    await settle();
+    loop.stop();
+    await p;
+    expect(measure).not.toHaveBeenCalled();
+    expect(client.claim).toHaveBeenCalled();
+  });
+
+  it('부족 ↔ 충분이 바뀔 때만 로그를 남긴다', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const client = {
+      startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
+      claim: vi.fn().mockResolvedValue(null),
+      fail: vi.fn(),
+    };
+    let mb = 1000;
+    const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, {
+      pollIntervalMs: 1,
+      minFreeMb: 2048,
+      availableMemoryMb: async () => mb,
+    });
+    const p = loop.start();
+    await settle(); // 부족 상태로 여러 번 돈다
+    mb = 3000;
+    await settle();
+    loop.stop();
+    await p;
+    const lines = log.mock.calls.map((c) => c.join(' ')).filter((l) => l.includes('남은 메모리'));
+    // 부족으로 바뀔 때 한 줄, 충분으로 돌아올 때 한 줄 — poll마다 찍지 않는다.
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('[claim-loop] 남은 메모리 1000 MB < 기준 2048 MB — claim 쉼');
+    expect(lines[1]).toContain('3000 MB');
+    log.mockRestore();
+  });
+});

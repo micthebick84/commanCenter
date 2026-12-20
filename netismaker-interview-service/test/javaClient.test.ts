@@ -78,10 +78,15 @@ describe('JavaApiClient', () => {
   });
 
   it('heartbeat POSTs to /worker/interviews/{id}/heartbeat?workerId=... (no body)', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    // heartbeat는 claim한 세션(진행 중 맵에 있는 세션)에만 나간다 — 옛 API 응답(claimSeq 없음)이라 쿼리에 claimSeq는 없다.
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(freshClaim), { status: 200 }))
+      .mockResolvedValue(new Response(null, { status: 200 }));
     const client = new JavaApiClient(cfg, fetchMock);
+    await client.claim();
     await client.heartbeat(42);
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls[1]!;
     expect(url).toBe('http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1');
     expect(init.method).toBe('POST');
     expect(init.headers['X-Worker-API-Key']).toBe('KEY');
@@ -376,5 +381,99 @@ describe('JavaApiClient.callDeployTool', () => {
     const r = await new JavaApiClient(cfg, f).callDeployTool(5, 12, body);
     expect(f).toHaveBeenCalledTimes(1);
     expect(r).toEqual({ ok: false, status: null, message: '네트워크 오류' });
+  });
+});
+
+describe('JavaApiClient 다중 PC: kinds · remoteReady · claimSeq', () => {
+  const claimBody = { ...freshClaim, claimSeq: 5 };
+  const claimRes = () => new Response(JSON.stringify(claimBody), { status: 200 });
+  const questionBody = {
+    content: 'q', claudeSessionId: 's', kind: 'question', costUsd: 0, inputTokens: 0, outputTokens: 0,
+    cacheCreationTokens: 0, cacheReadTokens: 0, contextTokens: null, contextWindow: null,
+  } as WorkerQuestionRequest;
+  const urlOf = (m: ReturnType<typeof vi.fn>, i: number): string => String(m.mock.calls[i]![0]);
+
+  it('claim URL에 kinds를 늘 붙이고 workRoot가 있으면(remoteReady) remoteReady=true도 붙인다', async () => {
+    const f1 = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new JavaApiClient({ ...cfg, kinds: ['QUESTION'] }, f1).claim();
+    expect(urlOf(f1, 0)).toBe('http://api:8090/worker/interviews/claim?workerId=iw-1&kinds=QUESTION');
+
+    const f2 = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new JavaApiClient({ ...cfg, kinds: ['QUESTION', 'INTERVIEW'], remoteReady: true }, f2).claim();
+    expect(urlOf(f2, 0)).toBe(
+      'http://api:8090/worker/interviews/claim?workerId=iw-1&kinds=QUESTION,INTERVIEW&remoteReady=true',
+    );
+  });
+
+  it('claim 응답의 claimSeq를 세션 단위 호출(question·plan·fail·mockups·deploy-tools)에 붙인다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
+    const client = new JavaApiClient({ ...cfg, kinds: ['QUESTION'] }, f);
+    await client.claim();
+    await client.postMockup(42, { name: 'a', title: 't', html: '<p/>' } as never);
+    await client.callDeployTool(42, 7, { tool: 'status' } as never);
+    await client.postQuestion(42, questionBody);
+    expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/mockups?workerId=iw-1&claimSeq=5');
+    expect(urlOf(f, 2)).toBe('http://api:8090/worker/interviews/42/deploy-tools/7?workerId=iw-1&claimSeq=5');
+    expect(urlOf(f, 3)).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1&claimSeq=5');
+  });
+
+  it('postPlan·fail도 claimSeq를 붙인다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 200 }));
+    const c1 = new JavaApiClient(cfg, f);
+    await c1.claim();
+    await c1.postPlan(42, { designMarkdown: 'd', planJson: '[]' } as never);
+    expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/plan?workerId=iw-1&claimSeq=5');
+
+    const g = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 200 }));
+    const c2 = new JavaApiClient(cfg, g);
+    await c2.claim();
+    await c2.fail(42, 'boom');
+    expect(urlOf(g, 1)).toBe('http://api:8090/worker/interviews/42/fail?workerId=iw-1&claimSeq=5&reason=boom');
+  });
+
+  it('claimSeq가 없는 응답(옛 API)·모르는 세션은 claimSeq 없이 보낸다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(freshClaim), { status: 200 })).mockResolvedValue(new Response(null, { status: 200 }));
+    const client = new JavaApiClient(cfg, f);
+    await client.claim();
+    await client.postQuestion(42, questionBody);
+    await client.postQuestion(99, questionBody);
+    expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1');
+    expect(urlOf(f, 2)).toBe('http://api:8090/worker/interviews/99/question?workerId=iw-1');
+  });
+
+  it('종료 보고가 시작되면(응답 전에도) 그 세션의 heartbeat는 아무것도 보내지 않는다', async () => {
+    let release!: (r: Response) => void;
+    const pending = new Promise<Response>((r) => { release = r; });
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockReturnValueOnce(pending);
+    const client = new JavaApiClient(cfg, f);
+    await client.claim();
+    const reporting = client.postQuestion(42, questionBody); // 응답을 아직 못 받았다
+    await client.heartbeat(42);
+    expect(f).toHaveBeenCalledTimes(2); // claim + question, heartbeat는 없음
+    release(new Response(null, { status: 200 }));
+    await reporting;
+    await client.heartbeat(42);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('claim하지 않은 세션의 heartbeat는 요청 없이 끝난다', async () => {
+    const f = vi.fn();
+    await new JavaApiClient(cfg, f).heartbeat(7);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('heartbeat는 claim한 세션에 claimSeq를 붙이고 409면 HttpStatusError(409)를 던진다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response('{}', { status: 409 }));
+    const client = new JavaApiClient(cfg, f);
+    await client.claim();
+    await expect(client.heartbeat(42)).rejects.toMatchObject({ status: 409 });
+    expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1&claimSeq=5');
+  });
+
+  it('heartbeat 500도 HttpStatusError로 던진다(티커가 경고로만 남긴다)', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 500 }));
+    const client = new JavaApiClient(cfg, f);
+    await client.claim();
+    await expect(client.heartbeat(42)).rejects.toMatchObject({ status: 500 });
   });
 });

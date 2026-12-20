@@ -27,7 +27,13 @@ async function main(): Promise<void> {
   if (reservedDeploy.length > 0) {
     console.warn(`[interview-service] ~/.claude.json의 MCP 서버 "${reservedDeploy.join('", "')}"는 질문 턴에서 내장 배포 작업 서버에 가려지고 작업 인터뷰에서는 쓰이지 않습니다`);
   }
-  const client = new JavaApiClient(cfg);
+  const client = new JavaApiClient({
+    apiBaseUrl: cfg.apiBaseUrl,
+    workerApiKey: cfg.workerApiKey,
+    workerId: cfg.workerId,
+    kinds: cfg.kinds,
+    remoteReady: cfg.workRoot !== undefined,
+  });
   const runner = new InterviewRunner(client, realQuery, {
     superpowersPluginPath: cfg.superpowersPluginPath,
     claudeCliPath,
@@ -45,6 +51,7 @@ async function main(): Promise<void> {
   const loop = new ClaimLoop(client, runner, {
     pollIntervalMs: cfg.claimPollIntervalMs,
     concurrency: cfg.concurrency,
+    minFreeMb: cfg.minFreeMb,
   });
 
   // 관리 화면 "워커 헬스"에 이 서비스의 생존과 claude 로그인 판정을 남긴다 (스펙 2026-11-02 §5)
@@ -65,7 +72,7 @@ async function main(): Promise<void> {
 
   // eslint-disable-next-line no-console
   console.log(
-    `[interview-service] worker=${cfg.workerId} concurrency=${cfg.concurrency} cli=${claudeCliPath} mcps=[${Object.keys(mcpsBase).join(', ')}] polling ${cfg.apiBaseUrl} git=[${cfg.githubPat ? 'github' : ''}${cfg.gitlabToken ? ' gitlab' : ''}] form=[${cfg.formEnabled ? 'simple' : ''}${cfg.formSuperpowersEnabled ? ' superpowers' : ''}] webfetch=[${cfg.questionWebFetchHosts.join(', ')}]`,
+    `[interview-service] worker=${cfg.workerId} concurrency=${cfg.concurrency} kinds=${cfg.kinds.join(',')} minFreeMb=${cfg.minFreeMb} workRoot=${cfg.workRoot ? '있음' : '없음'} cli=${claudeCliPath} mcps=[${Object.keys(mcpsBase).join(', ')}] polling ${cfg.apiBaseUrl} git=[${cfg.githubPat ? 'github' : ''}${cfg.gitlabToken ? ' gitlab' : ''}] form=[${cfg.formEnabled ? 'simple' : ''}${cfg.formSuperpowersEnabled ? ' superpowers' : ''}] webfetch=[${cfg.questionWebFetchHosts.join(', ')}]`,
   );
   workerHeartbeat.start();
   await loop.start();

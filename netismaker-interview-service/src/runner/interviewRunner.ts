@@ -1,4 +1,4 @@
-import type { JavaApiClient, PostMockupResult } from '../api/javaClient.js';
+import { HttpStatusError, type JavaApiClient, type PostMockupResult } from '../api/javaClient.js';
 import type { SdkMessage, SdkQuery } from '../sdk/sdkAdapter.js';
 import type {
   ActivityInput,
@@ -515,7 +515,17 @@ export class InterviewRunner {
   }
 
   async run(claim: InterviewClaimResponse): Promise<void> {
-    const ticker = new HeartbeatTicker(this.client, claim.sessionId, this.deps.heartbeatIntervalMs ?? 15000);
+    // 소유 상실(하트비트 409) 신호 — 아래 race에서 'lost'로 이긴다. 티커는 첫 409에 한 번만 부른다.
+    let signalLost: () => void = () => {};
+    const lost = new Promise<'lost'>((resolve) => {
+      signalLost = () => resolve('lost');
+    });
+    const ticker = new HeartbeatTicker(
+      this.client,
+      claim.sessionId,
+      this.deps.heartbeatIntervalMs ?? 15000,
+      () => signalLost(),
+    );
     ticker.start();
     // 활동 스트림: 진행(도구/델타)을 300ms 배치로 중계. 실패는 poster가 격리 — 인터뷰에 무영향.
     const poster = new ActivityPoster(this.client, claim.sessionId);
@@ -540,6 +550,7 @@ export class InterviewRunner {
     try {
       const outcome = await Promise.race([
         turn.then(() => 'done' as const),
+        lost,
         new Promise<'timeout'>((resolve) => {
           timer = setTimeout(() => {
             controller.abort();
@@ -547,6 +558,14 @@ export class InterviewRunner {
           }, timeoutMs);
         }),
       ]);
+      if (outcome === 'lost') {
+        // 다른 PC가 세션을 이어받았거나 서버가 이 턴을 재큐했다 — 결과는 어디에도 쓸 수 없다. 보고(fail 포함) 없이 조용히 접는다.
+        controller.abort();
+        void turn.catch(() => {});
+        // eslint-disable-next-line no-console
+        console.warn(`[runner] 세션 소유를 잃음: session=${claim.sessionId} — 결과를 버립니다`);
+        return;
+      }
       if (outcome === 'timeout') {
         // 낙오한 턴 promise의 지연 거부(AbortError 등)가 unhandled rejection이 되지 않게 흡수.
         void turn.catch(() => {});
@@ -557,6 +576,12 @@ export class InterviewRunner {
         return;
       }
     } catch (err) {
+      if (err instanceof HttpStatusError && err.status === 409) {
+        // 결과 보고가 409 — 보고 뒤에는 claimSeq 없이 나가는 fail이 지금 세션을 쥔 다른 PC의 턴을 망칠 수 있으니 보고하지 않는다.
+        // eslint-disable-next-line no-console
+        console.warn(`[runner] 세션 소유를 잃음: session=${claim.sessionId} — 결과를 버립니다`);
+        return;
+      }
       // 원인만 보낸다 — 세션 종류별 라벨("답변 실패: "/"인터뷰 실패: ")은 서버 doFail이 붙이므로
       // 여기서 접두사를 얹으면 배너가 "답변 실패: 답변 생성 실패: …"처럼 겹친다. 다른 safeFail 사유들과 동일한 형태.
       await this.safeFail(claim.sessionId, (err as Error).message);

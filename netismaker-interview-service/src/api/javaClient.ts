@@ -15,6 +15,10 @@ interface ClientConfig {
   apiBaseUrl: string;
   workerApiKey: string;
   workerId: string;
+  /** claim할 세션 종류(INTERVIEW_KINDS). 있으면 claim URL에 `&kinds=`로 늘 붙인다. */
+  kinds?: string[];
+  /** 원격 PC(작업 루트 설정됨)면 true — claim에 `&remoteReady=true`를 붙인다. 아니면 칸을 보내지 않는다. */
+  remoteReady?: boolean;
 }
 
 /** 목업 게시 1회 상한(ms) — 200KB 본문 + DB 쓰기. */
@@ -55,6 +59,13 @@ const DEFAULT_REPORT_RETRY: ReportRetry = {
 };
 
 export class JavaApiClient {
+  /**
+   * 진행 중 세션 → claim 순번. claim()이 채우고, 턴을 끝내는 보고(question·plan·fail)가 시작될 때 그 요청을 보내기 **전에** 뺀다.
+   * 그래서 보고 뒤의 하트비트는 나가지 않는다(나가면 "방금 보고한 턴"이 409로 보여 소유 상실로 오판된다). 맵에 없는 세션의
+   * 세션 단위 호출은 claimSeq 없이 나간다(API는 칸이 없으면 순번 검사를 건너뛴다).
+   */
+  private readonly inFlight = new Map<number, number | undefined>();
+
   constructor(
     private readonly cfg: ClientConfig,
     private readonly fetchFn: FetchLike = fetch,
@@ -91,18 +102,34 @@ export class JavaApiClient {
     return (await res.json()) as { released: number[]; failed: number[] };
   }
 
+  /** 세션 단위 호출의 `&claimSeq=N`(맵에 있을 때만). */
+  private seqQs(id: number): string {
+    const seq = this.inFlight.get(id);
+    return seq === undefined ? '' : `&claimSeq=${seq}`; // 맵에 없거나 옛 API(순번 없음)면 칸을 보내지 않는다
+  }
+
+  /** 턴을 끝내는 보고를 시작한다 — 그 세션의 claimSeq 쿼리를 돌려주고 진행 중 맵에서 뺀다(요청을 보내기 전). */
+  private endTurn(id: number): string {
+    const qs = this.seqQs(id);
+    this.inFlight.delete(id);
+    return qs;
+  }
+
   async claim(): Promise<InterviewClaimResponse | null> {
     // workerId is a QUERY param (LOCKED CONTRACT); auth is the X-Worker-API-Key header.
-    const res = await this.fetchFn(
-      this.url(`/worker/interviews/claim?workerId=${encodeURIComponent(this.cfg.workerId)}`),
-      {
-        method: 'POST',
-        headers: this.headers(),
-      },
-    );
+    let qs = `workerId=${encodeURIComponent(this.cfg.workerId)}`;
+    if (this.cfg.kinds && this.cfg.kinds.length > 0) qs += `&kinds=${this.cfg.kinds.join(',')}`;
+    if (this.cfg.remoteReady) qs += '&remoteReady=true';
+    const res = await this.fetchFn(this.url(`/worker/interviews/claim?${qs}`), {
+      method: 'POST',
+      headers: this.headers(),
+    });
     if (res.status === 204) return null;
     if (!res.ok) throw new Error(`claim failed: ${res.status}`);
-    return (await res.json()) as InterviewClaimResponse;
+    const claim = (await res.json()) as InterviewClaimResponse;
+    // 옛 API(claimSeq 없음)도 진행 중으로 기록한다 — 하트비트는 나가고 쿼리에 순번만 빠진다.
+    this.inFlight.set(claim.sessionId, typeof claim.claimSeq === 'number' ? claim.claimSeq : undefined);
+    return claim;
   }
 
   /**
@@ -141,7 +168,7 @@ export class JavaApiClient {
 
   async postQuestion(id: number, body: WorkerQuestionRequest): Promise<void> {
     await this.report(
-      `/worker/interviews/${id}/question?${this.wq()}`,
+      `/worker/interviews/${id}/question?${this.wq()}${this.endTurn(id)}`,
       { method: 'POST', headers: this.headers(), body: JSON.stringify(body) },
       'question',
     );
@@ -149,7 +176,7 @@ export class JavaApiClient {
 
   async postPlan(id: number, body: WorkerPlanRequest): Promise<void> {
     await this.report(
-      `/worker/interviews/${id}/plan?${this.wq()}`,
+      `/worker/interviews/${id}/plan?${this.wq()}${this.endTurn(id)}`,
       { method: 'POST', headers: this.headers(), body: JSON.stringify(body) },
       'plan',
     );
@@ -171,7 +198,7 @@ export class JavaApiClient {
    */
   async postMockup(sessionId: number, body: WorkerMockupRequest): Promise<PostMockupResult> {
     try {
-      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/mockups?${this.wq()}`), {
+      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/mockups?${this.wq()}${this.seqQs(sessionId)}`), {
         method: 'POST',
         headers: this.headers(),
         body: JSON.stringify(body),
@@ -201,7 +228,7 @@ export class JavaApiClient {
    */
   async callDeployTool(sessionId: number, taskId: number, body: DeployToolBody): Promise<CallDeployToolResult> {
     try {
-      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/deploy-tools/${taskId}?${this.wq()}`), {
+      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/deploy-tools/${taskId}?${this.wq()}${this.seqQs(sessionId)}`), {
         method: 'POST',
         headers: this.headers(),
         body: JSON.stringify(body),
@@ -253,12 +280,18 @@ export class JavaApiClient {
     if (!res.ok) throw new HttpStatusError(res.status, `worker heartbeat failed: ${res.status}`);
   }
 
+  /**
+   * 세션 하트비트. 진행 중 맵에 없는 세션(턴을 이미 보고했거나 claim한 적 없음)은 요청 없이 끝난다 — 그러면 409는 곧
+   * 소유 상실(claimSeq 불일치·서버의 턴 재큐)만 뜻한다. 2xx가 아니면 HttpStatusError(409는 티커가 onLost로 처리).
+   */
   async heartbeat(id: number): Promise<void> {
+    if (!this.inFlight.has(id)) return;
     // workerId는 쿼리파라미터(Java @RequestParam). 바디 없음.
-    await this.fetchFn(this.url(`/worker/interviews/${id}/heartbeat?${this.wq()}`), {
+    const res = await this.fetchFn(this.url(`/worker/interviews/${id}/heartbeat?${this.wq()}${this.seqQs(id)}`), {
       method: 'POST',
       headers: this.headers(),
     });
+    if (!res.ok) throw new HttpStatusError(res.status, `heartbeat failed: ${res.status}`);
   }
 
   /** 끝내 실패하면 던진다 — 호출처(러너 safeFail·ClaimLoop)가 경고로만 남기고 계속 간다. */
@@ -266,7 +299,7 @@ export class JavaApiClient {
     // workerId(필수) + reason(선택) 모두 쿼리파라미터(Java @RequestParam). 바디 없음.
     const reasonQs = reason ? `&reason=${encodeURIComponent(reason)}` : '';
     await this.report(
-      `/worker/interviews/${id}/fail?${this.wq()}${reasonQs}`,
+      `/worker/interviews/${id}/fail?${this.wq()}${this.endTurn(id)}${reasonQs}`,
       { method: 'POST', headers: this.headers() },
       'fail',
     );

@@ -2,6 +2,7 @@ import type { JavaApiClient } from './api/javaClient.js';
 import type { InterviewRunner } from './runner/interviewRunner.js';
 import type { InterviewClaimResponse } from './types.js';
 import { maskSecrets } from './sdk/gitRemote.js';
+import { availableMemoryMb } from './memory.js';
 
 export interface LoopConfig {
   pollIntervalMs: number;
@@ -10,6 +11,10 @@ export interface LoopConfig {
    * 턴끼리 공유하는 상태가 없다 — 실제 천장은 PC 메모리(claude CLI 프로세스당 수백 MB)와 구독 한도.
    */
   concurrency?: number;
+  /** claim 전 여유 메모리 하한 MB(0 또는 없음 = 검사 안 함). 모자라면 그 poll 주기는 claim을 쉰다(세션은 큐에 남는다). */
+  minFreeMb?: number;
+  /** 여유 메모리(MB)를 재는 함수 — 기본 `availableMemoryMb`. 시험에서 바꿔 끼운다. */
+  availableMemoryMb?: () => Promise<number>;
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -25,6 +30,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  */
 export class ClaimLoop {
   private running = false;
+  /** 마지막 메모리 판정(부족이면 true) — 바뀔 때만 로그를 남긴다. */
+  private memoryLow = false;
   private readonly inFlight = new Set<Promise<void>>();
   constructor(
     private readonly client: JavaApiClient,
@@ -50,6 +57,10 @@ export class ClaimLoop {
         await Promise.race(this.inFlight);
         continue;
       }
+      if (await this.memoryTooLow()) {
+        await sleep(this.cfg.pollIntervalMs);
+        continue;
+      }
       let claim: InterviewClaimResponse | null = null;
       try {
         claim = await this.client.claim();
@@ -65,6 +76,27 @@ export class ClaimLoop {
       await sleep(this.cfg.pollIntervalMs);
     }
     await Promise.all(this.inFlight);
+  }
+
+  /**
+   * 여유 메모리가 기준(minFreeMb)보다 낮으면 true — 이 poll 주기는 claim하지 않는다. 기준이 0이거나 없으면 재지 않는다.
+   * 부족 ↔ 충분이 바뀔 때만 로그를 남긴다(poll마다 찍으면 interview.log가 넘친다).
+   */
+  private async memoryTooLow(): Promise<boolean> {
+    const floor = this.cfg.minFreeMb ?? 0;
+    if (floor <= 0) return false;
+    const free = await (this.cfg.availableMemoryMb ?? availableMemoryMb)();
+    const low = free < floor;
+    if (low !== this.memoryLow) {
+      this.memoryLow = low;
+      // eslint-disable-next-line no-console
+      console.log(
+        low
+          ? `[claim-loop] 남은 메모리 ${free} MB < 기준 ${floor} MB — claim 쉼`
+          : `[claim-loop] 남은 메모리 ${free} MB ≥ 기준 ${floor} MB — claim 재개`,
+      );
+    }
+    return low;
   }
 
   /** 기동 알림 1회 시도. 끝났으면(성공 또는 API가 모름) true, 다시 시도해야 하면 false. */

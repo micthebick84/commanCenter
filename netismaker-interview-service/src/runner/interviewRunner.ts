@@ -551,7 +551,10 @@ export class InterviewRunner {
     let timer: ReturnType<typeof setTimeout> | null = null;
     // 원격 PC면 경로를 이 PC 루트 아래로 다시 쓰고 첨부를 받아 온다 — 턴 promise 안에서 돌려 wall-clock 타임아웃·소유 상실 경쟁과
     // 하트비트가 다운로드 동안에도 적용된다. 내려받기 409는 아래 catch에서 다른 409 보고와 같이 소유 상실로 접는다.
-    const turn = this.localize(claim).then((local) => this.runTurn(local, controller, meter, poster));
+    const turn = this.localize(claim, controller.signal).then((local) =>
+      // 중단된 run(타임아웃·소유 상실)은 runTurn에 들어가지 않는다 — 들어가면 safeFail이 다른 PC의 턴을 망칠 수 있다.
+      controller.signal.aborted ? undefined : this.runTurn(local, controller, meter, poster),
+    );
     try {
       const outcome = await Promise.race([
         turn.then(() => 'done' as const),
@@ -599,10 +602,11 @@ export class InterviewRunner {
   }
 
   /** 원격 claim을 이 PC 기준으로 바꾼다(같은 PC claim은 그대로) — remoteClaim.localizeClaim. */
-  private localize(claim: InterviewClaimResponse): Promise<InterviewClaimResponse> {
+  private localize(claim: InterviewClaimResponse, signal: AbortSignal): Promise<InterviewClaimResponse> {
     return localizeClaim(claim, {
       workRoot: this.deps.workRoot,
-      download: (sid, attId, part, dest) => this.client.downloadAttachment(sid, attId, part, dest),
+      signal,
+      download: (sid, attId, part, dest, sig) => this.client.downloadAttachment(sid, attId, part, dest, sig),
     });
   }
 

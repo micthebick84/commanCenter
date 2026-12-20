@@ -537,4 +537,27 @@ describe('JavaApiClient 원격 첨부·정리', () => {
     const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
     await expect(client.cleanupCandidates([1])).rejects.toThrow();
   });
+
+  it('downloadAttachment는 호출자 signal이 abort되면 중단하고 .part를 남기지 않는다', async () => {
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dl-'));
+    try {
+      const ac = new AbortController();
+      const fetchMock = vi.fn((_u: string, init: { signal: AbortSignal }) =>
+        new Promise<Response>((_res, rej) => {
+          if (init.signal.aborted) rej(new Error('aborted'));
+          init.signal.addEventListener('abort', () => rej(new Error('aborted')));
+        }),
+      );
+      const client = new JavaApiClient(cfg, fetchMock as never);
+      const p = client.downloadAttachment(42, 7, 'original', path.join(dir, 'o.pptx'), ac.signal);
+      ac.abort();
+      await expect(p).rejects.toThrow();
+      expect(await fs.readdir(dir)).toEqual([]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
 });

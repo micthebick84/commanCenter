@@ -6,7 +6,9 @@ export interface LocalizeOpts {
   /** 이 PC의 체크아웃 루트(INTERVIEW_WORK_ROOT, 절대경로). 원격 claim에만 필요하다. */
   workRoot?: string;
   /** 첨부 한 조각을 dest에 받는다 — JavaApiClient.downloadAttachment. */
-  download: (sessionId: number, attachmentId: number, part: string, dest: string) => Promise<void>;
+  download: (sessionId: number, attachmentId: number, part: string, dest: string, signal?: AbortSignal) => Promise<void>;
+  /** 턴 중단 신호(타임아웃·소유 상실) — 켜지면 남은 내려받기를 시작하지 않고 던진다. */
+  signal?: AbortSignal;
 }
 
 /** localKey는 항상 두 단계(`owner/repo`·`_gitlab/a+b+c`·`_/name`)이고 각 단계는 평범한 이름이어야 한다 — 루트 밖으로 나갈 수 없게. */
@@ -46,6 +48,7 @@ export async function localizeClaim(claim: InterviewClaimResponse, opts: Localiz
   if (claim.sameHost !== false) return claim;
   const root = opts.workRoot;
   if (!root) throw new Error('INTERVIEW_WORK_ROOT가 없어 원격 질문을 처리할 수 없습니다');
+  opts.signal?.throwIfAborted();
   const [a, b] = checkedLocalKey(claim.localKey);
   const sid = claim.sessionId;
   const sidDir = String(sid);
@@ -59,7 +62,10 @@ export async function localizeClaim(claim: InterviewClaimResponse, opts: Localiz
     done.add(key);
     const have = await sizeOf(dest);
     const fresh = have !== null && (expectSize === undefined || have === expectSize);
-    if (!fresh) await opts.download(sid, att.id, part, dest);
+    if (!fresh) {
+      opts.signal?.throwIfAborted();
+      await opts.download(sid, att.id, part, dest, opts.signal);
+    }
     return dest;
   };
 

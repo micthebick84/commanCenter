@@ -3465,3 +3465,70 @@ describe('InterviewRunner 원격 claim 지역화', () => {
     }
   });
 });
+
+describe('InterviewRunner 원격 지역화 중 중단', () => {
+  const att = (id: number) => ({ id, fileName: 'a.docx', absolutePath: '/api/a.docx', contentType: null, sizeBytes: 3 });
+  const remote = (over: object = {}) =>
+    ({ ...freshClaim, sameHost: false, localKey: 'owner/repo', attachments: [att(7), att(8)], ...over }) as InterviewClaimResponse;
+
+  async function withRoot<T>(fn: (root: string) => Promise<T>): Promise<T> {
+    const fsp = await import('node:fs/promises');
+    const root = await fsp.mkdtemp((await import('node:path')).join((await import('node:os')).tmpdir(), 'rr-'));
+    try {
+      return await fn(root);
+    } finally {
+      await fsp.rm(root, { recursive: true, force: true });
+    }
+  }
+
+  it('다운로드 중 소유 상실: 남은 다운로드·runTurn·safeFail 모두 없다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await withRoot(async (root) => {
+        const client = {
+          ...makeClient(),
+          heartbeat: vi.fn().mockRejectedValue(new HttpStatusError(409, 'heartbeat failed: 409')),
+          downloadAttachment: vi.fn(
+            (_s: number, _a: number, _p: string, _d: string, signal?: AbortSignal) =>
+              new Promise<void>((_res, rej) => signal?.addEventListener('abort', () => rej(new Error('aborted')))),
+          ),
+        };
+        const q = vi.fn(() => questionStream());
+        ensureRepo.mockClear();
+        await new InterviewRunner(client as never, q as never, { ...deps, workRoot: root, heartbeatIntervalMs: 10 } as never).run(remote());
+        expect(client.downloadAttachment).toHaveBeenCalledTimes(1); // 두 번째 첨부는 시작하지 않는다
+        expect(client.fail).not.toHaveBeenCalled();
+        expect(ensureRepo).not.toHaveBeenCalled();
+        expect(q).not.toHaveBeenCalled();
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('signal을 무시하고 늦게 끝난 다운로드 뒤에도 runTurn을 시작하지 않는다(턴 상한 초과 claim도 safeFail 없음)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await withRoot(async (root) => {
+        let release: () => void = () => {};
+        const gate = new Promise<void>((r) => (release = r));
+        const client = {
+          ...makeClient(),
+          heartbeat: vi.fn().mockRejectedValue(new HttpStatusError(409, 'heartbeat failed: 409')),
+          downloadAttachment: vi.fn(() => gate),
+        };
+        const turns = Array.from({ length: 25 }, (_, i) => ({ seq: i + 1, role: 'assistant', kind: 'question', content: 'q', replyToSeq: null }));
+        const q = vi.fn(() => questionStream());
+        ensureRepo.mockClear();
+        await new InterviewRunner(client as never, q as never, { ...deps, workRoot: root, heartbeatIntervalMs: 10 } as never).run(remote({ turns }));
+        release(); // 낙오한 다운로드가 뒤늦게 끝난다
+        await new Promise((r) => setTimeout(r, 30));
+        expect(client.fail).not.toHaveBeenCalled();
+        expect(ensureRepo).not.toHaveBeenCalled();
+        expect(q).not.toHaveBeenCalled();
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});

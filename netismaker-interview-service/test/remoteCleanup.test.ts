@@ -77,7 +77,7 @@ describe('RemoteCheckoutCleaner', () => {
     expect(await exists(path.join(root, 'a', 'b', 'session-3'))).toBe(true);
   });
 
-  it('does_not_follow_symlinks', async () => {
+  it('does_not_follow_symlinks', async (ctx) => {
     const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'out-'));
     try {
       await fs.writeFile(path.join(outside, 'keep.txt'), 'x');
@@ -85,8 +85,10 @@ describe('RemoteCheckoutCleaner', () => {
       try {
         await fs.symlink(outside, path.join(root, 'a', 'b'), 'junction');
         await fs.symlink(outside, path.join(root, '_refs'), 'junction');
-      } catch {
-        return; // 링크를 만들 수 없는 환경
+      } catch (e) {
+        console.warn(`[test] 링크를 만들 수 없어 시험을 건너뜀 — ${(e as Error).message}`);
+        ctx.skip();
+        return;
       }
       await fs.mkdir(path.join(outside, 'session-3'));
       await fs.mkdir(path.join(outside, '3'));
@@ -110,5 +112,33 @@ describe('RemoteCheckoutCleaner', () => {
     const res = await new RemoteCheckoutCleaner(client as never, root, { activeIds: () => new Set(), rm }).runOnce();
     expect(res).toEqual({ deleted: 2, failed: 1 });
     expect(rm.mock.calls.every((c) => (c[1] as { recursive?: boolean; force?: boolean }).force === false)).toBe(true);
+  });
+
+  it('link_inside_session_folder_is_removed_without_touching_target', async (ctx) => {
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'out-'));
+    try {
+      await fs.writeFile(path.join(outside, 'keep.txt'), 'x');
+      await fs.mkdir(path.join(outside, 'deep'));
+      await fs.writeFile(path.join(outside, 'deep', 'keep2.txt'), 'y');
+      await mk('a', 'b', 'session-3');
+      await fs.writeFile(path.join(root, 'a', 'b', 'session-3', 'own.txt'), 'z');
+      try {
+        // Windows는 junction, POSIX는 디렉터리 symlink(type 인자는 무시된다)
+        await fs.symlink(outside, path.join(root, 'a', 'b', 'session-3', 'link'), 'junction');
+      } catch (e) {
+        console.warn(`[test] 링크를 만들 수 없어 시험을 건너뜀 — ${(e as Error).message}`);
+        ctx.skip();
+        return;
+      }
+      console.log(`[test] 세션 폴더 안 링크 시험 실행됨(platform=${process.platform})`);
+      const client = { cleanupCandidates: vi.fn().mockResolvedValue([3]) };
+      const res = await new RemoteCheckoutCleaner(client as never, root, { activeIds: () => new Set() }).runOnce();
+      expect(res).toEqual({ deleted: 1, failed: 0 });
+      expect(await exists(path.join(root, 'a', 'b', 'session-3'))).toBe(false);
+      expect(await exists(path.join(outside, 'keep.txt'))).toBe(true);
+      expect(await exists(path.join(outside, 'deep', 'keep2.txt'))).toBe(true);
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
   });
 });

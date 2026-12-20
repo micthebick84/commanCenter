@@ -321,7 +321,7 @@ export class JavaApiClient {
    * 반쪽 파일이 사본으로 남지 않는다). claimSeq는 맵에 있을 때만 붙는다. 비정상 응답은 HttpStatusError(409 = 소유 상실),
    * 시간 초과·네트워크 오류는 그대로 던진다. 실패하면 `.part`를 지운다.
    */
-  async downloadAttachment(sessionId: number, attachmentId: number, part: string, dest: string): Promise<void> {
+  async downloadAttachment(sessionId: number, attachmentId: number, part: string, dest: string, signal?: AbortSignal): Promise<void> {
     const tmp = `${dest}.part`;
     await fsp.mkdir(nodePath.dirname(dest), { recursive: true });
     try {
@@ -329,7 +329,7 @@ export class JavaApiClient {
         this.url(
           `/worker/interviews/${sessionId}/attachments/${attachmentId}/${encodeURIComponent(part)}?${this.wq()}${this.seqQs(sessionId)}`,
         ),
-        { method: 'GET', headers: { 'X-Worker-API-Key': this.cfg.workerApiKey }, signal: AbortSignal.timeout(ATTACHMENT_DOWNLOAD_TIMEOUT_MS) },
+        { method: 'GET', headers: { 'X-Worker-API-Key': this.cfg.workerApiKey }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(ATTACHMENT_DOWNLOAD_TIMEOUT_MS)]) : AbortSignal.timeout(ATTACHMENT_DOWNLOAD_TIMEOUT_MS) },
       );
       if (!res.ok || !res.body) {
         throw new HttpStatusError(res.ok ? 502 : res.status, `attachment download failed: ${res.status}`);

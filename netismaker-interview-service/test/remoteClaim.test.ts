@@ -45,7 +45,7 @@ function remote(over: Partial<InterviewClaimResponse> = {}): InterviewClaimRespo
 }
 /** 가짜 내려받기 — dest에 내용을 쓴다. */
 function fakeDownload() {
-  return vi.fn(async (_s: number, _a: number, part: string, dest: string) => {
+  return vi.fn(async (_s: number, _a: number, part: string, dest: string, _sig?: AbortSignal) => {
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.writeFile(dest, part === 'original' ? 'hello' : 'x');
   });
@@ -163,5 +163,34 @@ describe('localizeClaim', () => {
   it('download_error_propagates', async () => {
     const download = vi.fn().mockRejectedValue(new Error('boom'));
     await expect(localizeClaim(remote({ attachments: [att()] }), { workRoot: root, download })).rejects.toThrow('boom');
+  });
+
+  it('aborted_signal_stops_further_downloads', async () => {
+    const ac = new AbortController();
+    const download = vi.fn(async () => {
+      ac.abort(); // 첫 내려받기 도중 타임아웃·소유 상실
+    });
+    const a = att({ slideImagePaths: ['/p/s1.png', '/p/s2.png'] });
+    await expect(
+      localizeClaim(remote({ attachments: [a] }), { workRoot: root, download, signal: ac.signal }),
+    ).rejects.toThrow();
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it('pre_aborted_signal_downloads_nothing', async () => {
+    const download = fakeDownload();
+    const ac = new AbortController();
+    ac.abort();
+    await expect(
+      localizeClaim(remote({ attachments: [att()] }), { workRoot: root, download, signal: ac.signal }),
+    ).rejects.toThrow();
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it('signal_is_passed_to_download', async () => {
+    const download = fakeDownload();
+    const ac = new AbortController();
+    await localizeClaim(remote({ attachments: [att()] }), { workRoot: root, download, signal: ac.signal });
+    expect(download.mock.calls[0]![4]).toBe(ac.signal);
   });
 });

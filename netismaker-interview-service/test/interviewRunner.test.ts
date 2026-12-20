@@ -912,6 +912,24 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
       expect(prepared.close).toHaveBeenCalledTimes(1);
     });
 
+    it('remote_db_uses_proxy', async () => {
+      const client = { ...makeClient(), callDbTool: vi.fn().mockResolvedValue({ text: 'ok', isError: false }) };
+      const { fakeQuery } = capturing(() => questionStream());
+      const prepared = preparedFor();
+      const createDbMcp = vi.fn();
+      const createRemoteDbMcp = vi.fn().mockReturnValue(prepared);
+      const remoteClaim = { ...questionClaim, dbMcp: { token: 'tok', connections: [{ connectionId: 7, serverName: 'db-7', label: '운영 DB (MySQL)', dbType: 'MYSQL' }] } } as never;
+      const runner = new InterviewRunner(client as never, fakeQuery as never, { ...deps, createDbMcp, createRemoteDbMcp } as never);
+      await runner.run(remoteClaim);
+      expect(createDbMcp).not.toHaveBeenCalled();
+      expect(createRemoteDbMcp).toHaveBeenCalledTimes(1);
+      expect(createRemoteDbMcp.mock.calls[0]![0]).toBe(remoteClaim);
+      // 두 번째 인자는 client.callDbTool로 위임한다
+      await createRemoteDbMcp.mock.calls[0]![1](7, 'tok', 'query', { sql: 'SELECT 1' });
+      expect(client.callDbTool).toHaveBeenCalledWith(7, 'tok', 'query', { sql: 'SELECT 1' });
+      expect(prepared.close).toHaveBeenCalledTimes(1);
+    });
+
     it('closes_db_sessions_when_query_throws', async () => {
       // Review Focus 5
       const client = makeClient();

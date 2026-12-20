@@ -32,6 +32,9 @@ export const MOCKUP_POST_TIMEOUT_MS = 30_000;
 /** 배포 작업 도구 1회 상한(ms) — API가 docker 20초 + HTTP 15초까지 걸리고 동시 실행 자리를 5초 기다린다. */
 export const DEPLOY_TOOL_TIMEOUT_MS = 45_000;
 
+/** 원격 DB 프록시 호출 1회 상한(ms) — API 문장 제한 30초 + 왕복 여유. */
+export const DB_TOOL_TIMEOUT_MS = 60_000;
+
 /** 첨부 1개 내려받기 상한(ms) — 하나가 멈춰도 턴 상한(30분)까지 자리를 쥐지 않게 한다. */
 export const ATTACHMENT_DOWNLOAD_TIMEOUT_MS = 120_000;
 
@@ -76,6 +79,9 @@ export class JavaApiClient {
    * 세션 단위 호출은 claimSeq 없이 나간다(API는 칸이 없으면 순번 검사를 건너뛴다).
    */
   private readonly inFlight = new Map<number, number | undefined>();
+
+  /** callDbTool JSON-RPC id 카운터. */
+  private dbRpcSeq = 0;
 
   constructor(
     private readonly cfg: ClientConfig,
@@ -265,6 +271,43 @@ export class JavaApiClient {
       return { ok: false, status: res.status, message };
     } catch {
       return { ok: false, status: null, message: '네트워크 오류' };
+    }
+  }
+
+  /**
+   * 원격 DB 프록시 호출 — API `POST /mcp/db/{connectionId}`(JSON-RPC tools/call). 이 경로는 워커 키가 아니라 세션 토큰(Bearer)으로 인증한다.
+   * 절대 던지지 않는다(DB 문제가 턴을 실패시키지 않게 도구 오류 결과로 돌려준다). ⚠️ 토큰은 결과 문구·로그에 싣지 않는다.
+   */
+  async callDbTool(
+    connectionId: number,
+    token: string,
+    tool: string,
+    args: Record<string, unknown>,
+  ): Promise<{ text: string; isError: boolean }> {
+    const fail = (reason: string) => ({ isError: true, text: `DB 도구 호출 실패: ${reason}` });
+    try {
+      const res = await this.fetchFn(this.url(`/mcp/db/${connectionId}`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jsonrpc: '2.0', id: ++this.dbRpcSeq, method: 'tools/call', params: { name: tool, arguments: args } }),
+        signal: AbortSignal.timeout(DB_TOOL_TIMEOUT_MS), // API 문장 제한 30초 + 여유
+      });
+      if (res.status === 401 || res.status === 404) return { isError: true, text: `DB 도구를 쓸 수 없습니다(HTTP ${res.status})` };
+      if (!res.ok) return fail(`HTTP ${res.status}`);
+      const j = (await res.json()) as {
+        error?: { message?: unknown } | null;
+        result?: { content?: Array<{ text?: unknown }>; isError?: unknown } | null;
+      } | null;
+      if (j?.error) {
+        const m = typeof j.error.message === 'string' && j.error.message.trim() !== '' ? j.error.message : '알 수 없는 오류';
+        return { isError: true, text: m.split(token).join('****') };
+      }
+      const text = j?.result?.content?.[0]?.text;
+      if (typeof text !== 'string') return fail('응답 형식 오류');
+      return { text, isError: !!j?.result?.isError };
+    } catch (e) {
+      // 예외 메시지는 쓰지 않는다 — 종류만 알린다.
+      return fail((e as { name?: string } | null)?.name === 'TimeoutError' ? '시간 초과' : '네트워크 오류');
     }
   }
 

@@ -561,3 +561,67 @@ describe('JavaApiClient 원격 첨부·정리', () => {
     }
   });
 });
+
+describe('JavaApiClient.callDbTool (원격 DB 프록시)', () => {
+  const TOKEN = 'tok-SECRET-123';
+  const rpc = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  it('POST /mcp/db/{id} — Bearer만 보내고 워커 키는 보내지 않으며 JSON-RPC tools/call 바디', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(rpc({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'OK' }] } }));
+    const client = new JavaApiClient(cfg, fetchMock);
+    const r = await client.callDbTool(3, TOKEN, 'query', { sql: 'SELECT 1' });
+    expect(r).toEqual({ text: 'OK', isError: false });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('http://api:8090/mcp/db/3');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` });
+    expect(init.headers['X-Worker-API-Key']).toBeUndefined();
+    const body = JSON.parse(init.body as string);
+    expect(body).toMatchObject({ jsonrpc: '2.0', method: 'tools/call', params: { name: 'query', arguments: { sql: 'SELECT 1' } } });
+    expect(typeof body.id).toBe('number');
+    expect(init.signal).toBeDefined();
+  });
+
+  it('result.isError를 그대로 전달하고 id는 호출마다 늘어난다', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => rpc({ result: { content: [{ type: 'text', text: 'DB 오류: x' }], isError: true } }));
+    const client = new JavaApiClient(cfg, fetchMock);
+    expect(await client.callDbTool(3, TOKEN, 'query', {})).toEqual({ text: 'DB 오류: x', isError: true });
+    await client.callDbTool(3, TOKEN, 'query', {});
+    const ids = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body as string).id);
+    expect(ids[1]).toBeGreaterThan(ids[0]);
+  });
+
+  it('401·404는 쓸 수 없음 안내(isError)', async () => {
+    for (const st of [401, 404]) {
+      const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('', { status: st })));
+      expect(await client.callDbTool(3, TOKEN, 'query', {})).toEqual({ isError: true, text: `DB 도구를 쓸 수 없습니다(HTTP ${st})` });
+    }
+  });
+
+  it('그 밖의 비정상·JSON-RPC error·네트워크·시간 초과는 던지지 않고 isError', async () => {
+    const c1 = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('', { status: 500 })));
+    expect(await c1.callDbTool(3, TOKEN, 'query', {})).toEqual({ isError: true, text: 'DB 도구 호출 실패: HTTP 500' });
+    const c2 = new JavaApiClient(cfg, vi.fn().mockResolvedValue(rpc({ error: { code: -32602, message: '잘못된 인자' } })));
+    expect(await c2.callDbTool(3, TOKEN, 'query', {})).toEqual({ isError: true, text: '잘못된 인자' });
+    const c3 = new JavaApiClient(cfg, vi.fn().mockRejectedValue(new Error('connect ECONNREFUSED')));
+    const r3 = await c3.callDbTool(3, TOKEN, 'query', {});
+    expect(r3.isError).toBe(true);
+    expect(r3.text).toMatch(/^DB 도구 호출 실패: /);
+    const c4 = new JavaApiClient(cfg, vi.fn().mockRejectedValue(Object.assign(new Error('t'), { name: 'TimeoutError' })));
+    expect((await c4.callDbTool(3, TOKEN, 'query', {})).text).toContain('시간 초과');
+    const c5 = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('<html>', { status: 200 })));
+    expect((await c5.callDbTool(3, TOKEN, 'query', {})).isError).toBe(true);
+  });
+
+  it('token_never_in_result_or_logs', async () => {
+    const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    const msgs = [
+      await new JavaApiClient(cfg, vi.fn().mockRejectedValue(new Error(`boom ${TOKEN}`))).callDbTool(3, TOKEN, 'query', {}),
+      await new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('', { status: 401 }))).callDbTool(3, TOKEN, 'query', {}),
+      await new JavaApiClient(cfg, vi.fn().mockResolvedValue(rpc({ error: { message: `bad ${TOKEN}` } }))).callDbTool(3, TOKEN, 'query', {}),
+      await new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('', { status: 502 }))).callDbTool(3, TOKEN, 'query', {}),
+    ];
+    for (const m of msgs) expect(JSON.stringify(m)).not.toContain(TOKEN);
+    for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(TOKEN);
+  });
+});

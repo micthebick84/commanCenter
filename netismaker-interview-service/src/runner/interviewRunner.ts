@@ -47,6 +47,7 @@ import { maskSecrets, type GitTokens } from '../sdk/gitRemote.js';
 import { buildWritingPlansSplice, buildPlanReformatSplice, detectHandoff, detectPlanIntent } from './skillDispatch.js';
 import { HeartbeatTicker } from './heartbeat.js';
 import { createDbMcp, type PreparedDbMcp } from '../sdk/dbMcp.js';
+import { createRemoteDbMcp, type RemoteDbCall } from '../sdk/remoteDbMcp.js';
 import { createDeployMcp, deploySection, type PreparedDeployMcp } from '../sdk/deployMcp.js';
 import { createSuggestMcp, suggestSection, type PreparedSuggestMcp } from '../sdk/suggestMcp.js';
 import { createMockupMcp, type PreparedMockupMcp } from '../sdk/mockupMcp.js';
@@ -108,6 +109,8 @@ export interface RunnerDeps {
   gitTokens?: GitTokens;
   /** 테스트용 주입 — 기본 dbMcp.createDbMcp (질문 세션 내장 DB 도구, 스펙 2026-10-02 §6). */
   createDbMcp?: (claim: InterviewClaimResponse) => PreparedDbMcp;
+  /** 테스트용 주입 — 원격 PC(claim.dbMcp 있음)의 DB 프록시. 기본 remoteDbMcp.createRemoteDbMcp. */
+  createRemoteDbMcp?: (claim: InterviewClaimResponse, call: RemoteDbCall) => PreparedDbMcp;
   /** 테스트용 주입 — 기본 deployMcp.createDeployMcp(this.client). 대상이 없으면 null. 질문 턴마다 새로 부른다(턴당 호출 예산). */
   createDeployMcp?: (claim: InterviewClaimResponse) => PreparedDeployMcp | null;
   /** 테스트용 주입 — 기본 suggestMcp.createSuggestMcp (질문 세션 제안 도구, 후보가 없으면 null). */
@@ -648,6 +651,13 @@ export class InterviewRunner {
    * 원인을 알 수 있게 stdout에도 한 줄 남긴다 — 서버 보고만 하면 로그가 조용하다(2026-09-22 라이브 검증).
    * 사유는 보고·로그 모두 maskSecrets를 거친다(repoPrepare가 이미 가린 git 오류에 대한 이중 방어).
    */
+  /** DB 도구 준비 — 원격 PC claim(dbMcp 있음)은 API 프록시, 그 밖은 내장 서버(접속정보 claim). 두 호출처가 같이 쓴다. */
+  private prepareDb(claim: InterviewClaimResponse): PreparedDbMcp {
+    return claim.dbMcp
+      ? (this.deps.createRemoteDbMcp ?? createRemoteDbMcp)(claim, (id, tok, name, args) => this.client.callDbTool(id, tok, name, args))
+      : (this.deps.createDbMcp ?? createDbMcp)(claim);
+  }
+
   private async safeFail(sessionId: number, reason: string): Promise<void> {
     const safe = maskSecrets(reason);
     // eslint-disable-next-line no-console
@@ -760,7 +770,7 @@ export class InterviewRunner {
       const formOn = on ? this.deps.formSuperpowersEnabled === true : this.deps.formEnabled === true;
 
       // 작업 DB MCP(스펙 2026-10-14 §5): 질문 세션과 같은 내장 서버. 턴마다 새로 만들고 finally에서 닫는다.
-      const db = (this.deps.createDbMcp ?? createDbMcp)(claim);
+      const db = this.prepareDb(claim);
       // 화면 목업 MCP(스펙 2026-11-03 인터뷰 목업 §4): 켬만 붙인다(간단 인터뷰·QUESTION은 없음). 턴마다 새로 만들어 이 턴의 모든 relay
       // (본 질의·handoff·near-miss)에 같은 서버를 넘긴다 — 동시에 도는 세션끼리 섞이지 않고, SDK는 연결 중인 서버 인스턴스의 재사용을
       // 조용히 버리기 때문이다. 닫을 연결이 없어 finally 정리는 없다.
@@ -1020,7 +1030,7 @@ export class InterviewRunner {
     const refRoots = refs.filter((p) => p.error === null).map((p) => p.ref.dir);
     // 내장 DB MCP(스펙 2026-10-02 §6.4): 서버는 턴마다 새로 만들고(DB 접속은 첫 도구 호출 때),
     // 성공·실패와 무관하게 finally에서 열린 커넥션을 닫는다.
-    const db = (this.deps.createDbMcp ?? createDbMcp)(claim);
+    const db = this.prepareDb(claim);
     // 제안 서버(2026-11-22): 후보가 있을 때만 서버·절·보고 키가 생긴다 — 없으면(구 API·기능 꺼짐) null이라 모두 지금과 같다.
     const suggest = (this.deps.createSuggestMcp ?? createSuggestMcp)(claim.suggest);
     // 배포 작업 도구(2026-12-18): 턴마다 새로 만든다(턴당 40회 예산). 대상도 알림도 없으면 서버·절 모두 없어 지금과 같다.

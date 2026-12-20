@@ -34,21 +34,24 @@
 저장소의 `netismaker-interview-service/`에서 만든다.
 
 1. `npm ci` → `npm run build`(`dist/` 생성).
-2. `dist/`, `package.json`, `package-lock.json`을 묶고, 대상 PC에서 `npm ci --omit=dev`로 `node_modules`를 만든다(운영체제별 네이티브 모듈이 있으므로 묶음에 `node_modules`를 담아 옮기지 않는다).
+2. `dist/`, `package.json`, `package-lock.json`을 묶는다. `node_modules`는 두 방법 중 하나로 마련한다.
+   - **Mac, 그리고 API PC와 운영체제·CPU 구조가 다른 PC:** 그 PC에서 `npm ci --omit=dev`를 돌린다. 일부 패키지가 플랫폼별이라 `node_modules`를 복사하면 안 된다.
+   - **API PC와 운영체제·CPU 구조가 같은 Windows 원격:** API PC 빌드의 `node_modules`를 묶음에 담아 복사해도 된다(스펙 §5.9). 맞지 않으면 위 방법(`npm ci --omit=dev`)으로 대신한다.
+   - `npm ci`는 npm 레지스트리에 접근할 수 있는 네트워크가 필요하다. 막힌 PC는 복사 방법을 쓴다.
 3. 실행은 `node dist/index.js`. Node는 22를 쓴다.
 
 인터뷰 서비스 코드가 바뀌면 원격 PC도 같은 커밋으로 다시 묶어 교체한다.
 
 ### 원격 Windows
 
-- 기존 원격 워커 설치 폴더 옆 `<설치 폴더>\interview\`에 빌드 묶음과 `node_modules`를 둔다. Node는 그 PC에 설치된 22를 쓴다.
+- 기존 원격 워커 설치 폴더 옆 `<설치 폴더>\interview\`에 빌드 묶음을 두고 `node_modules`는 **API PC 빌드의 것을 복사**한다(운영체제·CPU 구조가 같을 때). 맞지 않거나 어긋나면 그 폴더에서 `npm ci --omit=dev`(레지스트리 접근 필요)로 대신한다. Node는 그 PC에 설치된 22를 쓴다.
 - env 파일(`KEY=VALUE`)은 `<설치 폴더>\interview\` 안에 두고 권한을 관리자와 SYSTEM의 읽기만 남긴다(`icacls`로 상속 제거).
 - 부팅 시 실행하는 예약 작업을 만든다(기존 원격 워커와 같은 계정 방식). env 파일을 읽어 환경변수로 올린 뒤 `node dist\index.js`를 띄운다.
 - 중지 스크립트는 프로세스 트리째 끝낸다(`taskkill /PID <pid> /T /F`). Node만 끝내면 자식 `claude`·`git`이 남는다.
 
 ### 원격 Mac
 
-- 기존 원격 워커 폴더 옆 `<설치 폴더>/interview/`에 둔다. Node 22는 설치 폴더 안의 것을 쓴다.
+- 기존 원격 워커 폴더 옆 `<설치 폴더>/interview/`에 둔다. Node 22는 설치 폴더 안의 것을 쓴다. `node_modules`는 그 Mac에서 `npm ci --omit=dev`로 만든다(레지스트리 접근 필요, 복사하지 않는다).
 - 시작은 LaunchAgent(`~/Library/LaunchAgents`)로 한다. 중지 스크립트도 자식 프로세스까지 끝낸다.
 - LaunchAgent는 화면 로그인 세션 안에서만 산다(원격 워커와 같은 제약). 로그아웃·재부팅 뒤 로그인이 없으면 서비스가 없다.
 

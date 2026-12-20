@@ -503,6 +503,76 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
     return { fakeQuery, captured };
   }
 
+  // 리팩터링 전(2026-12-18 이어받기 작업 직전) 출력 그대로 박제 — takeover 없는 새 세션 프롬프트는 바이트까지 같아야 한다.
+  const QUESTION_FRESH_GOLDEN = "당신은 `acme/widgets` (브랜치 main) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. 현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n제목: 인증 흐름\n질문: 로그인은 어디서 처리되나요?\n\n규칙:\n- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. 그런 요청을 받으면 \"작업 등록(인터뷰) 기능을 이용해 주세요\"라고 안내하세요.\n- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), 연결된 MCP 도구로만 조사하세요.\n- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 (Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.";
+  const QUESTION_FRESH_ATT_GOLDEN = "당신은 `acme/widgets` (브랜치 main) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. 현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n제목: 인증 흐름\n질문: 로그인은 어디서 처리되나요?\n\n질문에 첨부된 파일:\n- 요구사항.docx: /Users/micthebick/netis-maker/attachments/question-77/create/1-요구사항.docx\n  - 텍스트 추출본: /Users/micthebick/netis-maker/attachments/question-77/create/1-요구사항.docx.txt\n- 화면.pdf: /Users/micthebick/netis-maker/attachments/question-77/create/2-화면.pdf\n\nRead 도구로 위 파일을 읽고 답변에 반영하세요. 오피스 원본은 Read로 열 수 없으니 슬라이드 그림과 텍스트 추출본을 읽고, 그림이 없어 모르는 부분은 사용자에게 확인하세요.\n\n규칙:\n- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. 그런 요청을 받으면 \"작업 등록(인터뷰) 기능을 이용해 주세요\"라고 안내하세요.\n- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), 연결된 MCP 도구로만 조사하세요.\n- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 (Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.";
+
+  it('takeover 없는 새 세션 프롬프트는 예전 출력과 바이트까지 같다', async () => {
+    for (const [claim, golden] of [
+      [questionClaim, QUESTION_FRESH_GOLDEN],
+      [questionClaimWithAttachments, QUESTION_FRESH_ATT_GOLDEN],
+      [{ ...questionClaim, takeover: false }, QUESTION_FRESH_GOLDEN],
+    ] as const) {
+      const client = makeClient();
+      const { fakeQuery, captured } = capturing(() => questionStream());
+      const runner = new InterviewRunner(client as never, fakeQuery as never, deps as never);
+      await runner.run(claim as never);
+      expect(captured.prompt).toBe(golden);
+    }
+  });
+
+  it('takeover_question_prompt: 앞 대화 절 + 이번 질문 + 같은 규칙, 첫 질문 줄은 없다', async () => {
+    const claim = {
+      ...questionClaim,
+      claudeSessionId: null,
+      takeover: true,
+      description: '처음 질문',
+      lastAnswer: '세 번째(지금)',
+      turns: [
+        { seq: 0, role: 'user', kind: 'answer', content: '두 번째', replyToSeq: null },
+        { seq: 1, role: 'assistant', kind: 'answer', content: '답2', replyToSeq: 0 },
+        { seq: 2, role: 'system', kind: 'note', content: '이전 PC가 응답하지 않아 이어받음', replyToSeq: null },
+        {
+          seq: 3, role: 'user', kind: 'answer', content: '세 번째(지금)', replyToSeq: 1,
+          attachments: [{ id: 5, fileName: '새파일.txt', absolutePath: '/data/q/3/1-새파일.txt', contentType: 'text/plain', sizeBytes: 3, extractedTextPath: null }],
+        },
+      ],
+      attachments: questionClaimWithAttachments.attachments,
+    };
+    const client = makeClient();
+    const { fakeQuery, captured } = capturing(() => questionStream());
+    const runner = new InterviewRunner(client as never, fakeQuery as never, deps as never);
+    await runner.run(claim as never);
+    const p = captured.prompt;
+    const rules = QUESTION_FRESH_GOLDEN.slice(QUESTION_FRESH_GOLDEN.indexOf('규칙:\n'));
+    expect(p.startsWith(QUESTION_FRESH_GOLDEN.slice(0, QUESTION_FRESH_GOLDEN.indexOf('제목:')))).toBe(true);
+    expect(p).toContain('제목: 인증 흐름\n\n');
+    expect(p).not.toContain('질문: 처음 질문');
+    expect(p).toContain('## 앞 대화 (다른 PC에서 진행됨)');
+    expect(p).toContain('사용자: 처음 질문');
+    expect(p).toContain('Claude: 답2');
+    expect(p).not.toContain('이어받음');
+    expect(p).toContain('이번 질문: 세 번째(지금)');
+    // 순서: 앞 대화 < 이번 질문 < 첫 질문 첨부 < 이 메시지 첨부 < 규칙
+    const order = [p.indexOf('## 앞 대화'), p.indexOf('이번 질문:'), p.indexOf('질문에 첨부된 파일:'), p.indexOf('이 메시지에 첨부된 파일:'), p.indexOf('규칙:\n')];
+    expect(order.every((n) => n >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(p).toContain('요구사항.docx');
+    expect(p).toContain('새파일.txt');
+    expect(p.endsWith(rules)).toBe(true);
+  });
+
+  it('takeover: lastAnswer가 비어도 마지막 user 턴 글을 이번 질문으로 쓴다', async () => {
+    const claim = {
+      ...questionClaim, claudeSessionId: null, takeover: true, lastAnswer: '',
+      turns: [{ seq: 0, role: 'user', kind: 'answer', content: '턴에서 온 질문', replyToSeq: null }],
+    };
+    const client = makeClient();
+    const { fakeQuery, captured } = capturing(() => questionStream());
+    await new InterviewRunner(client as never, fakeQuery as never, deps as never).run(claim as never);
+    expect(captured.prompt).toContain('이번 질문: 턴에서 온 질문');
+  });
+
   it('fresh: Q&A 계약 킥오프(질문 본문 포함, 스킬/plan 문구 없음) + QUESTION 옵션 + 답변은 postQuestion', async () => {
     const client = makeClient();
     const { fakeQuery, captured } = capturing(() => questionStream());

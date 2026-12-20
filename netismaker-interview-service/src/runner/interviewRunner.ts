@@ -4,6 +4,7 @@ import type {
   ActivityInput,
   AttachmentRef,
   InterviewClaimResponse,
+  InterviewTurn,
   RateLimitInfo,
   RefRepoClaim,
   RefState,
@@ -11,6 +12,7 @@ import type {
   WorkerMockupRequest,
 } from '../types.js';
 import { localizeClaim } from './remoteClaim.js';
+import { takeoverPreamble } from './takeover.js';
 import { ActivityPoster } from './activityPoster.js';
 import { RateLimitReporter } from './rateLimitReport.js';
 import { buildOptions } from '../sdk/sessionOptions.js';
@@ -445,29 +447,59 @@ function logRefFailures(sessionId: number, prepared: RefPrepared[]): void {
   }
 }
 
+/** 질문 세션 새 세션 프롬프트의 "규칙:" 이하 — 일반 새 세션과 이어받기가 같은 문자열을 쓴다. */
+const QUESTION_RULES =
+  '규칙:\n' +
+  '- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. ' +
+  '그런 요청을 받으면 "작업 등록(인터뷰) 기능을 이용해 주세요"라고 안내하세요.\n' +
+  '- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. ' +
+  'Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), ' +
+  '연결된 MCP 도구로만 조사하세요.\n' +
+  '- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 ' +
+  '(Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n' +
+  '- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n' +
+  '- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.';
+
+/** claim.turns의 마지막 `role=user, kind=answer` 턴 (lastAnswerAttachments와 같은 기준). 없으면 undefined. */
+function lastUserAnswerTurn(claim: InterviewClaimResponse): InterviewTurn | undefined {
+  const turns = Array.isArray(claim.turns) ? claim.turns : [];
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const t = turns[i];
+    if (t && t.role === 'user' && t.kind === 'answer') return t;
+  }
+  return undefined;
+}
+
 /**
  * 질문 세션(Q&A) 프롬프트 — 스킬 언급 없음. fresh = Q&A 전용 계약 + 질문 본문 + (등록 시 첨부) + 읽기 전용 규칙
  * (스펙 §6-④), resume = 후속 질문(lastAnswer) + (그 메시지의 첨부) 주입. 허용 Bash 목록은 permissions.ts
  * BASH_WHITELIST와 동일하게 유지할 것.
  */
 async function* questionPromptFor(claim: InterviewClaimResponse, prefix = ''): AsyncIterable<UserTurn> {
-  if (!claim.claudeSessionId) {
+  if (!claim.claudeSessionId && claim.takeover === true) {
+    // 이어받기(다른 PC가 하던 세션): 새 Claude 세션이지만 첫 질문을 다시 묻지 않고 앞 대화를 싣고 지금 질문에 답하게 한다.
+    // 첫 질문은 앞 대화 절에만 나오므로 그 첨부(질문에 첨부된 파일)는 그대로 남긴다.
+    const lastTurn = lastUserAnswerTurn(claim);
+    const current = (claim.lastAnswer ?? '').trim() ? (claim.lastAnswer as string) : (lastTurn?.content ?? '');
+    yield userTurn(
+      prefix +
+        `당신은 \`${claim.githubRepo}\` (브랜치 ${claim.githubBranch}) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. ` +
+        '현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n' +
+        `제목: ${claim.title}\n\n` +
+        takeoverPreamble(claim) +
+        `\n\n이번 질문: ${current}\n\n` +
+        questionAttachmentSection(claim.attachments, '질문에 첨부된 파일:') +
+        questionAttachmentSection(lastAnswerAttachments(claim), '이 메시지에 첨부된 파일:') +
+        QUESTION_RULES,
+    );
+  } else if (!claim.claudeSessionId) {
     yield userTurn(
       prefix +
         `당신은 \`${claim.githubRepo}\` (브랜치 ${claim.githubBranch}) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. ` +
         '현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n' +
         `제목: ${claim.title}\n질문: ${claim.description}\n\n` +
         questionAttachmentSection(claim.attachments, '질문에 첨부된 파일:') +
-        '규칙:\n' +
-        '- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. ' +
-        '그런 요청을 받으면 "작업 등록(인터뷰) 기능을 이용해 주세요"라고 안내하세요.\n' +
-        '- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. ' +
-        'Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), ' +
-        '연결된 MCP 도구로만 조사하세요.\n' +
-        '- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 ' +
-        '(Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n' +
-        '- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n' +
-        '- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.',
+        QUESTION_RULES,
     );
   } else {
     const section = questionAttachmentSection(lastAnswerAttachments(claim), '이 메시지에 첨부된 파일:');

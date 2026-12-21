@@ -1,4 +1,4 @@
-import { HttpStatusError, type JavaApiClient } from '../api/javaClient.js';
+import { HttpStatusError, type TurnClient } from '../api/javaClient.js';
 
 /**
  * Periodically POSTs /worker/interviews/{id}/heartbeat while a turn is in flight.
@@ -7,7 +7,8 @@ import { HttpStatusError, type JavaApiClient } from '../api/javaClient.js';
 export class HeartbeatTicker {
   private timer: ReturnType<typeof setInterval> | null = null;
   constructor(
-    private readonly client: Pick<JavaApiClient, 'heartbeat'>,
+    /** 그 턴의 손잡이 — 하트비트가 이 턴의 claimSeq를 싣는다(JavaApiClient.forTurn). */
+    private readonly client: Pick<TurnClient, 'heartbeat'>,
     private readonly sessionId: number,
     private readonly intervalMs: number,
     private readonly onLost?: () => void,

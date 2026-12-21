@@ -5,7 +5,7 @@ import {
   type SdkMcpToolDefinition,
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import type { JavaApiClient } from '../api/javaClient.js';
+import type { TurnClient } from '../api/javaClient.js';
 import type { DeployTargetRef, InterviewClaimResponse } from '../types.js';
 import { textResult } from './dbMcp.js';
 import { checkDeployArgs, DEPLOY_SERVER_RE, type DeployToolBody } from './deployArgs.js';
@@ -56,7 +56,8 @@ export interface PreparedDeployMcp {
 /** 대상이 없으면(구 API로 칸이 없거나 규칙 밖 이름뿐) null — 호출자는 서버·프롬프트 절을 모두 생략한다. */
 export function createDeployMcp(
   claim: InterviewClaimResponse,
-  client: Pick<JavaApiClient, 'callDeployTool'>,
+  /** 그 턴의 손잡이 — 호출이 이 턴의 claimSeq를 싣는다(JavaApiClient.forTurn). */
+  client: Pick<TurnClient, 'callDeployTool'>,
 ): PreparedDeployMcp | null {
   const seen = new Set<string>();
   const targets: DeployTargetRef[] = [];

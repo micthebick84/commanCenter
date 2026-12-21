@@ -33,8 +33,11 @@ export class ClaimLoop {
   /** 마지막 메모리 판정(부족이면 true) — 바뀔 때만 로그를 남긴다. */
   private memoryLow = false;
   private readonly inFlight = new Set<Promise<void>>();
-  /** 진행 중인 세션 id — 원격 체크아웃 정리기가 이 세션의 폴더를 건드리지 않게 한다. */
-  private readonly activeSessions = new Set<number>();
+  /**
+   * 진행 중인 세션 id → 그 세션을 돌리는 턴 수 — 원격 체크아웃 정리기가 이 세션의 폴더를 건드리지 않게 한다. 수를 세는 것은 소유를 잃은
+   * 앞 턴이 상한까지 풀리기를 기다리는 동안 같은 세션을 다시 claim한 새 턴이 겹칠 수 있어서다 — 앞 턴이 끝나도 새 턴이 남아 있으면 빠지지 않는다.
+   */
+  private readonly activeSessions = new Map<number, number>();
   constructor(
     private readonly client: JavaApiClient,
     private readonly runner: InterviewRunner,
@@ -43,7 +46,7 @@ export class ClaimLoop {
 
   /** 지금 이 서비스가 돌리고 있는 세션 id(복사본). */
   activeSessionIds(): Set<number> {
-    return new Set(this.activeSessions);
+    return new Set(this.activeSessions.keys());
   }
 
   stop(): void {
@@ -75,11 +78,13 @@ export class ClaimLoop {
         claim = null; // transient API error: back off and retry next tick
       }
       if (claim) {
-        this.activeSessions.add(claim.sessionId);
         const sid = claim.sessionId;
+        this.activeSessions.set(sid, (this.activeSessions.get(sid) ?? 0) + 1);
         const turn = this.runOne(claim).finally(() => {
           this.inFlight.delete(turn);
-          this.activeSessions.delete(sid);
+          const left = (this.activeSessions.get(sid) ?? 1) - 1;
+          if (left > 0) this.activeSessions.set(sid, left);
+          else this.activeSessions.delete(sid);
         });
         this.inFlight.add(turn);
         // 남은 자리가 있으면 쉬지 않고 바로 다음 세션을 claim한다 — 쌓인 큐를 빨리 채운다.
@@ -142,9 +147,9 @@ export class ClaimLoop {
       console.warn(
         `[claim-loop] 런너 crash: session=${claim.sessionId} — ${maskSecrets((err as Error).message)}`,
       );
-      // fail 보고 자체가 실패(네트워크/409)해도 루프는 계속 돌아야 한다 — 여기서 격리.
+      // fail 보고 자체가 실패(네트워크/409)해도 루프는 계속 돌아야 한다 — 여기서 격리. 이 claim의 순번을 싣는다(forTurn).
       try {
-        await this.client.fail(claim.sessionId, `runner crashed: ${(err as Error).message}`);
+        await this.client.forTurn(claim).fail(claim.sessionId, `runner crashed: ${(err as Error).message}`);
       } catch (failErr) {
         // eslint-disable-next-line no-console
         console.warn(

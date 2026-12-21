@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   InterviewRunner,
+  LOST_TURN_WAIT_MS,
   REFS_CLEARED_LINE,
   dbSection,
   interviewRefPrefix,
@@ -35,7 +36,7 @@ import {
 import { planCompleteStream, questionStream, streamingQuestionStream, usageAwareQuestionStream } from './fixtures/sdkMessages.js';
 import { SIMPLE_PROCESS_LITERAL } from './fixtures/simpleInterview.js';
 import { buildPlanReformatSplice, detectHandoff } from '../src/runner/skillDispatch.js';
-import { HttpStatusError } from '../src/api/javaClient.js';
+import { HttpStatusError, JavaApiClient } from '../src/api/javaClient.js';
 
 function makeClient() {
   return {
@@ -46,6 +47,10 @@ function makeClient() {
     postRateLimit: vi.fn().mockResolvedValue(undefined),
     // 켬 인터뷰 턴은 목업 도구를 붙인다(스펙 2026-11-03 인터뷰 목업 §4) — 가짜 SDK 스트림은 도구를 부르지 않으므로 기본값은 쓰이지 않는다.
     postMockup: vi.fn(),
+    // 러너는 턴마다 forTurn(claim)으로 손잡이를 받는다 — 가짜는 자기 자신을 돌려줘 기존 단언(같은 vi.fn)이 그대로 맞는다.
+    forTurn() {
+      return this;
+    },
   };
 }
 // ensureRepo / harvestPlanFiles are injected so unit tests never touch git.
@@ -3128,6 +3133,9 @@ describe('InterviewRunner wall-clock timeout', () => {
       fail: vi.fn().mockResolvedValue(undefined),
       postActivity: vi.fn().mockResolvedValue(undefined),
       heartbeat: vi.fn().mockResolvedValue(undefined),
+      forTurn() {
+        return this;
+      },
     };
   }
   /** 영원히 yield하지 않는 스트림 = SDK 행업 재현. */
@@ -3422,6 +3430,8 @@ describe('InterviewRunner 소유 상실(heartbeat 409)', () => {
 
       const done = runner.run(freshClaim);
       await vi.advanceTimersByTimeAsync(1_000);
+      // 멈춘 스트림은 abort에도 풀리지 않는다 — run은 기본 상한(LOST_TURN_WAIT_MS)까지 자리를 쥐고 돌아온다.
+      await vi.advanceTimersByTimeAsync(LOST_TURN_WAIT_MS);
       await done;
 
       expect(abortSignal?.aborted).toBe(true);
@@ -3451,6 +3461,80 @@ describe('InterviewRunner 소유 상실(heartbeat 409)', () => {
       expect(warn.mock.calls.map((c) => c.join(' ')).join('\n')).toContain('세션 소유를 잃음');
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  it('소유를 잃으면 abort 뒤 턴이 풀릴 때까지 기다렸다가 돌아온다(자리를 그동안 쥔다)', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const client = {
+        ...makeClient(),
+        heartbeat: vi.fn().mockRejectedValue(new HttpStatusError(409, 'heartbeat failed: 409')),
+      };
+      // abort를 받고 5초 걸려 풀리는 턴(예: claude 자식 프로세스가 끝나기를 기다림).
+      const fakeQuery = vi.fn((args: { options: { abortController?: AbortController } }) =>
+        (async function* () {
+          const signal = args.options.abortController!.signal;
+          await new Promise<void>((r) => signal.addEventListener('abort', () => r()));
+          await new Promise((r) => setTimeout(r, 5_000));
+          throw new Error('aborted');
+        })(),
+      );
+      const runner = new InterviewRunner(client as never, fakeQuery as never, {
+        ...deps,
+        heartbeatIntervalMs: 1_000,
+        turnTimeoutMs: 600_000,
+        lostTurnWaitMs: 30_000,
+      } as never);
+      let finished = false;
+      const done = runner.run(freshClaim).then(() => {
+        finished = true;
+      });
+      await vi.advanceTimersByTimeAsync(1_000); // 하트비트 409 → 소유 상실 → abort
+      await vi.advanceTimersByTimeAsync(4_900);
+      expect(finished).toBe(false); // 턴이 아직 풀리는 중 — 돌아오지 않는다
+      await vi.advanceTimersByTimeAsync(200);
+      expect(finished).toBe(true);
+      await done;
+      expect(client.fail).not.toHaveBeenCalled();
+      expect(client.postQuestion).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('소유를 잃은 턴이 상한 안에 풀리지 않으면 상한에서 돌아오고 경고를 남긴다', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const client = {
+        ...makeClient(),
+        heartbeat: vi.fn().mockRejectedValue(new HttpStatusError(409, 'heartbeat failed: 409')),
+      };
+      const runner = new InterviewRunner(client as never, vi.fn(() => hungStream()) as never, {
+        ...deps,
+        heartbeatIntervalMs: 1_000,
+        turnTimeoutMs: 600_000,
+        lostTurnWaitMs: 10_000,
+      } as never);
+      let finished = false;
+      const done = runner.run(freshClaim).then(() => {
+        finished = true;
+      });
+      await vi.advanceTimersByTimeAsync(1_000); // 소유 상실
+      await vi.advanceTimersByTimeAsync(9_900);
+      expect(finished).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(finished).toBe(true);
+      await done;
+      const logged = warn.mock.calls.map((c) => c.join(' ')).join('\n');
+      expect(logged).toContain('[runner] 소유를 잃은 턴이 10초 안에 끝나지 않음: session=42');
+      expect(client.fail).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
     }
   });
 
@@ -3608,14 +3692,127 @@ describe('InterviewRunner 원격 지역화 중 중단', () => {
         const turns = Array.from({ length: 25 }, (_, i) => ({ seq: i + 1, role: 'assistant', kind: 'question', content: 'q', replyToSeq: null }));
         const q = vi.fn(() => questionStream());
         ensureRepo.mockClear();
-        await new InterviewRunner(client as never, q as never, { ...deps, workRoot: root, heartbeatIntervalMs: 10 } as never).run(remote({ turns }));
-        release(); // 낙오한 다운로드가 뒤늦게 끝난다
+        await new InterviewRunner(client as never, q as never, { ...deps, workRoot: root, heartbeatIntervalMs: 10, lostTurnWaitMs: 20 } as never).run(remote({ turns }));
+        release(); // 낙오한 다운로드가 뒤늦게 끝난다(run은 소유 상실 뒤 상한 20ms까지 기다렸다 돌아왔다)
         await new Promise((r) => setTimeout(r, 30));
         expect(client.fail).not.toHaveBeenCalled();
         expect(ensureRepo).not.toHaveBeenCalled();
         expect(q).not.toHaveBeenCalled();
       });
     } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 턴에 묶인다(실제 JavaApiClient)', () => {
+  const cfg = { apiBaseUrl: 'http://api:8090', workerApiKey: 'KEY', workerId: 'iw-1' };
+
+  async function waitFor(cond: () => boolean, ms = 3_000): Promise<boolean> {
+    const end = Date.now() + ms;
+    while (!cond()) {
+      if (Date.now() > end) return false;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    return true;
+  }
+
+  /**
+   * 가짜 API — claim마다 순번을 하나 올리고(같은 세션 77), 하트비트는 지금 순번이고 재큐되지 않았을 때만 200, 아니면 409다.
+   * 나머지(question·activity·fail …)는 200. 보낸 URL을 모두 남긴다.
+   */
+  function fakeApi() {
+    const s = { seq: 4, requeued: false, urls: [] as string[] };
+    const fetchFn = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      s.urls.push(url);
+      if (url.includes('/interviews/claim?')) {
+        s.seq += 1;
+        s.requeued = false;
+        return new Response(JSON.stringify({ ...questionClaim, claimSeq: s.seq }), { status: 200 });
+      }
+      if (url.includes('/heartbeat?')) {
+        const ok = !s.requeued && new URL(url).searchParams.get('claimSeq') === String(s.seq);
+        return new Response(null, { status: ok ? 200 : 409 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+    const hits = (part: string, from = 0) => s.urls.slice(from).filter((u) => u.includes(part));
+    return { s, fetchFn, hits };
+  }
+
+  /** stop이 열리거나 abort되면 던지는 멈춘 SDK 스트림. */
+  function stalled(signal: AbortSignal | undefined, stop: Promise<void>): AsyncIterable<never> {
+    return (async function* () {
+      await Promise.race([stop, new Promise<void>((r) => signal?.addEventListener('abort', () => r()))]);
+      throw new Error('stopped');
+    })() as AsyncIterable<never>;
+  }
+
+  it('소유를 잃은 앞 턴의 늦은 보고는 자기 순번(N)을 싣고, 같은 세션을 다시 claim한 새 턴(N+1)의 하트비트는 그 뒤에도 나간다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = fakeApi();
+    const client = new JavaApiClient(cfg, api.fetchFn as never);
+    let releaseOld: () => void = () => {};
+    const oldGate = new Promise<void>((r) => (releaseOld = r));
+    let stopNew: () => void = () => {};
+    const newStop = new Promise<void>((r) => (stopNew = r));
+    let queries = 0;
+    const q = vi.fn((args: { options: { abortController?: AbortController } }) => {
+      queries += 1;
+      return queries === 1
+        ? (async function* () {
+            await oldGate; // 앞 턴: abort를 무시하고 늦게 답을 낸다
+            yield* questionStream();
+          })()
+        : stalled(args.options.abortController?.signal, newStop);
+    });
+    const runner = new InterviewRunner(client, q as never, { ...deps, heartbeatIntervalMs: 10, lostTurnWaitMs: 30 } as never);
+    let runNew: Promise<void> | undefined;
+    try {
+      const runOld = runner.run((await client.claim())!); // claimSeq 5
+      expect(await waitFor(() => queries === 1)).toBe(true);
+      api.s.requeued = true; // 하트비트가 600초 끊겨 서버가 턴을 대기로 되돌렸다(고정은 이 PC)
+      await runOld; // 소유 상실 — 상한(30ms)까지 기다린 뒤 돌아온다
+      runNew = runner.run((await client.claim())!); // 같은 PC가 같은 세션을 claimSeq 6으로 다시 가져간다
+      expect(await waitFor(() => queries === 2)).toBe(true);
+      releaseOld(); // 앞 턴이 뒤늦게 답을 보고한다
+      expect(await waitFor(() => api.hits('/question?').length === 1)).toBe(true);
+      expect(api.hits('/question?')[0]).toContain('claimSeq=5');
+      const after = api.s.urls.length;
+      expect(await waitFor(() => api.hits('/heartbeat?', after).some((u) => u.endsWith('claimSeq=6')))).toBe(true);
+    } finally {
+      stopNew();
+      releaseOld();
+      await runNew;
+      warn.mockRestore();
+    }
+  });
+
+  it('같은 PC의 재claim(N+1)이 앞 턴의 다음 하트비트보다 먼저 와도 앞 턴은 자기 순번(N)으로 하트비트를 보내 소유 상실을 알아챈다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = fakeApi();
+    const client = new JavaApiClient(cfg, api.fetchFn as never);
+    let stop: () => void = () => {};
+    const stopped = new Promise<void>((r) => (stop = r));
+    let signal: AbortSignal | undefined;
+    const q = vi.fn((args: { options: { abortController?: AbortController } }) => {
+      signal = args.options.abortController?.signal;
+      return stalled(signal, stopped);
+    });
+    const runner = new InterviewRunner(client, q as never, { ...deps, heartbeatIntervalMs: 10, lostTurnWaitMs: 30 } as never);
+    let runOld: Promise<void> | undefined;
+    try {
+      runOld = runner.run((await client.claim())!); // claimSeq 5
+      expect(await waitFor(() => q.mock.calls.length === 1)).toBe(true);
+      const after = api.s.urls.length;
+      await client.claim(); // 서버가 되돌린 세션을 이 PC의 다른 자리가 먼저 claimSeq 6으로 가져갔다
+      expect(await waitFor(() => signal?.aborted === true)).toBe(true);
+      expect(api.hits('/heartbeat?', after).some((u) => u.endsWith('claimSeq=5'))).toBe(true);
+      expect(api.hits('/heartbeat?', after).some((u) => u.endsWith('claimSeq=6'))).toBe(false);
+    } finally {
+      stop();
+      await runOld;
       warn.mockRestore();
     }
   });

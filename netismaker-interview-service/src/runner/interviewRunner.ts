@@ -1,4 +1,4 @@
-import { HttpStatusError, type JavaApiClient, type PostMockupResult } from '../api/javaClient.js';
+import { HttpStatusError, type JavaApiClient, type PostMockupResult, type TurnClient } from '../api/javaClient.js';
 import type { SdkMessage, SdkQuery } from '../sdk/sdkAdapter.js';
 import type {
   ActivityInput,
@@ -65,6 +65,31 @@ export function webFetchSection(hosts: string[]): string {
   ].join('\n');
 }
 
+/**
+ * 소유를 잃은 턴(하트비트 409)을 abort한 뒤 실제로 풀리기를 기다리는 상한(ms). 그동안 run()이 돌아가지 않아 ClaimLoop의 자리와
+ * activeSessions(원격 체크아웃 정리가 보는 목록)가 계속 잡혀 있다 — 바로 돌아가면 아직 도는 claude 자식·체크아웃 작업과 같은
+ * 세션의 새 claim·정리가 겹친다. 상한을 넘기면 경고 한 줄을 남기고 자리를 놓는다(늦게 끝난 턴의 보고는 자기 claimSeq를 실어 API가 거절한다).
+ */
+export const LOST_TURN_WAIT_MS = 30_000;
+
+/** p가 ms 안에 끝나면(이행·거부 무관) true, 아니면 false. p의 거부는 여기서 흡수된다. */
+async function settlesWithin(p: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p.then(
+        () => true,
+        () => true,
+      ),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export interface RunnerDeps {
   superpowersPluginPath: string;
   /** Resolved claude CLI binary for subscription auth (Phase-0 spike 00b). */
@@ -105,13 +130,15 @@ export interface RunnerDeps {
    * 기본 30분.
    */
   turnTimeoutMs?: number;
+  /** 소유를 잃은 턴을 기다리는 상한(ms) — 기본 {@link LOST_TURN_WAIT_MS}, turnTimeoutMs처럼 유한한 양수만 받는다(시험용 주입). */
+  lostTurnWaitMs?: number;
   /** clone/fetch 인증 토큰(GITHUB_PAT / GITLAB_TOKEN). 미지정이면 익명. */
   gitTokens?: GitTokens;
   /** 테스트용 주입 — 기본 dbMcp.createDbMcp (질문 세션 내장 DB 도구, 스펙 2026-10-02 §6). */
   createDbMcp?: (claim: InterviewClaimResponse) => PreparedDbMcp;
   /** 테스트용 주입 — 원격 PC(claim.dbMcp 있음)의 DB 프록시. 기본 remoteDbMcp.createRemoteDbMcp. */
   createRemoteDbMcp?: (claim: InterviewClaimResponse, call: RemoteDbCall) => PreparedDbMcp;
-  /** 테스트용 주입 — 기본 deployMcp.createDeployMcp(this.client). 대상이 없으면 null. 질문 턴마다 새로 부른다(턴당 호출 예산). */
+  /** 테스트용 주입 — 기본 deployMcp.createDeployMcp(그 턴의 손잡이). 대상이 없으면 null. 질문 턴마다 새로 부른다(턴당 호출 예산). */
   createDeployMcp?: (claim: InterviewClaimResponse) => PreparedDeployMcp | null;
   /** 테스트용 주입 — 기본 suggestMcp.createSuggestMcp (질문 세션 제안 도구, 후보가 없으면 null). */
   createSuggestMcp?: (candidates: SuggestCandidates | null | undefined) => PreparedSuggestMcp | null;
@@ -530,6 +557,8 @@ export class InterviewRunner {
    * 타이머 한도(`MAX_TIMER_MS`)를 넘는 값은 그 한도로 줄인다 — 넘으면 Node가 1ms로 바꿔 같은 일이 난다.
    */
   private readonly refTimeoutMs: number;
+  /** 소유를 잃은 턴을 기다리는 상한(ms) — refTimeoutMs와 같은 방어(유한한 양수만, 타이머 한도로 줄임). */
+  private readonly lostTurnWaitMs: number;
   private readonly harvestPlanFiles: (workDir: string) => Promise<HarvestResult>;
   /** 구독 한도 보고기 — 서비스 수명 동안 1개(404 비활성 상태가 세션을 넘어 유지된다). */
   private readonly rateLimits: RateLimitReporter;
@@ -548,18 +577,26 @@ export class InterviewRunner {
       typeof refTimeout === 'number' && Number.isFinite(refTimeout) && refTimeout > 0
         ? Math.min(refTimeout, MAX_TIMER_MS)
         : DEFAULT_REF_TIMEOUT_MS;
+    const lostWait = deps.lostTurnWaitMs;
+    this.lostTurnWaitMs =
+      typeof lostWait === 'number' && Number.isFinite(lostWait) && lostWait > 0
+        ? Math.min(lostWait, MAX_TIMER_MS)
+        : LOST_TURN_WAIT_MS;
     this.harvestPlanFiles = deps.harvestPlanFiles ?? harvestSessionPlanFiles;
     this.rateLimits = new RateLimitReporter(client);
   }
 
   async run(claim: InterviewClaimResponse): Promise<void> {
+    // 이 claim 전용 API 손잡이 — 이 턴의 보고·하트비트·첨부·목업·배포 도구 호출이 모두 이 claim의 claimSeq를 싣는다. 세션 id로
+    // 순번을 찾지 않으므로, 소유를 잃은 이 턴이 같은 세션을 다시 가져간 새 턴(N+1) 뒤에 늦게 보고해도 자기 순번(N)으로 나간다.
+    const api = this.client.forTurn(claim);
     // 소유 상실(하트비트 409) 신호 — 아래 race에서 'lost'로 이긴다. 티커는 첫 409에 한 번만 부른다.
     let signalLost: () => void = () => {};
     const lost = new Promise<'lost'>((resolve) => {
       signalLost = () => resolve('lost');
     });
     const ticker = new HeartbeatTicker(
-      this.client,
+      api,
       claim.sessionId,
       this.deps.heartbeatIntervalMs ?? 15000,
       () => signalLost(),
@@ -586,9 +623,9 @@ export class InterviewRunner {
     let timer: ReturnType<typeof setTimeout> | null = null;
     // 원격 PC면 경로를 이 PC 루트 아래로 다시 쓰고 첨부를 받아 온다 — 턴 promise 안에서 돌려 wall-clock 타임아웃·소유 상실 경쟁과
     // 하트비트가 다운로드 동안에도 적용된다. 내려받기 409는 아래 catch에서 다른 409 보고와 같이 소유 상실로 접는다.
-    const turn = this.localize(claim, controller.signal).then((local) =>
+    const turn = this.localize(claim, controller.signal, api).then((local) =>
       // 중단된 run(타임아웃·소유 상실)은 runTurn에 들어가지 않는다 — 들어가면 safeFail이 다른 PC의 턴을 망칠 수 있다.
-      controller.signal.aborted ? undefined : this.runTurn(local, controller, meter, poster),
+      controller.signal.aborted ? undefined : this.runTurn(local, controller, meter, poster, api),
     );
     try {
       const outcome = await Promise.race([
@@ -607,12 +644,22 @@ export class InterviewRunner {
         void turn.catch(() => {});
         // eslint-disable-next-line no-console
         console.warn(`[runner] 세션 소유를 잃음: session=${claim.sessionId} — 결과를 버립니다`);
+        // 풀리는 동안 턴이 내는 활동은 더 중계하지 않는다(세션은 이미 다른 턴의 것이다).
+        await poster.stop();
+        // abort한 턴이 실제로 풀릴 때까지(상한까지) 돌아가지 않는다 — 그동안 ClaimLoop의 자리와 activeSessions가 잡혀 있다.
+        if (!(await settlesWithin(turn, this.lostTurnWaitMs))) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            `[runner] 소유를 잃은 턴이 ${Math.round(this.lostTurnWaitMs / 1000)}초 안에 끝나지 않음: session=${claim.sessionId} — 자리를 놓습니다`,
+          );
+        }
         return;
       }
       if (outcome === 'timeout') {
         // 낙오한 턴 promise의 지연 거부(AbortError 등)가 unhandled rejection이 되지 않게 흡수.
         void turn.catch(() => {});
         await this.safeFail(
+          api,
           claim.sessionId,
           `SDK 턴 wall-clock 타임아웃(${Math.round(timeoutMs / 60_000)}분) 초과 — 행업 회수`,
         );
@@ -620,14 +667,14 @@ export class InterviewRunner {
       }
     } catch (err) {
       if (err instanceof HttpStatusError && err.status === 409) {
-        // 결과 보고가 409 — 보고 뒤에는 claimSeq 없이 나가는 fail이 지금 세션을 쥔 다른 PC의 턴을 망칠 수 있으니 보고하지 않는다.
+        // 결과 보고가 409 — 이 턴은 이미 세션을 잃었다. fail도 같은 순번이라 거절될 뿐이므로 보내지 않는다.
         // eslint-disable-next-line no-console
         console.warn(`[runner] 세션 소유를 잃음: session=${claim.sessionId} — 결과를 버립니다`);
         return;
       }
       // 원인만 보낸다 — 세션 종류별 라벨("답변 실패: "/"인터뷰 실패: ")은 서버 doFail이 붙이므로
       // 여기서 접두사를 얹으면 배너가 "답변 실패: 답변 생성 실패: …"처럼 겹친다. 다른 safeFail 사유들과 동일한 형태.
-      await this.safeFail(claim.sessionId, (err as Error).message);
+      await this.safeFail(api, claim.sessionId, (err as Error).message);
     } finally {
       if (timer) clearTimeout(timer);
       ticker.stop();
@@ -637,11 +684,11 @@ export class InterviewRunner {
   }
 
   /** 원격 claim을 이 PC 기준으로 바꾼다(같은 PC claim은 그대로) — remoteClaim.localizeClaim. */
-  private localize(claim: InterviewClaimResponse, signal: AbortSignal): Promise<InterviewClaimResponse> {
+  private localize(claim: InterviewClaimResponse, signal: AbortSignal, api: TurnClient): Promise<InterviewClaimResponse> {
     return localizeClaim(claim, {
       workRoot: this.deps.workRoot,
       signal,
-      download: (sid, attId, part, dest, sig) => this.client.downloadAttachment(sid, attId, part, dest, sig),
+      download: (sid, attId, part, dest, sig) => api.downloadAttachment(sid, attId, part, dest, sig),
     });
   }
 
@@ -658,12 +705,12 @@ export class InterviewRunner {
       : (this.deps.createDbMcp ?? createDbMcp)(claim);
   }
 
-  private async safeFail(sessionId: number, reason: string): Promise<void> {
+  private async safeFail(api: Pick<TurnClient, 'fail'>, sessionId: number, reason: string): Promise<void> {
     const safe = maskSecrets(reason);
     // eslint-disable-next-line no-console
     console.warn(`[runner] 세션 실패: session=${sessionId} — ${safe}`);
     try {
-      await this.client.fail(sessionId, safe);
+      await api.fail(sessionId, safe);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.warn(`[runner] fail 보고 실패: session=${sessionId} — ${(err as Error).message}`);
@@ -704,6 +751,7 @@ export class InterviewRunner {
     controller: AbortController,
     meter: SessionCostMeter,
     poster: ActivityPoster,
+    api: TurnClient,
   ): Promise<void> {
     const onActivity = (e: ActivityInput) => poster.push(e);
     const onRateLimit = (info: RateLimitInfo) => this.rateLimits.report(info);
@@ -713,6 +761,7 @@ export class InterviewRunner {
       const assistantTurns = claim.turns.filter((t) => t.role === 'assistant').length;
       if (assistantTurns >= this.deps.maxTurns) {
         await this.safeFail(
+          api,
           claim.sessionId,
           isQuestion
             ? `최대 문답 수(${this.deps.maxTurns}) 초과 — 새 질문 세션을 열어주세요`
@@ -751,7 +800,7 @@ export class InterviewRunner {
       // 질문 세션: plan 기계장치(forceFinish 삼항식·handoff splice·near-miss reformat·harvest→postPlan)에
       // 진입하지 않는 조기 분기 — 스펙 §6 kind 가드 4곳을 한 번에 만족한다.
       if (isQuestion) {
-        await this.runQuestionTurn(claim, controller, meter, poster, refs);
+        await this.runQuestionTurn(claim, controller, meter, poster, refs, api);
         return;
       }
 
@@ -775,7 +824,7 @@ export class InterviewRunner {
       // (본 질의·handoff·near-miss)에 같은 서버를 넘긴다 — 동시에 도는 세션끼리 섞이지 않고, SDK는 연결 중인 서버 인스턴스의 재사용을
       // 조용히 버리기 때문이다. 닫을 연결이 없어 finally 정리는 없다.
       const mockup = on
-        ? (this.deps.createMockupMcp ?? createMockupMcp)((body) => this.client.postMockup(claim.sessionId, body))
+        ? (this.deps.createMockupMcp ?? createMockupMcp)((body) => api.postMockup(claim.sessionId, body))
         : null;
       try {
         // 참조 폴더는 refRoots로 넘기지 않는다 — 인터뷰는 Read/Grep/Glob이 사전 승인이라 게이트·옵션이 그대로다(스펙 2026-10-24 §5.1).
@@ -936,7 +985,7 @@ export class InterviewRunner {
         const refReport = refs.length > 0 ? { refStates: refStatesOf(refs) } : {};
         if (harvested.ok) {
           // planJson is sent as a JSON STRING — Java stores it as text/JSONB; frontend parses on use.
-          await this.client.postPlan(claim.sessionId, {
+          await api.postPlan(claim.sessionId, {
             designMarkdown: harvested.harvest.designMarkdown,
             planMarkdown: harvested.harvest.planMarkdown,
             planJson: JSON.stringify(harvested.harvest.planJson),
@@ -957,7 +1006,7 @@ export class InterviewRunner {
 
         // 입력 폼: 질문 보고의 최종 텍스트(재요청 뒤라면 그 응답)에서만 추출한다 — 계획 턴·버려진 초안에는 돌지 않는다.
         const form = formOn ? this.extractQuestionForm(claim.sessionId, assistantText, on) : { content: assistantText, surface: null };
-        await this.client.postQuestion(claim.sessionId, {
+        await api.postQuestion(claim.sessionId, {
           content: form.content,
           claudeSessionId: sessionId,
           kind: 'question',
@@ -1023,6 +1072,7 @@ export class InterviewRunner {
     meter: SessionCostMeter,
     poster: ActivityPoster,
     refs: RefPrepared[],
+    api: TurnClient,
   ): Promise<void> {
     const onActivity = (e: ActivityInput) => poster.push(e);
     const onRateLimit = (info: RateLimitInfo) => this.rateLimits.report(info);
@@ -1034,7 +1084,7 @@ export class InterviewRunner {
     // 제안 서버(2026-11-22): 후보가 있을 때만 서버·절·보고 키가 생긴다 — 없으면(구 API·기능 꺼짐) null이라 모두 지금과 같다.
     const suggest = (this.deps.createSuggestMcp ?? createSuggestMcp)(claim.suggest);
     // 배포 작업 도구(2026-12-18): 턴마다 새로 만든다(턴당 40회 예산). 대상도 알림도 없으면 서버·절 모두 없어 지금과 같다.
-    const deploy = (this.deps.createDeployMcp ?? ((c) => createDeployMcp(c, this.client)))(claim);
+    const deploy = (this.deps.createDeployMcp ?? ((c) => createDeployMcp(c, api)))(claim);
     const deployText = deploySection(deploy, claim.deployNotices ?? [], claim.githubBranch || null);
     try {
       const stream: AsyncIterable<SdkMessage> = this.query({
@@ -1066,7 +1116,7 @@ export class InterviewRunner {
       // trailing 활동 배치가 답변보다 늦게 도착하지 않도록 확정 POST 전에 큐를 비운다 (인터뷰 경로와 동일).
       await poster.stop();
       const suggested = suggest ? suggest.collected() : [];
-      await this.client.postQuestion(claim.sessionId, {
+      await api.postQuestion(claim.sessionId, {
         content: result.assistantText,
         claudeSessionId: result.sessionId ?? claim.claudeSessionId ?? '',
         kind: 'question',

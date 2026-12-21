@@ -78,14 +78,13 @@ describe('JavaApiClient', () => {
   });
 
   it('heartbeat POSTs to /worker/interviews/{id}/heartbeat?workerId=... (no body)', async () => {
-    // heartbeat는 claim한 세션(진행 중 맵에 있는 세션)에만 나간다 — 옛 API 응답(claimSeq 없음)이라 쿼리에 claimSeq는 없다.
+    // 옛 API 응답(claimSeq 없음)의 턴이라 쿼리에 claimSeq는 없다.
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(freshClaim), { status: 200 }))
       .mockResolvedValue(new Response(null, { status: 200 }));
     const client = new JavaApiClient(cfg, fetchMock);
-    await client.claim();
-    await client.heartbeat(42);
+    await client.forTurn((await client.claim())!).heartbeat(42);
     const [url, init] = fetchMock.mock.calls[1]!;
     expect(url).toBe('http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1');
     expect(init.method).toBe('POST');
@@ -405,81 +404,106 @@ describe('JavaApiClient 다중 PC: kinds · remoteReady · claimSeq', () => {
     );
   });
 
-  it('claim 응답의 claimSeq를 세션 단위 호출(question·plan·fail·mockups·deploy-tools)에 붙인다', async () => {
+  it('턴 손잡이(forTurn)는 claim의 claimSeq를 세션 단위 호출(question·mockups·deploy-tools)에 붙인다', async () => {
     const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
     const client = new JavaApiClient({ ...cfg, kinds: ['QUESTION'] }, f);
-    await client.claim();
-    await client.postMockup(42, { name: 'a', title: 't', html: '<p/>' } as never);
-    await client.callDeployTool(42, 7, { tool: 'status' } as never);
-    await client.postQuestion(42, questionBody);
+    const turn = client.forTurn((await client.claim())!);
+    await turn.postMockup(42, { name: 'a', title: 't', html: '<p/>' } as never);
+    await turn.callDeployTool(42, 7, { tool: 'status' } as never);
+    await turn.postQuestion(42, questionBody);
     expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/mockups?workerId=iw-1&claimSeq=5');
     expect(urlOf(f, 2)).toBe('http://api:8090/worker/interviews/42/deploy-tools/7?workerId=iw-1&claimSeq=5');
     expect(urlOf(f, 3)).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1&claimSeq=5');
   });
 
-  it('postPlan·fail도 claimSeq를 붙인다', async () => {
+  it('턴 손잡이의 postPlan·fail도 claimSeq를 붙인다', async () => {
     const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 200 }));
     const c1 = new JavaApiClient(cfg, f);
-    await c1.claim();
-    await c1.postPlan(42, { designMarkdown: 'd', planJson: '[]' } as never);
+    await c1.forTurn((await c1.claim())!).postPlan(42, { designMarkdown: 'd', planJson: '[]' } as never);
     expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/plan?workerId=iw-1&claimSeq=5');
 
     const g = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 200 }));
     const c2 = new JavaApiClient(cfg, g);
-    await c2.claim();
-    await c2.fail(42, 'boom');
+    await c2.forTurn((await c2.claim())!).fail(42, 'boom');
     expect(urlOf(g, 1)).toBe('http://api:8090/worker/interviews/42/fail?workerId=iw-1&claimSeq=5&reason=boom');
   });
 
-  it('claimSeq가 없는 응답(옛 API)·모르는 세션은 claimSeq 없이 보낸다', async () => {
+  it('claimSeq가 없는 claim(옛 API)의 턴과 순번 없이 부른 호출은 claimSeq 없이 보낸다', async () => {
     const f = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(freshClaim), { status: 200 })).mockResolvedValue(new Response(null, { status: 200 }));
     const client = new JavaApiClient(cfg, f);
-    await client.claim();
-    await client.postQuestion(42, questionBody);
+    await client.forTurn((await client.claim())!).postQuestion(42, questionBody);
     await client.postQuestion(99, questionBody);
     expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1');
     expect(urlOf(f, 2)).toBe('http://api:8090/worker/interviews/99/question?workerId=iw-1');
   });
 
-  it('종료 보고가 시작되면(응답 전에도) 그 세션의 heartbeat는 아무것도 보내지 않는다', async () => {
+  it('같은 세션을 다시 claim해도(N+1) 앞 턴의 호출은 자기 순번(N)을 싣고, 앞 턴의 종료 보고는 새 턴의 하트비트를 막지 않는다', async () => {
+    let seq = 4;
+    const f = vi.fn(async (input: string) =>
+      String(input).includes('/claim?')
+        ? new Response(JSON.stringify({ ...freshClaim, claimSeq: ++seq }), { status: 200 })
+        : new Response(JSON.stringify({}), { status: 200 }),
+    );
+    const client = new JavaApiClient(cfg, f as never);
+    const oldTurn = client.forTurn((await client.claim())!); // 5
+    const newTurn = client.forTurn((await client.claim())!); // 6 — 같은 PC가 같은 세션을 다시 가져갔다
+    await oldTurn.heartbeat(42);
+    await oldTurn.postMockup(42, { name: 'a', title: 't', html: '<p/>' } as never);
+    await oldTurn.callDeployTool(42, 7, { tool: 'status' } as never);
+    await oldTurn.postQuestion(42, questionBody); // 앞 턴의 늦은 보고
+    await newTurn.heartbeat(42);
+    const urls = f.mock.calls.map((c) => String(c[0]));
+    expect(urls.slice(2)).toEqual([
+      'http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1&claimSeq=5',
+      'http://api:8090/worker/interviews/42/mockups?workerId=iw-1&claimSeq=5',
+      'http://api:8090/worker/interviews/42/deploy-tools/7?workerId=iw-1&claimSeq=5',
+      'http://api:8090/worker/interviews/42/question?workerId=iw-1&claimSeq=5',
+      'http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1&claimSeq=6',
+    ]);
+  });
+
+  it('종료 보고가 시작되면(응답 전에도) 그 턴의 heartbeat는 아무것도 보내지 않는다', async () => {
     let release!: (r: Response) => void;
     const pending = new Promise<Response>((r) => { release = r; });
     const f = vi.fn().mockResolvedValueOnce(claimRes()).mockReturnValueOnce(pending);
     const client = new JavaApiClient(cfg, f);
-    await client.claim();
-    const reporting = client.postQuestion(42, questionBody); // 응답을 아직 못 받았다
-    await client.heartbeat(42);
+    const turn = client.forTurn((await client.claim())!);
+    const reporting = turn.postQuestion(42, questionBody); // 응답을 아직 못 받았다
+    await turn.heartbeat(42);
     expect(f).toHaveBeenCalledTimes(2); // claim + question, heartbeat는 없음
     release(new Response(null, { status: 200 }));
     await reporting;
-    await client.heartbeat(42);
+    await turn.heartbeat(42);
     expect(f).toHaveBeenCalledTimes(2);
   });
 
-  it('claim하지 않은 세션의 heartbeat는 요청 없이 끝난다', async () => {
-    const f = vi.fn();
-    await new JavaApiClient(cfg, f).heartbeat(7);
-    expect(f).not.toHaveBeenCalled();
+  it('fail로 끝난 턴의 heartbeat도 보내지 않는다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 200 }));
+    const client = new JavaApiClient(cfg, f);
+    const turn = client.forTurn((await client.claim())!);
+    await turn.fail(42, 'boom');
+    await turn.heartbeat(42);
+    expect(f).toHaveBeenCalledTimes(2); // claim + fail
   });
 
-  it('heartbeat는 claim한 세션에 claimSeq를 붙이고 409면 HttpStatusError(409)를 던진다', async () => {
+  it('턴 손잡이의 heartbeat는 claimSeq를 붙이고 409면 HttpStatusError(409)를 던진다', async () => {
     const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response('{}', { status: 409 }));
     const client = new JavaApiClient(cfg, f);
-    await client.claim();
-    await expect(client.heartbeat(42)).rejects.toMatchObject({ status: 409 });
+    const turn = client.forTurn((await client.claim())!);
+    await expect(turn.heartbeat(42)).rejects.toMatchObject({ status: 409 });
     expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1&claimSeq=5');
   });
 
   it('heartbeat 500도 HttpStatusError로 던진다(티커가 경고로만 남긴다)', async () => {
     const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 500 }));
     const client = new JavaApiClient(cfg, f);
-    await client.claim();
-    await expect(client.heartbeat(42)).rejects.toMatchObject({ status: 500 });
+    const turn = client.forTurn((await client.claim())!);
+    await expect(turn.heartbeat(42)).rejects.toMatchObject({ status: 500 });
   });
 });
 
 describe('JavaApiClient 원격 첨부·정리', () => {
-  it('downloadAttachment는 claimSeq를 붙여 받고 .part로 쓴 뒤 rename한다', async () => {
+  it('턴 손잡이의 downloadAttachment는 claimSeq를 붙여 받고 .part로 쓴 뒤 rename한다', async () => {
     const os = await import('node:os');
     const fs = await import('node:fs/promises');
     const path = await import('node:path');
@@ -490,9 +514,9 @@ describe('JavaApiClient 원격 첨부·정리', () => {
         .mockResolvedValueOnce(new Response(JSON.stringify({ ...freshClaim, claimSeq: 5 }), { status: 200 }))
         .mockResolvedValueOnce(new Response('hello', { status: 200 }));
       const client = new JavaApiClient(cfg, fetchMock);
-      await client.claim();
+      const turn = client.forTurn((await client.claim())!);
       const dest = path.join(dir, 'sub', 'original.pptx');
-      await client.downloadAttachment(42, 7, 'slide-2', dest);
+      await turn.downloadAttachment(42, 7, 'slide-2', dest);
       const [url, init] = fetchMock.mock.calls[1]!;
       expect(url).toBe('http://api:8090/worker/interviews/42/attachments/7/slide-2?workerId=iw-1&claimSeq=5');
       expect(init.signal).toBeDefined();

@@ -9,6 +9,9 @@ describe('ClaimLoop', () => {
       claim: vi.fn().mockResolvedValueOnce(freshClaim).mockResolvedValue(null),
       heartbeat: vi.fn().mockResolvedValue(undefined),
       fail: vi.fn().mockResolvedValue(undefined),
+      forTurn() {
+        return this;
+      },
     };
     const runner = { run: vi.fn().mockResolvedValue(undefined) };
     const loop = new ClaimLoop(client as never, runner as never, { pollIntervalMs: 1 });
@@ -28,6 +31,9 @@ describe('ClaimLoop', () => {
       claim: vi.fn().mockResolvedValue(null),
       heartbeat: vi.fn(),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const runner = { run: vi.fn() };
     const loop = new ClaimLoop(client as never, runner as never, { pollIntervalMs: 1 });
@@ -46,6 +52,9 @@ describe('ClaimLoop', () => {
       claim: vi.fn().mockResolvedValueOnce(freshClaim).mockResolvedValue(null),
       heartbeat: vi.fn(),
       fail: vi.fn().mockResolvedValue(undefined),
+      forTurn() {
+        return this;
+      },
     };
     const runner = { run: vi.fn().mockRejectedValue(new Error('boom')) };
     const loop = new ClaimLoop(client as never, runner as never, { pollIntervalMs: 1 });
@@ -65,6 +74,9 @@ describe('ClaimLoop', () => {
       claim: vi.fn().mockResolvedValueOnce(freshClaim).mockResolvedValue(null),
       heartbeat: vi.fn(),
       fail: vi.fn().mockResolvedValue(undefined),
+      forTurn() {
+        return this;
+      },
     };
     const runner = { run: vi.fn().mockRejectedValue(new Error('boom')) };
     const loop = new ClaimLoop(client as never, runner as never, { pollIntervalMs: 1 });
@@ -88,6 +100,9 @@ describe('ClaimLoop', () => {
       claim: vi.fn().mockResolvedValueOnce(freshClaim).mockResolvedValue(null),
       heartbeat: vi.fn(),
       fail: vi.fn().mockRejectedValue(new Error('api down')),
+      forTurn() {
+        return this;
+      },
     };
     const runner = { run: vi.fn().mockRejectedValue(new Error('boom')) };
     const loop = new ClaimLoop(client as never, runner as never, { pollIntervalMs: 1 });
@@ -143,6 +158,9 @@ describe('ClaimLoop concurrency', () => {
       startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       claim: vi.fn().mockImplementation(async () => queue.shift() ?? null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const r = controllableRunner();
     const loop = new ClaimLoop(client as never, r.runner as never, { pollIntervalMs: 1 });
@@ -167,6 +185,9 @@ describe('ClaimLoop concurrency', () => {
       startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       claim: vi.fn().mockImplementation(async () => queue.shift() ?? null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const r = controllableRunner();
     const loop = new ClaimLoop(client as never, r.runner as never, { pollIntervalMs: 1, concurrency: 2 });
@@ -194,6 +215,9 @@ describe('ClaimLoop concurrency', () => {
       startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       claim: vi.fn().mockImplementation(async () => queue.shift() ?? null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const r = controllableRunner();
     const loop = new ClaimLoop(client as never, r.runner as never, { pollIntervalMs: 1, concurrency: 3 });
@@ -222,6 +246,9 @@ describe('ClaimLoop concurrency', () => {
       startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       claim: vi.fn().mockImplementation(async () => queue.shift() ?? null),
       fail: vi.fn().mockResolvedValue(undefined),
+      forTurn() {
+        return this;
+      },
     };
     const releases: Array<() => void> = [];
     const runner = {
@@ -254,6 +281,9 @@ describe('ClaimLoop startup', () => {
       startup: vi.fn(),
       claim: vi.fn().mockResolvedValue(null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     // startup이 성공하는 순간까지 claim이 몇 번 불렸는지 기록한다.
     let claimsAtSuccess = -1;
@@ -282,6 +312,9 @@ describe('ClaimLoop startup', () => {
       startup: vi.fn().mockResolvedValue(null),
       claim: vi.fn().mockResolvedValue(null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, { pollIntervalMs: 1 });
 
@@ -303,6 +336,9 @@ describe('ClaimLoop startup', () => {
       startup: vi.fn().mockResolvedValue({ released: [3, 4], failed: [5] }),
       claim: vi.fn().mockResolvedValue(null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, { pollIntervalMs: 1 });
 
@@ -322,6 +358,9 @@ describe('ClaimLoop startup', () => {
       startup: vi.fn().mockRejectedValue(new Error('api down')),
       claim: vi.fn().mockResolvedValue(null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, { pollIntervalMs: 1 });
 
@@ -344,6 +383,9 @@ describe('ClaimLoop memory gate', () => {
       startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       claim: vi.fn().mockResolvedValue(null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, {
       pollIntervalMs: 1,
@@ -363,6 +405,9 @@ describe('ClaimLoop memory gate', () => {
       startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       claim: vi.fn().mockResolvedValue(null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, {
       pollIntervalMs: 1,
@@ -381,6 +426,9 @@ describe('ClaimLoop memory gate', () => {
       startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       claim: vi.fn().mockResolvedValue(null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     const measure = vi.fn().mockResolvedValue(0);
     const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, {
@@ -402,6 +450,9 @@ describe('ClaimLoop memory gate', () => {
       startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
       claim: vi.fn().mockResolvedValue(null),
       fail: vi.fn(),
+      forTurn() {
+        return this;
+      },
     };
     let mb = 1000;
     const loop = new ClaimLoop(client as never, { run: vi.fn() } as never, {
@@ -421,5 +472,66 @@ describe('ClaimLoop memory gate', () => {
     expect(lines[0]).toContain('[claim-loop] 남은 메모리 1000 MB < 기준 2048 MB — claim 쉼');
     expect(lines[1]).toContain('3000 MB');
     log.mockRestore();
+  });
+});
+
+describe('ClaimLoop 같은 세션이 겹칠 때(소유 상실 뒤 재claim)', () => {
+  const wait = (ms = 15) => new Promise((r) => setTimeout(r, ms));
+
+  it('같은 세션의 두 턴이 겹치면 앞 턴이 끝나도 activeSessionIds에 남고, 둘 다 끝나야 빠진다', async () => {
+    const client = {
+      startup: vi.fn().mockResolvedValue({ released: [], failed: [] }),
+      claim: vi
+        .fn()
+        .mockResolvedValueOnce({ ...freshClaim, claimSeq: 5 })
+        .mockResolvedValueOnce({ ...freshClaim, claimSeq: 6 })
+        .mockResolvedValue(null),
+      fail: vi.fn().mockResolvedValue(undefined),
+      forTurn() {
+        return this;
+      },
+    };
+    const releases: Array<() => void> = [];
+    const runner = { run: vi.fn(() => new Promise<void>((r) => releases.push(r))) };
+    const loop = new ClaimLoop(client as never, runner as never, { pollIntervalMs: 1, concurrency: 2 });
+    const p = loop.start();
+    await wait();
+    expect(releases).toHaveLength(2);
+    releases[0]!(); // 앞 턴(claimSeq 5)이 끝난다
+    await wait();
+    expect(loop.activeSessionIds().has(freshClaim.sessionId)).toBe(true); // 새 턴(6)이 아직 쥐고 있다
+    releases[1]!();
+    await wait();
+    expect(loop.activeSessionIds().has(freshClaim.sessionId)).toBe(false);
+    loop.stop();
+    await p;
+  });
+
+  it('런너가 던지면 그 claim의 순번으로 fail을 보낸다(실제 JavaApiClient)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { JavaApiClient } = await import('../src/api/javaClient.js');
+    const urls: string[] = [];
+    let claimed = false;
+    const fetchFn = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes('/startup?')) return new Response(JSON.stringify({ released: [], failed: [] }), { status: 200 });
+      if (url.includes('/claim?')) {
+        if (claimed) return new Response(null, { status: 204 });
+        claimed = true;
+        return new Response(JSON.stringify({ ...freshClaim, claimSeq: 5 }), { status: 200 });
+      }
+      return new Response(null, { status: 200 });
+    });
+    const client = new JavaApiClient({ apiBaseUrl: 'http://api:8090', workerApiKey: 'KEY', workerId: 'iw-1' }, fetchFn as never);
+    const runner = { run: vi.fn().mockRejectedValue(new Error('boom')) };
+    const loop = new ClaimLoop(client, runner as never, { pollIntervalMs: 1 });
+    const p = loop.start();
+    await wait();
+    loop.stop();
+    await p;
+    const fail = urls.find((u) => u.includes('/fail?'));
+    expect(fail).toBe('http://api:8090/worker/interviews/42/fail?workerId=iw-1&claimSeq=5&reason=runner%20crashed%3A%20boom');
+    vi.restoreAllMocks();
   });
 });

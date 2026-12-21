@@ -73,13 +73,6 @@ const DEFAULT_REPORT_RETRY: ReportRetry = {
 };
 
 export class JavaApiClient {
-  /**
-   * 진행 중 세션 → claim 순번. claim()이 채우고, 턴을 끝내는 보고(question·plan·fail)가 시작될 때 그 요청을 보내기 **전에** 뺀다.
-   * 그래서 보고 뒤의 하트비트는 나가지 않는다(나가면 "방금 보고한 턴"이 409로 보여 소유 상실로 오판된다). 맵에 없는 세션의
-   * 세션 단위 호출은 claimSeq 없이 나간다(API는 칸이 없으면 순번 검사를 건너뛴다).
-   */
-  private readonly inFlight = new Map<number, number | undefined>();
-
   /** callDbTool JSON-RPC id 카운터. */
   private dbRpcSeq = 0;
 
@@ -119,17 +112,17 @@ export class JavaApiClient {
     return (await res.json()) as { released: number[]; failed: number[] };
   }
 
-  /** 세션 단위 호출의 `&claimSeq=N`(맵에 있을 때만). */
-  private seqQs(id: number): string {
-    const seq = this.inFlight.get(id);
-    return seq === undefined ? '' : `&claimSeq=${seq}`; // 맵에 없거나 옛 API(순번 없음)면 칸을 보내지 않는다
+  /** 세션 단위 호출의 `&claimSeq=N` — 순번이 없으면(옛 API의 claim) 칸을 보내지 않는다(API는 칸이 없으면 순번 검사를 건너뛴다). */
+  private seqQs(claimSeq: number | undefined): string {
+    return typeof claimSeq === 'number' ? `&claimSeq=${claimSeq}` : '';
   }
 
-  /** 턴을 끝내는 보고를 시작한다 — 그 세션의 claimSeq 쿼리를 돌려주고 진행 중 맵에서 뺀다(요청을 보내기 전). */
-  private endTurn(id: number): string {
-    const qs = this.seqQs(id);
-    this.inFlight.delete(id);
-    return qs;
+  /**
+   * 이 claim(턴) 전용 손잡이 — 그 턴의 세션 단위 호출이 모두 이 claim의 순번을 싣는다. 러너는 턴을 시작할 때 하나 만들고 그 턴의
+   * 보고·하트비트·첨부·목업·배포 도구 호출을 모두 이것으로 보낸다({@link TurnClient}).
+   */
+  forTurn(claim: Pick<InterviewClaimResponse, 'claimSeq'>): TurnClient {
+    return new TurnClient(this, typeof claim.claimSeq === 'number' ? claim.claimSeq : undefined);
   }
 
   async claim(): Promise<InterviewClaimResponse | null> {
@@ -143,10 +136,7 @@ export class JavaApiClient {
     });
     if (res.status === 204) return null;
     if (!res.ok) throw new Error(`claim failed: ${res.status}`);
-    const claim = (await res.json()) as InterviewClaimResponse;
-    // 옛 API(claimSeq 없음)도 진행 중으로 기록한다 — 하트비트는 나가고 쿼리에 순번만 빠진다.
-    this.inFlight.set(claim.sessionId, typeof claim.claimSeq === 'number' ? claim.claimSeq : undefined);
-    return claim;
+    return (await res.json()) as InterviewClaimResponse;
   }
 
   /**
@@ -183,17 +173,18 @@ export class JavaApiClient {
     }
   }
 
-  async postQuestion(id: number, body: WorkerQuestionRequest): Promise<void> {
+  /** `claimSeq`는 그 턴의 claim 순번이다 — 턴 안에서는 {@link forTurn}의 손잡이로 부른다(순번이 늘 자기 claim의 것). */
+  async postQuestion(id: number, body: WorkerQuestionRequest, claimSeq?: number): Promise<void> {
     await this.report(
-      `/worker/interviews/${id}/question?${this.wq()}${this.endTurn(id)}`,
+      `/worker/interviews/${id}/question?${this.wq()}${this.seqQs(claimSeq)}`,
       { method: 'POST', headers: this.headers(), body: JSON.stringify(body) },
       'question',
     );
   }
 
-  async postPlan(id: number, body: WorkerPlanRequest): Promise<void> {
+  async postPlan(id: number, body: WorkerPlanRequest, claimSeq?: number): Promise<void> {
     await this.report(
-      `/worker/interviews/${id}/plan?${this.wq()}${this.endTurn(id)}`,
+      `/worker/interviews/${id}/plan?${this.wq()}${this.seqQs(claimSeq)}`,
       { method: 'POST', headers: this.headers(), body: JSON.stringify(body) },
       'plan',
     );
@@ -213,9 +204,9 @@ export class JavaApiClient {
    * 목업 게시 — 던지지 않고 재시도하지 않는다(멱등이 아니라 report() 금지: 같은 name을 두 번 보내면 버전이 둘 생긴다).
    * 실패 사유는 서버 JSON `message`(비어 있지 않은 문자열), 없으면 `HTTP {status}`, 네트워크 오류·시간 초과는 status null.
    */
-  async postMockup(sessionId: number, body: WorkerMockupRequest): Promise<PostMockupResult> {
+  async postMockup(sessionId: number, body: WorkerMockupRequest, claimSeq?: number): Promise<PostMockupResult> {
     try {
-      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/mockups?${this.wq()}${this.seqQs(sessionId)}`), {
+      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/mockups?${this.wq()}${this.seqQs(claimSeq)}`), {
         method: 'POST',
         headers: this.headers(),
         body: JSON.stringify(body),
@@ -243,9 +234,14 @@ export class JavaApiClient {
    * 200이면 도구 결과(`ok:false`도 200), 그 밖은 서버 JSON `message`(비어 있지 않은 문자열), 없으면 `HTTP {status}`,
    * 네트워크 오류·시간 초과는 status null.
    */
-  async callDeployTool(sessionId: number, taskId: number, body: DeployToolBody): Promise<CallDeployToolResult> {
+  async callDeployTool(
+    sessionId: number,
+    taskId: number,
+    body: DeployToolBody,
+    claimSeq?: number,
+  ): Promise<CallDeployToolResult> {
     try {
-      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/deploy-tools/${taskId}?${this.wq()}${this.seqQs(sessionId)}`), {
+      const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/deploy-tools/${taskId}?${this.wq()}${this.seqQs(claimSeq)}`), {
         method: 'POST',
         headers: this.headers(),
         body: JSON.stringify(body),
@@ -335,13 +331,12 @@ export class JavaApiClient {
   }
 
   /**
-   * 세션 하트비트. 진행 중 맵에 없는 세션(턴을 이미 보고했거나 claim한 적 없음)은 요청 없이 끝난다 — 그러면 409는 곧
-   * 소유 상실(claimSeq 불일치·서버의 턴 재큐)만 뜻한다. 2xx가 아니면 HttpStatusError(409는 티커가 onLost로 처리).
+   * 세션 하트비트 — 부르면 늘 보낸다(턴을 보고하기 시작한 뒤에는 보내지 않는 규칙은 {@link TurnClient.heartbeat}).
+   * 2xx가 아니면 HttpStatusError(409 = 소유 상실: claimSeq 불일치·서버의 턴 재큐 — 티커가 onLost로 처리).
    */
-  async heartbeat(id: number): Promise<void> {
-    if (!this.inFlight.has(id)) return;
+  async heartbeat(id: number, claimSeq?: number): Promise<void> {
     // workerId는 쿼리파라미터(Java @RequestParam). 바디 없음.
-    const res = await this.fetchFn(this.url(`/worker/interviews/${id}/heartbeat?${this.wq()}${this.seqQs(id)}`), {
+    const res = await this.fetchFn(this.url(`/worker/interviews/${id}/heartbeat?${this.wq()}${this.seqQs(claimSeq)}`), {
       method: 'POST',
       headers: this.headers(),
     });
@@ -349,11 +344,11 @@ export class JavaApiClient {
   }
 
   /** 끝내 실패하면 던진다 — 호출처(러너 safeFail·ClaimLoop)가 경고로만 남기고 계속 간다. */
-  async fail(id: number, reason: string): Promise<void> {
+  async fail(id: number, reason: string, claimSeq?: number): Promise<void> {
     // workerId(필수) + reason(선택) 모두 쿼리파라미터(Java @RequestParam). 바디 없음.
     const reasonQs = reason ? `&reason=${encodeURIComponent(reason)}` : '';
     await this.report(
-      `/worker/interviews/${id}/fail?${this.wq()}${this.endTurn(id)}${reasonQs}`,
+      `/worker/interviews/${id}/fail?${this.wq()}${this.seqQs(claimSeq)}${reasonQs}`,
       { method: 'POST', headers: this.headers() },
       'fail',
     );
@@ -361,16 +356,23 @@ export class JavaApiClient {
 
   /**
    * 첨부 파일 한 조각(`original`·`text`·`slide-N`·`media-N`)을 받아 dest에 둔다 — `dest + '.part'`에 먼저 쓰고 rename한다(중간에 끊겨도
-   * 반쪽 파일이 사본으로 남지 않는다). claimSeq는 맵에 있을 때만 붙는다. 비정상 응답은 HttpStatusError(409 = 소유 상실),
+   * 반쪽 파일이 사본으로 남지 않는다). claimSeq는 넘겼을 때만 붙는다. 비정상 응답은 HttpStatusError(409 = 소유 상실),
    * 시간 초과·네트워크 오류는 그대로 던진다. 실패하면 `.part`를 지운다.
    */
-  async downloadAttachment(sessionId: number, attachmentId: number, part: string, dest: string, signal?: AbortSignal): Promise<void> {
+  async downloadAttachment(
+    sessionId: number,
+    attachmentId: number,
+    part: string,
+    dest: string,
+    signal?: AbortSignal,
+    claimSeq?: number,
+  ): Promise<void> {
     const tmp = `${dest}.part`;
     await fsp.mkdir(nodePath.dirname(dest), { recursive: true });
     try {
       const res = await this.fetchFn(
         this.url(
-          `/worker/interviews/${sessionId}/attachments/${attachmentId}/${encodeURIComponent(part)}?${this.wq()}${this.seqQs(sessionId)}`,
+          `/worker/interviews/${sessionId}/attachments/${attachmentId}/${encodeURIComponent(part)}?${this.wq()}${this.seqQs(claimSeq)}`,
         ),
         { method: 'GET', headers: { 'X-Worker-API-Key': this.cfg.workerApiKey }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(ATTACHMENT_DOWNLOAD_TIMEOUT_MS)]) : AbortSignal.timeout(ATTACHMENT_DOWNLOAD_TIMEOUT_MS) },
       );
@@ -402,5 +404,58 @@ export class JavaApiClient {
       if (Array.isArray(j?.deletable)) for (const n of j.deletable) if (typeof n === 'number') out.push(n);
     }
     return out;
+  }
+}
+
+/**
+ * 한 claim(턴)의 API 손잡이 — {@link JavaApiClient.forTurn}이 만든다. 세션 단위 호출(question·plan·fail·heartbeat·첨부·목업·
+ * 배포 도구)이 모두 **이 claim의** 순번을 싣는다. 순번을 호출 때 세션 id로 찾지 않으므로, 소유를 잃은 앞 턴(N)이 같은 PC가
+ * 같은 세션을 다시 가져간 새 턴(N+1) 뒤에 늦게 보고해도 N을 싣고(API가 409로 거절) 새 턴의 상태를 건드리지 않는다.
+ * 메서드 모양(세션 id가 첫 인자)은 JavaApiClient와 같다.
+ *
+ * 하트비트 규칙: 턴을 끝내는 보고(question·plan·fail)가 시작되면 — 요청을 보내기 **전에** — 이 턴을 끝난 것으로 표시하고, 그 뒤
+ * 이 턴의 하트비트는 요청 없이 끝난다(보고 뒤 하트비트가 나가면 "방금 보고한 턴"이 409로 보여 소유 상실로 오판된다). 끝나기
+ * 전에는 하트비트가 늘 이 턴의 순번으로 나가므로, 그사이 같은 세션이 새 순번으로 다시 claim됐으면 API가 409로 소유 상실을 알린다.
+ */
+export class TurnClient {
+  private ended = false;
+
+  constructor(
+    private readonly api: JavaApiClient,
+    /** 이 claim의 순번 — 옛 API(순번 없음)의 claim이면 undefined(쿼리에 칸이 빠진다). */
+    readonly claimSeq: number | undefined,
+  ) {}
+
+  postQuestion(id: number, body: WorkerQuestionRequest): Promise<void> {
+    this.ended = true;
+    return this.api.postQuestion(id, body, this.claimSeq);
+  }
+
+  postPlan(id: number, body: WorkerPlanRequest): Promise<void> {
+    this.ended = true;
+    return this.api.postPlan(id, body, this.claimSeq);
+  }
+
+  fail(id: number, reason: string): Promise<void> {
+    this.ended = true;
+    return this.api.fail(id, reason, this.claimSeq);
+  }
+
+  /** 이 턴을 보고하기 시작했으면 요청 없이 끝난다. */
+  async heartbeat(id: number): Promise<void> {
+    if (this.ended) return;
+    await this.api.heartbeat(id, this.claimSeq);
+  }
+
+  postMockup(sessionId: number, body: WorkerMockupRequest): Promise<PostMockupResult> {
+    return this.api.postMockup(sessionId, body, this.claimSeq);
+  }
+
+  callDeployTool(sessionId: number, taskId: number, body: DeployToolBody): Promise<CallDeployToolResult> {
+    return this.api.callDeployTool(sessionId, taskId, body, this.claimSeq);
+  }
+
+  downloadAttachment(sessionId: number, attachmentId: number, part: string, dest: string, signal?: AbortSignal): Promise<void> {
+    return this.api.downloadAttachment(sessionId, attachmentId, part, dest, signal, this.claimSeq);
   }
 }

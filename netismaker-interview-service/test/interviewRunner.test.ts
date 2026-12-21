@@ -3813,6 +3813,8 @@ describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 �
     const client = new JavaApiClient(cfg, api.fetchFn as never);
     let releaseOld: () => void = () => {};
     const oldGate = new Promise<void>((r) => (releaseOld = r));
+    let stopThird: () => void = () => {};
+    const thirdStop = new Promise<void>((r) => (stopThird = r));
     let queries = 0;
     const q = vi.fn((args: { options: { abortController?: AbortController } }) => {
       queries += 1;
@@ -3821,13 +3823,14 @@ describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 �
             await oldGate; // 맨 앞 턴: abort를 무시하고 releaseOld까지 풀리지 않는다
             yield* questionStream();
           })()
-        : stalled(args.options.abortController?.signal, new Promise<void>(() => {}));
+        : stalled(args.options.abortController?.signal, thirdStop);
     });
     const runner = new InterviewRunner(client, q as never, {
       ...deps,
       heartbeatIntervalMs: 10,
       lostTurnWaitMs: 30,
-      turnTimeoutMs: 300,
+      // 턴 상한 — 6이 여기서 포기한다. 7이 releaseOld 뒤 SDK에 들어갈 여유를 넉넉히 둔다(느린 CI 러너).
+      turnTimeoutMs: 1_500,
     } as never);
     let runThird: Promise<void> | undefined;
     try {
@@ -3836,7 +3839,7 @@ describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 �
       api.s.requeued = true;
       await runOld;
       const reposBefore = ensureRepo.mock.calls.length;
-      await runner.run((await client.claim())!); // claimSeq 6 — 앞 턴을 기다리다 턴 상한(300ms)에 걸린다
+      await runner.run((await client.claim())!); // claimSeq 6 — 앞 턴을 기다리다 턴 상한(1.5초)에 걸린다
       const fails = api.hits('/fail?');
       expect(fails).toHaveLength(1);
       expect(fails[0]).toContain('claimSeq=6');
@@ -3853,6 +3856,7 @@ describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 �
       expect(ensureRepo.mock.calls.length).toBe(reposBefore + 1);
     } finally {
       releaseOld();
+      stopThird();
       await runThird;
       warn.mockRestore();
     }

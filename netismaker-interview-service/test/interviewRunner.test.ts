@@ -3916,20 +3916,18 @@ describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 �
 describe('InterviewRunner — API가 연결은 받고 답하지 않을 때(실제 JavaApiClient)', () => {
   const cfg = { apiBaseUrl: 'http://api:8090', workerApiKey: 'KEY', workerId: 'iw-1' };
 
-  it('결과 보고·실패 보고·사용량 보고가 모두 답을 못 받아도 run은 끝난다 — 보고마다 시도별 시간 제한·재시도 상한, 사용량 보고는 시간 초과 뒤 줄 선 것을 버린다', async () => {
+  it('API가 어떤 요청에도 답하지 않아도(하트비트·활동·결과·실패·사용량 보고) run은 끝난다 — 보고마다 시도별 시간 제한·재시도 상한, 사용량 보고는 시간 초과 뒤 줄 선 것을 버린다', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const realTimeout = AbortSignal.timeout.bind(AbortSignal);
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(30));
     const urls: string[] = [];
-    // 하트비트·활동은 답하고, 질문·실패·사용량 보고는 연결만 받고 답하지 않는다 — 신호가 끊어야만 끝난다(신호가 없으면 영영 안 끝난다).
+    // 멈춘 API: 모든 요청(하트비트·활동·보고)이 연결만 받고 답하지 않는다 — 신호가 끊어야만 끝난다(신호가 없는 턴 하트비트는 영영 안 끝나지만
+    // 티커가 기다리지 않고 보내기만 하므로 보고를 막지 않는다).
     const fetchFn = vi.fn((input: string | URL, init: { signal?: AbortSignal } = {}) => {
-      const url = String(input);
-      urls.push(url);
-      if (/\/(question|fail)\?|\/rate-limits\?/.test(url)) {
-        const sig = init.signal;
-        return new Promise<Response>((_, reject) => sig?.addEventListener('abort', () => reject(sig.reason)));
-      }
-      return Promise.resolve(new Response(null, { status: 200 }));
+      urls.push(String(input));
+      const sig = init.signal;
+      if (sig?.aborted) return Promise.reject(sig.reason);
+      return new Promise<Response>((_, reject) => sig?.addEventListener('abort', () => reject(sig.reason)));
     });
     const client = new JavaApiClient(cfg, fetchFn as never, { delaysMs: [1, 1], sleep: async () => {} });
     const q = vi.fn(() => usageAwareQuestionStream());

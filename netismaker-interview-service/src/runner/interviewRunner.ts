@@ -67,10 +67,26 @@ export function webFetchSection(hosts: string[]): string {
 
 /**
  * 소유를 잃은 턴(하트비트 409)을 abort한 뒤 실제로 풀리기를 기다리는 상한(ms). 그동안 run()이 돌아가지 않아 ClaimLoop의 자리와
- * activeSessions(원격 체크아웃 정리가 보는 목록)가 계속 잡혀 있다 — 바로 돌아가면 아직 도는 claude 자식·체크아웃 작업과 같은
- * 세션의 새 claim·정리가 겹친다. 상한을 넘기면 경고 한 줄을 남기고 자리를 놓는다(늦게 끝난 턴의 보고는 자기 claimSeq를 실어 API가 거절한다).
+ * activeSessions(원격 체크아웃 정리가 보는 목록)가 계속 잡혀 있다. 상한을 넘기면 경고 한 줄을 남기고 자리를 놓는다(늦게 끝난 턴의
+ * 보고는 자기 claimSeq를 실어 API가 거절한다). 자리를 놓은 뒤(또는 동시 처리 ≥2에서 다른 자리가) 같은 세션을 다시 claim해도 새 턴은
+ * 앞 턴이 실제로 풀릴 때까지 체크아웃·SDK에 들어가지 않는다 — {@link InterviewRunner}의 세션별 턴 꼬리(`sessionTails`).
  */
 export const LOST_TURN_WAIT_MS = 30_000;
+
+/**
+ * prev가 끝나거나(이행·거부 무관) signal이 중단되면 끝난다. prev가 없으면 바로 끝난다. 던지지 않는다 — 중단 여부는 호출자가 다시 본다.
+ */
+function settledOrAborted(prev: Promise<unknown> | undefined, signal: AbortSignal): Promise<void> {
+  if (!prev || signal.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    signal.addEventListener('abort', done, { once: true });
+    prev.then(done, done);
+  });
+}
 
 /** p가 ms 안에 끝나면(이행·거부 무관) true, 아니면 false. p의 거부는 여기서 흡수된다. */
 async function settlesWithin(p: Promise<unknown>, ms: number): Promise<boolean> {
@@ -564,6 +580,13 @@ export class InterviewRunner {
   private readonly rateLimits: RateLimitReporter;
   /** 모든 질의는 턴이 끝날 때까지 프롬프트 입력을 열어 둔다 — 첫 result 뒤 권한 요청 "Stream closed" 방지(turnInputGate). */
   private readonly query: SdkQuery;
+  /**
+   * 세션 id → 그 세션의 마지막 턴 꼬리. 꼬리는 "앞 꼬리와 이 턴이 모두 끝났을 때" 끝나는 거부하지 않는 promise다. 같은 세션의 새 턴은
+   * 체크아웃·SDK에 들어가기 전에 앞 꼬리를 기다린다 — 소유를 잃고 abort된 턴이 상한({@link LOST_TURN_WAIT_MS})을 넘겨 아직 도는
+   * 동안 같은 PC가 그 세션을 다시 claim해도 두 턴이 같은 체크아웃에서 겹치지 않는다. 앞 꼬리까지 묶는 것은, 기다리다 포기한 턴(N+1)이
+   * 먼저 끝나도 다음 턴(N+2)이 아직 도는 맨 앞 턴(N)을 기다리게 하기 위해서다. 꼬리가 끝나면(그동안 더 붙은 턴이 없을 때만) 지운다.
+   */
+  private readonly sessionTails = new Map<number, Promise<void>>();
   constructor(
     private readonly client: JavaApiClient,
     query: SdkQuery,
@@ -621,12 +644,32 @@ export class InterviewRunner {
         : 1_800_000;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // 같은 세션의 앞 턴이 아직 풀리는 중이면 끝날 때까지 기다린다(sessionTails). 턴 promise 안에서 기다리므로 그동안에도 하트비트(이
+    // 턴의 순번)가 나가고, wall-clock 타임아웃·소유 상실 경쟁이 기다림까지 묶는다 — 앞 턴이 끝내 안 풀리면 이 턴은 타임아웃으로 실패한다.
+    const sid = claim.sessionId;
+    const prevTail = this.sessionTails.get(sid);
+    if (prevTail) {
+      // eslint-disable-next-line no-console
+      console.warn(`[runner] 같은 세션의 앞 턴이 아직 풀리는 중: session=${sid} — 끝날 때까지 기다립니다`);
+    }
     // 원격 PC면 경로를 이 PC 루트 아래로 다시 쓰고 첨부를 받아 온다 — 턴 promise 안에서 돌려 wall-clock 타임아웃·소유 상실 경쟁과
     // 하트비트가 다운로드 동안에도 적용된다. 내려받기 409는 아래 catch에서 다른 409 보고와 같이 소유 상실로 접는다.
-    const turn = this.localize(claim, controller.signal, api).then((local) =>
-      // 중단된 run(타임아웃·소유 상실)은 runTurn에 들어가지 않는다 — 들어가면 safeFail이 다른 PC의 턴을 망칠 수 있다.
-      controller.signal.aborted ? undefined : this.runTurn(local, controller, meter, poster, api),
-    );
+    const turn = settledOrAborted(prevTail, controller.signal)
+      .then(() => {
+        // 기다리는 동안 중단(타임아웃·소유 상실)됐으면 체크아웃에 손대지 않는다.
+        controller.signal.throwIfAborted();
+        return this.localize(claim, controller.signal, api);
+      })
+      .then((local) =>
+        // 중단된 run(타임아웃·소유 상실)은 runTurn에 들어가지 않는다 — 들어가면 safeFail이 다른 PC의 턴을 망칠 수 있다.
+        controller.signal.aborted ? undefined : this.runTurn(local, controller, meter, poster, api),
+      );
+    // 이 턴의 꼬리 = 앞 꼬리와 이 턴이 모두 끝날 때. 거부하지 않는다(턴의 거부는 아래 race·catch가 처리한다).
+    const tail: Promise<void> = Promise.allSettled(prevTail ? [prevTail, turn] : [turn]).then(() => undefined);
+    this.sessionTails.set(sid, tail);
+    void tail.then(() => {
+      if (this.sessionTails.get(sid) === tail) this.sessionTails.delete(sid);
+    });
     try {
       const outcome = await Promise.race([
         turn.then(() => 'done' as const),

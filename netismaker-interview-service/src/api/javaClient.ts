@@ -32,6 +32,12 @@ export const MOCKUP_POST_TIMEOUT_MS = 30_000;
 /** 배포 작업 도구 1회 상한(ms) — API가 docker 20초 + HTTP 15초까지 걸리고 동시 실행 자리를 5초 기다린다. */
 export const DEPLOY_TOOL_TIMEOUT_MS = 45_000;
 
+/**
+ * 활동 배치 전송 1회 상한(ms). 배치는 작고 API는 보통 바로 답한다 — API가 멈춰도 활동 전송기(ActivityPoster)의 stop()이 이 시간
+ * 안에 끝나게 한다(시간 초과 뒤에 줄 선 배치는 전송기가 버린다).
+ */
+export const ACTIVITY_POST_TIMEOUT_MS = 10_000;
+
 /** 원격 DB 프록시 호출 1회 상한(ms) — API 문장 제한 30초 + 왕복 여유. */
 export const DB_TOOL_TIMEOUT_MS = 60_000;
 
@@ -176,8 +182,11 @@ export class JavaApiClient {
     }
   }
 
-  /** `claimSeq`는 그 턴의 claim 순번이다 — 턴 안에서는 {@link forTurn}의 손잡이로 부른다(순번이 늘 자기 claim의 것). */
-  async postQuestion(id: number, body: WorkerQuestionRequest, claimSeq?: number): Promise<void> {
+  /**
+   * `claimSeq`는 그 턴의 claim 순번이다 — 턴 안에서는 {@link forTurn}의 손잡이로 부른다(순번이 늘 자기 claim의 것). 세션 단위 호출의
+   * 순번 인자는 모두 필수다(값은 undefined일 수 있다 = 옛 API의 claim): 손잡이를 거치지 않은 호출이 순번을 조용히 빠뜨리지 못하게 한다.
+   */
+  async postQuestion(id: number, body: WorkerQuestionRequest, claimSeq: number | undefined): Promise<void> {
     await this.report(
       `/worker/interviews/${id}/question?${this.wq()}${this.seqQs(claimSeq)}`,
       { method: 'POST', headers: this.headers(), body: JSON.stringify(body) },
@@ -185,7 +194,7 @@ export class JavaApiClient {
     );
   }
 
-  async postPlan(id: number, body: WorkerPlanRequest, claimSeq?: number): Promise<void> {
+  async postPlan(id: number, body: WorkerPlanRequest, claimSeq: number | undefined): Promise<void> {
     await this.report(
       `/worker/interviews/${id}/plan?${this.wq()}${this.seqQs(claimSeq)}`,
       { method: 'POST', headers: this.headers(), body: JSON.stringify(body) },
@@ -193,12 +202,16 @@ export class JavaApiClient {
     );
   }
 
-  /** 활동 배치 전송 — 실패 처리(폐기/비활성화)는 호출자(ActivityPoster) 책임. */
+  /**
+   * 활동 배치 전송 — 실패 처리(폐기/비활성화)는 호출자(ActivityPoster) 책임. {@link ACTIVITY_POST_TIMEOUT_MS}를 넘기면
+   * 이름이 `TimeoutError`인 오류로 끝난다(AbortSignal.timeout의 사유).
+   */
   async postActivity(id: number, body: WorkerActivityRequest): Promise<void> {
     const res = await this.fetchFn(this.url(`/worker/interviews/${id}/activity?${this.wq()}`), {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(ACTIVITY_POST_TIMEOUT_MS),
     });
     if (!res.ok) throw new HttpStatusError(res.status, `activity failed: ${res.status}`);
   }
@@ -207,7 +220,7 @@ export class JavaApiClient {
    * 목업 게시 — 던지지 않고 재시도하지 않는다(멱등이 아니라 report() 금지: 같은 name을 두 번 보내면 버전이 둘 생긴다).
    * 실패 사유는 서버 JSON `message`(비어 있지 않은 문자열), 없으면 `HTTP {status}`, 네트워크 오류·시간 초과는 status null.
    */
-  async postMockup(sessionId: number, body: WorkerMockupRequest, claimSeq?: number): Promise<PostMockupResult> {
+  async postMockup(sessionId: number, body: WorkerMockupRequest, claimSeq: number | undefined): Promise<PostMockupResult> {
     try {
       const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/mockups?${this.wq()}${this.seqQs(claimSeq)}`), {
         method: 'POST',
@@ -241,7 +254,7 @@ export class JavaApiClient {
     sessionId: number,
     taskId: number,
     body: DeployToolBody,
-    claimSeq?: number,
+    claimSeq: number | undefined,
   ): Promise<CallDeployToolResult> {
     try {
       const res = await this.fetchFn(this.url(`/worker/interviews/${sessionId}/deploy-tools/${taskId}?${this.wq()}${this.seqQs(claimSeq)}`), {
@@ -337,7 +350,7 @@ export class JavaApiClient {
    * 세션 하트비트 — 부르면 늘 보낸다(턴을 보고하기 시작한 뒤에는 보내지 않는 규칙은 {@link TurnClient.heartbeat}).
    * 2xx가 아니면 HttpStatusError(409 = 소유 상실: claimSeq 불일치·서버의 턴 재큐 — 티커가 onLost로 처리).
    */
-  async heartbeat(id: number, claimSeq?: number): Promise<void> {
+  async heartbeat(id: number, claimSeq: number | undefined): Promise<void> {
     // workerId는 쿼리파라미터(Java @RequestParam). 바디 없음.
     const res = await this.fetchFn(this.url(`/worker/interviews/${id}/heartbeat?${this.wq()}${this.seqQs(claimSeq)}`), {
       method: 'POST',
@@ -347,7 +360,7 @@ export class JavaApiClient {
   }
 
   /** 끝내 실패하면 던진다 — 호출처(러너 safeFail·ClaimLoop)가 경고로만 남기고 계속 간다. */
-  async fail(id: number, reason: string, claimSeq?: number): Promise<void> {
+  async fail(id: number, reason: string, claimSeq: number | undefined): Promise<void> {
     // workerId(필수) + reason(선택) 모두 쿼리파라미터(Java @RequestParam). 바디 없음.
     const reasonQs = reason ? `&reason=${encodeURIComponent(reason)}` : '';
     await this.report(
@@ -359,7 +372,7 @@ export class JavaApiClient {
 
   /**
    * 첨부 파일 한 조각(`original`·`text`·`slide-N`·`media-N`)을 받아 dest에 둔다 — `dest + '.part'`에 먼저 쓰고 rename한다(중간에 끊겨도
-   * 반쪽 파일이 사본으로 남지 않는다). claimSeq는 넘겼을 때만 붙는다. 비정상 응답은 HttpStatusError(409 = 소유 상실),
+   * 반쪽 파일이 사본으로 남지 않는다). claimSeq는 숫자일 때만 붙는다(undefined면 칸 없음). 비정상 응답은 HttpStatusError(409 = 소유 상실),
    * 시간 초과·네트워크 오류는 그대로 던진다. 실패하면 `.part`를 지운다.
    */
   async downloadAttachment(
@@ -367,8 +380,8 @@ export class JavaApiClient {
     attachmentId: number,
     part: string,
     dest: string,
-    signal?: AbortSignal,
-    claimSeq?: number,
+    signal: AbortSignal | undefined,
+    claimSeq: number | undefined,
   ): Promise<void> {
     const tmp = `${dest}.part`;
     await fsp.mkdir(nodePath.dirname(dest), { recursive: true });

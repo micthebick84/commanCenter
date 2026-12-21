@@ -64,12 +64,17 @@ export function toRateLimitRequests(info: RateLimitInfo | null | undefined): Wor
 /**
  * rate_limit_event → POST /worker/usage/rate-limits (창마다 1건). 인터뷰 서비스 수명 동안 1개(러너 필드).
  * - 직렬 체이닝(순서 보장). 실패는 경고 1회 후 계속. 404(구버전 Java)면 서비스 수명 동안 비활성(ActivityPoster 선례).
+ * - 시간 초과(TimeoutError — 클라이언트가 요청마다 시간 제한을 건다)면 그 요청 뒤에 줄 선 보고는 보내지 않고 버린다. 보고기는 모든 턴이 함께 쓰므로
+ *   API가 멈춘 동안 여러 턴의 보고가 쌓여도 한 턴의 flush()가 요청 하나의 시간 제한 안에 끝나게 한다 — 버려지는 것에는 다른 턴의 스냅샷도 있지만
+ *   스냅샷은 덮어쓰는 값이라 다음 보고가 최신 값을 다시 싣는다. 시간 초과 뒤에 새로 들어온 보고는 다시 보낸다(ActivityPoster와 같은 규칙).
  * - 어떤 경로로도 throw하지 않는다 — 사용량 보고가 인터뷰/답변을 죽이면 안 된다.
  */
 export class RateLimitReporter {
   private disabled = false;
   private warned = false;
   private chain: Promise<void> = Promise.resolve();
+  /** 시간 초과마다 +1 — 그 전에 줄 선 보고는 자기 세대가 지나 보내지 않는다. */
+  private epoch = 0;
 
   constructor(private readonly client: Pick<JavaApiClient, 'postRateLimit'>) {}
 
@@ -79,10 +84,13 @@ export class RateLimitReporter {
   }
 
   private enqueue(body: WorkerRateLimitRequest): void {
+    const epoch = this.epoch;
     this.chain = this.chain
-      .then(() => (this.disabled ? undefined : this.client.postRateLimit(body)))
+      // 앞 요청이 시간 초과로 끝났으면(세대가 바뀌었으면) 그 뒤에 줄 서 있던 이 보고는 버린다
+      .then(() => (this.disabled || epoch !== this.epoch ? undefined : this.client.postRateLimit(body)))
       .catch((err: unknown) => {
         if (err instanceof HttpStatusError && err.status === 404) this.disabled = true;
+        if ((err as { name?: unknown } | null)?.name === 'TimeoutError') this.epoch += 1;
         if (!this.warned) {
           this.warned = true;
           // eslint-disable-next-line no-console

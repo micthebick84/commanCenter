@@ -265,6 +265,57 @@ describe('JavaApiClient 턴 결과 보고 재시도 (question·plan·fail)', () 
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
+  it('결과 보고는 시도마다 20초 시간 제한을 건다', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new JavaApiClient(cfg, fetchMock, fast()).postQuestion(42, question, undefined);
+    expect(timeout).toHaveBeenCalledWith(20_000);
+    expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
+    timeout.mockRestore();
+  });
+
+  it('응답 없는 API에서는 시도마다 새 시간 제한으로 끊고 다시 보내며, 재시도를 다 쓰면 TimeoutError로 던진다 (question·plan·fail)', async () => {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(20));
+    try {
+      // 연결은 받고 답하지 않는 API — signal이 끊어야만 끝난다. 신호 없이 오면 바로 표시 오류(시험이 구분할 수 있게).
+      const freshAtCall: boolean[] = [];
+      const hang = vi.fn((_url: string, init: { signal?: AbortSignal }) => {
+        if (!init.signal) return Promise.reject(new Error('신호 없음'));
+        freshAtCall.push(!init.signal.aborted);
+        const sig = init.signal;
+        if (sig.aborted) return Promise.reject(sig.reason);
+        return new Promise<Response>((_, reject) => sig.addEventListener('abort', () => reject(sig.reason)));
+      });
+      const retry = fast();
+      const client = new JavaApiClient(cfg, hang as never, retry);
+      const calls: (() => Promise<void>)[] = [
+        () => client.postQuestion(42, question, undefined),
+        () => client.postPlan(42, plan, undefined),
+        () => client.fail(42, 'boom', undefined),
+      ];
+      for (const call of calls) {
+        hang.mockClear();
+        freshAtCall.length = 0;
+        await expect(call()).rejects.toMatchObject({ name: 'TimeoutError' });
+        expect(hang).toHaveBeenCalledTimes(retry.delaysMs.length + 1);
+        // 재시도마다 아직 끊기지 않은 새 신호를 받는다(한 신호를 재사용하면 두 번째 시도부터 바로 끊긴다)
+        expect(freshAtCall).toEqual(Array(retry.delaysMs.length + 1).fill(true));
+      }
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('시간 초과로 끊긴 뒤 재시도에서 409면 앞선 시도가 반영된 것으로 보고 성공 처리한다', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))
+      .mockResolvedValueOnce(new Response(null, { status: 409 }));
+    await expect(new JavaApiClient(cfg, fetchMock, fast()).postPlan(42, plan, undefined)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('fail도 다시 보내고, 끝내 안 되면 던진다 (호출처가 경고로 처리)', async () => {
     const ok = vi
       .fn()
@@ -607,6 +658,21 @@ describe('JavaApiClient 원격 첨부·정리', () => {
     await expect(new JavaApiClient(cfg, hang as never).postActivity(42, { events: [] })).rejects.toMatchObject({
       name: 'TimeoutError',
     });
+  });
+
+  it('postRateLimit은 요청마다 10초 시간 제한을 건다(API가 멈춰도 턴 끝의 사용량 보고 드레인이 끝없이 걸리지 않게)', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new JavaApiClient(cfg, fetchMock).postRateLimit({
+      limitType: 'five_hour',
+      status: 'allowed',
+      utilization: 0.1,
+      resetsAt: null,
+      isUsingOverage: false,
+    });
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
+    timeout.mockRestore();
   });
 
   it('cleanupCandidates는 비정상 응답이면 던진다', async () => {

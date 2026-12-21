@@ -35,7 +35,8 @@ export class ClaimLoop {
   private readonly inFlight = new Set<Promise<void>>();
   /**
    * 진행 중인 세션 id → 그 세션을 돌리는 턴 수 — 원격 체크아웃 정리기가 이 세션의 폴더를 건드리지 않게 한다. 수를 세는 것은 소유를 잃은
-   * 앞 턴이 상한까지 풀리기를 기다리는 동안 같은 세션을 다시 claim한 새 턴이 겹칠 수 있어서다 — 앞 턴이 끝나도 새 턴이 남아 있으면 빠지지 않는다.
+   * 앞 턴이 상한까지 풀리기를 기다리는 동안 같은 세션을 다시 claim한 새 턴이 함께 잡혀 있을 수 있어서다(새 턴은 러너에서 앞 턴이 끝날 때까지
+   * 체크아웃에 들어가지 않고 기다린다) — 앞 턴이 끝나도 새 턴이 남아 있으면 빠지지 않는다.
    */
   private readonly activeSessions = new Map<number, number>();
   constructor(

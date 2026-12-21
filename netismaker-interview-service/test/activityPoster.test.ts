@@ -97,6 +97,45 @@ describe('ActivityPoster', () => {
     await p.stop();
   });
 
+  it('전송이 시간 초과(TimeoutError)로 끝나면 그 뒤에 줄 선 배치는 보내지 않고 버린다 — API가 멈춰도 stop()은 쌓인 배치 수와 무관하게 요청 하나의 시간 제한 안에 끝난다', async () => {
+    const client = makeClient();
+    // 멈춘 API: 요청마다 1000ms 뒤 TimeoutError(클라이언트의 AbortSignal.timeout이 내는 것과 같은 이름)
+    client.postActivity.mockImplementation(
+      () =>
+        new Promise<void>((_, reject) =>
+          setTimeout(() => reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' })), 1000),
+        ),
+    );
+    const p = new ActivityPoster(client, 42, { flushIntervalMs: 300 });
+    p.start();
+    for (let i = 0; i < 20; i++) {
+      p.push({ type: 'tool', label: `t${i}` });
+      await vi.advanceTimersByTimeAsync(300); // 매 주기 배치 하나 — 멈춘 요청 뒤에 줄을 선다
+    }
+    let stopped = false;
+    const s = p.stop().then(() => {
+      stopped = true;
+    });
+    await vi.advanceTimersByTimeAsync(1000); // 지금 나가 있는 요청 하나의 시간 제한
+    expect(stopped).toBe(true);
+    expect(client.postActivity.mock.calls.length).toBeLessThan(10); // 줄 선 배치를 하나씩 기다리며 보내지 않았다
+    await s;
+  });
+
+  it('시간 초과 뒤에 새로 쌓인 활동은 다시 보낸다(API가 돌아오면 스트림이 이어진다)', async () => {
+    const client = makeClient();
+    client.postActivity.mockRejectedValueOnce(Object.assign(new Error('timed out'), { name: 'TimeoutError' }));
+    const p = new ActivityPoster(client, 42, { flushIntervalMs: 300 });
+    p.start();
+    p.push({ type: 'tool', label: 'a' });
+    await vi.advanceTimersByTimeAsync(300); // 시간 초과
+    p.push({ type: 'tool', label: 'b' });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(client.postActivity).toHaveBeenCalledTimes(2);
+    expect(client.postActivity.mock.calls[1]![1]).toEqual({ events: [{ seq: 2, type: 'tool', label: 'b' }] });
+    await p.stop();
+  });
+
   it('404(구 Java)면 남은 세션 동안 비활성화', async () => {
     const client = makeClient();
     client.postActivity.mockRejectedValue(new HttpStatusError(404, 'activity failed: 404'));

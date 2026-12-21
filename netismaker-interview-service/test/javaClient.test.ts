@@ -44,7 +44,7 @@ describe('JavaApiClient', () => {
       cacheReadTokens: 0,
       contextTokens: null,
       contextWindow: null,
-    });
+    }, undefined);
     const [url, init] = fetchMock.mock.calls[0]!;
     // Java @RequestParam String workerId is REQUIRED on every worker endpoint (query, not body).
     expect(url).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1');
@@ -105,7 +105,7 @@ describe('JavaApiClient', () => {
       outputTokens: 100,
       cacheCreationTokens: 0,
       cacheReadTokens: 0,
-    });
+    }, undefined);
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('http://api:8090/worker/interviews/42/plan?workerId=iw-1');
     // planJson must be a string on the wire — Java stores it as text, frontend parses on use
@@ -115,7 +115,7 @@ describe('JavaApiClient', () => {
   it('fail POSTs workerId + reason as QUERY params to /worker/interviews/{id}/fail', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     const client = new JavaApiClient(cfg, fetchMock);
-    await client.fail(42, 'cost cap exceeded');
+    await client.fail(42, 'cost cap exceeded', undefined);
     // Java reads workerId (@RequestParam, required) + reason (@RequestParam, optional) from the query.
     expect(fetchMock.mock.calls[0]![0]).toBe(
       'http://api:8090/worker/interviews/42/fail?workerId=iw-1&reason=cost%20cap%20exceeded',
@@ -205,7 +205,7 @@ describe('JavaApiClient 턴 결과 보고 재시도 (question·plan·fail)', () 
       .fn()
       .mockRejectedValueOnce(new TypeError('fetch failed'))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    await new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question);
+    await new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question, undefined);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]![0]).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1');
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body).content).toBe('답');
@@ -218,7 +218,7 @@ describe('JavaApiClient 턴 결과 보고 재시도 (question·plan·fail)', () 
       .fn()
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    await new JavaApiClient(cfg, fetchMock, retry).postPlan(42, plan);
+    await new JavaApiClient(cfg, fetchMock, retry).postPlan(42, plan, undefined);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]![0]).toBe('http://api:8090/worker/interviews/42/plan?workerId=iw-1');
   });
@@ -229,7 +229,7 @@ describe('JavaApiClient 턴 결과 보고 재시도 (question·plan·fail)', () 
       .fn()
       .mockRejectedValueOnce(new TypeError('socket hang up'))
       .mockResolvedValueOnce(new Response(null, { status: 409 }));
-    await expect(new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question)).resolves.toBeUndefined();
+    await expect(new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question, undefined)).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -237,7 +237,7 @@ describe('JavaApiClient 턴 결과 보고 재시도 (question·plan·fail)', () 
     for (const status of [409, 400, 401]) {
       const retry = fast();
       const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status }));
-      await expect(new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question)).rejects.toMatchObject({
+      await expect(new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question, undefined)).rejects.toMatchObject({
         status,
         message: `question failed: ${status}`,
       });
@@ -249,7 +249,7 @@ describe('JavaApiClient 턴 결과 보고 재시도 (question·plan·fail)', () 
   it('재시도를 다 쓰면 마지막 원인으로 던진다 — 5xx', async () => {
     const retry = fast();
     const fetchMock = vi.fn().mockImplementation(async () => new Response(null, { status: 502 }));
-    await expect(new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question)).rejects.toSatisfy(
+    await expect(new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question, undefined)).rejects.toSatisfy(
       (e: unknown) => e instanceof HttpStatusError && e.status === 502,
     );
     expect(fetchMock).toHaveBeenCalledTimes(4); // 첫 시도 + 재시도 3회
@@ -259,7 +259,7 @@ describe('JavaApiClient 턴 결과 보고 재시도 (question·plan·fail)', () 
   it('재시도를 다 쓰면 마지막 원인으로 던진다 — 네트워크 오류', async () => {
     const retry = fast();
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('connect ECONNREFUSED 127.0.0.1:8090'));
-    await expect(new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question)).rejects.toThrow(
+    await expect(new JavaApiClient(cfg, fetchMock, retry).postQuestion(42, question, undefined)).rejects.toThrow(
       'ECONNREFUSED',
     );
     expect(fetchMock).toHaveBeenCalledTimes(4);
@@ -270,12 +270,12 @@ describe('JavaApiClient 턴 결과 보고 재시도 (question·plan·fail)', () 
       .fn()
       .mockRejectedValueOnce(new TypeError('fetch failed'))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    await new JavaApiClient(cfg, ok, fast()).fail(42, 'boom');
+    await new JavaApiClient(cfg, ok, fast()).fail(42, 'boom', undefined);
     expect(ok).toHaveBeenCalledTimes(2);
     expect(ok.mock.calls[1]![0]).toBe('http://api:8090/worker/interviews/42/fail?workerId=iw-1&reason=boom');
 
     const notFound = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
-    await expect(new JavaApiClient(cfg, notFound, fast()).fail(42, 'boom')).rejects.toMatchObject({ status: 404 });
+    await expect(new JavaApiClient(cfg, notFound, fast()).fail(42, 'boom', undefined)).rejects.toMatchObject({ status: 404 });
   });
 });
 
@@ -285,7 +285,7 @@ describe('JavaApiClient.postMockup', () => {
 
   it('postMockup URL·헤더·바디', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(201, { id: 1, n: 1, version: 1 }));
-    await new JavaApiClient(cfg, fetchMock).postMockup(42, body);
+    await new JavaApiClient(cfg, fetchMock).postMockup(42, body, undefined);
     expect(fetchMock).toHaveBeenCalledWith(
       'http://api:8090/worker/interviews/42/mockups?workerId=iw-1',
       expect.objectContaining({
@@ -298,7 +298,7 @@ describe('JavaApiClient.postMockup', () => {
 
   it('2xx면 ok와 id·n·version', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(201, { id: 7, n: 3, version: 2 }));
-    expect(await new JavaApiClient(cfg, fetchMock).postMockup(42, body)).toEqual({
+    expect(await new JavaApiClient(cfg, fetchMock).postMockup(42, body, undefined)).toEqual({
       ok: true,
       mockup: { id: 7, n: 3, version: 2 },
     });
@@ -306,7 +306,7 @@ describe('JavaApiClient.postMockup', () => {
 
   it('400이면 서버 message를 그대로', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(400, { error: 'Bad Request', message: '목업이 200KB를 넘습니다: 201KB' }));
-    expect(await new JavaApiClient(cfg, fetchMock).postMockup(42, body)).toEqual({
+    expect(await new JavaApiClient(cfg, fetchMock).postMockup(42, body, undefined)).toEqual({
       ok: false,
       status: 400,
       message: '목업이 200KB를 넘습니다: 201KB',
@@ -315,17 +315,17 @@ describe('JavaApiClient.postMockup', () => {
 
   it('JSON이 아닌 오류 바디는 HTTP 상태로', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('<html>', { status: 502 }));
-    expect(await new JavaApiClient(cfg, fetchMock).postMockup(42, body)).toEqual({ ok: false, status: 502, message: 'HTTP 502' });
+    expect(await new JavaApiClient(cfg, fetchMock).postMockup(42, body, undefined)).toEqual({ ok: false, status: 502, message: 'HTTP 502' });
   });
 
   it('message 없는 Spring 기본 오류 바디도 HTTP 상태로', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(500, { status: 500, error: 'Internal Server Error' }));
-    expect(await new JavaApiClient(cfg, fetchMock).postMockup(42, body)).toEqual({ ok: false, status: 500, message: 'HTTP 500' });
+    expect(await new JavaApiClient(cfg, fetchMock).postMockup(42, body, undefined)).toEqual({ ok: false, status: 500, message: 'HTTP 500' });
   });
 
   it('네트워크 오류도 던지지 않고 한 번만 시도', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
-    const r = await new JavaApiClient(cfg, fetchMock).postMockup(42, body);
+    const r = await new JavaApiClient(cfg, fetchMock).postMockup(42, body, undefined);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(r).toEqual({ ok: false, status: null, message: '네트워크 오류' });
   });
@@ -338,7 +338,7 @@ describe('JavaApiClient.callDeployTool', () => {
   it('URL·헤더·바디·45초 시간 제한', async () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true, text: 't', truncated: false }));
-    await new JavaApiClient(cfg, fetchMock).callDeployTool(5, 12, body);
+    await new JavaApiClient(cfg, fetchMock).callDeployTool(5, 12, body, undefined);
     expect(fetchMock).toHaveBeenCalledWith(
       'http://api:8090/worker/interviews/5/deploy-tools/12?workerId=iw-1',
       expect.objectContaining({
@@ -353,31 +353,31 @@ describe('JavaApiClient.callDeployTool', () => {
 
   it('2xx면 toolOk·text·truncated (ok:false 결과도 200)', async () => {
     const f1 = vi.fn().mockResolvedValue(json(200, { ok: true, text: '본문', truncated: true }));
-    expect(await new JavaApiClient(cfg, f1).callDeployTool(5, 12, body)).toEqual({ ok: true, toolOk: true, text: '본문', truncated: true });
+    expect(await new JavaApiClient(cfg, f1).callDeployTool(5, 12, body, undefined)).toEqual({ ok: true, toolOk: true, text: '본문', truncated: true });
     const f2 = vi.fn().mockResolvedValue(json(200, { ok: false, text: '볼 수 없음', truncated: false }));
-    expect(await new JavaApiClient(cfg, f2).callDeployTool(5, 12, body)).toEqual({ ok: true, toolOk: false, text: '볼 수 없음', truncated: false });
+    expect(await new JavaApiClient(cfg, f2).callDeployTool(5, 12, body, undefined)).toEqual({ ok: true, toolOk: false, text: '볼 수 없음', truncated: false });
   });
 
   it('칸이 빠진 200 응답도 안전하게', async () => {
     const f = vi.fn().mockResolvedValue(json(200, {}));
-    expect(await new JavaApiClient(cfg, f).callDeployTool(5, 12, body)).toEqual({ ok: true, toolOk: false, text: '', truncated: false });
+    expect(await new JavaApiClient(cfg, f).callDeployTool(5, 12, body, undefined)).toEqual({ ok: true, toolOk: false, text: '', truncated: false });
   });
 
   it('500 본문의 message를 쓴다', async () => {
     const f = vi.fn().mockResolvedValue(json(500, { message: '도구 오류' }));
-    expect(await new JavaApiClient(cfg, f).callDeployTool(5, 12, body)).toEqual({ ok: false, status: 500, message: '도구 오류' });
+    expect(await new JavaApiClient(cfg, f).callDeployTool(5, 12, body, undefined)).toEqual({ ok: false, status: 500, message: '도구 오류' });
   });
 
   it('message가 없으면 HTTP 상태, JSON이 아니어도', async () => {
     const f1 = vi.fn().mockResolvedValue(json(409, { error: 'x' }));
-    expect(await new JavaApiClient(cfg, f1).callDeployTool(5, 12, body)).toEqual({ ok: false, status: 409, message: 'HTTP 409' });
+    expect(await new JavaApiClient(cfg, f1).callDeployTool(5, 12, body, undefined)).toEqual({ ok: false, status: 409, message: 'HTTP 409' });
     const f2 = vi.fn().mockResolvedValue(new Response('<html>', { status: 502 }));
-    expect(await new JavaApiClient(cfg, f2).callDeployTool(5, 12, body)).toEqual({ ok: false, status: 502, message: 'HTTP 502' });
+    expect(await new JavaApiClient(cfg, f2).callDeployTool(5, 12, body, undefined)).toEqual({ ok: false, status: 502, message: 'HTTP 502' });
   });
 
   it('네트워크 오류는 던지지 않고 한 번만 시도', async () => {
     const f = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
-    const r = await new JavaApiClient(cfg, f).callDeployTool(5, 12, body);
+    const r = await new JavaApiClient(cfg, f).callDeployTool(5, 12, body, undefined);
     expect(f).toHaveBeenCalledTimes(1);
     expect(r).toEqual({ ok: false, status: null, message: '네트워크 오류' });
   });
@@ -428,13 +428,35 @@ describe('JavaApiClient 다중 PC: kinds · remoteReady · claimSeq', () => {
     expect(urlOf(g, 1)).toBe('http://api:8090/worker/interviews/42/fail?workerId=iw-1&claimSeq=5&reason=boom');
   });
 
-  it('claimSeq가 없는 claim(옛 API)의 턴과 순번 없이 부른 호출은 claimSeq 없이 보낸다', async () => {
+  it('claimSeq가 없는 claim(옛 API)의 턴과 순번을 undefined로 부른 호출은 claimSeq 없이 보낸다', async () => {
     const f = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(freshClaim), { status: 200 })).mockResolvedValue(new Response(null, { status: 200 }));
     const client = new JavaApiClient(cfg, f);
     await client.forTurn((await client.claim())!).postQuestion(42, questionBody);
-    await client.postQuestion(99, questionBody);
+    await client.postQuestion(99, questionBody, undefined);
     expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1');
     expect(urlOf(f, 2)).toBe('http://api:8090/worker/interviews/99/question?workerId=iw-1');
+  });
+
+  it('세션 단위 호출은 순번 인자를 빠뜨릴 수 없다 — 턴 밖에서 부르려면 undefined를 일부러 넘긴다(tsc가 지킨다)', () => {
+    const c = new JavaApiClient(cfg, vi.fn());
+    // 실행하지 않는다 — 아래 줄들이 타입 오류인지만 tsc가 본다(빠뜨려도 컴파일되면 @ts-expect-error가 남아 tsc가 실패한다).
+    const typeOnly = () => {
+      // @ts-expect-error 순번 인자 없음
+      void c.postQuestion(42, questionBody);
+      // @ts-expect-error 순번 인자 없음
+      void c.postPlan(42, {} as WorkerPlanRequest);
+      // @ts-expect-error 순번 인자 없음
+      void c.fail(42, 'boom');
+      // @ts-expect-error 순번 인자 없음
+      void c.heartbeat(42);
+      // @ts-expect-error 순번 인자 없음
+      void c.postMockup(42, { name: 'a', title: 't', html: '<p/>' } as never);
+      // @ts-expect-error 순번 인자 없음
+      void c.callDeployTool(42, 7, { tool: 'status' } as never);
+      // @ts-expect-error 신호·순번 인자 없음
+      void c.downloadAttachment(42, 7, 'original', '/tmp/x');
+    };
+    expect(typeof typeOnly).toBe('function');
   });
 
   it('같은 세션을 다시 claim해도(N+1) 앞 턴의 호출은 자기 순번(N)을 싣고, 앞 턴의 종료 보고는 새 턴의 하트비트를 막지 않는다', async () => {
@@ -534,7 +556,7 @@ describe('JavaApiClient 원격 첨부·정리', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dl-'));
     try {
       const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('no', { status: 409 })));
-      await expect(client.downloadAttachment(42, 7, 'original', path.join(dir, 'o.pptx'))).rejects.toMatchObject({
+      await expect(client.downloadAttachment(42, 7, 'original', path.join(dir, 'o.pptx'), undefined, undefined)).rejects.toMatchObject({
         status: 409,
       });
       expect(await fs.readdir(dir)).toEqual([]);
@@ -566,6 +588,27 @@ describe('JavaApiClient 원격 첨부·정리', () => {
     timeout.mockRestore();
   });
 
+  it('postActivity는 요청마다 10초 시간 제한을 건다(API가 멈춰도 활동 전송기의 stop이 끝없이 걸리지 않게)', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    await new JavaApiClient(cfg, fetchMock).postActivity(42, { events: [] });
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
+    timeout.mockRestore();
+  });
+
+  it('postActivity가 시간 제한에 걸리면 TimeoutError로 던진다(활동 전송기가 이 이름으로 줄 선 배치를 버린다)', async () => {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(20));
+    const hang = vi.fn(
+      (_url: string, init: { signal: AbortSignal }) =>
+        new Promise<Response>((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason))),
+    );
+    await expect(new JavaApiClient(cfg, hang as never).postActivity(42, { events: [] })).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+  });
+
   it('cleanupCandidates는 비정상 응답이면 던진다', async () => {
     const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
     await expect(client.cleanupCandidates([1])).rejects.toThrow();
@@ -585,7 +628,7 @@ describe('JavaApiClient 원격 첨부·정리', () => {
         }),
       );
       const client = new JavaApiClient(cfg, fetchMock as never);
-      const p = client.downloadAttachment(42, 7, 'original', path.join(dir, 'o.pptx'), ac.signal);
+      const p = client.downloadAttachment(42, 7, 'original', path.join(dir, 'o.pptx'), ac.signal, undefined);
       ac.abort();
       await expect(p).rejects.toThrow();
       expect(await fs.readdir(dir)).toEqual([]);

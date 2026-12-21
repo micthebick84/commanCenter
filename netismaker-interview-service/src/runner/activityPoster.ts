@@ -25,6 +25,8 @@ const MAX_DETAIL = 200;
  *   개별 content 4096자·label 100자 상한(Java @Size 동기, 초과 시 배치 전체 400 폐기 방지).
  * - in-flight POST 1개 직렬 체이닝(순서 보장). 실패 배치는 폐기 + 경고 1회.
  * - 404(구 Java, activity 엔드포인트 부재)면 남은 세션 동안 전송 비활성화.
+ * - 시간 초과(TimeoutError — 클라이언트가 요청마다 시간 제한을 건다)면 그 요청 뒤에 줄 선 배치를 보내지 않고 버린다. 멈춘 API 뒤로
+ *   주기마다 배치가 쌓여도 stop()이 요청 하나의 시간 제한 안에 끝나게 한다. 그 뒤에 새로 쌓인 활동은 다시 보낸다.
  */
 export class ActivityPoster {
   private queue: ActivityEvent[] = [];
@@ -35,6 +37,8 @@ export class ActivityPoster {
   /** stop() 뒤 — 더 들어오는 활동은 버린다(소유를 잃고 abort된 턴이 풀리는 동안의 출력이 새 소유자의 스트림에 섞이지 않게). */
   private closed = false;
   private warned = false;
+  /** 시간 초과가 날 때마다 1 올린다 — 그 전에 줄 선 배치(멈춘 요청 뒤에 쌓인 것)는 자기 차례에 보내지 않고 버린다. */
+  private epoch = 0;
 
   constructor(
     private readonly client: Pick<JavaApiClient, 'postActivity'>,
@@ -72,13 +76,16 @@ export class ActivityPoster {
     if (this.disabled || this.queue.length === 0) return;
     const events = this.queue;
     this.queue = [];
+    const epoch = this.epoch;
     // 직렬 체이닝: 이전 POST 완료 후 다음 배치 — 순서 보장, 동시 요청 없음.
     this.inFlight = this.inFlight.then(async () => {
       if (this.disabled) return; // 체인 대기 중 앞 배치가 404로 비활성화됐으면 전송하지 않는다
+      if (epoch !== this.epoch) return; // 앞 요청이 시간 초과로 끝났다 — 그 뒤에 줄 서 있던 배치는 버린다
       try {
         await this.client.postActivity(this.sessionId, { events });
       } catch (err) {
         if (err instanceof HttpStatusError && err.status === 404) this.disabled = true;
+        if ((err as { name?: unknown } | null)?.name === 'TimeoutError') this.epoch += 1;
         if (!this.warned) {
           this.warned = true;
           // eslint-disable-next-line no-console
@@ -91,7 +98,10 @@ export class ActivityPoster {
     });
   }
 
-  /** 타이머 정리 + 잔여 큐 flush 후 in-flight 완료 대기. 그 뒤의 push는 버린다. run()의 finally(소유 상실이면 그 전)에서 호출, 여러 번 불러도 된다. */
+  /**
+   * 타이머 정리 + 잔여 큐 flush 후 in-flight 완료 대기. 그 뒤의 push는 버린다. run()의 finally(소유 상실이면 그 전)에서 호출, 여러 번
+   * 불러도 된다. API가 멈춰 있으면 지금 나가 있는 요청의 시간 제한까지 기다린다(줄 선 배치는 그 시간 초과로 버려진다).
+   */
   async stop(): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer);

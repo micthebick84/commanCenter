@@ -3759,7 +3759,7 @@ describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 �
     })() as AsyncIterable<never>;
   }
 
-  it('소유를 잃은 앞 턴의 늦은 보고는 자기 순번(N)을 싣고, 같은 세션을 다시 claim한 새 턴(N+1)의 하트비트는 그 뒤에도 나간다', async () => {
+  it('소유를 잃은 앞 턴이 아직 풀리는 중이면 같은 세션을 다시 claim한 새 턴(N+1)은 앞 턴이 끝날 때까지 체크아웃·SDK에 들어가지 않는다 — 기다리는 동안에도 N+1 하트비트는 나가고, 앞 턴의 늦은 보고는 자기 순번(N)을 싣는다', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const api = fakeApi();
     const client = new JavaApiClient(cfg, api.fetchFn as never);
@@ -3783,18 +3783,103 @@ describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 �
       const runOld = runner.run((await client.claim())!); // claimSeq 5
       expect(await waitFor(() => queries === 1)).toBe(true);
       api.s.requeued = true; // 하트비트가 600초 끊겨 서버가 턴을 대기로 되돌렸다(고정은 이 PC)
-      await runOld; // 소유 상실 — 상한(30ms)까지 기다린 뒤 돌아온다
+      await runOld; // 소유 상실 — 상한(30ms)까지 기다린 뒤 돌아온다. 앞 턴은 아직 풀리지 않았다
+      const reposBefore = ensureRepo.mock.calls.length;
       runNew = runner.run((await client.claim())!); // 같은 PC가 같은 세션을 claimSeq 6으로 다시 가져간다
-      expect(await waitFor(() => queries === 2)).toBe(true);
-      releaseOld(); // 앞 턴이 뒤늦게 답을 보고한다
+      const afterNew = api.s.urls.length;
+      // 기다리는 동안에도 새 턴의 하트비트(6)는 나간다 — 서버가 이 턴을 다시 되돌리지 않게
+      expect(await waitFor(() => api.hits('/heartbeat?', afterNew).some((u) => u.endsWith('claimSeq=6')))).toBe(true);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(queries).toBe(1); // 새 턴은 SDK에 들어가지 않았다
+      expect(ensureRepo.mock.calls.length).toBe(reposBefore); // 체크아웃도 건드리지 않았다
+      releaseOld(); // 앞 턴이 뒤늦게 답을 보고하고 풀린다
       expect(await waitFor(() => api.hits('/question?').length === 1)).toBe(true);
       expect(api.hits('/question?')[0]).toContain('claimSeq=5');
+      expect(await waitFor(() => queries === 2)).toBe(true); // 그제야 새 턴이 시작한다
+      expect(ensureRepo.mock.calls.length).toBe(reposBefore + 1);
       const after = api.s.urls.length;
       expect(await waitFor(() => api.hits('/heartbeat?', after).some((u) => u.endsWith('claimSeq=6')))).toBe(true);
     } finally {
       stopNew();
       releaseOld();
       await runNew;
+      warn.mockRestore();
+    }
+  });
+
+  it('앞 턴이 끝내 풀리지 않으면 새 턴(N+1)은 턴 상한에서 자기 순번으로 실패 보고하고 체크아웃·SDK에 들어가지 않는다 — 그 뒤 다시 claim한 턴(N+2)도 맨 앞 턴을 기다린다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = fakeApi();
+    const client = new JavaApiClient(cfg, api.fetchFn as never);
+    let releaseOld: () => void = () => {};
+    const oldGate = new Promise<void>((r) => (releaseOld = r));
+    let stopThird: () => void = () => {};
+    const thirdStop = new Promise<void>((r) => (stopThird = r));
+    let queries = 0;
+    const q = vi.fn((args: { options: { abortController?: AbortController } }) => {
+      queries += 1;
+      return queries === 1
+        ? (async function* () {
+            await oldGate; // 맨 앞 턴: abort를 무시하고 releaseOld까지 풀리지 않는다
+            yield* questionStream();
+          })()
+        : stalled(args.options.abortController?.signal, thirdStop);
+    });
+    const runner = new InterviewRunner(client, q as never, {
+      ...deps,
+      heartbeatIntervalMs: 10,
+      lostTurnWaitMs: 30,
+      // 턴 상한 — 6이 여기서 포기한다. 7이 releaseOld 뒤 SDK에 들어갈 여유를 넉넉히 둔다(느린 CI 러너).
+      turnTimeoutMs: 1_500,
+    } as never);
+    let runThird: Promise<void> | undefined;
+    try {
+      const runOld = runner.run((await client.claim())!); // claimSeq 5
+      expect(await waitFor(() => queries === 1)).toBe(true);
+      api.s.requeued = true;
+      await runOld;
+      const reposBefore = ensureRepo.mock.calls.length;
+      await runner.run((await client.claim())!); // claimSeq 6 — 앞 턴을 기다리다 턴 상한(1.5초)에 걸린다
+      const fails = api.hits('/fail?');
+      expect(fails).toHaveLength(1);
+      expect(fails[0]).toContain('claimSeq=6');
+      expect(decodeURIComponent(fails[0]!)).toContain('타임아웃');
+      expect(queries).toBe(1);
+      expect(ensureRepo.mock.calls.length).toBe(reposBefore);
+      // 6은 포기했지만 맨 앞 턴(5)은 아직 돈다 — 다시 claim한 7도 5를 기다려야 한다(6만 보고 들어가면 5와 겹친다)
+      runThird = runner.run((await client.claim())!); // claimSeq 7
+      await new Promise((r) => setTimeout(r, 50));
+      expect(queries).toBe(1);
+      expect(ensureRepo.mock.calls.length).toBe(reposBefore);
+      releaseOld();
+      expect(await waitFor(() => queries === 2)).toBe(true);
+      expect(ensureRepo.mock.calls.length).toBe(reposBefore + 1);
+    } finally {
+      releaseOld();
+      stopThird();
+      await runThird;
+      warn.mockRestore();
+    }
+  });
+
+  it('다른 세션의 턴은 서로 기다리지 않는다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const client = { ...makeClient(), heartbeat: vi.fn().mockResolvedValue(undefined) };
+    let stop: () => void = () => {};
+    const stopped = new Promise<void>((r) => (stop = r));
+    const q = vi.fn((args: { options: { abortController?: AbortController } }) =>
+      stalled(args.options.abortController?.signal, stopped),
+    );
+    const runner = new InterviewRunner(client as never, q as never, { ...deps, heartbeatIntervalMs: 10 } as never);
+    const runs: Array<Promise<void>> = [];
+    try {
+      runs.push(runner.run({ ...questionClaim, sessionId: 77, claimSeq: 1 }));
+      expect(await waitFor(() => q.mock.calls.length === 1)).toBe(true);
+      runs.push(runner.run({ ...questionClaim, sessionId: 78, workDir: `${questionClaim.workDir}-78`, claimSeq: 1 }));
+      expect(await waitFor(() => q.mock.calls.length === 2)).toBe(true); // 77이 도는 중에도 78은 바로 SDK에 들어간다
+    } finally {
+      stop();
+      await Promise.all(runs);
       warn.mockRestore();
     }
   });

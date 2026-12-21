@@ -557,6 +557,15 @@ describe('JavaApiClient 원격 첨부·정리', () => {
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body).sessionIds).toHaveLength(500);
   });
 
+  it('cleanupCandidates는 요청마다 30초 시간 제한을 건다(API가 멈춰도 청소기 회차가 걸려 있지 않게)', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ deletable: [] }), { status: 200 }));
+    await new JavaApiClient(cfg, fetchMock).cleanupCandidates([1, 2]);
+    expect(timeout).toHaveBeenCalledWith(30_000);
+    expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
+    timeout.mockRestore();
+  });
+
   it('cleanupCandidates는 비정상 응답이면 던진다', async () => {
     const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
     await expect(client.cleanupCandidates([1])).rejects.toThrow();

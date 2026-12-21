@@ -510,12 +510,22 @@ describe('InterviewRunner kind=QUESTION (스펙 §6 — plan 경로 미진입, Q
 
   // 리팩터링 전(2026-12-18 이어받기 작업 직전) 출력 그대로 박제 — takeover 없는 새 세션 프롬프트는 바이트까지 같아야 한다.
   const QUESTION_FRESH_GOLDEN = "당신은 `acme/widgets` (브랜치 main) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. 현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n제목: 인증 흐름\n질문: 로그인은 어디서 처리되나요?\n\n규칙:\n- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. 그런 요청을 받으면 \"작업 등록(인터뷰) 기능을 이용해 주세요\"라고 안내하세요.\n- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), 연결된 MCP 도구로만 조사하세요.\n- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 (Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.";
-  const QUESTION_FRESH_ATT_GOLDEN = "당신은 `acme/widgets` (브랜치 main) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. 현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n제목: 인증 흐름\n질문: 로그인은 어디서 처리되나요?\n\n질문에 첨부된 파일:\n- 요구사항.docx: /Users/micthebick/netis-maker/attachments/question-77/create/1-요구사항.docx\n  - 텍스트 추출본: /Users/micthebick/netis-maker/attachments/question-77/create/1-요구사항.docx.txt\n- 화면.pdf: /Users/micthebick/netis-maker/attachments/question-77/create/2-화면.pdf\n\nRead 도구로 위 파일을 읽고 답변에 반영하세요. 오피스 원본은 Read로 열 수 없으니 슬라이드 그림과 텍스트 추출본을 읽고, 그림이 없어 모르는 부분은 사용자에게 확인하세요.\n\n규칙:\n- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. 그런 요청을 받으면 \"작업 등록(인터뷰) 기능을 이용해 주세요\"라고 안내하세요.\n- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), 연결된 MCP 도구로만 조사하세요.\n- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 (Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.";
+  // 첨부 경로는 중립 경로를 쓴다(공개 저장소 — 공유 fixture questionClaimWithAttachments는 다른 시험이 쓰므로 그대로 둔다).
+  const ATT_DIR = '/home/user/netis-maker/attachments/question-77';
+  const questionClaimWithNeutralAttachments = {
+    ...questionClaimWithAttachments,
+    attachmentRoot: ATT_DIR,
+    attachments: [
+      { ...questionClaimWithAttachments.attachments![0]!, absolutePath: `${ATT_DIR}/create/1-요구사항.docx`, extractedTextPath: `${ATT_DIR}/create/1-요구사항.docx.txt` },
+      { ...questionClaimWithAttachments.attachments![1]!, absolutePath: `${ATT_DIR}/create/2-화면.pdf`, extractedTextPath: null },
+    ],
+  };
+  const QUESTION_FRESH_ATT_GOLDEN = "당신은 `acme/widgets` (브랜치 main) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. 현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n제목: 인증 흐름\n질문: 로그인은 어디서 처리되나요?\n\n질문에 첨부된 파일:\n- 요구사항.docx: /home/user/netis-maker/attachments/question-77/create/1-요구사항.docx\n  - 텍스트 추출본: /home/user/netis-maker/attachments/question-77/create/1-요구사항.docx.txt\n- 화면.pdf: /home/user/netis-maker/attachments/question-77/create/2-화면.pdf\n\nRead 도구로 위 파일을 읽고 답변에 반영하세요. 오피스 원본은 Read로 열 수 없으니 슬라이드 그림과 텍스트 추출본을 읽고, 그림이 없어 모르는 부분은 사용자에게 확인하세요.\n\n규칙:\n- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. 그런 요청을 받으면 \"작업 등록(인터뷰) 기능을 이용해 주세요\"라고 안내하세요.\n- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), 연결된 MCP 도구로만 조사하세요.\n- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 (Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.";
 
   it('takeover 없는 새 세션 프롬프트는 예전 출력과 바이트까지 같다', async () => {
     for (const [claim, golden] of [
       [questionClaim, QUESTION_FRESH_GOLDEN],
-      [questionClaimWithAttachments, QUESTION_FRESH_ATT_GOLDEN],
+      [questionClaimWithNeutralAttachments, QUESTION_FRESH_ATT_GOLDEN],
       [{ ...questionClaim, takeover: false }, QUESTION_FRESH_GOLDEN],
     ] as const) {
       const client = makeClient();

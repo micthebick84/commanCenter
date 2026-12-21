@@ -41,6 +41,9 @@ export const ATTACHMENT_DOWNLOAD_TIMEOUT_MS = 120_000;
 /** 정리 후보 조회 1회에 보낼 세션 id 상한 — API 한도와 같다. */
 const CLEANUP_BATCH = 1000;
 
+/** 정리 후보 조회 1회 상한(ms) — API가 멈춰도 원격 청소기 회차가 끝없이 걸려 있지 않게 한다(세션 1000개 IN 조회 2번 + 왕복 여유). */
+export const CLEANUP_CANDIDATES_TIMEOUT_MS = 30_000;
+
 export type CallDeployToolResult =
   | { ok: true; toolOk: boolean; text: string; truncated: boolean }
   | { ok: false; status: number | null; message: string };
@@ -398,6 +401,7 @@ export class JavaApiClient {
         method: 'POST',
         headers: this.headers(),
         body: JSON.stringify({ sessionIds: ids.slice(i, i + CLEANUP_BATCH) }),
+        signal: AbortSignal.timeout(CLEANUP_CANDIDATES_TIMEOUT_MS),
       });
       if (!res.ok) throw new HttpStatusError(res.status, `cleanup-candidates failed: ${res.status}`);
       const j = (await res.json()) as { deletable?: unknown } | null;

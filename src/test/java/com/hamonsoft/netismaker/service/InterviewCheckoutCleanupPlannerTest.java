@@ -253,9 +253,19 @@ class InterviewCheckoutCleanupPlannerTest {
         assertThat(remote(5, new SessionRow(st, daysAgo(0)), "w2", 10L)).isTrue();
     }
 
+    // 고정 없음(이 배포 전 세션·아직 claim 전)은 이 PC의 세션처럼 본다 — 다른 PC로 넘어갔다는 근거가 없다.
+    @ParameterizedTest
+    @EnumSource(value = InterviewStatus.class, names = {"REGISTERED", "CANCELLED", "EXPIRED", "FAILED"},
+            mode = EnumSource.Mode.EXCLUDE)
+    void pinned_to_nobody_and_not_closed_is_never_deletable(InterviewStatus st) {
+        assertThat(remote(5, new SessionRow(st, daysAgo(400)), null, 10L)).isFalse();
+    }
+
     @Test
-    void pinned_to_nobody_is_deletable_here() {
-        assertThat(remote(5, new SessionRow(InterviewStatus.QUEUED, daysAgo(0)), null, 10L)).isTrue();
+    void pinned_to_nobody_and_closed_follows_retention() {
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, daysAgo(8)), null, 10L)).isTrue();
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, daysAgo(6)), null, 10L)).isFalse();
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, null), null, 10L)).isFalse();
     }
 
     @ParameterizedTest

@@ -73,7 +73,7 @@
 - 원격 경로는 루트 아래로 다시 쓴다: `{루트}/{localKey}/session-{id}`, `{루트}/_refs/{sid}/{카탈로그 id}`, 첨부 사본 `{루트}/_attachments/{sid}/{attId}/{part}{확장자}`(짧은 경로).
 - 하루 한 번 청소기가 돈다(기동 10분 뒤 첫 실행). API가 승인한 폴더만 지우고 진행 중 세션은 건드리지 않으며 링크를 따라가지 않는다.
 - 작업 인터뷰를 켤 때만 `SUPERPOWERS_PLUGIN_PATH`가 필요하다.
-- API PC에는 `INTERVIEW_WORK_ROOT`를 넣지 않는다(넣으면 API PC도 원격 경로로 돈다).
+- API PC에는 `INTERVIEW_WORK_ROOT`를 넣지 않는다. 경로는 바뀌지 않지만(API PC의 claim은 루프백이라 다시 쓰지 않는다), 넣으면 원격 PC용 체크아웃 청소기가 API PC에서도 돌아 그 루트 아래 폴더를 원격 판정으로 지운다. API PC의 체크아웃은 API의 정리 잡(`InterviewCheckoutCleanupJob`)이 따로 맡는다.
 
 ## 확인 순서
 

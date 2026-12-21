@@ -109,14 +109,14 @@ public final class InterviewCheckoutCleanupPlanner {
      * 세션 행의 마지막 활동 시각으로만 본다.
      *
      * - 행이 없다: id가 테이블 최대 id 이하(이 DB가 발급했던 id)일 때만 true — 빈/다른 DB에 붙었을 때의 대량 오판정을 막는다.
-     * - 고정이 요청 워커가 아니다(다른 PC이거나 고정 없음): 상태와 무관하게 true — 이 PC에 남은 폴더는 쓰이지 않는다.
-     * - 고정이 요청 워커다: RUNNING·QUEUED·AWAITING_INPUT 같은 진행 중이면 false, 끝난 세션({@link #CLOSED})만 보존 기간 뒤 true.
-     * 판단할 수 없으면(값 없음 등) false — 모르면 안 지운다.
+     * - 다른 워커에 고정됐다(이어받기): 상태와 무관하게 true — 이 PC에 남은 폴더는 쓰이지 않는다.
+     * - 요청 워커에 고정됐거나 고정이 없다(이 배포 전 세션·아직 claim 전): 다른 PC로 넘어갔다는 근거가 없으므로 이 PC의 세션처럼 본다 —
+     *   끝나지 않은 세션({@link #CLOSED} 밖)이면 false, 끝난 세션은 마지막 활동이 보존 기간보다 오래됐을 때만 true(시각이 없으면 false).
      */
     public static boolean remoteDeletable(long sessionId, SessionRow row, String pinnedWorkerId, String workerId,
                                           Long maxSessionId, Instant now, Duration retention) {
         if (row == null) return maxSessionId != null && sessionId <= maxSessionId;
-        if (pinnedWorkerId == null || !pinnedWorkerId.equals(workerId)) return true;
+        if (pinnedWorkerId != null && !pinnedWorkerId.equals(workerId)) return true;
         if (!CLOSED.contains(row.status())) return false;
         return olderThan(row.lastActivityAt(), now, retention);
     }

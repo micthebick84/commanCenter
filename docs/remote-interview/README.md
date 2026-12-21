@@ -33,12 +33,12 @@
 
 저장소의 `netismaker-interview-service/`에서 만든다.
 
-1. `npm ci` → `npm run build`(`dist/` 생성).
-2. `dist/`, `package.json`, `package-lock.json`을 묶는다. `node_modules`는 두 방법 중 하나로 마련한다.
+1. `npm ci` → `npm run build`. `tsconfig.json`의 `rootDir`가 패키지 폴더라서 결과는 `dist/src/`(서비스)와 `dist/test/`(시험)로 나뉜다.
+2. `dist/src/`, `package.json`, `package-lock.json`을 묶는다(`dist/test/`는 필요 없다). `node_modules`는 두 방법 중 하나로 마련한다.
    - **Mac, 그리고 API PC와 운영체제·CPU 구조가 다른 PC:** 그 PC에서 `npm ci --omit=dev`를 돌린다. 일부 패키지가 플랫폼별이라 `node_modules`를 복사하면 안 된다.
    - **API PC와 운영체제·CPU 구조가 같은 Windows 원격:** API PC 빌드의 `node_modules`를 묶음에 담아 복사해도 된다(스펙 §5.9의 묶음 방식). 맞지 않으면 위 방법(`npm ci --omit=dev`)으로 대신한다.
    - `npm ci`는 npm 레지스트리에 접근할 수 있는 네트워크가 필요하다. 복사가 허용되는 것은 API PC와 운영체제·CPU 구조가 같은 Windows 원격뿐이고, 그 밖의 모든 PC(Mac 포함)는 레지스트리 접근이 있어야 설치할 수 있다.
-3. 실행은 `node dist/index.js`. Node는 22를 쓴다.
+3. 실행은 `node dist/src/index.js`(`npm start`와 같다). Node는 22를 쓴다.
 
 인터뷰 서비스 코드가 바뀌면 원격 PC도 같은 커밋으로 다시 묶어 교체한다.
 
@@ -46,7 +46,7 @@
 
 - 기존 원격 워커 설치 폴더 옆 `<설치 폴더>\interview\`에 빌드 묶음을 두고 `node_modules`는 **API PC 빌드의 것을 복사**한다(운영체제·CPU 구조가 같을 때). 맞지 않거나 어긋나면 그 폴더에서 `npm ci --omit=dev`(레지스트리 접근 필요)로 대신한다. Node는 그 PC에 설치된 22를 쓴다.
 - env 파일(`KEY=VALUE`)은 `<설치 폴더>\interview\` 안에 두고 권한을 관리자와 SYSTEM의 읽기만 남긴다(`icacls`로 상속 제거).
-- 부팅 시 실행하는 예약 작업을 만든다(기존 원격 워커와 같은 계정 방식). env 파일을 읽어 환경변수로 올린 뒤 `node dist\index.js`를 띄운다.
+- 부팅 시 실행하는 예약 작업을 만든다(기존 원격 워커와 같은 계정 방식). env 파일을 읽어 환경변수로 올린 뒤 `node dist\src\index.js`를 띄운다.
 - 중지 스크립트는 프로세스 트리째 끝낸다(`taskkill /PID <pid> /T /F`). Node만 끝내면 자식 `claude`·`git`이 남는다.
 
 ### 원격 Mac
@@ -68,11 +68,13 @@
 | `INTERVIEW_CONCURRENCY` | 동시 턴 수 | `2` | `1` |
 | `INTERVIEW_MIN_FREE_MB` | 가용 메모리가 이보다 적으면 claim하지 않음. 기본 `0` = 확인 안 함. macOS는 `vm_stat`의 free+inactive+speculative 페이지로 센다 | `2048` | `1536` |
 | `INTERVIEW_WORK_ROOT` | 절대 경로. **원격 PC에만 설정**하며 이것이 `remoteReady`를 켠다. 그 PC의 사용량 수집 경로 안에 둔다 | 필수 | 필수 |
+| `SUPERPOWERS_PLUGIN_PATH` | superpowers 플러그인 폴더. 질문만 받아도 넣는다(아래) | 필수 | 필수 |
+| `CLAUDE_CLI` | claude 실행 파일의 절대 경로(2.1.280 이상). 없으면 홈의 `.local/bin/claude`·`.claude/local/claude`, `/opt/homebrew/bin`·`/usr/local/bin`·`/usr/bin`을 본 뒤 PATH의 `claude`를 쓴다. Windows는 확장자 없는 이름만 보므로 사실상 PATH뿐이라, 서비스를 띄우는 계정의 PATH에 없으면 넣어야 한다. 원격 워커 env와 같은 값을 쓰면 된다 | 필요할 때 | 필요할 때 |
 
 - `INTERVIEW_WORK_ROOT`를 그 PC의 사용량 수집 경로(`USAGE_COLLECT_SYMPHONY_ROOTS`에 걸리는 곳) 안에 두는 이유는, 원격 세션의 claude 사용량이 Symphony 사용으로 집계되게 하기 위해서다.
 - 원격 경로는 루트 아래로 다시 쓴다: `{루트}/{localKey}/session-{id}`, `{루트}/_refs/{sid}/{카탈로그 id}`, 첨부 사본 `{루트}/_attachments/{sid}/{attId}/{part}{확장자}`(짧은 경로).
 - 하루 한 번 청소기가 돈다(기동 10분 뒤 첫 실행). API가 승인한 폴더만 지우고 진행 중 세션은 건드리지 않으며 링크를 따라가지 않는다.
-- 작업 인터뷰를 켤 때만 `SUPERPOWERS_PLUGIN_PATH`가 필요하다.
+- `SUPERPOWERS_PLUGIN_PATH`는 질문(QUESTION)만 받는 PC에도 넣는다. 서비스가 기동할 때 이 값이 비어 있으면 `Missing required env: SUPERPOWERS_PLUGIN_PATH`로 바로 끝난다. 질문 세션은 플러그인을 읽지 않고 기동 때도 값이 있는지만 보지만, 나중에 작업 인터뷰를 켤 것에 대비해 그 PC에 실제로 있는 플러그인 폴더(원격 워커 env에 있는 값)를 넣는다.
 - API PC에는 `INTERVIEW_WORK_ROOT`를 넣지 않는다. 경로는 바뀌지 않지만(API PC의 claim은 루프백이라 다시 쓰지 않는다), 넣으면 원격 PC용 체크아웃 청소기가 API PC에서도 돌아 그 루트 아래 폴더를 원격 판정으로 지운다. API PC의 체크아웃은 API의 정리 잡(`InterviewCheckoutCleanupJob`)이 따로 맡는다.
 
 ## 확인 순서

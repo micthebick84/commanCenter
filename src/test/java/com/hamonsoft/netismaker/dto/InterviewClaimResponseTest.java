@@ -425,7 +425,7 @@ class InterviewClaimResponseTest {
                 r.claudeSessionId(), r.currentPhase(), r.workDir(), r.lastAnswer(), r.replyToSeq(), r.mcpsExtra(),
                 r.turns(), r.model(), r.effort(), r.totalCostUsd(), r.attachments(), r.kind(), r.attachmentRoot(),
                 r.gitUrl(), r.repoHost(), r.dbConnectionIds(), r.dbConnections(), r.dbNotices(), r.refRepos(),
-                r.refsCleared(), r.taskType(), r.writableDbConnections(), null, null, null, null);
+                r.refsCleared(), r.taskType(), r.writableDbConnections(), null, null, null, null, 0, true, null, false, null, null);
     }
 
     // ── 대화 중 제안 후보 ──────────────────────────────────────────────────
@@ -533,6 +533,60 @@ class InterviewClaimResponseTest {
                 .withWritableDbConnections(List.of());
         assertThat(r.deployTargets()).containsExactly(target);
         assertThat(r.deployNotices()).containsExactly("알림");
+    }
+
+    // ── 여러 PC: 같은 PC 여부·폴더 키·이어받기 (스펙 2026-12-18 §5.1~§5.4) ─────────────────────────
+
+    @Test
+    void of는_같은_PC_예전_모양이고_withPlacement가_네_칸만_바꾼다() {
+        InterviewClaimResponse base = InterviewClaimResponse.of(session(), List.of(), List.of());
+        assertThat(base.sameHost()).isTrue();
+        assertThat(base.localKey()).isNull();
+        assertThat(base.takeover()).isFalse();
+        assertThat(base.takeoverNoteSeq()).isNull();
+
+        InterviewClaimResponse r = base.withPlacement(false, "owner/repo", true, 4);
+
+        assertThat(r.sameHost()).isFalse();
+        assertThat(r.localKey()).isEqualTo("owner/repo");
+        assertThat(r.takeover()).isTrue();
+        assertThat(r.takeoverNoteSeq()).isEqualTo(4);
+        assertThat(r.withPlacement(true, null, false, null)).isEqualTo(base);
+    }
+
+    @Test
+    void 이번_claim_안내_seq는_JSON에_싣지_않는다() {
+        // API 안에서 컨트롤러가 안내 push에만 쓴다 — 인터뷰 서비스가 받는 claim 모양은 그대로
+        InterviewClaimResponse r = InterviewClaimResponse.of(session(), List.of(), List.of())
+                .withPlacement(false, "owner/repo", true, 4);
+
+        JsonNode json = new ObjectMapper().findAndRegisterModules().valueToTree(r);
+
+        assertThat(json.has("takeoverNoteSeq")).isFalse();
+        assertThat(json.get("takeover").asBoolean(false)).isTrue();
+    }
+
+    @Test
+    void 사본들이_같은_PC_여부_폴더_키_이어받기를_유지한다() throws Exception {
+        // 컨트롤러는 서비스가 채운 뒤에 withDb·withSuggest·withDeploy를 부른다 — 어느 사본도 네 칸을 빠뜨리면 안 된다
+        InterviewClaimResponse r = InterviewClaimResponse.of(session(), List.of(), List.of())
+                .withPlacement(false, "_gitlab/g+p", true, 9)
+                .withDb(List.of(), List.of("참고"))
+                .withRefRepos(List.of())
+                .withRefsCleared(true)
+                .withTaskType("BUG_FIX")
+                .withWritableDbConnections(List.of())
+                .withSuggest(new InterviewClaimResponse.Suggest(List.of(), List.of()))
+                .withDeploy(List.of(), List.of());
+
+        assertThat(r.sameHost()).isFalse();
+        assertThat(r.localKey()).isEqualTo("_gitlab/g+p");
+        assertThat(r.takeover()).isTrue();
+        assertThat(r.takeoverNoteSeq()).isEqualTo(9);
+        JsonNode json = new ObjectMapper().findAndRegisterModules().valueToTree(r);
+        assertThat(json.get("sameHost").asBoolean(true)).isFalse();
+        assertThat(json.get("localKey").asText()).isEqualTo("_gitlab/g+p");
+        assertThat(json.get("takeover").asBoolean(false)).isTrue();
     }
 
     @Test

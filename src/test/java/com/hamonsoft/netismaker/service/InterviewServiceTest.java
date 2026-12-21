@@ -94,7 +94,7 @@ class InterviewServiceTest {
     @Test
     void claim_moves_queued_to_running_and_sets_worker_and_assigns_work_dir() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         Optional<com.hamonsoft.netismaker.dto.InterviewClaimResponse> resp = service.claim("w1");
         assertThat(resp).isPresent();
@@ -112,7 +112,7 @@ class InterviewServiceTest {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         ReflectionTestUtils.setField(s, "githubRepo", "product/netis/web/package/netis-v7.0");
         s.setGitUrl("https://gitlab.hamon.vip/product/netis/web/package/netis-v7.0.git");
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         Optional<com.hamonsoft.netismaker.dto.InterviewClaimResponse> resp = service.claim("w1");
@@ -130,7 +130,7 @@ class InterviewServiceTest {
                 taskRepo, analysisRepo, historyRepo, attachmentRepo, attachmentStorage, stageUsageRepo,
                 questionAttachmentRepo, new InterviewWorkPaths("/data/interviews"));
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         Optional<com.hamonsoft.netismaker.dto.InterviewClaimResponse> resp = custom.claim("w1");
@@ -143,7 +143,7 @@ class InterviewServiceTest {
     void claim_resume_keeps_existing_work_dir() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setWorkDir("/preset/path/session-1");
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         Optional<com.hamonsoft.netismaker.dto.InterviewClaimResponse> resp = service.claim("w2");
         assertThat(s.getWorkDir()).isEqualTo("/preset/path/session-1");   // resume → 불변
@@ -152,7 +152,7 @@ class InterviewServiceTest {
 
     @Test
     void claim_empty_queue_returns_empty() {
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of());
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of());
         assertThat(service.claim("w1")).isEmpty();
     }
 
@@ -162,7 +162,7 @@ class InterviewServiceTest {
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(2L)).thenReturn(Optional.of(s));
         when(turnRepo.findMaxSeq(2L)).thenReturn(null);
-        service.recordQuestion(2L, "w1", new com.hamonsoft.netismaker.dto.WorkerQuestionRequest(
+        service.recordQuestion(2L, "w1", null, new com.hamonsoft.netismaker.dto.WorkerQuestionRequest(
                 "어떤 화면에 추가하나요?", "sess-abc", "question", new BigDecimal("0.01"), null, null, null, null, null, null));
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
         assertThat(s.getWorkerId()).isNull();
@@ -177,7 +177,7 @@ class InterviewServiceTest {
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(2L)).thenReturn(Optional.of(s));
         when(turnRepo.findMaxSeq(2L)).thenReturn(null);
-        service.recordQuestion(2L, "w1", new com.hamonsoft.netismaker.dto.WorkerQuestionRequest(
+        service.recordQuestion(2L, "w1", null, new com.hamonsoft.netismaker.dto.WorkerQuestionRequest(
                 "AuthController입니다", "sess-abc", "question", new BigDecimal("0.01"),
                 4L, 120L, 30000L, 46000L, 76004L, 200000L));
         assertThat(s.getContextTokens()).isEqualTo(76004L);
@@ -193,7 +193,7 @@ class InterviewServiceTest {
         s.setContextWindow(200000L);
         when(sessionRepo.findByIdForUpdate(2L)).thenReturn(Optional.of(s));
         when(turnRepo.findMaxSeq(2L)).thenReturn(null);
-        service.recordQuestion(2L, "w1", new com.hamonsoft.netismaker.dto.WorkerQuestionRequest(
+        service.recordQuestion(2L, "w1", null, new com.hamonsoft.netismaker.dto.WorkerQuestionRequest(
                 "답변", "sess-abc", "question", BigDecimal.ZERO, null, null, null, null, null, null));
         assertThat(s.getContextTokens()).isEqualTo(50000L);
         assertThat(s.getContextWindow()).isEqualTo(200000L);
@@ -203,7 +203,7 @@ class InterviewServiceTest {
     void recordQuestion_from_wrong_status_throws() {
         InterviewSession s = session(2L, InterviewStatus.QUEUED);
         when(sessionRepo.findByIdForUpdate(2L)).thenReturn(Optional.of(s));
-        assertThatThrownBy(() -> service.recordQuestion(2L, "w1",
+        assertThatThrownBy(() -> service.recordQuestion(2L, "w1", null,
                 new com.hamonsoft.netismaker.dto.WorkerQuestionRequest("q", "s", "question", null, null, null, null, null, null, null)))
                 .isInstanceOf(TaskException.class)
                 .hasMessageContaining("인터뷰중");
@@ -214,7 +214,7 @@ class InterviewServiceTest {
         InterviewSession s = session(2L, InterviewStatus.RUNNING);
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(2L)).thenReturn(Optional.of(s));
-        assertThatThrownBy(() -> service.recordQuestion(2L, "w2",
+        assertThatThrownBy(() -> service.recordQuestion(2L, "w2", null,
                 new com.hamonsoft.netismaker.dto.WorkerQuestionRequest("q", "s", "question", null, null, null, null, null, null, null)))
                 .isInstanceOf(TaskException.class)
                 .hasMessageContaining("다른 워커");
@@ -268,7 +268,7 @@ class InterviewServiceTest {
         AtomicReference<Map<String, Object>> seen = surfaceSeenBySave();
         Map<String, Object> surface = validSurface();
 
-        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface("question", surface));
+        InterviewTurn turn = service.recordQuestion(2L, "w1", null, reportWithSurface("question", surface));
 
         assertThat(turn.getSurface()).isEqualTo(surface);
         assertThat(seen.get()).as("save 시점에 이미 실려 있다").isEqualTo(surface);
@@ -279,7 +279,7 @@ class InterviewServiceTest {
     void recordQuestion_without_kind_defaults_to_question_and_keeps_the_surface() {
         runningInterview(2L);
 
-        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface(null, validSurface()));
+        InterviewTurn turn = service.recordQuestion(2L, "w1", null, reportWithSurface(null, validSurface()));
 
         assertThat(turn.getKind()).isEqualTo("question");
         assertThat(turn.getSurface()).isEqualTo(validSurface());
@@ -290,7 +290,7 @@ class InterviewServiceTest {
         InterviewSession s = runningInterview(2L);
         AtomicReference<Map<String, Object>> seen = surfaceSeenBySave();
 
-        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface("question", overCapSurface()));
+        InterviewTurn turn = service.recordQuestion(2L, "w1", null, reportWithSurface("question", overCapSurface()));
 
         assertThat(turn.getSurface()).isNull();
         assertThat(seen.get()).isNull();
@@ -305,7 +305,7 @@ class InterviewServiceTest {
     void recordQuestion_without_a_surface_stores_none() {
         runningInterview(2L);
 
-        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface("question", null));
+        InterviewTurn turn = service.recordQuestion(2L, "w1", null, reportWithSurface("question", null));
 
         assertThat(turn.getSurface()).isNull();
     }
@@ -315,7 +315,7 @@ class InterviewServiceTest {
         runningInterview(2L);
         AtomicReference<Map<String, Object>> seen = surfaceSeenBySave();
 
-        InterviewTurn turn = service.recordQuestion(2L, "w1", reportWithSurface("design", validSurface()));
+        InterviewTurn turn = service.recordQuestion(2L, "w1", null, reportWithSurface("design", validSurface()));
 
         assertThat(turn.getKind()).isEqualTo("design");
         assertThat(turn.getSurface()).isNull();
@@ -330,7 +330,7 @@ class InterviewServiceTest {
         when(turnRepo.findMaxSeq(5L)).thenReturn(null);
         AtomicReference<Map<String, Object>> seen = surfaceSeenBySave();
 
-        InterviewTurn turn = service.recordQuestion(5L, "w1", reportWithSurface("question", validSurface()));
+        InterviewTurn turn = service.recordQuestion(5L, "w1", null, reportWithSurface("question", validSurface()));
 
         assertThat(turn.getSurface()).isNull();
         assertThat(seen.get()).isNull();
@@ -342,7 +342,7 @@ class InterviewServiceTest {
         InterviewSession s = session(3L, InterviewStatus.RUNNING);
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(3L)).thenReturn(Optional.of(s));
-        service.recordPlan(3L, "w1", new WorkerPlanRequest("# 설계", "# 플랜", "[]",
+        service.recordPlan(3L, "w1", null, new WorkerPlanRequest("# 설계", "# 플랜", "[]",
                 new BigDecimal("0.05"), null, null, null, null, 4321L));
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.PLAN_READY);
         assertThat(s.getWorkerId()).isNull();
@@ -362,7 +362,7 @@ class InterviewServiceTest {
         s.setLastActivityAt(staleActivity);
         when(sessionRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(s));
 
-        service.heartbeat(5L, "w1");
+        service.heartbeat(5L, "w1", null);
 
         assertThat(s.getClaimedAt()).isEqualTo(turnStart);           // 불변 — wall-clock 앵커
         assertThat(s.getLastActivityAt()).isAfter(staleActivity);    // 생존 신호 갱신
@@ -383,7 +383,7 @@ class InterviewServiceTest {
         InterviewSession s = session(6L, InterviewStatus.RUNNING);
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(6L)).thenReturn(Optional.of(s));
-        service.failFromWorker(6L, "w1", "SDK 턴 wall-clock 타임아웃(30분) 초과 — 행업 회수");
+        service.failFromWorker(6L, "w1", null, "SDK 턴 wall-clock 타임아웃(30분) 초과 — 행업 회수");
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.FAILED);
         assertThat(s.getWorkerId()).isNull();
     }
@@ -395,7 +395,7 @@ class InterviewServiceTest {
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(6L)).thenReturn(Optional.of(s));
 
-        InterviewService.FailOutcome out = service.failFromWorker(6L, "w1", "OAuth 세션 만료");
+        InterviewService.FailOutcome out = service.failFromWorker(6L, "w1", null, "OAuth 세션 만료");
 
         assertThat(out.note().getRole()).isEqualTo("system");
         assertThat(out.note().getKind()).isEqualTo("note");
@@ -409,7 +409,7 @@ class InterviewServiceTest {
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(7L)).thenReturn(Optional.of(s));
 
-        InterviewService.FailOutcome out = service.failFromWorker(7L, "w1", "OAuth 세션 만료");
+        InterviewService.FailOutcome out = service.failFromWorker(7L, "w1", null, "OAuth 세션 만료");
 
         assertThat(out.note().getContent()).isEqualTo("답변 실패: OAuth 세션 만료");
     }
@@ -420,7 +420,7 @@ class InterviewServiceTest {
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(6L)).thenReturn(Optional.of(s));
 
-        InterviewService.FailOutcome out = service.failFromWorker(6L, "w1", null);
+        InterviewService.FailOutcome out = service.failFromWorker(6L, "w1", null, null);
 
         assertThat(out.note().getContent()).isEqualTo("인터뷰 실패: 원인 미상");
     }
@@ -431,7 +431,7 @@ class InterviewServiceTest {
         // 지각한 턴 타임아웃 fail이 오면 방금 전달된 질문을 파괴하지 말고 409로 거절해야 한다.
         InterviewSession s = session(6L, InterviewStatus.AWAITING_INPUT);
         when(sessionRepo.findByIdForUpdate(6L)).thenReturn(Optional.of(s));
-        assertThatThrownBy(() -> service.failFromWorker(6L, "w1", "타임아웃"))
+        assertThatThrownBy(() -> service.failFromWorker(6L, "w1", null, "타임아웃"))
                 .isInstanceOf(TaskException.class)
                 .hasMessageContaining("워커");
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
@@ -443,7 +443,7 @@ class InterviewServiceTest {
         InterviewSession s = session(6L, InterviewStatus.RUNNING);
         s.setWorkerId("w2");
         when(sessionRepo.findByIdForUpdate(6L)).thenReturn(Optional.of(s));
-        assertThatThrownBy(() -> service.failFromWorker(6L, "w1", "타임아웃"))
+        assertThatThrownBy(() -> service.failFromWorker(6L, "w1", null, "타임아웃"))
                 .isInstanceOf(TaskException.class)
                 .hasMessageContaining("다른 워커");
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.RUNNING);
@@ -574,7 +574,7 @@ class InterviewServiceTest {
     @Test
     void claim_on_question_session_carries_attachment_root_kickoff_and_per_turn_attachments() {
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of(
                 com.hamonsoft.netismaker.entity.InterviewTurn.of(1L, 0, "assistant", "question", "답1", null),
                 com.hamonsoft.netismaker.entity.InterviewTurn.of(1L, 1, "user", "answer", "추가?", 0)));
@@ -604,7 +604,7 @@ class InterviewServiceTest {
     void claim_on_interview_session_keeps_task_attachment_path_and_null_attachment_root() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setTaskId(77L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of(
                 com.hamonsoft.netismaker.entity.InterviewTurn.of(1L, 0, "assistant", "question", "q", null)));
         when(attachmentRepo.findByTaskIdOrderByIdAsc(77L)).thenReturn(List.of());
@@ -743,7 +743,7 @@ class InterviewServiceTest {
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(s));
         when(turnRepo.findMaxSeq(5L)).thenReturn(null);
-        service.recordQuestion(5L, "w1", new com.hamonsoft.netismaker.dto.WorkerQuestionRequest("답변입니다", "sess-q", "question",
+        service.recordQuestion(5L, "w1", null, new com.hamonsoft.netismaker.dto.WorkerQuestionRequest("답변입니다", "sess-q", "question",
                 new BigDecimal("0.01"), null, null, null, null, null, null));
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
         assertThat(s.getCurrentPhase()).isNull();
@@ -756,7 +756,7 @@ class InterviewServiceTest {
         InterviewSession s = questionSession(6L, InterviewStatus.RUNNING);
         s.setWorkerId("w1");
         when(sessionRepo.findByIdForUpdate(6L)).thenReturn(Optional.of(s));
-        assertThatThrownBy(() -> service.recordPlan(6L, "w1",
+        assertThatThrownBy(() -> service.recordPlan(6L, "w1", null,
                 new WorkerPlanRequest("# 설계", "# 플랜", "[]", BigDecimal.ONE, null, null, null, null, 1L)))
                 .isInstanceOf(TaskException.class)
                 .satisfies(e -> assertThat(((TaskException) e).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
@@ -824,7 +824,7 @@ class InterviewServiceTest {
                         "release/6.5", null, null, null),
                 new RefRepo(12L, "공통 UI", "acme/ui", "https://github.com/acme/ui.git", "main",
                         "c".repeat(40), "2026-10-22T10:00:00+09:00", null))));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -842,7 +842,7 @@ class InterviewServiceTest {
         s.setRefRepos(new ArrayList<>(List.of(
                 ref(12L, "main", SHA_A, "2026-10-22T10:00:00+09:00", null),
                 ref(11L, "release/6.5", null, null, "브랜치를 찾을 수 없음"))));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -858,7 +858,7 @@ class InterviewServiceTest {
     @Test
     void claim_question_session_without_refs_has_an_empty_list() {
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         assertThat(service.claim("w1").orElseThrow().refRepos()).isNotNull().isEmpty();
@@ -871,7 +871,7 @@ class InterviewServiceTest {
         // 2단계: INTERVIEW 세션도 질문과 같은 규칙({루트}/_refs/{세션 id}/{카탈로그 id})으로 참조를 싣는다
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setRefRepos(new ArrayList<>(List.of(ref(11L, "main", null, null, null))));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -887,7 +887,7 @@ class InterviewServiceTest {
     @Test
     void claim_interview_session_without_refs_has_an_empty_list_and_is_not_cleared() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -909,7 +909,7 @@ class InterviewServiceTest {
     void 작업_인터뷰_claim은_작업_타입() {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setTaskId(77L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(typedTask(77L, TaskType.BUG_FIX)));
 
@@ -921,7 +921,7 @@ class InterviewServiceTest {
     @Test
     void 질문_세션_claim의_taskType은_null이고_작업을_읽지_않는다() {
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -935,21 +935,21 @@ class InterviewServiceTest {
         // 타입 없는 작업(기존 작업)
         InterviewSession untyped = session(1L, InterviewStatus.QUEUED);
         untyped.setTaskId(77L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(untyped));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(untyped));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(typedTask(77L, null)));
         assertThat(service.claim("w1").orElseThrow().taskType()).isNull();
 
         // 작업이 없는 레거시 인터뷰 세션 — 작업을 읽지 않는다
         InterviewSession noTask = session(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(noTask));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(noTask));
         assertThat(service.claim("w1").orElseThrow().taskType()).isNull();
         verify(taskRepo, times(1)).findActiveById(any());
 
         // 소프트 삭제된 작업 — 인터뷰는 계속 claim되고 타입만 없다
         InterviewSession deleted = session(1L, InterviewStatus.QUEUED);
         deleted.setTaskId(78L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(deleted));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(deleted));
         when(taskRepo.findActiveById(78L)).thenReturn(Optional.empty());
         assertThat(service.claim("w1").orElseThrow().taskType()).isNull();
     }
@@ -959,7 +959,7 @@ class InterviewServiceTest {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setTaskId(77L);
         s.setClaudeSessionId("sess-1");
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(typedTask(77L, TaskType.DB_WORK)));
 
@@ -973,7 +973,7 @@ class InterviewServiceTest {
         InterviewSession s = session(1L, InterviewStatus.QUEUED);
         s.setTaskId(77L);
         s.setDbConnectionIds(new ArrayList<>(List.of(7L)));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(task));
         return s;
@@ -1001,7 +1001,7 @@ class InterviewServiceTest {
         service.setDbWriteGate(gate);
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
         s.setDbConnectionIds(new ArrayList<>(List.of(7L)));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
 
         InterviewClaimResponse c = service.claim("w1").orElseThrow();
@@ -1018,7 +1018,7 @@ class InterviewServiceTest {
         // 작업은 있는데 고른 연결이 없다
         InterviewSession noDb = session(1L, InterviewStatus.QUEUED);
         noDb.setTaskId(77L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(noDb));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(noDb));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(taskRepo.findActiveById(77L)).thenReturn(Optional.of(typedTask(77L, null)));
         assertThat(service.claim("w1").orElseThrow().writableDbConnections()).isNotNull().isEmpty();
@@ -1027,14 +1027,14 @@ class InterviewServiceTest {
         InterviewSession deleted = session(1L, InterviewStatus.QUEUED);
         deleted.setTaskId(78L);
         deleted.setDbConnectionIds(new ArrayList<>(List.of(7L)));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(deleted));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(deleted));
         when(taskRepo.findActiveById(78L)).thenReturn(Optional.empty());
         assertThat(service.claim("w1").orElseThrow().writableDbConnections()).isNotNull().isEmpty();
 
         // 작업 없는 레거시 인터뷰 세션
         InterviewSession legacy = session(1L, InterviewStatus.QUEUED);
         legacy.setDbConnectionIds(new ArrayList<>(List.of(7L)));
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(legacy));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(legacy));
         assertThat(service.claim("w1").orElseThrow().writableDbConnections()).isNotNull().isEmpty();
 
         verifyNoInteractions(gate);
@@ -1078,7 +1078,7 @@ class InterviewServiceTest {
 
     /** 세션 1을 주어진 턴과 함께 claim해서 refsCleared를 돌려준다 — claim은 QUEUED에서만 되므로 세션은 호출마다 새로 만든다. */
     private boolean claimRefsCleared(InterviewSession s, InterviewTurn... turns) {
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of(turns));
         return service.claim("w1").orElseThrow().refsCleared();
     }
@@ -1128,7 +1128,7 @@ class InterviewServiceTest {
                 ref(11L, "main", null, null, null),
                 ref(12L, "release/6.5", null, null, null));
 
-        service.recordPlan(3L, "w1", planWith(List.of(
+        service.recordPlan(3L, "w1", null, planWith(List.of(
                 new RefState(11L, "main", SHA_A, null),
                 new RefState(12L, "release/6.5", null, "권한 없음"))));
 
@@ -1145,7 +1145,7 @@ class InterviewServiceTest {
         InterviewSession s = runningInterviewWithRefs(3L, ref(11L, "main", null, null, "이전 오류"));
         List<RefRepo> before = s.getRefRepos();
 
-        service.recordPlan(3L, "w1", new WorkerPlanRequest("# 설계", "# 플랜", "[]",
+        service.recordPlan(3L, "w1", null, new WorkerPlanRequest("# 설계", "# 플랜", "[]",
                 new BigDecimal("0.05"), null, null, null, null, 4321L));
 
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.PLAN_READY);
@@ -1159,23 +1159,23 @@ class InterviewServiceTest {
         for (String bad : List.of("abc", "--upload-pack=x", "a".repeat(39), "a".repeat(41), "g".repeat(40),
                 "a".repeat(40) + "\n", "a".repeat(63), "a".repeat(65))) {
             InterviewSession q = runningQuestionWithRefs(5L, ref(11L, "main", null, null, "이전 오류"));
-            service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", bad, null)));
+            service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", bad, null)));
             assertThat(q.getRefRepos().get(0).sha()).as("question %s", bad).isNull();
             assertThat(q.getRefRepos().get(0).error()).as("question %s", bad).isEqualTo("이전 오류");
 
             InterviewSession i = runningInterviewWithRefs(3L, ref(11L, "main", null, null, "이전 오류"));
-            service.recordPlan(3L, "w1", planWith(List.of(new RefState(11L, "main", bad, null))));
+            service.recordPlan(3L, "w1", null, planWith(List.of(new RefState(11L, "main", bad, null))));
             assertThat(i.getRefRepos().get(0).sha()).as("plan %s", bad).isNull();
             assertThat(i.getRefRepos().get(0).error()).as("plan %s", bad).isEqualTo("이전 오류");
         }
         for (String good : List.of("a".repeat(40), "0123456789ABCDEFabcd".repeat(2), "f".repeat(64))) {
             InterviewSession q = runningQuestionWithRefs(5L, ref(11L, "main", null, null, "이전 오류"));
-            service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", good, null)));
+            service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", good, null)));
             assertThat(q.getRefRepos().get(0).sha()).as("question %s", good).isEqualTo(good);
             assertThat(q.getRefRepos().get(0).error()).as("question %s", good).isNull();
 
             InterviewSession i = runningInterviewWithRefs(3L, ref(11L, "main", null, null, "이전 오류"));
-            service.recordPlan(3L, "w1", planWith(List.of(new RefState(11L, "main", good, null))));
+            service.recordPlan(3L, "w1", null, planWith(List.of(new RefState(11L, "main", good, null))));
             assertThat(i.getRefRepos().get(0).sha()).as("plan %s", good).isEqualTo(good);
             assertThat(i.getRefRepos().get(0).error()).as("plan %s", good).isNull();
         }
@@ -1280,7 +1280,7 @@ class InterviewServiceTest {
     void recordQuestion_pins_sha_only_once() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", SHA_A, null)));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", SHA_A, null)));
 
         RefRepo pinned = s.getRefRepos().get(0);
         assertThat(pinned.sha()).isEqualTo(SHA_A);
@@ -1290,7 +1290,7 @@ class InterviewServiceTest {
 
         // 다음 턴에 다른 커밋을 보고해도 처음 받은 커밋·시각을 유지한다
         nextTurn(s);
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", SHA_B, null)));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", SHA_B, null)));
 
         assertThat(s.getRefRepos().get(0).sha()).isEqualTo(SHA_A);
         assertThat(s.getRefRepos().get(0).fetchedAt()).isEqualTo(pinned.fetchedAt());
@@ -1300,13 +1300,13 @@ class InterviewServiceTest {
     void recordQuestion_records_and_then_clears_errors() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null, "권한 없음")));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null, "권한 없음")));
 
         assertThat(s.getRefRepos().get(0).error()).isEqualTo("권한 없음");
         assertThat(s.getRefRepos().get(0).sha()).isNull();
 
         nextTurn(s);
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", SHA_A, null)));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", SHA_A, null)));
 
         assertThat(s.getRefRepos().get(0).error()).isNull();
         assertThat(s.getRefRepos().get(0).sha()).isEqualTo(SHA_A);
@@ -1318,7 +1318,7 @@ class InterviewServiceTest {
         InterviewSession s = runningQuestionWithRefs(5L,
                 ref(11L, "main", SHA_A, "2026-10-22T10:00:00+09:00", "네트워크 오류"));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", SHA_B, null)));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", SHA_B, null)));
 
         RefRepo r = s.getRefRepos().get(0);
         assertThat(r.error()).isNull();
@@ -1331,7 +1331,7 @@ class InterviewServiceTest {
         InterviewSession s = runningQuestionWithRefs(5L,
                 ref(11L, "main", SHA_A, "2026-10-22T10:00:00+09:00", null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null, "네트워크 오류")));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null, "네트워크 오류")));
 
         RefRepo r = s.getRefRepos().get(0);
         assertThat(r.error()).isEqualTo("네트워크 오류");
@@ -1343,7 +1343,7 @@ class InterviewServiceTest {
     void recordQuestion_error_wins_over_a_sha_in_the_same_state() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", SHA_A, "일부만 받음")));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", SHA_A, "일부만 받음")));
 
         assertThat(s.getRefRepos().get(0).error()).isEqualTo("일부만 받음");
         assertThat(s.getRefRepos().get(0).sha()).isNull();
@@ -1356,7 +1356,7 @@ class InterviewServiceTest {
     void recordQuestion_masks_credentials_in_a_reported_error_before_storing_it() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null,
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null,
                 "fatal: unable to access 'https://oauth2:glpat-SECRET@gitlab.hamon.vip/g/p.git/': 403")));
 
         assertThat(s.getRefRepos().get(0).error())
@@ -1368,7 +1368,7 @@ class InterviewServiceTest {
     void recordQuestion_masks_every_credential_in_a_multi_line_error() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null,
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null,
                 "Command failed: git clone https://oauth2:glpat-ONE@gitlab.hamon.vip/g/p.git /x\n"
                         + "fatal: could not read from remote https://user:pw-TWO@gitlab.hamon.vip/g/p.git")));
 
@@ -1382,7 +1382,7 @@ class InterviewServiceTest {
     void recordQuestion_cuts_an_error_longer_than_500_characters_to_500() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null, "x".repeat(600))));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null, "x".repeat(600))));
 
         assertThat(s.getRefRepos().get(0).error()).hasSize(500).isEqualTo("x".repeat(500));
     }
@@ -1391,7 +1391,7 @@ class InterviewServiceTest {
     void recordQuestion_keeps_an_error_of_exactly_500_characters_as_it_is() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null, "y".repeat(500))));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null, "y".repeat(500))));
 
         assertThat(s.getRefRepos().get(0).error()).isEqualTo("y".repeat(500));
     }
@@ -1402,7 +1402,7 @@ class InterviewServiceTest {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
         String error = "a".repeat(480) + "https://oauth2:glpat-SECRET@gitlab.hamon.vip/g/p.git";
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null, error)));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null, error)));
 
         String stored = s.getRefRepos().get(0).error();
         assertThat(stored).hasSize(500).doesNotContain("oauth2").doesNotContain("glpat").doesNotContain("SECRET");
@@ -1414,7 +1414,7 @@ class InterviewServiceTest {
         // 이모지(서로게이트 쌍 2글자)가 499~500번째에 걸치면 앞 절반만 남아 JSONB 직렬화가 깨진다 — 그 반쪽은 버린다
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null, "x".repeat(499) + "😀" + "tail")));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null, "x".repeat(499) + "😀" + "tail")));
 
         String stored = s.getRefRepos().get(0).error();
         assertThat(stored).isEqualTo("x".repeat(499));
@@ -1425,7 +1425,7 @@ class InterviewServiceTest {
     void recordQuestion_keeps_a_whole_surrogate_pair_that_ends_exactly_at_500() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", null, "x".repeat(498) + "😀" + "tail")));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", null, "x".repeat(498) + "😀" + "tail")));
 
         assertThat(s.getRefRepos().get(0).error()).isEqualTo("x".repeat(498) + "😀");
     }
@@ -1436,7 +1436,7 @@ class InterviewServiceTest {
                 ref(11L, "main", null, null, "이전 오류"));
         List<RefRepo> before = s.getRefRepos();
 
-        service.recordQuestion(5L, "w1", answerWith(
+        service.recordQuestion(5L, "w1", null, answerWith(
                 new RefState(11L, "main", null, null),
                 new RefState(11L, "main", "  ", null)));
 
@@ -1451,7 +1451,7 @@ class InterviewServiceTest {
         List<RefRepo> before = s.getRefRepos();
         RefRepo original = before.get(0);
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(12L, "main", SHA_A, null)));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(12L, "main", SHA_A, null)));
 
         assertThat(s.getRefRepos()).isSameAs(before);
         assertThat(s.getRefRepos()).containsExactly(original);
@@ -1463,7 +1463,7 @@ class InterviewServiceTest {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "release/6.5", null, null, null));
         List<RefRepo> before = s.getRefRepos();
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", SHA_A, null)));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", SHA_A, null)));
 
         assertThat(s.getRefRepos()).isSameAs(before);
         assertThat(s.getRefRepos().get(0).sha()).isNull();
@@ -1476,7 +1476,7 @@ class InterviewServiceTest {
                 ref(12L, "release/6.5", null, null, null),
                 ref(13L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(
+        service.recordQuestion(5L, "w1", null, answerWith(
                 new RefState(12L, "release/6.5", null, "브랜치를 찾을 수 없음"),
                 new RefState(11L, "main", SHA_A, null)));
 
@@ -1491,7 +1491,7 @@ class InterviewServiceTest {
     void recordQuestion_skips_null_state_entries() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        service.recordQuestion(5L, "w1", answerWith(null, new RefState(11L, "main", SHA_A, null)));
+        service.recordQuestion(5L, "w1", null, answerWith(null, new RefState(11L, "main", SHA_A, null)));
 
         assertThat(s.getRefRepos().get(0).sha()).isEqualTo(SHA_A);
     }
@@ -1503,7 +1503,7 @@ class InterviewServiceTest {
         List<RefRepo> before = s.getRefRepos();
         RefRepo original = before.get(0);
 
-        service.recordQuestion(5L, "w1", new WorkerQuestionRequest("답변", "sess-q", "question",
+        service.recordQuestion(5L, "w1", null, new WorkerQuestionRequest("답변", "sess-q", "question",
                 BigDecimal.ZERO, null, null, null, null, null, null));
 
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
@@ -1516,7 +1516,7 @@ class InterviewServiceTest {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
         List<RefRepo> before = s.getRefRepos();
 
-        service.recordQuestion(5L, "w1", answerWith());
+        service.recordQuestion(5L, "w1", null, answerWith());
 
         assertThat(s.getRefRepos()).isSameAs(before);
         assertThat(s.getRefRepos().get(0).sha()).isNull();
@@ -1528,7 +1528,7 @@ class InterviewServiceTest {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", SHA_A, "2026-10-22T10:00:00+09:00", null));
         List<RefRepo> before = s.getRefRepos();
 
-        service.recordQuestion(5L, "w1", answerWith(new RefState(11L, "main", SHA_B, null)));
+        service.recordQuestion(5L, "w1", null, answerWith(new RefState(11L, "main", SHA_B, null)));
 
         assertThat(s.getRefRepos()).isSameAs(before);
         assertThat(s.getRefRepos().get(0).sha()).isEqualTo(SHA_A);
@@ -1538,7 +1538,7 @@ class InterviewServiceTest {
     void recordQuestion_ref_states_do_not_disturb_the_turn_itself() {
         InterviewSession s = runningQuestionWithRefs(5L, ref(11L, "main", null, null, null));
 
-        InterviewTurn turn = service.recordQuestion(5L, "w1", new WorkerQuestionRequest("답변입니다", "sess-q",
+        InterviewTurn turn = service.recordQuestion(5L, "w1", null, new WorkerQuestionRequest("답변입니다", "sess-q",
                 "question", new BigDecimal("0.01"), null, null, null, null, null, null,
                 List.of(new RefState(11L, "main", SHA_A, null))));
 
@@ -1782,7 +1782,7 @@ class InterviewServiceTest {
         InterviewSession s = runningInterview(30L, false);
         assertThat(s.getClaudeSessionId()).isNull();
 
-        service.recordPlan(30L, "w1", planReport(null, "# 계획 v1", "sess-1"));
+        service.recordPlan(30L, "w1", null, planReport(null, "# 계획 v1", "sess-1"));
 
         assertThat(s.getClaudeSessionId()).isEqualTo("sess-1");
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.PLAN_READY);
@@ -1791,7 +1791,7 @@ class InterviewServiceTest {
         for (String blank : new String[]{null, "  ", ""}) {
             s.setStatus(InterviewStatus.RUNNING);
             s.setWorkerId("w1");
-            service.recordPlan(30L, "w1", planReport(null, "# 계획 v2", blank));
+            service.recordPlan(30L, "w1", null, planReport(null, "# 계획 v2", blank));
             assertThat(s.getClaudeSessionId()).isEqualTo("sess-1");
         }
     }
@@ -1802,7 +1802,7 @@ class InterviewServiceTest {
         InterviewSession s = runningInterview(31L, true);
         s.setClaudeSessionId("sess-q");
 
-        service.recordPlan(31L, "w1", new WorkerPlanRequest("# 설계", "# 플랜", "[]",
+        service.recordPlan(31L, "w1", null, new WorkerPlanRequest("# 설계", "# 플랜", "[]",
                 BigDecimal.ZERO, null, null, null, null, 1000L));
 
         assertThat(s.getClaudeSessionId()).isEqualTo("sess-q");
@@ -1812,15 +1812,15 @@ class InterviewServiceTest {
     void 끔_recordPlan의_design_턴에_계획_본문() {
         // 끔: design 없음 → 계획 본문만
         InterviewSession s = runningInterview(32L, false);
-        service.recordPlan(32L, "w1", planReport(null, "# 계획 v1", "sess-1"));
+        service.recordPlan(32L, "w1", null, planReport(null, "# 계획 v1", "sess-1"));
         // 끔: design 있음 → design + 빈 줄 + 계획 (이전 계획이 대화 기록에 남는다 — interview_plan 행은 덮어써진다)
         s.setStatus(InterviewStatus.RUNNING);
         s.setWorkerId("w1");
-        service.recordPlan(32L, "w1", planReport("# 설계", "# 계획 v1", "sess-1"));
+        service.recordPlan(32L, "w1", null, planReport("# 설계", "# 계획 v1", "sess-1"));
         // 끔: design이 공백뿐이면 비어 있는 것으로 본다
         s.setStatus(InterviewStatus.RUNNING);
         s.setWorkerId("w1");
-        service.recordPlan(32L, "w1", planReport("  ", "# 계획 v1", "sess-1"));
+        service.recordPlan(32L, "w1", null, planReport("  ", "# 계획 v1", "sess-1"));
 
         assertThat(designTurnContents()).containsExactly(
                 "# 계획 v1",
@@ -1838,10 +1838,10 @@ class InterviewServiceTest {
     @Test
     void 켬_recordPlan의_design_턴은_design만_그대로() {
         InterviewSession s = runningInterview(33L, true);
-        service.recordPlan(33L, "w1", planReport("# 설계", "# 계획 v1", null));
+        service.recordPlan(33L, "w1", null, planReport("# 설계", "# 계획 v1", null));
         s.setStatus(InterviewStatus.RUNNING);
         s.setWorkerId("w1");
-        service.recordPlan(33L, "w1", planReport(null, "# 계획 v1", null));
+        service.recordPlan(33L, "w1", null, planReport(null, "# 계획 v1", null));
 
         assertThat(designTurnContents()).containsExactly("# 설계", "");
     }
@@ -1850,10 +1850,10 @@ class InterviewServiceTest {
     void 끔_recordPlan에_계획_본문이_없으면_design_턴은_지금처럼() {
         // 방어: 러너는 계획 없이 보고하지 않지만, 비어 오면 design 턴에 덧붙일 것이 없다
         InterviewSession s = runningInterview(34L, false);
-        service.recordPlan(34L, "w1", planReport("# 설계", null, "sess-1"));
+        service.recordPlan(34L, "w1", null, planReport("# 설계", null, "sess-1"));
         s.setStatus(InterviewStatus.RUNNING);
         s.setWorkerId("w1");
-        service.recordPlan(34L, "w1", planReport(null, "   ", "sess-1"));
+        service.recordPlan(34L, "w1", null, planReport(null, "   ", "sess-1"));
 
         assertThat(designTurnContents()).containsExactly("# 설계", "");
     }
@@ -1937,7 +1937,7 @@ class InterviewServiceTest {
 
     private InterviewClaimResponse.AttachmentRef claimSingleQuestionAttachment(AttachmentRendition r) {
         InterviewSession s = questionSession(1L, InterviewStatus.QUEUED);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(questionAttachmentRepo.findBySessionIdAndTurnSeqIsNullOrderByIdAsc(1L)).thenReturn(List.of(pptxAtt(r)));
         return service.claim("w1").orElseThrow().attachments().get(0);
@@ -2017,7 +2017,7 @@ class InterviewServiceTest {
         ReflectionTestUtils.setField(inherited, "id", 21L);
         TaskAttachment own = TaskAttachment.create(77L, "a.txt", "task-77/2-a.txt", "text/plain", 1L, "u1");
         ReflectionTestUtils.setField(own, "id", 22L);
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of(s));
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of(s));
         when(turnRepo.findBySessionIdOrderBySeqAsc(1L)).thenReturn(List.of());
         when(attachmentRepo.findByTaskIdOrderByIdAsc(77L)).thenReturn(List.of(inherited, own));
 
@@ -2033,7 +2033,7 @@ class InterviewServiceTest {
 
     @Test
     void claim은_대기_상한만큼_이전_시각을_cutoff로_넘기고_0이면_지금() {
-        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any())).thenReturn(List.of());
+        when(sessionRepo.findClaimableForUpdateSkipLocked(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any())).thenReturn(List.of());
         ArgumentCaptor<java.time.OffsetDateTime> cutoff = ArgumentCaptor.forClass(java.time.OffsetDateTime.class);
 
         java.time.OffsetDateTime before = java.time.OffsetDateTime.now();
@@ -2043,7 +2043,7 @@ class InterviewServiceTest {
         service.claim("w1");
         java.time.OffsetDateTime after = java.time.OffsetDateTime.now();
 
-        verify(sessionRepo, times(2)).findClaimableForUpdateSkipLocked(cutoff.capture(), any());
+        verify(sessionRepo, times(2)).findClaimableForUpdateSkipLocked(cutoff.capture(), any(), any(), anyBoolean(), anyBoolean(), any(), any());
         assertThat(cutoff.getAllValues().get(0))
                 .isBetween(before.minusSeconds(180), after.minusSeconds(180));
         assertThat(cutoff.getAllValues().get(1)).isBetween(before, after);

@@ -119,6 +119,18 @@ describe('ActivityPoster', () => {
     expect(client.postActivity).toHaveBeenCalledTimes(1);
   });
 
+  it('stop() 뒤에 들어온 활동은 보내지 않는다(소유를 잃고 abort된 턴이 풀리는 동안의 출력)', async () => {
+    const client = makeClient();
+    const p = new ActivityPoster(client, 42, { flushIntervalMs: 300, maxQueue: 2 });
+    p.start();
+    await p.stop();
+    p.push({ type: 'tool', label: 'a' });
+    p.push({ type: 'tool', label: 'b' }); // maxQueue에 닿아도 보내지 않는다
+    await vi.advanceTimersByTimeAsync(900);
+    await p.stop();
+    expect(client.postActivity).not.toHaveBeenCalled();
+  });
+
   it('병합은 4000자 상한 — 초과분은 새 항목으로 분리된다 (Java @Size(4096) 400 방지)', async () => {
     const client = makeClient();
     const p = new ActivityPoster(client, 42, { flushIntervalMs: 300 });

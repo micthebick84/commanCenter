@@ -29,6 +29,17 @@ class InterviewWorkPathsTest {
     }
 
     @Test
+    void local_key_is_the_folder_key_of_the_work_dir() {
+        // 다른 PC의 인터뷰 서비스가 자기 루트 아래 같은 규칙으로 만들도록 claim에 싣는 값 (스펙 2026-12-18 §5.4)
+        InterviewWorkPaths p = new InterviewWorkPaths("/r");
+        assertThat(p.localKeyFor("owner/repo", null)).isEqualTo("owner/repo");
+        assertThat(p.localKeyFor("g/sub/p", "https://gitlab.example/g/sub/p.git")).isEqualTo("_gitlab/g+sub+p");
+        assertThat(p.localKeyFor("solo", null)).isEqualTo("_/solo");
+        assertThat(p.workDirFor("g/sub/p", "https://gitlab.example/g/sub/p.git", 7))
+                .isEqualTo("/r/" + p.localKeyFor("g/sub/p", "https://gitlab.example/g/sub/p.git") + "/session-7");
+    }
+
+    @Test
     void ref_dir_is_short_and_separate_from_the_target() {
         assertThat(new InterviewWorkPaths("/r").refDir(123, 12)).isEqualTo("/r/_refs/123/12");
     }

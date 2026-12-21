@@ -198,6 +198,25 @@ export interface InterviewClaimResponse {
   deployTargets?: DeployTargetRef[];
   /** 붙이려 했지만 못 붙인 배포 작업 알림(삭제·권한 변경 등) — 프롬프트에 한 줄씩 싣는다. */
   deployNotices?: string[];
+  /**
+   * 이 claim의 순번(다중 PC) — 세션 단위 보고(question·plan·heartbeat·fail·mockups·deploy-tools)에 `claimSeq`로 되돌려 보낸다.
+   * 다른 PC가 세션을 이어받으면 API가 지난 순번의 보고를 409로 거절한다. 구버전 API는 칸이 없다 → 없으면 쿼리에 싣지 않는다.
+   */
+  claimSeq?: number;
+  /** 이 claim이 API와 같은 PC(루프백)에서 왔는지. 다음 작업(원격 경로 다시 쓰기)이 쓴다. */
+  sameHost?: boolean;
+  /** 원격 PC가 세션 체크아웃 폴더를 정할 때 쓰는 안정 키. 다음 작업이 쓴다. */
+  localKey?: string;
+  /** 다른 PC가 하던 질문 세션을 이어받는 claim인지. 다음 작업(이어받기 프롬프트)이 쓴다. */
+  takeover?: boolean;
+  /**
+   * 원격 PC용 읽기 전용 DB 프록시 토큰과 연결 목록(평문 접속정보 대신). 없으면 null/칸 없음. 다음 작업이 쓴다.
+   * ⚠️ token은 비밀 — 로그·예외 메시지에 넣지 말 것.
+   */
+  dbMcp?: {
+    token: string;
+    connections: Array<{ connectionId: number; serverName: string; label: string; dbType: DbType }>;
+  } | null;
 }
 
 /** 질문에 붙은 배포 작업 한 건 — 라벨·상태·배포 브랜치·커밋은 프롬프트 안내용이다. */

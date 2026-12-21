@@ -67,7 +67,7 @@ class InterviewMockupServiceUploadTest {
     }
 
     private void assertRejected(WorkerMockupRequest req, HttpStatus status, String message) {
-        assertThatThrownBy(() -> service.upload(SID, "iw-1", req))
+        assertThatThrownBy(() -> service.upload(SID, "iw-1", null, req))
                 .isInstanceOfSatisfying(TaskException.class, e -> {
                     assertThat(e.getStatus()).isEqualTo(status);
                     assertThat(e.getMessage()).isEqualTo(message);
@@ -79,7 +79,7 @@ class InterviewMockupServiceUploadTest {
     void 첫_목업은_n1_v1_같은이름은_v2() {
         running(SID, "iw-1");
 
-        InterviewMockupSummary first = service.upload(SID, "iw-1", ok());
+        InterviewMockupSummary first = service.upload(SID, "iw-1", null, ok());
 
         assertThat(first.n()).isEqualTo(1);
         assertThat(first.version()).isEqualTo(1);
@@ -92,13 +92,13 @@ class InterviewMockupServiceUploadTest {
         // 같은 이름으로 다시 — 이 세션의 가장 큰 n이 1, 그 이름의 가장 큰 버전이 1
         when(repo.maxN(SID)).thenReturn(1);
         when(repo.maxVersion(SID, "list-filter-a")).thenReturn(1);
-        InterviewMockupSummary second = service.upload(SID, "iw-1", ok());
+        InterviewMockupSummary second = service.upload(SID, "iw-1", null, ok());
         assertThat(second.n()).isEqualTo(2);
         assertThat(second.version()).isEqualTo(2);
 
         // 다른 이름은 n만 이어지고 버전은 1부터
         when(repo.maxN(SID)).thenReturn(2);
-        InterviewMockupSummary other = service.upload(SID, "iw-1", req("list-filter-b", "B안", null, HTML));
+        InterviewMockupSummary other = service.upload(SID, "iw-1", null, req("list-filter-b", "B안", null, HTML));
         assertThat(other.n()).isEqualTo(3);
         assertThat(other.version()).isEqualTo(1);
         assertThat(other.description()).isNull();
@@ -119,7 +119,7 @@ class InterviewMockupServiceUploadTest {
         when(repo.countBySessionIdAndDiscardedFalse(SID)).thenReturn(2L);
         when(repo.maxN(SID)).thenReturn(3);
 
-        assertThat(service.upload(SID, "iw-1", ok()).n()).isEqualTo(4);
+        assertThat(service.upload(SID, "iw-1", null, ok()).n()).isEqualTo(4);
     }
 
     @Test
@@ -158,7 +158,7 @@ class InterviewMockupServiceUploadTest {
         when(repo.countBySessionIdAndDiscardedFalse(SID)).thenReturn(40L);
         assertRejected(ok(), HttpStatus.BAD_REQUEST, "이 인터뷰의 목업이 40개에 이르러 더 올릴 수 없습니다");
         when(repo.countBySessionIdAndDiscardedFalse(SID)).thenReturn(39L);
-        assertThat(service.upload(SID, "iw-1", ok()).n()).isEqualTo(1);
+        assertThat(service.upload(SID, "iw-1", null, ok()).n()).isEqualTo(1);
     }
 
     @Test
@@ -166,7 +166,7 @@ class InterviewMockupServiceUploadTest {
         running(SID, "iw-1");
 
         // [RF5] 제목이 계획 파일 머리·PR 본문에 들어가도 새 줄(### Task 9:)이 생기지 않는다
-        InterviewMockupSummary m = service.upload(SID, "iw-1", req("a", "A안\n### Task 9:\t x", "첫 줄\r\n둘째 줄\u0007", HTML));
+        InterviewMockupSummary m = service.upload(SID, "iw-1", null, req("a", "A안\n### Task 9:\t x", "첫 줄\r\n둘째 줄\u0007", HTML));
         assertThat(m.title()).isEqualTo("A안 ### Task 9: x");
         assertThat(m.description()).isEqualTo("첫 줄 둘째 줄");
 
@@ -175,10 +175,10 @@ class InterviewMockupServiceUploadTest {
         assertThat(InterviewMockupService.normalizeLine("  앞뒤   공백\n\n")).isEqualTo("앞뒤 공백");
         assertThat(InterviewMockupService.normalizeLine(null)).isEmpty();
         // 설명이 정규화 뒤 비면 null로 저장
-        assertThat(service.upload(SID, "iw-1", req("b", "t", " \n ", HTML)).description()).isNull();
+        assertThat(service.upload(SID, "iw-1", null, req("b", "t", " \n ", HTML)).description()).isNull();
         // 정규화 뒤 길이로 잰다 — 줄바꿈 때문에 81자를 넘어 보여도 정규화 뒤 80자면 올라간다
         String eighty = "가".repeat(40) + "\n\n\n\n" + "나".repeat(39);
-        assertThat(service.upload(SID, "iw-1", req("c", eighty, null, HTML)).title()).hasSize(80);
+        assertThat(service.upload(SID, "iw-1", null, req("c", eighty, null, HTML)).title()).hasSize(80);
     }
 
     @Test
@@ -192,7 +192,7 @@ class InterviewMockupServiceUploadTest {
 
         String exact = "가".repeat(68266) + "ab";          // 204 798 + 2 = 204 800바이트
         assertThat(exact.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(204_800);
-        InterviewMockupSummary saved = service.upload(SID, "iw-1", req("a", "t", null, exact));
+        InterviewMockupSummary saved = service.upload(SID, "iw-1", null, req("a", "t", null, exact));
         assertThat(saved.n()).isEqualTo(1);
         ArgumentCaptor<InterviewMockup> row = ArgumentCaptor.forClass(InterviewMockup.class);
         verify(repo).save(row.capture());
@@ -215,17 +215,17 @@ class InterviewMockupServiceUploadTest {
         question.setStatus(InterviewStatus.RUNNING);
         question.setWorkerId("iw-1");
         when(sessionRepo.findByIdForUpdate(6L)).thenReturn(Optional.of(question));
-        assertThatThrownBy(() -> service.upload(6L, "iw-1", ok()))
+        assertThatThrownBy(() -> service.upload(6L, "iw-1", null, ok()))
                 .isInstanceOfSatisfying(TaskException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
         // 없는 세션
         when(sessionRepo.findByIdForUpdate(7L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.upload(7L, "iw-1", ok()))
+        assertThatThrownBy(() -> service.upload(7L, "iw-1", null, ok()))
                 .isInstanceOfSatisfying(TaskException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
 
         // RUNNING이 아님 — 409, 현재 상태의 한글 값. 워커 검사보다 먼저다(소유 워커가 달라도 이 문구)
         InterviewSession awaiting = running(8L, "iw-1");
         awaiting.setStatus(InterviewStatus.AWAITING_INPUT);
-        assertThatThrownBy(() -> service.upload(8L, "iw-2", ok()))
+        assertThatThrownBy(() -> service.upload(8L, "iw-2", null, ok()))
                 .isInstanceOfSatisfying(TaskException.class, e -> {
                     assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(e.getMessage()).isEqualTo("인터뷰 턴이 진행 중일 때만 목업을 올릴 수 있습니다 (현재: 입력대기)");
@@ -233,7 +233,7 @@ class InterviewMockupServiceUploadTest {
 
         // 다른 워커가 잡은 RUNNING — 409 (InterviewService.requireWorker와 같은 문구)
         running(9L, "iw-1");
-        assertThatThrownBy(() -> service.upload(9L, "iw-2", ok()))
+        assertThatThrownBy(() -> service.upload(9L, "iw-2", null, ok()))
                 .isInstanceOfSatisfying(TaskException.class, e -> {
                     assertThat(e.getStatus()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(e.getMessage()).isEqualTo("다른 워커가 잡은 인터뷰입니다 (소유: iw-1)");
@@ -259,7 +259,7 @@ class InterviewMockupServiceUploadTest {
         running(SID, "iw-1");
         when(repo.maxVersion(eq(SID), eq("a"))).thenReturn(4);
 
-        assertThat(service.upload(SID, "iw-1", req("a", "t", null, HTML)).version()).isEqualTo(5);
-        assertThat(service.upload(SID, "iw-1", req("b", "t", null, HTML)).version()).isEqualTo(1);
+        assertThat(service.upload(SID, "iw-1", null, req("a", "t", null, HTML)).version()).isEqualTo(5);
+        assertThat(service.upload(SID, "iw-1", null, req("b", "t", null, HTML)).version()).isEqualTo(1);
     }
 }

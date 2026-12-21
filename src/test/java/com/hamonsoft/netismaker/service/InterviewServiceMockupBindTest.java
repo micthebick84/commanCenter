@@ -91,7 +91,7 @@ class InterviewServiceMockupBindTest {
         running(5L);
         when(turnRepo.findMaxSeq(5L)).thenReturn(6);
 
-        InterviewTurn turn = service.recordQuestion(5L, "w1", question("question"));
+        InterviewTurn turn = service.recordQuestion(5L, "w1", null, question("question"));
 
         assertThat(turn.getSeq()).isEqualTo(7);
         verify(mockupService).bindUnbound(5L, 7, "question");
@@ -103,7 +103,7 @@ class InterviewServiceMockupBindTest {
         running(5L);
         when(turnRepo.findMaxSeq(5L)).thenReturn(6);
 
-        service.recordQuestion(5L, "w1", question("design"));
+        service.recordQuestion(5L, "w1", null, question("design"));
 
         verify(mockupService).bindUnbound(5L, 7, "design");
     }
@@ -113,7 +113,7 @@ class InterviewServiceMockupBindTest {
         running(5L);
         when(turnRepo.findMaxSeq(5L)).thenReturn(6);
 
-        service.recordQuestion(5L, "w1", question(null));
+        service.recordQuestion(5L, "w1", null, question(null));
 
         verify(mockupService).bindUnbound(5L, 7, "question");
     }
@@ -123,7 +123,7 @@ class InterviewServiceMockupBindTest {
         running(5L);
         when(turnRepo.findMaxSeq(5L)).thenReturn(8);
 
-        service.recordPlan(5L, "w1", plan());
+        service.recordPlan(5L, "w1", null, plan());
 
         verify(mockupService).bindUnbound(5L, 9, "design");
         verify(mockupService, never()).discardUnbound(anyLong());
@@ -139,13 +139,13 @@ class InterviewServiceMockupBindTest {
         when(sessionRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(q));
         when(turnRepo.findMaxSeq(5L)).thenReturn(6);
 
-        service.recordQuestion(5L, "w1", question("question"));
+        service.recordQuestion(5L, "w1", null, question("question"));
         verify(mockupService, never()).bindUnbound(anyLong(), anyInt(), any());
 
         // 질문 세션은 목업을 받지 않으므로(업로드 404) 끝날 때 버릴 것도 없다 — 버리기도 부르지 않는다
         q.setStatus(InterviewStatus.RUNNING);
         q.setWorkerId("w1");
-        service.failFromWorker(5L, "w1", "타임아웃");
+        service.failFromWorker(5L, "w1", null, "타임아웃");
         verify(mockupService, never()).discardUnbound(anyLong());
     }
 
@@ -163,7 +163,7 @@ class InterviewServiceMockupBindTest {
 
         // ② doFail — 워커 실패 보고·시스템(스윕) 실패
         running(5L);
-        service.failFromWorker(5L, "w1", "SDK 턴 타임아웃");
+        service.failFromWorker(5L, "w1", null, "SDK 턴 타임아웃");
         verifyDiscardedOnce();
         running(5L);
         service.fail(5L, "system", "stale RUNNING 회수");
@@ -254,13 +254,13 @@ class InterviewServiceMockupBindTest {
         InterviewService bare = newService();
         InterviewSession s = running(5L);
         when(turnRepo.findMaxSeq(5L)).thenReturn(6);
-        bare.recordQuestion(5L, "w1", question("question"));
+        bare.recordQuestion(5L, "w1", null, question("question"));
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
         s = running(5L);
-        bare.recordPlan(5L, "w1", plan());
+        bare.recordPlan(5L, "w1", null, plan());
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.PLAN_READY);
         s = running(5L);
-        bare.failFromWorker(5L, "w1", "타임아웃");
+        bare.failFromWorker(5L, "w1", null, "타임아웃");
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.FAILED);
 
         assertThat(bare.mockupSummaries(5L)).isEmpty();

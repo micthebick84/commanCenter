@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 export interface Config {
   apiBaseUrl: string;
   workerApiKey: string;
@@ -40,7 +42,22 @@ export interface Config {
    * 각 항목과 그 하위 도메인의 https 주소만 허용한다. 빈 문자열이면 질문 세션 WebFetch를 끈다(종전과 같음).
    */
   questionWebFetchHosts: string[];
+  /**
+   * 이 서비스가 claim할 세션 종류(INTERVIEW_KINDS, 쉼표 구분·대소문자 무시, 기본 둘 다). 원격 PC는 보통 QUESTION만.
+   * 모르는 값이 있으면 loadConfig가 던진다.
+   */
+  kinds: SessionKindName[];
+  /** claim 전 여유 메모리 하한 MB(INTERVIEW_MIN_FREE_MB, 0 이상 정수, 기본 0 = 검사 안 함). 모자라면 그 poll은 claim을 쉰다. */
+  minFreeMb: number;
+  /**
+   * 원격 PC의 작업 루트(INTERVIEW_WORK_ROOT, 절대경로). 있으면 이 PC는 API와 파일시스템을 공유하지 않는 원격 서비스로
+   * 동작한다(claim에 remoteReady=true). 없으면 API PC의 서비스 — 예전과 같다.
+   */
+  workRoot?: string;
 }
+
+export type SessionKindName = 'QUESTION' | 'INTERVIEW';
+const SESSION_KINDS: readonly SessionKindName[] = ['QUESTION', 'INTERVIEW'];
 
 export const DEFAULT_QUESTION_WEBFETCH_HOSTS = 'boho.or.kr,spring.io,nvd.nist.gov';
 
@@ -104,6 +121,38 @@ function posInt(env: Record<string, string | undefined>, key: string, dflt: numb
   return n;
 }
 
+/** INTERVIEW_KINDS — 쉼표 구분·공백 제거·대소문자 무시. 비었거나 없으면 둘 다, 모르는 값이 하나라도 있으면 던진다. */
+function kindList(env: Record<string, string | undefined>): SessionKindName[] {
+  const raw = env.INTERVIEW_KINDS;
+  if (raw === undefined || raw.trim() === '') return [...SESSION_KINDS];
+  const out: SessionKindName[] = [];
+  for (const part of raw.split(',')) {
+    const k = part.trim().toUpperCase();
+    if (k === '') continue;
+    if (!(SESSION_KINDS as readonly string[]).includes(k)) {
+      throw new Error(`INTERVIEW_KINDS에 알 수 없는 값: ${part.trim()} (QUESTION, INTERVIEW만 가능)`);
+    }
+    if (!out.includes(k as SessionKindName)) out.push(k as SessionKindName);
+  }
+  return out.length > 0 ? out : [...SESSION_KINDS];
+}
+
+/** 0 이상의 정수 env — 아니면 던진다(메모리 하한을 조용히 0으로 돌리면 보호가 사라진다). */
+function nonNegInt(env: Record<string, string | undefined>, key: string, dflt: number): number {
+  const v = env[key];
+  if (v === undefined || v.trim() === '') return dflt;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`${key}=${v} — 0 이상의 정수여야 합니다`);
+  return n;
+}
+
+function absPath(env: Record<string, string | undefined>, key: string): string | undefined {
+  const v = env[key]?.trim();
+  if (!v) return undefined;
+  if (!path.isAbsolute(v)) throw new Error(`${key}=${v} — 절대경로여야 합니다`);
+  return v;
+}
+
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   return {
     apiBaseUrl: req(env, 'API_BASE_URL'),
@@ -126,5 +175,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     formEnabled: env.INTERVIEW_FORM_ENABLED?.trim().toLowerCase() === 'true',
     formSuperpowersEnabled: env.INTERVIEW_FORM_SUPERPOWERS_ENABLED?.trim().toLowerCase() === 'true',
     questionWebFetchHosts: hostList(env.QUESTION_WEBFETCH_HOSTS ?? DEFAULT_QUESTION_WEBFETCH_HOSTS),
+    kinds: kindList(env),
+    minFreeMb: nonNegInt(env, 'INTERVIEW_MIN_FREE_MB', 0),
+    workRoot: absPath(env, 'INTERVIEW_WORK_ROOT'),
   };
 }

@@ -143,4 +143,39 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...base, QUESTION_WEBFETCH_HOSTS: '' }).questionWebFetchHosts).toEqual([]);
     expect(loadConfig({ ...base, QUESTION_WEBFETCH_HOSTS: ' Docs.Example.com. , https://x.com, a.b:443, localhost, ok.io ' }).questionWebFetchHosts).toEqual(['docs.example.com', 'ok.io']);
   });
+
+  describe('다중 PC 설정(INTERVIEW_KINDS · INTERVIEW_MIN_FREE_MB · INTERVIEW_WORK_ROOT)', () => {
+    it('기본은 두 종류 모두·메모리 기준 0·작업 루트 없음', () => {
+      const c = loadConfig(base);
+      expect(c.kinds).toEqual(['QUESTION', 'INTERVIEW']);
+      expect(c.minFreeMb).toBe(0);
+      expect(c.workRoot).toBeUndefined();
+    });
+
+    it('INTERVIEW_KINDS는 쉼표 구분·공백 제거·대소문자 무시', () => {
+      expect(loadConfig({ ...base, INTERVIEW_KINDS: 'question' }).kinds).toEqual(['QUESTION']);
+      expect(loadConfig({ ...base, INTERVIEW_KINDS: ' Interview , QUESTION ' }).kinds).toEqual(['INTERVIEW', 'QUESTION']);
+      expect(loadConfig({ ...base, INTERVIEW_KINDS: '' }).kinds).toEqual(['QUESTION', 'INTERVIEW']);
+    });
+
+    it('INTERVIEW_KINDS에 모르는 값이 있으면 던진다', () => {
+      expect(() => loadConfig({ ...base, INTERVIEW_KINDS: 'FOO' })).toThrow(/INTERVIEW_KINDS/);
+      expect(() => loadConfig({ ...base, INTERVIEW_KINDS: 'QUESTION,FOO' })).toThrow(/INTERVIEW_KINDS/);
+    });
+
+    it('INTERVIEW_MIN_FREE_MB는 0 이상의 정수', () => {
+      expect(loadConfig({ ...base, INTERVIEW_MIN_FREE_MB: '2048' }).minFreeMb).toBe(2048);
+      expect(loadConfig({ ...base, INTERVIEW_MIN_FREE_MB: '0' }).minFreeMb).toBe(0);
+      expect(() => loadConfig({ ...base, INTERVIEW_MIN_FREE_MB: '-1' })).toThrow(/INTERVIEW_MIN_FREE_MB/);
+      expect(() => loadConfig({ ...base, INTERVIEW_MIN_FREE_MB: '1.5' })).toThrow(/INTERVIEW_MIN_FREE_MB/);
+      expect(() => loadConfig({ ...base, INTERVIEW_MIN_FREE_MB: 'abc' })).toThrow(/INTERVIEW_MIN_FREE_MB/);
+    });
+
+    it('INTERVIEW_WORK_ROOT는 절대경로여야 한다', () => {
+      expect(() => loadConfig({ ...base, INTERVIEW_WORK_ROOT: 'relative' })).toThrow(/INTERVIEW_WORK_ROOT/);
+      const abs = process.platform === 'win32' ? 'C:\\work\\interviews' : '/work/interviews';
+      expect(loadConfig({ ...base, INTERVIEW_WORK_ROOT: abs }).workRoot).toBe(abs);
+      expect(loadConfig({ ...base, INTERVIEW_WORK_ROOT: '' }).workRoot).toBeUndefined();
+    });
+  });
 });

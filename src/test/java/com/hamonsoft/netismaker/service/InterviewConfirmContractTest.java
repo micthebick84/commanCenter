@@ -60,7 +60,7 @@ class InterviewConfirmContractTest {
 
     private void toPlanReady() {
         interviewService.claim("iw-1");
-        interviewService.recordPlan(sid, "iw-1", new WorkerPlanRequest(
+        interviewService.recordPlan(sid, "iw-1", null, new WorkerPlanRequest(
                 "# 설계 문서", "# 구현 플랜", "[{\"title\":\"A\"},{\"title\":\"B\"}]",
                 new BigDecimal("0.42"), 1000L, 250L, 30L, 8000L, 30000L));
     }

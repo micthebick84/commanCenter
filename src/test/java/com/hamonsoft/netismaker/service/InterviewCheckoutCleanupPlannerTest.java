@@ -240,4 +240,52 @@ class InterviewCheckoutCleanupPlannerTest {
         assertThat(InterviewCheckoutCleanupPlanner.parseTarget(null, NOW)).isEmpty();
         assertThat(InterviewCheckoutCleanupPlanner.parseTarget(Path.of("/"), NOW)).isEmpty();   // 이름 없는 경로
     }
+
+    // ---- remoteDeletable: 원격 PC가 가진 세션 폴더 중 지워도 되는 것 (스펙 2026-12-18 §5.6) ----
+
+    private static boolean remote(long id, SessionRow row, String pinned, Long maxId) {
+        return InterviewCheckoutCleanupPlanner.remoteDeletable(id, row, pinned, "w1", maxId, NOW, Duration.ofDays(7));
+    }
+
+    @ParameterizedTest
+    @EnumSource(InterviewStatus.class)
+    void pinned_to_another_worker_is_deletable_whatever_the_status(InterviewStatus st) {
+        assertThat(remote(5, new SessionRow(st, daysAgo(0)), "w2", 10L)).isTrue();
+    }
+
+    // 고정 없음(이 배포 전 세션·아직 claim 전)은 이 PC의 세션처럼 본다 — 다른 PC로 넘어갔다는 근거가 없다.
+    @ParameterizedTest
+    @EnumSource(value = InterviewStatus.class, names = {"REGISTERED", "CANCELLED", "EXPIRED", "FAILED"},
+            mode = EnumSource.Mode.EXCLUDE)
+    void pinned_to_nobody_and_not_closed_is_never_deletable(InterviewStatus st) {
+        assertThat(remote(5, new SessionRow(st, daysAgo(400)), null, 10L)).isFalse();
+    }
+
+    @Test
+    void pinned_to_nobody_and_closed_follows_retention() {
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, daysAgo(8)), null, 10L)).isTrue();
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, daysAgo(6)), null, 10L)).isFalse();
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, null), null, 10L)).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = InterviewStatus.class, names = {"RUNNING", "QUEUED", "AWAITING_INPUT"})
+    void pinned_to_me_and_live_is_never_deletable(InterviewStatus st) {
+        assertThat(remote(5, new SessionRow(st, daysAgo(400)), "w1", 10L)).isFalse();
+    }
+
+    @Test
+    void pinned_to_me_and_closed_follows_retention() {
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, daysAgo(8)), "w1", 10L)).isTrue();
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, daysAgo(6)), "w1", 10L)).isFalse();
+        assertThat(remote(5, new SessionRow(InterviewStatus.CANCELLED, null), "w1", 10L)).isFalse();
+    }
+
+    @Test
+    void missing_row_is_deletable_only_when_id_was_issued() {
+        assertThat(remote(5, null, null, 10L)).isTrue();
+        assertThat(remote(10, null, null, 10L)).isTrue();
+        assertThat(remote(11, null, null, 10L)).isFalse();
+        assertThat(remote(5, null, null, null)).isFalse();
+    }
 }

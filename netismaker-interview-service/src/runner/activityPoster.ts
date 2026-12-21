@@ -32,6 +32,8 @@ export class ActivityPoster {
   private timer: ReturnType<typeof setInterval> | null = null;
   private inFlight: Promise<void> = Promise.resolve();
   private disabled = false;
+  /** stop() 뒤 — 더 들어오는 활동은 버린다(소유를 잃고 abort된 턴이 풀리는 동안의 출력이 새 소유자의 스트림에 섞이지 않게). */
+  private closed = false;
   private warned = false;
 
   constructor(
@@ -46,7 +48,7 @@ export class ActivityPoster {
   }
 
   push(e: ActivityInput): void {
-    if (this.disabled) return;
+    if (this.disabled || this.closed) return;
     const content = typeof e.content === 'string' ? e.content.slice(0, MAX_CONTENT) : e.content;
     const label = typeof e.label === 'string' ? e.label.slice(0, MAX_LABEL) : e.label;
     const detail = typeof e.detail === 'string' ? e.detail.slice(0, MAX_DETAIL) : e.detail;
@@ -89,13 +91,14 @@ export class ActivityPoster {
     });
   }
 
-  /** 타이머 정리 + 잔여 큐 flush 후 in-flight 완료 대기. run()의 finally에서 호출. */
+  /** 타이머 정리 + 잔여 큐 flush 후 in-flight 완료 대기. 그 뒤의 push는 버린다. run()의 finally(소유 상실이면 그 전)에서 호출, 여러 번 불러도 된다. */
   async stop(): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
     }
     this.flush();
+    this.closed = true;
     await this.inFlight;
   }
 }

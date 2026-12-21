@@ -7,6 +7,7 @@ import { DEPLOY_SERVER_RE } from './sdk/deployArgs.js';
 import { SUGGEST_SERVER } from './sdk/suggestMcp.js';
 import { InterviewRunner } from './runner/interviewRunner.js';
 import { ClaimLoop } from './claimLoop.js';
+import { RemoteCheckoutCleaner } from './remoteCleanup.js';
 import { checkClaudeAuth, realClaudeAuthDeps } from './claudeAuth.js';
 import { WorkerHeartbeatReporter, serviceVersion } from './workerHeartbeat.js';
 
@@ -27,7 +28,13 @@ async function main(): Promise<void> {
   if (reservedDeploy.length > 0) {
     console.warn(`[interview-service] ~/.claude.json의 MCP 서버 "${reservedDeploy.join('", "')}"는 질문 턴에서 내장 배포 작업 서버에 가려지고 작업 인터뷰에서는 쓰이지 않습니다`);
   }
-  const client = new JavaApiClient(cfg);
+  const client = new JavaApiClient({
+    apiBaseUrl: cfg.apiBaseUrl,
+    workerApiKey: cfg.workerApiKey,
+    workerId: cfg.workerId,
+    kinds: cfg.kinds,
+    remoteReady: cfg.workRoot !== undefined,
+  });
   const runner = new InterviewRunner(client, realQuery, {
     superpowersPluginPath: cfg.superpowersPluginPath,
     claudeCliPath,
@@ -37,6 +44,7 @@ async function main(): Promise<void> {
     heartbeatIntervalMs: cfg.heartbeatIntervalMs,
     turnTimeoutMs: cfg.turnTimeoutMs,
     refTimeoutMs: cfg.refTimeoutMs,
+    workRoot: cfg.workRoot,
     gitTokens: { githubPat: cfg.githubPat, gitlabToken: cfg.gitlabToken },
     formEnabled: cfg.formEnabled,
     formSuperpowersEnabled: cfg.formSuperpowersEnabled,
@@ -45,6 +53,7 @@ async function main(): Promise<void> {
   const loop = new ClaimLoop(client, runner, {
     pollIntervalMs: cfg.claimPollIntervalMs,
     concurrency: cfg.concurrency,
+    minFreeMb: cfg.minFreeMb,
   });
 
   // 관리 화면 "워커 헬스"에 이 서비스의 생존과 claude 로그인 판정을 남긴다 (스펙 2026-11-02 §5)
@@ -56,7 +65,13 @@ async function main(): Promise<void> {
     checkAuth: () => checkClaudeAuth(realClaudeAuthDeps(claudeCliPath)),
   });
 
+  // 원격 PC(작업 루트 설정됨)만 자기 체크아웃을 하루 한 번 정리한다 — API PC는 API의 정리 잡이 한다.
+  const cleaner = cfg.workRoot
+    ? new RemoteCheckoutCleaner(client, cfg.workRoot, { activeIds: () => loop.activeSessionIds() })
+    : null;
+
   const shutdown = (): void => {
+    cleaner?.stop();
     workerHeartbeat.stop();
     loop.stop();
   };
@@ -65,9 +80,10 @@ async function main(): Promise<void> {
 
   // eslint-disable-next-line no-console
   console.log(
-    `[interview-service] worker=${cfg.workerId} concurrency=${cfg.concurrency} cli=${claudeCliPath} mcps=[${Object.keys(mcpsBase).join(', ')}] polling ${cfg.apiBaseUrl} git=[${cfg.githubPat ? 'github' : ''}${cfg.gitlabToken ? ' gitlab' : ''}] form=[${cfg.formEnabled ? 'simple' : ''}${cfg.formSuperpowersEnabled ? ' superpowers' : ''}] webfetch=[${cfg.questionWebFetchHosts.join(', ')}]`,
+    `[interview-service] worker=${cfg.workerId} concurrency=${cfg.concurrency} kinds=${cfg.kinds.join(',')} minFreeMb=${cfg.minFreeMb} workRoot=${cfg.workRoot ? '있음' : '없음'} cli=${claudeCliPath} mcps=[${Object.keys(mcpsBase).join(', ')}] polling ${cfg.apiBaseUrl} git=[${cfg.githubPat ? 'github' : ''}${cfg.gitlabToken ? ' gitlab' : ''}] form=[${cfg.formEnabled ? 'simple' : ''}${cfg.formSuperpowersEnabled ? ' superpowers' : ''}] webfetch=[${cfg.questionWebFetchHosts.join(', ')}]`,
   );
   workerHeartbeat.start();
+  cleaner?.start();
   await loop.start();
 }
 

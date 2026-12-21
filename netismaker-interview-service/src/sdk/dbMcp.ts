@@ -56,6 +56,32 @@ export function safeMessage(e: unknown, ref: Pick<DbConnectionRef, 'password'>):
   return msg.length > 500 ? `${msg.slice(0, 500)}…` : msg;
 }
 
+/**
+ * 도구 3개의 설명·입력 스키마 — 내장 서버(dbToolsFor)와 원격 프록시(remoteDbMcp)가 같은 것을 써서 모델에게 보이는 도구가 같다.
+ */
+export function dbToolDefs(label: string) {
+  return {
+    query: {
+      description:
+        `${label} 읽기 전용 조회. SELECT 계열 단일 문장만 실행되고, 결과는 최대 ${DB_LIMITS.maxRows}행, ` +
+        `${DB_LIMITS.statementTimeoutMs / 1000}초 제한이다. 큰 테이블은 WHERE·LIMIT으로 좁혀서 조회할 것.`,
+      schema: { sql: z.string().min(1).max(100_000) },
+    },
+    list_tables: {
+      description: `${label}의 테이블·뷰 목록. schema를 생략하면 기본 스키마(PostgreSQL은 시스템 스키마 제외 전체).`,
+      schema: { schema: IDENT.optional() },
+    },
+    describe_table: {
+      description: `${label}의 테이블 컬럼(이름·타입·널·기본값·주석)과 인덱스. 결과는 {"columns":…,"indexes":…} JSON 한 덩어리.`,
+      schema: { table: IDENT, schema: IDENT.optional() },
+    },
+  };
+}
+
+/** 읽기 전용 검사에 걸린 query의 오류 결과 — 내장·원격이 같은 문구를 쓴다. */
+export const rejectedSqlResult = (reason: string): ToolResult =>
+  textResult(`읽기 전용 도구입니다 — ${reason}. SELECT 계열 단일 문장만 실행할 수 있습니다.`, true);
+
 /** 한 연결의 도구 3개. getSession은 lazy 접속(첫 호출 때 연다). */
 export function dbToolsFor(
   ref: DbConnectionRef,
@@ -69,25 +95,25 @@ export function dbToolsFor(
       return textResult(`DB 오류: ${safeMessage(e, ref)}`, true);
     }
   };
+  const defs = dbToolDefs(ref.label);
   return [
     tool(
       'query',
-      `${ref.label} 읽기 전용 조회. SELECT 계열 단일 문장만 실행되고, 결과는 최대 ${DB_LIMITS.maxRows}행, ` +
-        `${DB_LIMITS.statementTimeoutMs / 1000}초 제한이다. 큰 테이블은 WHERE·LIMIT으로 좁혀서 조회할 것.`,
-      { sql: z.string().min(1).max(100_000) },
+      defs.query.description,
+      defs.query.schema,
       async ({ sql }) => {
         // 게이트(permissions.ts)가 1차, 여기는 우회 방지(Review Focus 6). 통과해도 어댑터가 READ ONLY 트랜잭션으로 실행한다.
         const check = checkReadOnlySql(sql, dialect);
         if (!check.ok) {
-          return textResult(`읽기 전용 도구입니다 — ${check.reason}. SELECT 계열 단일 문장만 실행할 수 있습니다.`, true);
+          return rejectedSqlResult(check.reason);
         }
         return guarded(async (s) => formatResult(await s.run(sql, [], DB_LIMITS.maxRows)));
       },
     ),
     tool(
       'list_tables',
-      `${ref.label}의 테이블·뷰 목록. schema를 생략하면 기본 스키마(PostgreSQL은 시스템 스키마 제외 전체).`,
-      { schema: IDENT.optional() },
+      defs.list_tables.description,
+      defs.list_tables.schema,
       async ({ schema }) =>
         guarded(async (s) => {
           const c = catalogSql(dialect, 'tables', schema ?? null);
@@ -96,8 +122,8 @@ export function dbToolsFor(
     ),
     tool(
       'describe_table',
-      `${ref.label}의 테이블 컬럼(이름·타입·널·기본값·주석)과 인덱스. 결과는 {"columns":…,"indexes":…} JSON 한 덩어리.`,
-      { table: IDENT, schema: IDENT.optional() },
+      defs.describe_table.description,
+      defs.describe_table.schema,
       async ({ table, schema }) =>
         guarded(async (s) => {
           const c = catalogSql(dialect, 'columns', schema ?? null, table);

@@ -142,7 +142,7 @@ class InterviewServiceRestartTest {
     void record_question_resets_restart_count() {
         InterviewSession s = running(6L, "iw-1", 2);
 
-        service.recordQuestion(6L, "iw-1", new WorkerQuestionRequest("답", "sess", "question",
+        service.recordQuestion(6L, "iw-1", null, new WorkerQuestionRequest("답", "sess", "question",
                 new BigDecimal("0.01"), null, null, null, null, null, null));
 
         assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
@@ -153,5 +153,58 @@ class InterviewServiceRestartTest {
     void running_session_ids_of_delegates_to_repository() {
         when(sessionRepo.findRunningIdsByWorker("iw-1")).thenReturn(List.of(1L, 2L));
         assertThat(service.runningSessionIdsOf("iw-1")).containsExactly(1L, 2L);
+    }
+
+    // ── 하트비트 두절 재큐(requeueDead) — 스펙 2026-12-18 §5.3 ──
+
+    @Test
+    void requeueDead_requeues_and_keeps_pin() {
+        InterviewSession s = running(21L, "iw-1", 0);
+        ReflectionTestUtils.setField(s, "kind", InterviewKind.QUESTION);
+        s.setPinnedWorkerId("a");
+        s.setClaudeSessionId("c1");
+
+        Optional<InterviewService.RestartOutcome> out = service.requeueDead(21L);
+
+        assertThat(out).isPresent();
+        assertThat(out.get().released()).isTrue();
+        assertThat(s.getStatus()).isEqualTo(InterviewStatus.QUEUED);
+        assertThat(s.getWorkerId()).isNull();
+        assertThat(s.getClaimedAt()).isNull();
+        assertThat(s.getPinnedWorkerId()).isEqualTo("a");
+        assertThat(s.getClaudeSessionId()).isEqualTo("c1");
+        assertThat(s.getRestartRequeueCount()).isEqualTo(1);
+        assertThat(out.get().note().getContent()).isEqualTo(InterviewService.DEAD_REQUEUE_NOTE_QUESTION);
+    }
+
+    @Test
+    void requeueDead_uses_interview_note_for_interview_kind() {
+        running(22L, "iw-1", 0);
+
+        Optional<InterviewService.RestartOutcome> out = service.requeueDead(22L);
+
+        assertThat(out.get().note().getContent()).isEqualTo(InterviewService.DEAD_REQUEUE_NOTE_INTERVIEW);
+    }
+
+    @Test
+    void requeueDead_fails_when_exhausted() {
+        InterviewSession s = running(23L, "iw-1", 2);
+        ReflectionTestUtils.setField(s, "kind", InterviewKind.QUESTION);
+
+        Optional<InterviewService.RestartOutcome> out = service.requeueDead(23L);
+
+        assertThat(out).isPresent();
+        assertThat(out.get().released()).isFalse();
+        assertThat(s.getStatus()).isEqualTo(InterviewStatus.FAILED);
+        assertThat(out.get().note().getContent()).contains("자동 재개 2회 소진").contains("heartbeat 두절");
+    }
+
+    @Test
+    void requeueDead_ignores_non_running() {
+        InterviewSession s = running(24L, "iw-1", 0);
+        s.setStatus(InterviewStatus.AWAITING_INPUT);
+
+        assertThat(service.requeueDead(24L)).isEmpty();
+        assertThat(s.getStatus()).isEqualTo(InterviewStatus.AWAITING_INPUT);
     }
 }

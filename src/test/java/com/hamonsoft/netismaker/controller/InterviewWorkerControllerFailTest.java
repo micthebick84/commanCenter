@@ -24,10 +24,10 @@ class InterviewWorkerControllerFailTest {
     @Test
     void fail_pushes_the_reason_note_before_the_terminal_status() {
         InterviewTurn note = InterviewTurn.of(1L, 0, "system", "note", "인터뷰 실패: OAuth 세션 만료", null);
-        when(interviewService.failFromWorker(1L, "w1", "OAuth 세션 만료"))
+        when(interviewService.failFromWorker(1L, "w1", null, "OAuth 세션 만료"))
                 .thenReturn(new InterviewService.FailOutcome(null, note));
 
-        controller.fail(1L, "w1", "OAuth 세션 만료");
+        controller.fail(1L, "w1", null, "OAuth 세션 만료");
 
         InOrder order = inOrder(stream);
         order.verify(stream).pushNote(1L, 0, "인터뷰 실패: OAuth 세션 만료");

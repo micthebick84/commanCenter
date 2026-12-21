@@ -75,22 +75,56 @@ class InterviewStaleRecoveryJobTest {
     }
 
     @Test
-    void running_with_dead_heartbeat_is_failed() {
-        // heartbeat(lastActivityAt) 두절 = 워커 사망 — claimed_at이 신선해도(방금 claim) 회수돼야 한다.
-        OffsetDateTime freshClaim = OffsetDateTime.now().minusMinutes(5);
+    void running_with_dead_heartbeat_is_requeued_not_failed() {
+        // heartbeat(lastActivityAt) 두절 = 워커 사망 — 실패가 아니라 대기로 되돌린다(스펙 2026-12-18 §5.3).
         OffsetDateTime deadActivity = OffsetDateTime.now().minusMinutes(10);
-        InterviewSession s = session(8L, InterviewStatus.RUNNING, freshClaim, deadActivity);
+        InterviewSession s = session(8L, InterviewStatus.RUNNING, OffsetDateTime.now().minusMinutes(5), deadActivity);
         when(sessionRepo.findStaleRunning(any())).thenReturn(List.of());
         when(sessionRepo.findDeadRunning(any())).thenReturn(List.of(s));
         when(sessionRepo.findIdleAwaitingInput(any())).thenReturn(List.of());
+        when(interviewService.requeueDead(8L)).thenReturn(java.util.Optional.of(new InterviewService.RestartOutcome(
+                s, com.hamonsoft.netismaker.entity.InterviewTurn.of(8L, 3, "system", "note", "다시 대기", null), true)));
 
         job().recover();
 
-        verify(interviewService).fail(eq(8L), eq("stale-recovery"), contains("heartbeat 두절"));
+        verify(interviewService).requeueDead(8L);
+        verify(interviewService, never()).fail(any(), any(), any());
         InOrder order = inOrder(stream);
-        order.verify(stream).pushNote(eq(8L), eq(0), contains("heartbeat 두절"));
-        order.verify(stream).pushStatus(8L, InterviewStatus.FAILED);
-        order.verify(stream).finish(8L);
+        order.verify(stream).pushNote(8L, 3, "다시 대기");
+        order.verify(stream).pushStatus(8L, InterviewStatus.QUEUED);
+        verify(stream, never()).finish(8L);
+    }
+
+    @Test
+    void dead_heartbeat_with_exhausted_requeues_is_failed() {
+        OffsetDateTime deadActivity = OffsetDateTime.now().minusMinutes(10);
+        InterviewSession s = session(10L, InterviewStatus.RUNNING, OffsetDateTime.now().minusMinutes(5), deadActivity);
+        when(sessionRepo.findStaleRunning(any())).thenReturn(List.of());
+        when(sessionRepo.findDeadRunning(any())).thenReturn(List.of(s));
+        when(sessionRepo.findIdleAwaitingInput(any())).thenReturn(List.of());
+        when(interviewService.requeueDead(10L)).thenReturn(java.util.Optional.of(new InterviewService.RestartOutcome(
+                s, com.hamonsoft.netismaker.entity.InterviewTurn.of(10L, 4, "system", "note", "인터뷰 실패: 소진", null), false)));
+
+        job().recover();
+
+        InOrder order = inOrder(stream);
+        order.verify(stream).pushNote(10L, 4, "인터뷰 실패: 소진");
+        order.verify(stream).pushStatus(10L, InterviewStatus.FAILED);
+        order.verify(stream).finish(10L);
+    }
+
+    @Test
+    void dead_heartbeat_no_longer_running_is_skipped() {
+        OffsetDateTime deadActivity = OffsetDateTime.now().minusMinutes(10);
+        InterviewSession s = session(11L, InterviewStatus.RUNNING, OffsetDateTime.now().minusMinutes(5), deadActivity);
+        when(sessionRepo.findStaleRunning(any())).thenReturn(List.of());
+        when(sessionRepo.findDeadRunning(any())).thenReturn(List.of(s));
+        when(sessionRepo.findIdleAwaitingInput(any())).thenReturn(List.of());
+        when(interviewService.requeueDead(11L)).thenReturn(java.util.Optional.empty());
+
+        job().recover();
+
+        verifyNoInteractions(stream);
     }
 
     @Test
@@ -105,6 +139,7 @@ class InterviewStaleRecoveryJobTest {
         job().recover();
 
         verify(interviewService, times(1)).fail(eq(9L), any(), any());
+        verify(interviewService, never()).requeueDead(9L);
     }
 
     @Test

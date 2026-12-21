@@ -7,6 +7,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
@@ -28,6 +29,20 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
         ORDER BY MAX(s.createdAt) DESC
     """)
     List<Long> findRecentQuestionRepoCatalogIds(@Param("requesterId") String requesterId, Pageable pageable);
+
+    /** 세션 단위 DB MCP 토큰의 해시로 찾는다 (스펙 2026-12-18 §5.7). 해시 칸에는 부분 유니크 인덱스(V54)가 있다. */
+    Optional<InterviewSession> findByDbMcpTokenHash(String dbMcpTokenHash);
+
+    /**
+     * 세션 단위 DB MCP 토큰 해시를 세션이 RUNNING일 때만 원자적으로 저장한다 (스펙 2026-12-18 §5.7). 반환 = 바뀐 행 수(0이면 세션이 없거나 RUNNING이 아님).
+     * 행 전체를 저장하지 않는 단일 UPDATE라 같은 순간의 취소·만료 같은 상태 변경을 RUNNING으로 되돌리지 않는다.
+     */
+    @Modifying
+    @Query("""
+        UPDATE InterviewSession s SET s.dbMcpTokenHash = :hash
+        WHERE s.id = :id AND s.status = com.hamonsoft.netismaker.entity.InterviewStatus.RUNNING
+    """)
+    int setDbMcpTokenHashIfRunning(@Param("id") Long id, @Param("hash") String hash);
 
     /** 단건 조회 (인터뷰는 soft-delete 없음 — id로 직접). */
     @Query("SELECT s FROM InterviewSession s WHERE s.id = :id")
@@ -60,12 +75,27 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
      * 슬라이드 렌더링이 PENDING·RUNNING이고 renderWaitCutoff보다 나중에 올린 것이 있으면 이번 claim에서 건너뛴다 —
      * 대기 상한(claim-wait-seconds)이 지나면 렌더링이 안 끝나도 claim된다. 하위 쿼리는 WHERE에만 있어
      * FOR UPDATE SKIP LOCKED는 세션 행에만 걸린다.
+     *
+     * 여러 PC(스펙 2026-12-18 §5.2): kinds에 든 종류만 후보다(빈 집합을 넘기지 말 것 — 호출자가 전부로 바꾼다). 이어 묻기
+     * (claude_session_id 있음)는 Claude 대화 기록이 그 PC에만 있으므로 고정 워커(pinned_worker_id)가 요청 워커일 때만,
+     * 고정 칸이 빈 이어 묻기(배포 전부터 있던 세션)는 같은 PC(sameHost)일 때만 후보다. 첫 턴은 누구나 가져간다.
+     * 이어받기(takeoverAllowed — API 기동 유예가 지났을 때만): 질문 세션이고 고정 워커의 하트비트가 heartbeatCutoff 이후로
+     * 없거나 행이 없으면 다른 워커도 가져간다.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@jakarta.persistence.QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     @Query("""
         SELECT s FROM InterviewSession s
         WHERE s.status = com.hamonsoft.netismaker.entity.InterviewStatus.QUEUED
+          AND s.kind IN :kinds
+          AND ( s.claudeSessionId IS NULL
+             OR s.pinnedWorkerId = :workerId
+             OR (s.pinnedWorkerId IS NULL AND :sameHost = true)
+             OR (:takeoverAllowed = true
+                 AND s.kind = com.hamonsoft.netismaker.entity.InterviewKind.QUESTION
+                 AND s.pinnedWorkerId IS NOT NULL
+                 AND NOT EXISTS (SELECT h.workerId FROM WorkerHeartbeat h
+                                 WHERE h.workerId = s.pinnedWorkerId AND h.lastSeenAt > :heartbeatCutoff)) )
           AND NOT EXISTS (
             SELECT ta.id FROM TaskAttachment ta
             WHERE s.taskId IS NOT NULL AND ta.taskId = s.taskId
@@ -81,6 +111,11 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
         ORDER BY s.lastActivityAt ASC
     """)
     List<InterviewSession> findClaimableForUpdateSkipLocked(@Param("renderWaitCutoff") OffsetDateTime renderWaitCutoff,
+                                                            @Param("kinds") Collection<InterviewKind> kinds,
+                                                            @Param("workerId") String workerId,
+                                                            @Param("sameHost") boolean sameHost,
+                                                            @Param("takeoverAllowed") boolean takeoverAllowed,
+                                                            @Param("heartbeatCutoff") OffsetDateTime heartbeatCutoff,
                                                             Pageable pageable);
 
     /**
@@ -209,6 +244,21 @@ public interface InterviewSessionRepository extends JpaRepository<InterviewSessi
         WHERE s.id IN :ids
     """)
     List<AttachmentOwnerState> findAttachmentOwnerStates(@Param("ids") Collection<Long> ids);
+
+    interface RemoteCleanupState {
+        Long getId();
+        InterviewStatus getStatus();
+        OffsetDateTime getLastActivityAt();
+        String getPinnedWorkerId();
+    }
+
+    /** 원격 PC 체크아웃 정리 후보 판정용 세션 상태 (스펙 2026-12-18 §5.6). 행이 없는 id는 결과에 없다. */
+    @Query("""
+        SELECT s.id AS id, s.status AS status, s.lastActivityAt AS lastActivityAt, s.pinnedWorkerId AS pinnedWorkerId
+        FROM InterviewSession s
+        WHERE s.id IN :ids
+    """)
+    List<RemoteCleanupState> findRemoteCleanupStates(@Param("ids") Collection<Long> ids);
 
     /** 첨부 정리 잡의 고아 판정 가드 — 이 DB가 발급한 적 있는 id의 상한. 빈 테이블이면 null. */
     @Query("SELECT MAX(s.id) FROM InterviewSession s")

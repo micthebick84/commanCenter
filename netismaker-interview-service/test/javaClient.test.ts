@@ -78,10 +78,14 @@ describe('JavaApiClient', () => {
   });
 
   it('heartbeat POSTs to /worker/interviews/{id}/heartbeat?workerId=... (no body)', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    // 옛 API 응답(claimSeq 없음)의 턴이라 쿼리에 claimSeq는 없다.
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(freshClaim), { status: 200 }))
+      .mockResolvedValue(new Response(null, { status: 200 }));
     const client = new JavaApiClient(cfg, fetchMock);
-    await client.heartbeat(42);
-    const [url, init] = fetchMock.mock.calls[0]!;
+    await client.forTurn((await client.claim())!).heartbeat(42);
+    const [url, init] = fetchMock.mock.calls[1]!;
     expect(url).toBe('http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1');
     expect(init.method).toBe('POST');
     expect(init.headers['X-Worker-API-Key']).toBe('KEY');
@@ -376,5 +380,281 @@ describe('JavaApiClient.callDeployTool', () => {
     const r = await new JavaApiClient(cfg, f).callDeployTool(5, 12, body);
     expect(f).toHaveBeenCalledTimes(1);
     expect(r).toEqual({ ok: false, status: null, message: '네트워크 오류' });
+  });
+});
+
+describe('JavaApiClient 다중 PC: kinds · remoteReady · claimSeq', () => {
+  const claimBody = { ...freshClaim, claimSeq: 5 };
+  const claimRes = () => new Response(JSON.stringify(claimBody), { status: 200 });
+  const questionBody = {
+    content: 'q', claudeSessionId: 's', kind: 'question', costUsd: 0, inputTokens: 0, outputTokens: 0,
+    cacheCreationTokens: 0, cacheReadTokens: 0, contextTokens: null, contextWindow: null,
+  } as WorkerQuestionRequest;
+  const urlOf = (m: ReturnType<typeof vi.fn>, i: number): string => String(m.mock.calls[i]![0]);
+
+  it('claim URL에 kinds를 늘 붙이고 workRoot가 있으면(remoteReady) remoteReady=true도 붙인다', async () => {
+    const f1 = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new JavaApiClient({ ...cfg, kinds: ['QUESTION'] }, f1).claim();
+    expect(urlOf(f1, 0)).toBe('http://api:8090/worker/interviews/claim?workerId=iw-1&kinds=QUESTION');
+
+    const f2 = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new JavaApiClient({ ...cfg, kinds: ['QUESTION', 'INTERVIEW'], remoteReady: true }, f2).claim();
+    expect(urlOf(f2, 0)).toBe(
+      'http://api:8090/worker/interviews/claim?workerId=iw-1&kinds=QUESTION,INTERVIEW&remoteReady=true',
+    );
+  });
+
+  it('턴 손잡이(forTurn)는 claim의 claimSeq를 세션 단위 호출(question·mockups·deploy-tools)에 붙인다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
+    const client = new JavaApiClient({ ...cfg, kinds: ['QUESTION'] }, f);
+    const turn = client.forTurn((await client.claim())!);
+    await turn.postMockup(42, { name: 'a', title: 't', html: '<p/>' } as never);
+    await turn.callDeployTool(42, 7, { tool: 'status' } as never);
+    await turn.postQuestion(42, questionBody);
+    expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/mockups?workerId=iw-1&claimSeq=5');
+    expect(urlOf(f, 2)).toBe('http://api:8090/worker/interviews/42/deploy-tools/7?workerId=iw-1&claimSeq=5');
+    expect(urlOf(f, 3)).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1&claimSeq=5');
+  });
+
+  it('턴 손잡이의 postPlan·fail도 claimSeq를 붙인다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 200 }));
+    const c1 = new JavaApiClient(cfg, f);
+    await c1.forTurn((await c1.claim())!).postPlan(42, { designMarkdown: 'd', planJson: '[]' } as never);
+    expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/plan?workerId=iw-1&claimSeq=5');
+
+    const g = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 200 }));
+    const c2 = new JavaApiClient(cfg, g);
+    await c2.forTurn((await c2.claim())!).fail(42, 'boom');
+    expect(urlOf(g, 1)).toBe('http://api:8090/worker/interviews/42/fail?workerId=iw-1&claimSeq=5&reason=boom');
+  });
+
+  it('claimSeq가 없는 claim(옛 API)의 턴과 순번 없이 부른 호출은 claimSeq 없이 보낸다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(freshClaim), { status: 200 })).mockResolvedValue(new Response(null, { status: 200 }));
+    const client = new JavaApiClient(cfg, f);
+    await client.forTurn((await client.claim())!).postQuestion(42, questionBody);
+    await client.postQuestion(99, questionBody);
+    expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/question?workerId=iw-1');
+    expect(urlOf(f, 2)).toBe('http://api:8090/worker/interviews/99/question?workerId=iw-1');
+  });
+
+  it('같은 세션을 다시 claim해도(N+1) 앞 턴의 호출은 자기 순번(N)을 싣고, 앞 턴의 종료 보고는 새 턴의 하트비트를 막지 않는다', async () => {
+    let seq = 4;
+    const f = vi.fn(async (input: string) =>
+      String(input).includes('/claim?')
+        ? new Response(JSON.stringify({ ...freshClaim, claimSeq: ++seq }), { status: 200 })
+        : new Response(JSON.stringify({}), { status: 200 }),
+    );
+    const client = new JavaApiClient(cfg, f as never);
+    const oldTurn = client.forTurn((await client.claim())!); // 5
+    const newTurn = client.forTurn((await client.claim())!); // 6 — 같은 PC가 같은 세션을 다시 가져갔다
+    await oldTurn.heartbeat(42);
+    await oldTurn.postMockup(42, { name: 'a', title: 't', html: '<p/>' } as never);
+    await oldTurn.callDeployTool(42, 7, { tool: 'status' } as never);
+    await oldTurn.postQuestion(42, questionBody); // 앞 턴의 늦은 보고
+    await newTurn.heartbeat(42);
+    const urls = f.mock.calls.map((c) => String(c[0]));
+    expect(urls.slice(2)).toEqual([
+      'http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1&claimSeq=5',
+      'http://api:8090/worker/interviews/42/mockups?workerId=iw-1&claimSeq=5',
+      'http://api:8090/worker/interviews/42/deploy-tools/7?workerId=iw-1&claimSeq=5',
+      'http://api:8090/worker/interviews/42/question?workerId=iw-1&claimSeq=5',
+      'http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1&claimSeq=6',
+    ]);
+  });
+
+  it('종료 보고가 시작되면(응답 전에도) 그 턴의 heartbeat는 아무것도 보내지 않는다', async () => {
+    let release!: (r: Response) => void;
+    const pending = new Promise<Response>((r) => { release = r; });
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockReturnValueOnce(pending);
+    const client = new JavaApiClient(cfg, f);
+    const turn = client.forTurn((await client.claim())!);
+    const reporting = turn.postQuestion(42, questionBody); // 응답을 아직 못 받았다
+    await turn.heartbeat(42);
+    expect(f).toHaveBeenCalledTimes(2); // claim + question, heartbeat는 없음
+    release(new Response(null, { status: 200 }));
+    await reporting;
+    await turn.heartbeat(42);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('fail로 끝난 턴의 heartbeat도 보내지 않는다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 200 }));
+    const client = new JavaApiClient(cfg, f);
+    const turn = client.forTurn((await client.claim())!);
+    await turn.fail(42, 'boom');
+    await turn.heartbeat(42);
+    expect(f).toHaveBeenCalledTimes(2); // claim + fail
+  });
+
+  it('턴 손잡이의 heartbeat는 claimSeq를 붙이고 409면 HttpStatusError(409)를 던진다', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response('{}', { status: 409 }));
+    const client = new JavaApiClient(cfg, f);
+    const turn = client.forTurn((await client.claim())!);
+    await expect(turn.heartbeat(42)).rejects.toMatchObject({ status: 409 });
+    expect(urlOf(f, 1)).toBe('http://api:8090/worker/interviews/42/heartbeat?workerId=iw-1&claimSeq=5');
+  });
+
+  it('heartbeat 500도 HttpStatusError로 던진다(티커가 경고로만 남긴다)', async () => {
+    const f = vi.fn().mockResolvedValueOnce(claimRes()).mockResolvedValue(new Response(null, { status: 500 }));
+    const client = new JavaApiClient(cfg, f);
+    const turn = client.forTurn((await client.claim())!);
+    await expect(turn.heartbeat(42)).rejects.toMatchObject({ status: 500 });
+  });
+});
+
+describe('JavaApiClient 원격 첨부·정리', () => {
+  it('턴 손잡이의 downloadAttachment는 claimSeq를 붙여 받고 .part로 쓴 뒤 rename한다', async () => {
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dl-'));
+    try {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ ...freshClaim, claimSeq: 5 }), { status: 200 }))
+        .mockResolvedValueOnce(new Response('hello', { status: 200 }));
+      const client = new JavaApiClient(cfg, fetchMock);
+      const turn = client.forTurn((await client.claim())!);
+      const dest = path.join(dir, 'sub', 'original.pptx');
+      await turn.downloadAttachment(42, 7, 'slide-2', dest);
+      const [url, init] = fetchMock.mock.calls[1]!;
+      expect(url).toBe('http://api:8090/worker/interviews/42/attachments/7/slide-2?workerId=iw-1&claimSeq=5');
+      expect(init.signal).toBeDefined();
+      expect(await fs.readFile(dest, 'utf8')).toBe('hello');
+      expect(await fs.readdir(path.join(dir, 'sub'))).toEqual(['original.pptx']);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('downloadAttachment 409는 HttpStatusError(409)이고 .part를 남기지 않는다', async () => {
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dl-'));
+    try {
+      const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('no', { status: 409 })));
+      await expect(client.downloadAttachment(42, 7, 'original', path.join(dir, 'o.pptx'))).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(await fs.readdir(dir)).toEqual([]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('cleanupCandidates는 1000개씩 나눠 보내고 deletable을 합친다', async () => {
+    const ids = Array.from({ length: 1500 }, (_, i) => i + 1);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ deletable: [1, 2] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ deletable: [1500] }), { status: 200 }));
+    const client = new JavaApiClient(cfg, fetchMock);
+    expect(await client.cleanupCandidates(ids)).toEqual([1, 2, 1500]);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('http://api:8090/worker/interviews/cleanup-candidates?workerId=iw-1');
+    expect(JSON.parse(init.body).sessionIds).toHaveLength(1000);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).sessionIds).toHaveLength(500);
+  });
+
+  it('cleanupCandidates는 요청마다 30초 시간 제한을 건다(API가 멈춰도 청소기 회차가 걸려 있지 않게)', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ deletable: [] }), { status: 200 }));
+    await new JavaApiClient(cfg, fetchMock).cleanupCandidates([1, 2]);
+    expect(timeout).toHaveBeenCalledWith(30_000);
+    expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
+    timeout.mockRestore();
+  });
+
+  it('cleanupCandidates는 비정상 응답이면 던진다', async () => {
+    const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+    await expect(client.cleanupCandidates([1])).rejects.toThrow();
+  });
+
+  it('downloadAttachment는 호출자 signal이 abort되면 중단하고 .part를 남기지 않는다', async () => {
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dl-'));
+    try {
+      const ac = new AbortController();
+      const fetchMock = vi.fn((_u: string, init: { signal: AbortSignal }) =>
+        new Promise<Response>((_res, rej) => {
+          if (init.signal.aborted) rej(new Error('aborted'));
+          init.signal.addEventListener('abort', () => rej(new Error('aborted')));
+        }),
+      );
+      const client = new JavaApiClient(cfg, fetchMock as never);
+      const p = client.downloadAttachment(42, 7, 'original', path.join(dir, 'o.pptx'), ac.signal);
+      ac.abort();
+      await expect(p).rejects.toThrow();
+      expect(await fs.readdir(dir)).toEqual([]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('JavaApiClient.callDbTool (원격 DB 프록시)', () => {
+  const TOKEN = 'tok-SECRET-123';
+  const rpc = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  it('POST /mcp/db/{id} — Bearer만 보내고 워커 키는 보내지 않으며 JSON-RPC tools/call 바디', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(rpc({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'OK' }] } }));
+    const client = new JavaApiClient(cfg, fetchMock);
+    const r = await client.callDbTool(3, TOKEN, 'query', { sql: 'SELECT 1' });
+    expect(r).toEqual({ text: 'OK', isError: false });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('http://api:8090/mcp/db/3');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` });
+    expect(init.headers['X-Worker-API-Key']).toBeUndefined();
+    const body = JSON.parse(init.body as string);
+    expect(body).toMatchObject({ jsonrpc: '2.0', method: 'tools/call', params: { name: 'query', arguments: { sql: 'SELECT 1' } } });
+    expect(typeof body.id).toBe('number');
+    expect(init.signal).toBeDefined();
+  });
+
+  it('result.isError를 그대로 전달하고 id는 호출마다 늘어난다', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => rpc({ result: { content: [{ type: 'text', text: 'DB 오류: x' }], isError: true } }));
+    const client = new JavaApiClient(cfg, fetchMock);
+    expect(await client.callDbTool(3, TOKEN, 'query', {})).toEqual({ text: 'DB 오류: x', isError: true });
+    await client.callDbTool(3, TOKEN, 'query', {});
+    const ids = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body as string).id);
+    expect(ids[1]).toBeGreaterThan(ids[0]);
+  });
+
+  it('401·404는 쓸 수 없음 안내(isError)', async () => {
+    for (const st of [401, 404]) {
+      const client = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('', { status: st })));
+      expect(await client.callDbTool(3, TOKEN, 'query', {})).toEqual({ isError: true, text: `DB 도구를 쓸 수 없습니다(HTTP ${st})` });
+    }
+  });
+
+  it('그 밖의 비정상·JSON-RPC error·네트워크·시간 초과는 던지지 않고 isError', async () => {
+    const c1 = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('', { status: 500 })));
+    expect(await c1.callDbTool(3, TOKEN, 'query', {})).toEqual({ isError: true, text: 'DB 도구 호출 실패: HTTP 500' });
+    const c2 = new JavaApiClient(cfg, vi.fn().mockResolvedValue(rpc({ error: { code: -32602, message: '잘못된 인자' } })));
+    expect(await c2.callDbTool(3, TOKEN, 'query', {})).toEqual({ isError: true, text: '잘못된 인자' });
+    const c3 = new JavaApiClient(cfg, vi.fn().mockRejectedValue(new Error('connect ECONNREFUSED')));
+    const r3 = await c3.callDbTool(3, TOKEN, 'query', {});
+    expect(r3.isError).toBe(true);
+    expect(r3.text).toMatch(/^DB 도구 호출 실패: /);
+    const c4 = new JavaApiClient(cfg, vi.fn().mockRejectedValue(Object.assign(new Error('t'), { name: 'TimeoutError' })));
+    expect((await c4.callDbTool(3, TOKEN, 'query', {})).text).toContain('시간 초과');
+    const c5 = new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('<html>', { status: 200 })));
+    expect((await c5.callDbTool(3, TOKEN, 'query', {})).isError).toBe(true);
+  });
+
+  it('token_never_in_result_or_logs', async () => {
+    const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    const msgs = [
+      await new JavaApiClient(cfg, vi.fn().mockRejectedValue(new Error(`boom ${TOKEN}`))).callDbTool(3, TOKEN, 'query', {}),
+      await new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('', { status: 401 }))).callDbTool(3, TOKEN, 'query', {}),
+      await new JavaApiClient(cfg, vi.fn().mockResolvedValue(rpc({ error: { message: `bad ${TOKEN}` } }))).callDbTool(3, TOKEN, 'query', {}),
+      await new JavaApiClient(cfg, vi.fn().mockResolvedValue(new Response('', { status: 502 }))).callDbTool(3, TOKEN, 'query', {}),
+    ];
+    for (const m of msgs) expect(JSON.stringify(m)).not.toContain(TOKEN);
+    for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(TOKEN);
   });
 });

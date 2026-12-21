@@ -337,6 +337,21 @@ public class AttachmentStorage {
         return p;
     }
 
+    /**
+     * 첨부 루트 안의 일반 파일인가 — 원격 PC 내려받기용 (스펙 2026-12-18 §5.5). 정규화한 절대경로가 루트 아래이고, 링크가 아닌
+     * 일반 파일이며, 중간 폴더가 링크여도 실제 경로가 루트 밖으로 나가지 않을 때만 true. 어느 쪽이든 이유는 알리지 않는다.
+     */
+    public boolean isRegularFileUnderRoot(Path p) {
+        try {
+            Path n = p.toAbsolutePath().normalize();
+            if (!n.startsWith(root)) return false;
+            if (!Files.isRegularFile(n, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
+            return n.toRealPath().startsWith(root.toRealPath());
+        } catch (java.io.IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     public String absolutePathOf(String relativePath) {
         return resolve(relativePath).toString();
     }

@@ -1,15 +1,18 @@
-import type { JavaApiClient, PostMockupResult } from '../api/javaClient.js';
+import { HttpStatusError, type JavaApiClient, type PostMockupResult, type TurnClient } from '../api/javaClient.js';
 import type { SdkMessage, SdkQuery } from '../sdk/sdkAdapter.js';
 import type {
   ActivityInput,
   AttachmentRef,
   InterviewClaimResponse,
+  InterviewTurn,
   RateLimitInfo,
   RefRepoClaim,
   RefState,
   SuggestCandidates,
   WorkerMockupRequest,
 } from '../types.js';
+import { localizeClaim } from './remoteClaim.js';
+import { takeoverPreamble } from './takeover.js';
 import { ActivityPoster } from './activityPoster.js';
 import { RateLimitReporter } from './rateLimitReport.js';
 import { buildOptions } from '../sdk/sessionOptions.js';
@@ -44,6 +47,7 @@ import { maskSecrets, type GitTokens } from '../sdk/gitRemote.js';
 import { buildWritingPlansSplice, buildPlanReformatSplice, detectHandoff, detectPlanIntent } from './skillDispatch.js';
 import { HeartbeatTicker } from './heartbeat.js';
 import { createDbMcp, type PreparedDbMcp } from '../sdk/dbMcp.js';
+import { createRemoteDbMcp, type RemoteDbCall } from '../sdk/remoteDbMcp.js';
 import { createDeployMcp, deploySection, type PreparedDeployMcp } from '../sdk/deployMcp.js';
 import { createSuggestMcp, suggestSection, type PreparedSuggestMcp } from '../sdk/suggestMcp.js';
 import { createMockupMcp, type PreparedMockupMcp } from '../sdk/mockupMcp.js';
@@ -61,6 +65,31 @@ export function webFetchSection(hosts: string[]): string {
   ].join('\n');
 }
 
+/**
+ * 소유를 잃은 턴(하트비트 409)을 abort한 뒤 실제로 풀리기를 기다리는 상한(ms). 그동안 run()이 돌아가지 않아 ClaimLoop의 자리와
+ * activeSessions(원격 체크아웃 정리가 보는 목록)가 계속 잡혀 있다 — 바로 돌아가면 아직 도는 claude 자식·체크아웃 작업과 같은
+ * 세션의 새 claim·정리가 겹친다. 상한을 넘기면 경고 한 줄을 남기고 자리를 놓는다(늦게 끝난 턴의 보고는 자기 claimSeq를 실어 API가 거절한다).
+ */
+export const LOST_TURN_WAIT_MS = 30_000;
+
+/** p가 ms 안에 끝나면(이행·거부 무관) true, 아니면 false. p의 거부는 여기서 흡수된다. */
+async function settlesWithin(p: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p.then(
+        () => true,
+        () => true,
+      ),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export interface RunnerDeps {
   superpowersPluginPath: string;
   /** Resolved claude CLI binary for subscription auth (Phase-0 spike 00b). */
@@ -74,6 +103,8 @@ export interface RunnerDeps {
    * 디자인/구현 워커와 동일한 베이스 MCP를 인터뷰 세션에도 주입. 미지정이면 extras만.
    */
   mcpsBase?: Record<string, unknown>;
+  /** 이 PC의 체크아웃 루트(INTERVIEW_WORK_ROOT) — 원격 claim의 경로를 이 아래로 다시 쓴다. 없으면 원격 claim은 실패 처리. */
+  workRoot?: string;
   /** Injectable repo prepare (defaults to the real git clone/fetch). */
   ensureRepo?: (input: RepoInput) => Promise<void>;
   /**
@@ -99,11 +130,15 @@ export interface RunnerDeps {
    * 기본 30분.
    */
   turnTimeoutMs?: number;
+  /** 소유를 잃은 턴을 기다리는 상한(ms) — 기본 {@link LOST_TURN_WAIT_MS}, turnTimeoutMs처럼 유한한 양수만 받는다(시험용 주입). */
+  lostTurnWaitMs?: number;
   /** clone/fetch 인증 토큰(GITHUB_PAT / GITLAB_TOKEN). 미지정이면 익명. */
   gitTokens?: GitTokens;
   /** 테스트용 주입 — 기본 dbMcp.createDbMcp (질문 세션 내장 DB 도구, 스펙 2026-10-02 §6). */
   createDbMcp?: (claim: InterviewClaimResponse) => PreparedDbMcp;
-  /** 테스트용 주입 — 기본 deployMcp.createDeployMcp(this.client). 대상이 없으면 null. 질문 턴마다 새로 부른다(턴당 호출 예산). */
+  /** 테스트용 주입 — 원격 PC(claim.dbMcp 있음)의 DB 프록시. 기본 remoteDbMcp.createRemoteDbMcp. */
+  createRemoteDbMcp?: (claim: InterviewClaimResponse, call: RemoteDbCall) => PreparedDbMcp;
+  /** 테스트용 주입 — 기본 deployMcp.createDeployMcp(그 턴의 손잡이). 대상이 없으면 null. 질문 턴마다 새로 부른다(턴당 호출 예산). */
   createDeployMcp?: (claim: InterviewClaimResponse) => PreparedDeployMcp | null;
   /** 테스트용 주입 — 기본 suggestMcp.createSuggestMcp (질문 세션 제안 도구, 후보가 없으면 null). */
   createSuggestMcp?: (candidates: SuggestCandidates | null | undefined) => PreparedSuggestMcp | null;
@@ -442,29 +477,59 @@ function logRefFailures(sessionId: number, prepared: RefPrepared[]): void {
   }
 }
 
+/** 질문 세션 새 세션 프롬프트의 "규칙:" 이하 — 일반 새 세션과 이어받기가 같은 문자열을 쓴다. */
+const QUESTION_RULES =
+  '규칙:\n' +
+  '- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. ' +
+  '그런 요청을 받으면 "작업 등록(인터뷰) 기능을 이용해 주세요"라고 안내하세요.\n' +
+  '- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. ' +
+  'Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), ' +
+  '연결된 MCP 도구로만 조사하세요.\n' +
+  '- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 ' +
+  '(Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n' +
+  '- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n' +
+  '- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.';
+
+/** claim.turns의 마지막 `role=user, kind=answer` 턴 (lastAnswerAttachments와 같은 기준). 없으면 undefined. */
+function lastUserAnswerTurn(claim: InterviewClaimResponse): InterviewTurn | undefined {
+  const turns = Array.isArray(claim.turns) ? claim.turns : [];
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const t = turns[i];
+    if (t && t.role === 'user' && t.kind === 'answer') return t;
+  }
+  return undefined;
+}
+
 /**
  * 질문 세션(Q&A) 프롬프트 — 스킬 언급 없음. fresh = Q&A 전용 계약 + 질문 본문 + (등록 시 첨부) + 읽기 전용 규칙
  * (스펙 §6-④), resume = 후속 질문(lastAnswer) + (그 메시지의 첨부) 주입. 허용 Bash 목록은 permissions.ts
  * BASH_WHITELIST와 동일하게 유지할 것.
  */
 async function* questionPromptFor(claim: InterviewClaimResponse, prefix = ''): AsyncIterable<UserTurn> {
-  if (!claim.claudeSessionId) {
+  if (!claim.claudeSessionId && claim.takeover === true) {
+    // 이어받기(다른 PC가 하던 세션): 새 Claude 세션이지만 첫 질문을 다시 묻지 않고 앞 대화를 싣고 지금 질문에 답하게 한다.
+    // 첫 질문은 앞 대화 절에만 나오므로 그 첨부(질문에 첨부된 파일)는 그대로 남긴다.
+    const lastTurn = lastUserAnswerTurn(claim);
+    const current = (claim.lastAnswer ?? '').trim() ? (claim.lastAnswer as string) : (lastTurn?.content ?? '');
+    yield userTurn(
+      prefix +
+        `당신은 \`${claim.githubRepo}\` (브랜치 ${claim.githubBranch}) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. ` +
+        '현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n' +
+        `제목: ${claim.title}\n\n` +
+        takeoverPreamble(claim) +
+        `\n\n이번 질문: ${current}\n\n` +
+        questionAttachmentSection(claim.attachments, '질문에 첨부된 파일:') +
+        questionAttachmentSection(lastAnswerAttachments(claim), '이 메시지에 첨부된 파일:') +
+        QUESTION_RULES,
+    );
+  } else if (!claim.claudeSessionId) {
     yield userTurn(
       prefix +
         `당신은 \`${claim.githubRepo}\` (브랜치 ${claim.githubBranch}) 레포에 대한 질문에 답하는 코드 분석 어시스턴트입니다. ` +
         '현재 작업 디렉토리에 이 레포가 체크아웃되어 있습니다.\n\n' +
         `제목: ${claim.title}\n질문: ${claim.description}\n\n` +
         questionAttachmentSection(claim.attachments, '질문에 첨부된 파일:') +
-        '규칙:\n' +
-        '- 이 세션은 질문·답변(Q&A) 전용입니다. 구현 계획 작성, 작업 등록, 코드 수정은 이 세션에서 불가능합니다. ' +
-        '그런 요청을 받으면 "작업 등록(인터뷰) 기능을 이용해 주세요"라고 안내하세요.\n' +
-        '- 레포는 읽기 전용입니다: 파일 생성/수정, 빌드/설치/테스트 실행, git commit/push를 하지 마세요. ' +
-        'Read/Grep/Glob, 읽기 전용 셸 명령(git status/log/diff/show/branch, ls, cat, grep, rg, find, head, tail, wc, pwd), ' +
-        '연결된 MCP 도구로만 조사하세요.\n' +
-        '- 첨부파일은 레포 체크아웃 밖(세션 첨부 디렉토리)에 있을 수 있으며, Read 도구로만 읽을 수 있습니다 ' +
-        '(Grep/Glob/셸 명령은 레포 안에서만 동작합니다).\n' +
-        '- 한국어 마크다운으로 답하고, 근거는 `파일경로:라인` 형식으로 제시하세요. 확실하지 않으면 모른다고 답하세요.\n' +
-        '- 스킬(Skill) 도구는 없습니다. 바로 조사하고 답하세요.',
+        QUESTION_RULES,
     );
   } else {
     const section = questionAttachmentSection(lastAnswerAttachments(claim), '이 메시지에 첨부된 파일:');
@@ -492,6 +557,8 @@ export class InterviewRunner {
    * 타이머 한도(`MAX_TIMER_MS`)를 넘는 값은 그 한도로 줄인다 — 넘으면 Node가 1ms로 바꿔 같은 일이 난다.
    */
   private readonly refTimeoutMs: number;
+  /** 소유를 잃은 턴을 기다리는 상한(ms) — refTimeoutMs와 같은 방어(유한한 양수만, 타이머 한도로 줄임). */
+  private readonly lostTurnWaitMs: number;
   private readonly harvestPlanFiles: (workDir: string) => Promise<HarvestResult>;
   /** 구독 한도 보고기 — 서비스 수명 동안 1개(404 비활성 상태가 세션을 넘어 유지된다). */
   private readonly rateLimits: RateLimitReporter;
@@ -510,12 +577,30 @@ export class InterviewRunner {
       typeof refTimeout === 'number' && Number.isFinite(refTimeout) && refTimeout > 0
         ? Math.min(refTimeout, MAX_TIMER_MS)
         : DEFAULT_REF_TIMEOUT_MS;
+    const lostWait = deps.lostTurnWaitMs;
+    this.lostTurnWaitMs =
+      typeof lostWait === 'number' && Number.isFinite(lostWait) && lostWait > 0
+        ? Math.min(lostWait, MAX_TIMER_MS)
+        : LOST_TURN_WAIT_MS;
     this.harvestPlanFiles = deps.harvestPlanFiles ?? harvestSessionPlanFiles;
     this.rateLimits = new RateLimitReporter(client);
   }
 
   async run(claim: InterviewClaimResponse): Promise<void> {
-    const ticker = new HeartbeatTicker(this.client, claim.sessionId, this.deps.heartbeatIntervalMs ?? 15000);
+    // 이 claim 전용 API 손잡이 — 이 턴의 보고·하트비트·첨부·목업·배포 도구 호출이 모두 이 claim의 claimSeq를 싣는다. 세션 id로
+    // 순번을 찾지 않으므로, 소유를 잃은 이 턴이 같은 세션을 다시 가져간 새 턴(N+1) 뒤에 늦게 보고해도 자기 순번(N)으로 나간다.
+    const api = this.client.forTurn(claim);
+    // 소유 상실(하트비트 409) 신호 — 아래 race에서 'lost'로 이긴다. 티커는 첫 409에 한 번만 부른다.
+    let signalLost: () => void = () => {};
+    const lost = new Promise<'lost'>((resolve) => {
+      signalLost = () => resolve('lost');
+    });
+    const ticker = new HeartbeatTicker(
+      api,
+      claim.sessionId,
+      this.deps.heartbeatIntervalMs ?? 15000,
+      () => signalLost(),
+    );
     ticker.start();
     // 활동 스트림: 진행(도구/델타)을 300ms 배치로 중계. 실패는 poster가 격리 — 인터뷰에 무영향.
     const poster = new ActivityPoster(this.client, claim.sessionId);
@@ -536,10 +621,16 @@ export class InterviewRunner {
         : 1_800_000;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const turn = this.runTurn(claim, controller, meter, poster);
+    // 원격 PC면 경로를 이 PC 루트 아래로 다시 쓰고 첨부를 받아 온다 — 턴 promise 안에서 돌려 wall-clock 타임아웃·소유 상실 경쟁과
+    // 하트비트가 다운로드 동안에도 적용된다. 내려받기 409는 아래 catch에서 다른 409 보고와 같이 소유 상실로 접는다.
+    const turn = this.localize(claim, controller.signal, api).then((local) =>
+      // 중단된 run(타임아웃·소유 상실)은 runTurn에 들어가지 않는다 — 들어가면 safeFail이 다른 PC의 턴을 망칠 수 있다.
+      controller.signal.aborted ? undefined : this.runTurn(local, controller, meter, poster, api),
+    );
     try {
       const outcome = await Promise.race([
         turn.then(() => 'done' as const),
+        lost,
         new Promise<'timeout'>((resolve) => {
           timer = setTimeout(() => {
             controller.abort();
@@ -547,19 +638,43 @@ export class InterviewRunner {
           }, timeoutMs);
         }),
       ]);
+      if (outcome === 'lost') {
+        // 다른 PC가 세션을 이어받았거나 서버가 이 턴을 재큐했다 — 결과는 어디에도 쓸 수 없다. 보고(fail 포함) 없이 조용히 접는다.
+        controller.abort();
+        void turn.catch(() => {});
+        // eslint-disable-next-line no-console
+        console.warn(`[runner] 세션 소유를 잃음: session=${claim.sessionId} — 결과를 버립니다`);
+        // 풀리는 동안 턴이 내는 활동은 더 중계하지 않는다(세션은 이미 다른 턴의 것이다).
+        await poster.stop();
+        // abort한 턴이 실제로 풀릴 때까지(상한까지) 돌아가지 않는다 — 그동안 ClaimLoop의 자리와 activeSessions가 잡혀 있다.
+        if (!(await settlesWithin(turn, this.lostTurnWaitMs))) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            `[runner] 소유를 잃은 턴이 ${Math.round(this.lostTurnWaitMs / 1000)}초 안에 끝나지 않음: session=${claim.sessionId} — 자리를 놓습니다`,
+          );
+        }
+        return;
+      }
       if (outcome === 'timeout') {
         // 낙오한 턴 promise의 지연 거부(AbortError 등)가 unhandled rejection이 되지 않게 흡수.
         void turn.catch(() => {});
         await this.safeFail(
+          api,
           claim.sessionId,
           `SDK 턴 wall-clock 타임아웃(${Math.round(timeoutMs / 60_000)}분) 초과 — 행업 회수`,
         );
         return;
       }
     } catch (err) {
+      if (err instanceof HttpStatusError && err.status === 409) {
+        // 결과 보고가 409 — 이 턴은 이미 세션을 잃었다. fail도 같은 순번이라 거절될 뿐이므로 보내지 않는다.
+        // eslint-disable-next-line no-console
+        console.warn(`[runner] 세션 소유를 잃음: session=${claim.sessionId} — 결과를 버립니다`);
+        return;
+      }
       // 원인만 보낸다 — 세션 종류별 라벨("답변 실패: "/"인터뷰 실패: ")은 서버 doFail이 붙이므로
       // 여기서 접두사를 얹으면 배너가 "답변 실패: 답변 생성 실패: …"처럼 겹친다. 다른 safeFail 사유들과 동일한 형태.
-      await this.safeFail(claim.sessionId, (err as Error).message);
+      await this.safeFail(api, claim.sessionId, (err as Error).message);
     } finally {
       if (timer) clearTimeout(timer);
       ticker.stop();
@@ -568,18 +683,34 @@ export class InterviewRunner {
     }
   }
 
+  /** 원격 claim을 이 PC 기준으로 바꾼다(같은 PC claim은 그대로) — remoteClaim.localizeClaim. */
+  private localize(claim: InterviewClaimResponse, signal: AbortSignal, api: TurnClient): Promise<InterviewClaimResponse> {
+    return localizeClaim(claim, {
+      workRoot: this.deps.workRoot,
+      signal,
+      download: (sid, attId, part, dest, sig) => api.downloadAttachment(sid, attId, part, dest, sig),
+    });
+  }
+
   /**
    * fail 보고 자체의 실패(네트워크/409)가 런너 밖으로 새어 ClaimLoop까지 죽이지 않게 격리한다.
    * 모든 실패 경로(타임아웃·쿼터·턴 에러·최대 턴)가 여기를 지나므로, 운영자가 interview.log만 보고도
    * 원인을 알 수 있게 stdout에도 한 줄 남긴다 — 서버 보고만 하면 로그가 조용하다(2026-09-22 라이브 검증).
    * 사유는 보고·로그 모두 maskSecrets를 거친다(repoPrepare가 이미 가린 git 오류에 대한 이중 방어).
    */
-  private async safeFail(sessionId: number, reason: string): Promise<void> {
+  /** DB 도구 준비 — 원격 PC claim(dbMcp 있음)은 API 프록시, 그 밖은 내장 서버(접속정보 claim). 두 호출처가 같이 쓴다. */
+  private prepareDb(claim: InterviewClaimResponse): PreparedDbMcp {
+    return claim.dbMcp
+      ? (this.deps.createRemoteDbMcp ?? createRemoteDbMcp)(claim, (id, tok, name, args) => this.client.callDbTool(id, tok, name, args))
+      : (this.deps.createDbMcp ?? createDbMcp)(claim);
+  }
+
+  private async safeFail(api: Pick<TurnClient, 'fail'>, sessionId: number, reason: string): Promise<void> {
     const safe = maskSecrets(reason);
     // eslint-disable-next-line no-console
     console.warn(`[runner] 세션 실패: session=${sessionId} — ${safe}`);
     try {
-      await this.client.fail(sessionId, safe);
+      await api.fail(sessionId, safe);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.warn(`[runner] fail 보고 실패: session=${sessionId} — ${(err as Error).message}`);
@@ -620,6 +751,7 @@ export class InterviewRunner {
     controller: AbortController,
     meter: SessionCostMeter,
     poster: ActivityPoster,
+    api: TurnClient,
   ): Promise<void> {
     const onActivity = (e: ActivityInput) => poster.push(e);
     const onRateLimit = (info: RateLimitInfo) => this.rateLimits.report(info);
@@ -629,6 +761,7 @@ export class InterviewRunner {
       const assistantTurns = claim.turns.filter((t) => t.role === 'assistant').length;
       if (assistantTurns >= this.deps.maxTurns) {
         await this.safeFail(
+          api,
           claim.sessionId,
           isQuestion
             ? `최대 문답 수(${this.deps.maxTurns}) 초과 — 새 질문 세션을 열어주세요`
@@ -667,7 +800,7 @@ export class InterviewRunner {
       // 질문 세션: plan 기계장치(forceFinish 삼항식·handoff splice·near-miss reformat·harvest→postPlan)에
       // 진입하지 않는 조기 분기 — 스펙 §6 kind 가드 4곳을 한 번에 만족한다.
       if (isQuestion) {
-        await this.runQuestionTurn(claim, controller, meter, poster, refs);
+        await this.runQuestionTurn(claim, controller, meter, poster, refs, api);
         return;
       }
 
@@ -686,12 +819,12 @@ export class InterviewRunner {
       const formOn = on ? this.deps.formSuperpowersEnabled === true : this.deps.formEnabled === true;
 
       // 작업 DB MCP(스펙 2026-10-14 §5): 질문 세션과 같은 내장 서버. 턴마다 새로 만들고 finally에서 닫는다.
-      const db = (this.deps.createDbMcp ?? createDbMcp)(claim);
+      const db = this.prepareDb(claim);
       // 화면 목업 MCP(스펙 2026-11-03 인터뷰 목업 §4): 켬만 붙인다(간단 인터뷰·QUESTION은 없음). 턴마다 새로 만들어 이 턴의 모든 relay
       // (본 질의·handoff·near-miss)에 같은 서버를 넘긴다 — 동시에 도는 세션끼리 섞이지 않고, SDK는 연결 중인 서버 인스턴스의 재사용을
       // 조용히 버리기 때문이다. 닫을 연결이 없어 finally 정리는 없다.
       const mockup = on
-        ? (this.deps.createMockupMcp ?? createMockupMcp)((body) => this.client.postMockup(claim.sessionId, body))
+        ? (this.deps.createMockupMcp ?? createMockupMcp)((body) => api.postMockup(claim.sessionId, body))
         : null;
       try {
         // 참조 폴더는 refRoots로 넘기지 않는다 — 인터뷰는 Read/Grep/Glob이 사전 승인이라 게이트·옵션이 그대로다(스펙 2026-10-24 §5.1).
@@ -852,7 +985,7 @@ export class InterviewRunner {
         const refReport = refs.length > 0 ? { refStates: refStatesOf(refs) } : {};
         if (harvested.ok) {
           // planJson is sent as a JSON STRING — Java stores it as text/JSONB; frontend parses on use.
-          await this.client.postPlan(claim.sessionId, {
+          await api.postPlan(claim.sessionId, {
             designMarkdown: harvested.harvest.designMarkdown,
             planMarkdown: harvested.harvest.planMarkdown,
             planJson: JSON.stringify(harvested.harvest.planJson),
@@ -873,7 +1006,7 @@ export class InterviewRunner {
 
         // 입력 폼: 질문 보고의 최종 텍스트(재요청 뒤라면 그 응답)에서만 추출한다 — 계획 턴·버려진 초안에는 돌지 않는다.
         const form = formOn ? this.extractQuestionForm(claim.sessionId, assistantText, on) : { content: assistantText, surface: null };
-        await this.client.postQuestion(claim.sessionId, {
+        await api.postQuestion(claim.sessionId, {
           content: form.content,
           claudeSessionId: sessionId,
           kind: 'question',
@@ -939,6 +1072,7 @@ export class InterviewRunner {
     meter: SessionCostMeter,
     poster: ActivityPoster,
     refs: RefPrepared[],
+    api: TurnClient,
   ): Promise<void> {
     const onActivity = (e: ActivityInput) => poster.push(e);
     const onRateLimit = (info: RateLimitInfo) => this.rateLimits.report(info);
@@ -946,11 +1080,11 @@ export class InterviewRunner {
     const refRoots = refs.filter((p) => p.error === null).map((p) => p.ref.dir);
     // 내장 DB MCP(스펙 2026-10-02 §6.4): 서버는 턴마다 새로 만들고(DB 접속은 첫 도구 호출 때),
     // 성공·실패와 무관하게 finally에서 열린 커넥션을 닫는다.
-    const db = (this.deps.createDbMcp ?? createDbMcp)(claim);
+    const db = this.prepareDb(claim);
     // 제안 서버(2026-11-22): 후보가 있을 때만 서버·절·보고 키가 생긴다 — 없으면(구 API·기능 꺼짐) null이라 모두 지금과 같다.
     const suggest = (this.deps.createSuggestMcp ?? createSuggestMcp)(claim.suggest);
     // 배포 작업 도구(2026-12-18): 턴마다 새로 만든다(턴당 40회 예산). 대상도 알림도 없으면 서버·절 모두 없어 지금과 같다.
-    const deploy = (this.deps.createDeployMcp ?? ((c) => createDeployMcp(c, this.client)))(claim);
+    const deploy = (this.deps.createDeployMcp ?? ((c) => createDeployMcp(c, api)))(claim);
     const deployText = deploySection(deploy, claim.deployNotices ?? [], claim.githubBranch || null);
     try {
       const stream: AsyncIterable<SdkMessage> = this.query({
@@ -982,7 +1116,7 @@ export class InterviewRunner {
       // trailing 활동 배치가 답변보다 늦게 도착하지 않도록 확정 POST 전에 큐를 비운다 (인터뷰 경로와 동일).
       await poster.stop();
       const suggested = suggest ? suggest.collected() : [];
-      await this.client.postQuestion(claim.sessionId, {
+      await api.postQuestion(claim.sessionId, {
         content: result.assistantText,
         claudeSessionId: result.sessionId ?? claim.claudeSessionId ?? '',
         kind: 'question',

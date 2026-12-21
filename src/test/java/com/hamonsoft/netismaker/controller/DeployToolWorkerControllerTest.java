@@ -38,7 +38,7 @@ class DeployToolWorkerControllerTest {
     @Test
     void 경로와_바디를_서비스로_넘기고_결과를_돌려준다() throws Exception {
         DeployToolRequest req = new DeployToolRequest("logs", 50, "10m", true, null, null);
-        when(service.run(5L, "w1", 12L, req)).thenReturn(new DeployToolResponse(true, "line", true));
+        when(service.run(5L, "w1", null, 12L, req)).thenReturn(new DeployToolResponse(true, "line", true));
 
         mvc.perform(post("/worker/interviews/5/deploy-tools/12").param("workerId", "w1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -48,12 +48,12 @@ class DeployToolWorkerControllerTest {
                 .andExpect(jsonPath("$.text").value("line"))
                 .andExpect(jsonPath("$.truncated").value(true));
 
-        verify(service).run(5L, "w1", 12L, req);
+        verify(service).run(5L, "w1", null, 12L, req);
     }
 
     @Test
     void 도구_결과의_실패는_200_ok_false() throws Exception {
-        when(service.run(eq(5L), eq("w1"), eq(12L), any()))
+        when(service.run(eq(5L), eq("w1"), any(), eq(12L), any()))
                 .thenReturn(new DeployToolResponse(false, "지금은 볼 수 없는 작업입니다: #12", false));
 
         mvc.perform(post("/worker/interviews/5/deploy-tools/12").param("workerId", "w1")
@@ -80,7 +80,7 @@ class DeployToolWorkerControllerTest {
     }
 
     private void expectStatus(TaskException e, int code) throws Exception {
-        doThrow(e).when(service).run(anyLong(), anyString(), anyLong(), any()); // when(...)은 앞 스텁의 예외를 던진다
+        doThrow(e).when(service).run(anyLong(), anyString(), any(), anyLong(), any()); // when(...)은 앞 스텁의 예외를 던진다
         mvc.perform(post("/worker/interviews/5/deploy-tools/12").param("workerId", "w1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"tool\":\"status\"}"))
                 .andExpect(status().is(code))

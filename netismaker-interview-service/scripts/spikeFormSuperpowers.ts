@@ -177,6 +177,10 @@ function stubClient(sink: Reported[]) {
     fail: async (_id: number, reason: string) => {
       sink.push({ kind: 'fail', body: { reason } });
     },
+    // 러너는 턴마다 forTurn(claim)으로 손잡이를 받는다 — 가짜는 자기 자신.
+    forTurn() {
+      return this;
+    },
   };
 }
 

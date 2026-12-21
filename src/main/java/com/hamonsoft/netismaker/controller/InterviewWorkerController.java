@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.hamonsoft.netismaker.dbmcp.SessionDbMcpTokens;
 import com.hamonsoft.netismaker.dto.InterviewClaimResponse;
 import com.hamonsoft.netismaker.dto.InterviewMockupSummary;
 import com.hamonsoft.netismaker.dto.InterviewStartupResponse;
@@ -7,6 +8,7 @@ import com.hamonsoft.netismaker.dto.SuggestionView;
 import com.hamonsoft.netismaker.dto.WorkerActivityRequest;
 import com.hamonsoft.netismaker.dto.WorkerPlanRequest;
 import com.hamonsoft.netismaker.dto.WorkerQuestionRequest;
+import com.hamonsoft.netismaker.entity.InterviewKind;
 import com.hamonsoft.netismaker.entity.InterviewPlan;
 import com.hamonsoft.netismaker.entity.InterviewStatus;
 import com.hamonsoft.netismaker.entity.InterviewTurn;
@@ -14,26 +16,40 @@ import com.hamonsoft.netismaker.service.DbConnectionService;
 import com.hamonsoft.netismaker.service.InterviewService;
 import com.hamonsoft.netismaker.service.InterviewStreamService;
 import com.hamonsoft.netismaker.service.QuestionDeployTaskService;
+import com.hamonsoft.netismaker.service.TaskException;
 import com.hamonsoft.netismaker.service.suggest.QuestionSuggestService;
+import com.hamonsoft.netismaker.util.LoopbackAddresses;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 인터뷰 워커 API (X-Worker-API-Key 인증, WorkerController 미러).
  *
  *   POST /worker/interviews/claim?workerId=…   ─► QUEUED 세션 1건 claim (SKIP LOCKED) 또는 204
  *                                                  (claim이 work_dir 할당/반환 — Phase 1)
+ *        &kinds=QUESTION&remoteReady=true          (여러 PC, 스펙 2026-12-18 §5.1 — 같은 PC는 상대 주소 루프백으로만 판정)
  *   POST /worker/interviews/startup?workerId=… ─► 재기동으로 중단된 RUNNING 세션을 QUEUED로 되돌림(턴당 2회, 소진 시 FAILED)
  *   POST /worker/interviews/{id}/question       ─► assistant turn 저장(+ 목업 묶기) + SSE question|design/mockup(목업마다)/status + AWAITING_INPUT
  *   POST /worker/interviews/{id}/plan           ─► interview_plan 저장(+ 목업 묶기) + SSE plan_ready(객체)/mockup(목업마다)/status + PLAN_READY
@@ -54,6 +70,10 @@ public class InterviewWorkerController {
     private final DbConnectionService dbConnectionService;
     private final QuestionSuggestService suggestService;
     private QuestionDeployTaskService deployTaskService;
+    private SessionDbMcpTokens sessionDbMcpTokens;
+
+    /** remoteReady 없이 루프백이 아닌 곳에서 claim한 워커 id — 경고를 워커마다 한 번만 남긴다. */
+    private final Set<String> remoteNotReadyWarned = ConcurrentHashMap.newKeySet();
 
     public InterviewWorkerController(InterviewService interviewService, InterviewStreamService interviewStream,
                                      DbConnectionService dbConnectionService, QuestionSuggestService suggestService) {
@@ -69,10 +89,68 @@ public class InterviewWorkerController {
         this.deployTaskService = deployTaskService;
     }
 
+    /** 원격 claim의 세션 단위 DB 토큰 발급기 — 세터로 받는다(4-인자 생성자 유지). 없으면(null) 원격 claim에 DB 도구를 싣지 않는다. */
+    @Autowired(required = false)
+    public void setSessionDbMcpTokens(SessionDbMcpTokens sessionDbMcpTokens) {
+        this.sessionDbMcpTokens = sessionDbMcpTokens;
+    }
+
+    /**
+     * 여러 PC(스펙 2026-12-18 §5.1~§5.3): 같은 PC인지는 TCP 상대 주소가 루프백인지로만 정한다(인터뷰 서비스가 알리는 값을 믿지 않는다 —
+     * 원격 설정 한 줄이 빠져도 평문 DB 비밀번호가 나가지 않게). kinds = 받을 세션 종류(쉼표 구분, 대소문자 무시, 없거나 비면 전부,
+     * 모르는 이름은 400). 루프백이 아닌 claim은 remoteReady=true일 때만 세션을 받고(아니면 204 + 워커별 경고 한 번), 평문 DB 접속정보를 싣지 않는다.
+     * 파라미터 없는 루프백 claim은 예전과 같다.
+     */
     @PostMapping("/claim")
-    public ResponseEntity<InterviewClaimResponse> claim(@RequestParam String workerId) {
-        Optional<InterviewClaimResponse> claimed = interviewService.claim(workerId).map(this::withDb).map(this::withSuggest).map(this::withDeploy);
+    public ResponseEntity<InterviewClaimResponse> claim(@RequestParam String workerId,
+                                                        @RequestParam(required = false) String kinds,
+                                                        @RequestParam(required = false) Boolean remoteReady,
+                                                        HttpServletRequest request) {
+        Set<InterviewKind> kindSet = parseKinds(kinds);
+        boolean sameHost = LoopbackAddresses.isLoopback(request.getRemoteAddr());
+        if (!sameHost && !Boolean.TRUE.equals(remoteReady)) {
+            if (remoteNotReadyWarned.add(workerId)) {
+                log.warn("루프백이 아닌 곳의 인터뷰 claim을 받지 않습니다(remoteReady 없음 — 원격 준비가 안 된 인터뷰 서비스): worker={}",
+                        workerId);
+            }
+            return ResponseEntity.noContent().build();
+        }
+        Optional<InterviewClaimResponse> claimed = interviewService.claim(workerId, kindSet, sameHost)
+                .map(c -> sameHost ? withDb(c) : withRemoteDb(c)) // 다른 PC에는 평문 접속정보 대신 세션 단위 읽기 전용 토큰을 싣는다
+                .map(this::withSuggest).map(this::withDeploy);
+        claimed.ifPresent(this::pushTakeoverNote);
         return claimed.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** kinds를 쉼표로 나눠 세션 종류 이름으로 읽는다(대소문자 무시). null·빈 값이면 전부, 모르는 이름이면 400 (WorkerController.parseKinds와 같은 규칙). */
+    static Set<InterviewKind> parseKinds(String kinds) {
+        Set<InterviewKind> out = EnumSet.noneOf(InterviewKind.class);
+        if (kinds != null) {
+            for (String token : kinds.split(",")) {
+                String name = token.trim().toUpperCase(Locale.ROOT);
+                if (name.isEmpty()) continue;
+                try {
+                    out.add(InterviewKind.valueOf(name));
+                } catch (IllegalArgumentException e) {
+                    throw new TaskException(HttpStatus.BAD_REQUEST, "모르는 세션 종류: " + token.trim());
+                }
+            }
+        }
+        return out.isEmpty() ? EnumSet.allOf(InterviewKind.class) : out;
+    }
+
+    /**
+     * 이번 claim이 이어받기 안내 턴을 새로 남겼으면(takeoverNoteSeq) 그 턴을 화면에 민다 (스펙 2026-12-18 §5.3).
+     * takeover는 재큐 뒤 claim에도 참으로 남으므로 그것으로 정하지 않는다 — 안내는 한 번만. 마지막 note 턴으로 찾지도 않는다
+     * (재기동 재큐가 다른 안내를 뒤에 붙인다). claim 트랜잭션은 이미 커밋됐으므로 실패해도 응답을 깨지 않는다(withDb와 같은 이유).
+     */
+    private void pushTakeoverNote(InterviewClaimResponse c) {
+        if (c.takeoverNoteSeq() == null) return;
+        try {
+            interviewStream.pushNote(c.sessionId(), c.takeoverNoteSeq(), InterviewService.TAKEOVER_NOTE);
+        } catch (RuntimeException e) {
+            log.warn("이어받기 안내 push 실패 session={}: {}", c.sessionId(), e.getClass().getSimpleName());
+        }
     }
 
     /**
@@ -92,6 +170,36 @@ public class InterviewWorkerController {
                     : "DB 접속정보를 불러오지 못해 DB 도구 없이 진행합니다";
             // DB 도구가 없는 인터뷰에 "구현 때 이 연결에 쓰인다"고 알리면 읽을 수도 없는 연결 이야기가 된다 — 쓰기 목록도 비운다 (스펙 2026-11-03 §5.1)
             return c.withDb(List.of(), List.of(notice)).withWritableDbConnections(List.of());
+        }
+    }
+
+    /**
+     * 다른 PC(루프백 아님)의 claim — 평문 접속정보 대신 세션 단위 읽기 전용 토큰과 연결 목록(이름·종류만)을 싣는다 (스펙 2026-12-18 §5.7).
+     * 세션이 연결을 골랐고 쓸 수 있는 ref가 하나 이상일 때만 토큰을 발급한다. 원격 DB 경로는 읽기 전용이라 쓰기 연결 목록은 늘 비운다.
+     * withDb와 같은 원칙 — claim 트랜잭션은 이미 커밋됐으므로 실패해도 응답을 깨지 않고 DB 도구 없이 안내만 싣는다.
+     * ⚠️ 토큰·접속정보를 로그로 남기지 말 것(예외 종류만).
+     */
+    private InterviewClaimResponse withRemoteDb(InterviewClaimResponse c) {
+        InterviewClaimResponse base = c.withWritableDbConnections(List.of());
+        if (c.dbConnectionIds().isEmpty() || sessionDbMcpTokens == null) return base;
+        try {
+            DbConnectionService.ClaimDb db = dbConnectionService.resolveForClaim(c.dbConnectionIds());
+            if (db.refs().isEmpty()) return base.withDb(List.of(), db.notices());
+            List<InterviewClaimResponse.RemoteDbRef> refs = new ArrayList<>();
+            for (InterviewClaimResponse.DbConnectionRef r : db.refs()) {
+                String name = r.serverName();
+                refs.add(new InterviewClaimResponse.RemoteDbRef(
+                        Long.parseLong(name.substring(DbConnectionService.SERVER_PREFIX.length())),
+                        name, r.label(), r.dbType()));
+            }
+            String token = sessionDbMcpTokens.issue(c.sessionId());
+            return base.withDb(List.of(), db.notices()).withRemoteDbMcp(new InterviewClaimResponse.RemoteDb(token, refs));
+        } catch (RuntimeException e) {
+            log.warn("원격 claim DB 토큰 발급 실패 session={}: {}", c.sessionId(), e.getClass().getSimpleName());
+            String notice = "QUESTION".equals(c.kind())
+                    ? "DB 접속정보를 불러오지 못해 DB 도구 없이 답합니다"
+                    : "DB 접속정보를 불러오지 못해 DB 도구 없이 진행합니다";
+            return base.withDb(List.of(), List.of(notice));
         }
     }
 
@@ -160,8 +268,9 @@ public class InterviewWorkerController {
     @PostMapping("/{id}/question")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void question(@PathVariable Long id, @RequestParam String workerId,
+                         @RequestParam(required = false) Integer claimSeq,
                          @RequestBody @Valid WorkerQuestionRequest req) {
-        InterviewTurn turn = interviewService.recordQuestion(id, workerId, req);
+        InterviewTurn turn = interviewService.recordQuestion(id, workerId, claimSeq, req);
         saveSuggestions(id, turn.getSeq(), req); // 답변 턴이 커밋된 뒤 별도 트랜잭션으로
         if ("design".equals(turn.getKind())) interviewStream.pushDesign(id, turn.getSeq(), turn.getContent());
         else interviewStream.pushQuestion(id, turn.getSeq(), turn.getContent(), turn.getSurface());
@@ -173,8 +282,9 @@ public class InterviewWorkerController {
     @PostMapping("/{id}/plan")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void plan(@PathVariable Long id, @RequestParam String workerId,
+                     @RequestParam(required = false) Integer claimSeq,
                      @RequestBody @Valid WorkerPlanRequest req) {
-        InterviewPlan plan = interviewService.recordPlan(id, workerId, req);
+        InterviewPlan plan = interviewService.recordPlan(id, workerId, claimSeq, req);
         // plan_ready = {designMarkdown, planMarkdown, planJson} JSON 객체 (LOCKED CONTRACT v2)
         interviewStream.pushPlanReady(id,
                 plan.getDesignMarkdown(), plan.getPlanMarkdown(), plan.getPlanJson());
@@ -229,6 +339,36 @@ public class InterviewWorkerController {
     }
 
     /**
+     * 원격 PC용 첨부 내려받기 (스펙 2026-12-18 §5.5) — 지금 이 워커가 잡고 있는(RUNNING·claimSeq 일치) 세션의 첨부 한 조각.
+     * part = original | text | slide-n | media-n. 거부는 이유와 무관하게 404(409는 세션 상태·소유 불일치).
+     */
+    @GetMapping("/{id}/attachments/{attachmentId}/{part}")
+    public ResponseEntity<Resource> attachment(@PathVariable Long id, @PathVariable long attachmentId, @PathVariable String part,
+                                               @RequestParam String workerId, @RequestParam int claimSeq) {
+        Path file = interviewService.attachmentFile(id, workerId, claimSeq, attachmentId, part);
+        try {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .contentLength(Files.size(file))
+                    .body(new FileSystemResource(file));
+        } catch (IOException e) {
+            throw TaskException.notFound();
+        }
+    }
+
+    /** 원격 PC가 가진 세션 폴더 중 지워도 되는 id (스펙 2026-12-18 §5.6). 최대 1000개, 넘으면 400. */
+    @PostMapping("/cleanup-candidates")
+    public CleanupCandidatesResponse cleanupCandidates(@RequestParam String workerId,
+                                                       @RequestBody(required = false) CleanupCandidatesRequest req) {
+        return new CleanupCandidatesResponse(
+                interviewService.cleanupCandidates(workerId, req == null ? null : req.sessionIds()));
+    }
+
+    public record CleanupCandidatesRequest(List<Long> sessionIds) {}
+
+    public record CleanupCandidatesResponse(List<Long> deletable) {}
+
+    /**
      * 활동 스트림 중계 (transient) — DB 미접근이 계약: 300ms 배치 고빈도 호출이라
      * 커넥션 풀을 만지지 않는다(과거 SSE+OSIV 풀 고갈 사고 재발 방지). 세션 소유 검증도
      * 생략 — 신뢰 경계는 X-Worker-API-Key(다른 워커 엔드포인트와 동일).
@@ -242,15 +382,17 @@ public class InterviewWorkerController {
 
     @PostMapping("/{id}/heartbeat")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void heartbeat(@PathVariable Long id, @RequestParam String workerId) {
-        interviewService.heartbeat(id, workerId);
+    public void heartbeat(@PathVariable Long id, @RequestParam String workerId,
+                          @RequestParam(required = false) Integer claimSeq) {
+        interviewService.heartbeat(id, workerId, claimSeq);
     }
 
     @PostMapping("/{id}/fail")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void fail(@PathVariable Long id, @RequestParam String workerId,
+                     @RequestParam(required = false) Integer claimSeq,
                      @RequestParam(required = false) String reason) {
-        InterviewService.FailOutcome out = interviewService.failFromWorker(id, workerId, reason);
+        InterviewService.FailOutcome out = interviewService.failFromWorker(id, workerId, claimSeq, reason);
         // 사유 노트가 먼저 — 프론트는 FAILED status를 받는 즉시 스트림을 닫는다.
         interviewStream.pushNote(id, out.note().getSeq(), out.note().getContent());
         interviewStream.pushStatus(id, InterviewStatus.FAILED);

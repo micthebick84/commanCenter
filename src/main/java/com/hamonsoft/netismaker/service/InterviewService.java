@@ -13,6 +13,7 @@ import com.hamonsoft.netismaker.git.GitRemotes;
 import com.hamonsoft.netismaker.git.RepoRef;
 import com.hamonsoft.netismaker.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -21,12 +22,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -135,6 +141,30 @@ public class InterviewService {
         this.claimWaitSeconds = Math.max(0, props.claimWaitSeconds());
     }
 
+    /**
+     * 이어받기 기준(분, 스펙 2026-12-18 §5.2·§5.3) — 고정 워커의 하트비트가 이만큼 없으면(행이 없어도) 다른 워커가 질문 세션을 이어받고,
+     * API 기동 뒤 이만큼은 이어받기를 하지 않는다(API가 내려가 있던 동안 끊긴 하트비트를 PC 사망으로 보지 않게). 한 값이 둘을 함께 정한다.
+     * 필드 기본값은 setter를 안 거치는 단위 시험(Mockito 구성)용이다.
+     */
+    @Value("${app.interview.takeover-heartbeat-minutes:10}")
+    private long takeoverHeartbeatMinutes = 10;
+
+    /** 이어받기 판정의 시계 — 시험이 setClock으로 바꾼다. */
+    private Clock clock = Clock.systemDefaultZone();
+
+    /** API 기동 시각 — 생성 때의 시계 값. 이어받기 기동 유예의 기준. */
+    private Instant startedAt = clock.instant();
+
+    /** 시험용 시계 주입. 기동 시각도 이 시계의 지금으로 다시 잡는다(기동 시각 = 시계를 정한 때의 값). */
+    void setClock(Clock clock) {
+        this.clock = clock;
+        this.startedAt = clock.instant();
+    }
+
+    /** 이어받기 claim 때 세션에 남기고 화면에 미는 안내 (스펙 2026-12-18 §5.3). */
+    public static final String TAKEOVER_NOTE =
+            "이전 PC가 응답하지 않아 다른 PC가 앞 문답을 이어받아 답합니다. 앞에서 읽은 파일·도구 결과는 다시 확인합니다.";
+
     static final String RENDER_NOTE_PENDING = "슬라이드 그림 준비 중(대기 시간 초과)";
     static final String RENDER_NOTE_MISSING_PREFIX = "슬라이드 그림 없음: ";
     static final String RENDER_NOTE_CLEANED = RENDER_NOTE_MISSING_PREFIX + "파일이 정리됨";
@@ -165,6 +195,15 @@ public class InterviewService {
 
     /** 인터뷰 서비스 재기동으로 중단된 같은 턴을 자동으로 다시 돌리는 횟수 상한(턴당, D13). 소진되면 실패 처리. */
     static final int MAX_RESTART_RELEASES = 2;
+
+    /** 답변 도중 하트비트 두절로 다시 대기시킬 때 세션에 남기고 화면에 미는 안내 (스펙 2026-12-18 §5.3). */
+    public static final String DEAD_REQUEUE_NOTE_QUESTION =
+            "답변 중이던 PC가 응답하지 않아 다시 대기합니다. 다른 PC가 앞 문답을 이어받아 답할 수 있습니다.";
+    public static final String DEAD_REQUEUE_NOTE_INTERVIEW = "인터뷰를 진행하던 PC가 응답하지 않아 다시 대기합니다.";
+
+    /** 하트비트 두절 판정 시간(초) — 잡의 같은 설정. 소진 사유 문구에만 쓴다. */
+    @Value("${app.interview.running-dead-seconds:600}")
+    private int runningDeadSeconds = 600;
 
     /**
      * 관리자 승인 → 해당 task의 인터뷰 세션 생성(QUEUED).
@@ -225,28 +264,57 @@ public class InterviewService {
         return appendTurn(sessionId, "system", "note", content);
     }
 
+    /** 같은 PC의 모든 종류 claim — 파라미터 없는 예전 claim과 같다. */
+    @Transactional
+    public Optional<InterviewClaimResponse> claim(String workerId) {
+        return claim(workerId, EnumSet.allOf(InterviewKind.class), true);
+    }
+
     /**
      * QUEUED 1건을 atomic claim → RUNNING. 없으면 Optional.empty.
      * SELECT FOR UPDATE SKIP LOCKED, last_activity_at ASC (TaskRepository.claim 패턴).
      *
      * 첫 claim 시 work_dir를 결정적 경로로 배정/영속화하고,
      * resume claim에서는 저장된 값을 그대로 반환 (Claude Code 세션 스토어가 cwd 종속, 스파이크 02).
+     *
+     * 여러 PC(스펙 2026-12-18 §5.2~§5.3): kinds(null·빈 집합 = 전부)에 든 종류만, 이어 묻기는 고정 워커만(고정 칸이 비면 같은 PC만)
+     * 가져간다. 질문 세션의 고정 워커 하트비트가 끊겼으면(기동 유예 뒤) 다른 워커가 이어받는다 — 대화 id를 비우고 안내 턴을 남긴다.
+     * sameHost는 컨트롤러가 TCP 상대 주소로 정한 값이고 응답에 그대로 싣는다.
      */
     @Transactional
-    public Optional<InterviewClaimResponse> claim(String workerId) {
+    public Optional<InterviewClaimResponse> claim(String workerId, Set<InterviewKind> kinds, boolean sameHost) {
+        Set<InterviewKind> effectiveKinds = kinds == null || kinds.isEmpty() ? EnumSet.allOf(InterviewKind.class) : kinds;
         // 렌더링 중인 첨부가 있는 세션은 그 첨부를 올린 지 claimWaitSeconds가 지날 때까지 건너뛴다 (스펙 2026-10-27 §7.2)
         OffsetDateTime renderWaitCutoff = OffsetDateTime.now().minusSeconds(claimWaitSeconds);
-        List<InterviewSession> candidates =
-                sessionRepo.findClaimableForUpdateSkipLocked(renderWaitCutoff, PageRequest.of(0, 1));
+        // 이어받기 — 0 이하 설정이면 매 턴 이어받기가 되어 대화가 끊기므로 1분 아래로는 내리지 않는다
+        Duration takeoverWindow = Duration.ofMinutes(Math.max(1, takeoverHeartbeatMinutes));
+        Instant now = clock.instant();
+        boolean takeoverAllowed = !now.isBefore(startedAt.plus(takeoverWindow));
+        OffsetDateTime heartbeatCutoff = OffsetDateTime.ofInstant(now.minus(takeoverWindow), clock.getZone());
+        List<InterviewSession> candidates = sessionRepo.findClaimableForUpdateSkipLocked(renderWaitCutoff,
+                effectiveKinds, workerId, sameHost, takeoverAllowed, heartbeatCutoff, PageRequest.of(0, 1));
         if (candidates.isEmpty()) return Optional.empty();
         InterviewSession s = candidates.get(0);
         if (s.getStatus() != InterviewStatus.QUEUED) {
             throw new TaskException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "claim 후보가 처리 가능한 상태가 아님: " + s.getStatus());
         }
+        // 이번 claim이 이어받는가: 이어 묻기인데 다른 워커에 고정돼 있었다 — 쿼리상 고정 워커의 하트비트가 끊긴 질문 세션뿐이다.
+        // 고정 칸을 덮어쓰기 전에 판정한다. 그 PC의 Claude 대화 기록은 여기서 쓸 수 없으므로 새 대화로 시작하게 대화 id를 비우고
+        // 안내 턴은 이때 한 번만 남긴다(아래 turns 조회보다 먼저 — 응답 turns에 들어간다). 응답의 takeover는 이것이 아니라 아래 남은 상태로 정한다.
+        Integer takeoverNoteSeq = null;
+        if (s.getClaudeSessionId() != null && s.getPinnedWorkerId() != null
+                && !s.getPinnedWorkerId().equals(workerId)) {
+            s.setClaudeSessionId(null);
+            takeoverNoteSeq = appendSystemNote(s.getId(), TAKEOVER_NOTE).getSeq();
+        }
         s.setStatus(InterviewStatus.RUNNING);
         s.setWorkerId(workerId);
+        s.setPinnedWorkerId(workerId);
+        s.setClaimSeq(s.getClaimSeq() + 1);
         s.setClaimedAt(OffsetDateTime.now());
+        // 앞 턴의 세션 단위 DB 토큰은 이 claim이 RUNNING으로 되돌리는 순간 무효 — 새 값은 원격 claim 경로(SessionDbMcpTokens.issue)만 쓴다 (스펙 2026-12-18 §5.7)
+        s.setDbMcpTokenHash(null);
         // 첫 claim에만 work_dir 배정. resume이면 기존 값 유지.
         if (s.getWorkDir() == null || s.getWorkDir().isBlank()) {
             s.setWorkDir(workPaths.workDirFor(s.getGithubRepo(), s.getGitUrl(), s.getId()));
@@ -260,7 +328,20 @@ public class InterviewService {
                 .withRefRepos(refsFor(s))
                 .withRefsCleared(refsCleared(s, turns))
                 .withTaskType(taskTypeOf(task))
-                .withWritableDbConnections(writableDbConnectionsOf(s, task)));
+                .withWritableDbConnections(writableDbConnectionsOf(s, task))
+                .withPlacement(sameHost, workPaths.localKeyFor(s.getGithubRepo(), s.getGitUrl()),
+                        isTakeover(s, turns), takeoverNoteSeq));
+    }
+
+    /**
+     * 이어받은 질문 세션인지 (스펙 2026-12-18 §5.3) — 이번 claim이 바꾼 것이 아니라 남은 상태로 정한다: 질문 세션 + 대화 id 없음
+     * + Claude 답변 턴(assistant, recordQuestion이 남김)이 하나 이상. 그래서 이어받은 턴이 첫 보고 전에 재큐돼(재기동 등) 다시 claim돼도
+     * 참이라 러너가 첫 질문(description)을 다시 묻지 않는다. 대화 id는 이어받기만 비우므로(재보고 때 다시 채워짐) 다른 경로와 섞이지 않는다.
+     * 첫 턴이 Claude 답 없이 끊긴 세션은 거짓 — description으로 새로 시작하는 것이 맞다.
+     */
+    static boolean isTakeover(InterviewSession s, List<InterviewTurn> turns) {
+        return s.isQuestion() && s.getClaudeSessionId() == null
+                && turns.stream().anyMatch(t -> "assistant".equals(t.getRole()));
     }
 
     /** 세션의 소유 작업(삭제되지 않은 것). 질문 세션·작업 없는 레거시 세션·삭제된 작업은 null — 질문 세션은 작업을 읽지 않는다. */
@@ -352,6 +433,88 @@ public class InterviewService {
         return byTurn;
     }
 
+    private static final Pattern REMOTE_PART = Pattern.compile("(slide|media)-([1-9][0-9]{0,8})");
+    private static final int CLEANUP_MAX_IDS = 1000;
+    private static final int CLEANUP_CHUNK = 500;
+
+    /** 원격 정리 후보의 보존 기간 — 로컬 체크아웃 정리 잡과 같은 설정이다(스펙 2026-12-18 §5.6). 필드 기본값은 단위 시험용. */
+    @Value("${app.interview.checkout-cleanup.retention-days:7}")
+    private long checkoutRetentionDays = 7;
+
+    /**
+     * 원격 PC에 첨부 한 조각을 내려 준다 (스펙 2026-12-18 §5.5). part = original | text | slide-n | media-n (n은 1부터).
+     * 이 세션이 claim에 싣는 첨부({@link #attachmentRefsFor}·{@link #turnAttachmentsFor})의 id만 허용하고, 경로는 claim과 같은
+     * 계산을 재사용한다. 잘못된 id·part·없는 파일·루트 밖·일반 파일 아님은 이유를 알리지 않고 모두 404.
+     */
+    @Transactional(readOnly = true)
+    public java.nio.file.Path attachmentFile(Long sessionId, String workerId, int claimSeq, long attachmentId, String part) {
+        InterviewSession s = requireSession(sessionId);
+        requireWorker(s, workerId, claimSeq);
+        if (s.getStatus() != InterviewStatus.RUNNING) {
+            throw TaskException.conflict("진행 중인 세션이 아닙니다");
+        }
+        List<InterviewClaimResponse.AttachmentRef> all = new ArrayList<>(attachmentRefsFor(s));
+        turnAttachmentsFor(s).values().forEach(all::addAll);
+        InterviewClaimResponse.AttachmentRef ref = all.stream().filter(a -> a.id() == attachmentId).findFirst()
+                .orElseThrow(TaskException::notFound);
+        String raw = remotePartPath(ref, part);
+        if (raw == null || raw.isBlank()) throw TaskException.notFound();
+        java.nio.file.Path p;
+        try {
+            p = java.nio.file.Path.of(raw).toAbsolutePath().normalize();
+        } catch (RuntimeException e) {
+            throw TaskException.notFound();
+        }
+        if (!attachmentStorage.isRegularFileUnderRoot(p)) throw TaskException.notFound();
+        return p;
+    }
+
+    private static String remotePartPath(InterviewClaimResponse.AttachmentRef ref, String part) {
+        if (part == null) return null;
+        if ("original".equals(part)) return ref.absolutePath();
+        if ("text".equals(part)) return ref.extractedTextPath();
+        java.util.regex.Matcher m = REMOTE_PART.matcher(part);
+        if (!m.matches()) return null;
+        List<String> list = "slide".equals(m.group(1)) ? ref.slideImagePaths() : ref.mediaImagePaths();
+        long n = Long.parseLong(m.group(2));
+        return n <= list.size() ? list.get((int) n - 1) : null;
+    }
+
+    /**
+     * 원격 PC가 디스크에 가진 세션 폴더 id 중 지워도 되는 것 (스펙 2026-12-18 §5.6). 판정은
+     * {@link InterviewCheckoutCleanupPlanner#remoteDeletable} — 세션 상태는 500개씩 IN 조회하고 테이블 최대 id는 한 번만 읽는다.
+     * 조회가 실패하면 예외가 올라가 아무것도 지우라고 하지 않는다(fail-closed).
+     */
+    @Transactional(readOnly = true)
+    public List<Long> cleanupCandidates(String workerId, List<Long> sessionIds) {
+        if (sessionIds == null || sessionIds.isEmpty()) return List.of();
+        if (sessionIds.size() > CLEANUP_MAX_IDS) {
+            throw new TaskException(HttpStatus.BAD_REQUEST, "한 번에 " + CLEANUP_MAX_IDS + "개까지만 물을 수 있습니다");
+        }
+        List<Long> ids = sessionIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, InterviewSessionRepository.RemoteCleanupState> rows = new java.util.HashMap<>();
+        for (int i = 0; i < ids.size(); i += CLEANUP_CHUNK) {
+            for (InterviewSessionRepository.RemoteCleanupState r
+                    : sessionRepo.findRemoteCleanupStates(ids.subList(i, Math.min(i + CLEANUP_CHUNK, ids.size())))) {
+                rows.put(r.getId(), r);
+            }
+        }
+        Long maxId = sessionRepo.findMaxId();
+        Instant now = clock.instant();
+        Duration retention = Duration.ofDays(Math.max(1, checkoutRetentionDays));
+        List<Long> out = new ArrayList<>();
+        for (Long id : ids) {
+            InterviewSessionRepository.RemoteCleanupState r = rows.get(id);
+            InterviewCheckoutCleanupPlanner.SessionRow row = r == null ? null
+                    : new InterviewCheckoutCleanupPlanner.SessionRow(r.getStatus(), r.getLastActivityAt());
+            if (InterviewCheckoutCleanupPlanner.remoteDeletable(id, row, r == null ? null : r.getPinnedWorkerId(),
+                    workerId, maxId, now, retention)) {
+                out.add(id);
+            }
+        }
+        return out;
+    }
+
     /** QUESTION이면 {dir}/question-{sid} 절대경로(러너 Read 게이트의 두 번째 허용 루트), INTERVIEW면 null. */
     private String attachmentRootFor(InterviewSession s) {
         if (!s.isQuestion()) return null;
@@ -429,13 +592,13 @@ public class InterviewService {
      * 간단 인터뷰의 질문 보고에 입력 폼(surface)이 실려 오면 {@link TurnSurfaceGuard}를 통과한 것만 그 턴에 저장한다.
      */
     @Transactional
-    public InterviewTurn recordQuestion(Long sessionId, String workerId, WorkerQuestionRequest req) {
+    public InterviewTurn recordQuestion(Long sessionId, String workerId, Integer claimSeq, WorkerQuestionRequest req) {
         InterviewSession s = requireSessionForUpdate(sessionId);
         if (s.getStatus() != InterviewStatus.RUNNING) {
             throw TaskException.conflict("인터뷰중 상태에서만 질문을 보고할 수 있습니다 (현재: "
                     + s.getStatus().dbValue() + ")");
         }
-        requireWorker(s, workerId);
+        requireWorker(s, workerId, claimSeq);
         if (req.claudeSessionId() != null && !req.claudeSessionId().isBlank()) {
             s.setClaudeSessionId(req.claudeSessionId());
         }
@@ -534,14 +697,14 @@ public class InterviewService {
      * </ul>
      */
     @Transactional
-    public InterviewPlan recordPlan(Long sessionId, String workerId, WorkerPlanRequest req) {
+    public InterviewPlan recordPlan(Long sessionId, String workerId, Integer claimSeq, WorkerPlanRequest req) {
         InterviewSession s = requireSessionForUpdate(sessionId);
         requireNotQuestion(s, "플랜 보고");
         if (s.getStatus() != InterviewStatus.RUNNING) {
             throw TaskException.conflict("인터뷰중 상태에서만 플랜을 보고할 수 있습니다 (현재: "
                     + s.getStatus().dbValue() + ")");
         }
-        requireWorker(s, workerId);
+        requireWorker(s, workerId, claimSeq);
         if (req.claudeSessionId() != null && !req.claudeSessionId().isBlank()) {
             s.setClaudeSessionId(req.claudeSessionId());
         }
@@ -584,9 +747,14 @@ public class InterviewService {
      * (워커 프로세스는 살아서 계속 heartbeat) stale-RUNNING 회수가 영영 발동하지 않는다.
      */
     @Transactional
-    public void heartbeat(Long sessionId, String workerId) {
+    public void heartbeat(Long sessionId, String workerId, Integer claimSeq) {
         InterviewSession s = requireSessionForUpdate(sessionId);
-        requireWorker(s, workerId);
+        // 큐에 돌아간(QUEUED, 주인 없음) 세션을 touch하면 재claim 대기 시각만 밀린다 — RUNNING일 때만 받는다
+        if (s.getStatus() != InterviewStatus.RUNNING) {
+            throw TaskException.conflict("인터뷰중 상태에서만 heartbeat를 받을 수 있습니다 (현재: "
+                    + s.getStatus().dbValue() + ")");
+        }
+        requireWorker(s, workerId, claimSeq);
         touch(s);
     }
 
@@ -611,13 +779,13 @@ public class InterviewService {
      * 스윕/시스템 경로는 기존 fail()을 그대로 쓴다.
      */
     @Transactional
-    public FailOutcome failFromWorker(Long sessionId, String workerId, String reason) {
+    public FailOutcome failFromWorker(Long sessionId, String workerId, Integer claimSeq, String reason) {
         InterviewSession s = requireSessionForUpdate(sessionId);
         if (s.getStatus() != InterviewStatus.RUNNING) {
             throw TaskException.conflict("인터뷰중(워커 소유) 상태에서만 워커 실패 보고를 받을 수 있습니다 (현재: "
                     + s.getStatus().dbValue() + ")");
         }
-        requireWorker(s, workerId);
+        requireWorker(s, workerId, claimSeq);
         return doFail(s, workerId, reason);
     }
 
@@ -708,9 +876,33 @@ public class InterviewService {
         if (s.getStatus() != InterviewStatus.RUNNING || !java.util.Objects.equals(s.getWorkerId(), workerId)) {
             return Optional.empty();
         }
+        // 문구 앞부분("인터뷰 서비스가 다시 시작돼")을 인터뷰 서비스 interviewMode.ts resumedAfterRestart가 본다 — 바꾸면 둘 다 고친다
+        return requeue(s, "worker-restart", "인터뷰 서비스가 다시 시작돼 이 단계를 다시 진행합니다.",
+                "인터뷰 서비스 재기동 → 인터뷰 재개",
+                "인터뷰 서비스 재기동으로 중단(자동 재개 " + MAX_RESTART_RELEASES + "회 소진)");
+    }
+
+    /**
+     * 답변 도중 하트비트 두절(PC 사망) — 실패 대신 QUEUED로 되돌린다(스펙 2026-12-18 §5.3). 스케줄러 잡이 부르므로 워커·claimSeq 검사는 없고 RUNNING이면 된다.
+     * 고정 워커(pinnedWorkerId)와 claudeSessionId는 그대로 둔다 — 고정 PC가 돌아오면 이어서, 10분 넘게 안 오면 claim의 이어받기가 다른 PC에 넘긴다.
+     * 재큐 횟수는 releaseForRestart와 같은 턴당 {@value #MAX_RESTART_RELEASES}회를 같이 쓰고 소진이면 FAILED.
+     */
+    @Transactional
+    public Optional<RestartOutcome> requeueDead(Long sessionId) {
+        InterviewSession s = requireSessionForUpdate(sessionId);
+        if (s.getStatus() != InterviewStatus.RUNNING) {
+            return Optional.empty();
+        }
+        String note = s.isQuestion() ? DEAD_REQUEUE_NOTE_QUESTION : DEAD_REQUEUE_NOTE_INTERVIEW;
+        return requeue(s, "stale-recovery", note, "인터뷰 PC 두절 → 인터뷰 재개",
+                "heartbeat 두절(" + runningDeadSeconds + "초) — 자동 재개 " + MAX_RESTART_RELEASES + "회 소진");
+    }
+
+    /** releaseForRestart·requeueDead 공용 — 횟수 확인 → QUEUED(워커·claimedAt 비움, 횟수 +1) 또는 소진이면 doFail. 호출자가 RUNNING·소유를 먼저 확인한다. */
+    private Optional<RestartOutcome> requeue(InterviewSession s, String actor, String noteText,
+                                             String mirrorReason, String exhaustedReason) {
         if (s.getRestartRequeueCount() >= MAX_RESTART_RELEASES) {
-            FailOutcome f = doFail(s, "worker-restart",
-                    "인터뷰 서비스 재기동으로 중단(자동 재개 " + MAX_RESTART_RELEASES + "회 소진)");
+            FailOutcome f = doFail(s, actor, exhaustedReason);
             return Optional.of(new RestartOutcome(f.session(), f.note(), false));
         }
         s.setStatus(InterviewStatus.QUEUED);
@@ -719,12 +911,11 @@ public class InterviewService {
         s.setRestartRequeueCount(s.getRestartRequeueCount() + 1);
         touch(s);
         discardUnboundMockups(s); // 같은 턴을 처음부터 다시 돌리므로 끊긴 턴이 올린 목업은 버린다
-        // 문구 앞부분("인터뷰 서비스가 다시 시작돼")을 인터뷰 서비스 interviewMode.ts resumedAfterRestart가 본다 — 바꾸면 둘 다 고친다
-        InterviewTurn note = appendTurn(sessionId, "system", "note",
-                "인터뷰 서비스가 다시 시작돼 이 단계를 다시 진행합니다.");
-        mirrorTask(s, TaskStatus.INTERVIEWING, "worker-restart", "인터뷰 서비스 재기동 → 인터뷰 재개");
+        InterviewTurn note = appendTurn(s.getId(), "system", "note", noteText);
+        mirrorTask(s, TaskStatus.INTERVIEWING, actor, mirrorReason);
         return Optional.of(new RestartOutcome(s, note, true));
     }
+
 
     /** 사용자 취소 — QUEUED/RUNNING/AWAITING_INPUT/PLAN_READY에서만. */
     @Transactional
@@ -1037,8 +1228,19 @@ public class InterviewService {
 
     /** 그 세션을 잡은 워커만 쓸 수 있다. 목업 업로드({@link InterviewMockupService#upload})도 같은 규칙·문구를 쓰려고 package-private static이다. */
     static void requireWorker(InterviewSession s, String workerId) {
+        requireWorker(s, workerId, null);
+    }
+
+    /**
+     * 3인자: 위 검사에 더해 보고가 들고 온 claim 순번이 세션의 현재 순번과 다르면 지난 claim의 늦은 보고라 409로 거른다.
+     * {@code claimSeq == null}이면 순번 검사를 건너뛴다 — 옛 인터뷰 서비스(순번을 안 보내는 쪽)와의 롤아웃 호환.
+     */
+    static void requireWorker(InterviewSession s, String workerId, Integer claimSeq) {
         if (s.getWorkerId() != null && !s.getWorkerId().equals(workerId)) {
             throw TaskException.conflict("다른 워커가 잡은 인터뷰입니다 (소유: " + s.getWorkerId() + ")");
+        }
+        if (claimSeq != null && claimSeq != s.getClaimSeq()) {
+            throw TaskException.conflict("지난 claim의 보고입니다 (현재 " + s.getClaimSeq() + ")");
         }
     }
 

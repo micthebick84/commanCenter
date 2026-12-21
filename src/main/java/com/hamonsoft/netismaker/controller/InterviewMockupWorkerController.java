@@ -37,8 +37,9 @@ public class InterviewMockupWorkerController {
 
     @PostMapping("/{id}/mockups")
     public WorkerMockupResponse upload(@PathVariable Long id, @RequestParam String workerId,
+                                       @RequestParam(required = false) Integer claimSeq,
                                        @RequestBody WorkerMockupRequest req) {
-        InterviewMockupSummary m = mockupService.upload(id, workerId, req); // 서비스 트랜잭션은 여기서 이미 커밋됐다
+        InterviewMockupSummary m = mockupService.upload(id, workerId, claimSeq, req); // 서비스 트랜잭션은 여기서 이미 커밋됐다
         interviewStream.pushMockup(id, m); // 커밋 뒤에 보내야 화면이 받은 목업을 곧바로 조회할 수 있다
         return new WorkerMockupResponse(m.id(), m.n(), m.version());
     }

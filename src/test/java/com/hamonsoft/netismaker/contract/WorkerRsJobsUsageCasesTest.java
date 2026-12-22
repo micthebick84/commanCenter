@@ -92,6 +92,14 @@ class WorkerRsJobsUsageCasesTest {
         return line("\"assistant\"", "\"msg_1\"", "\"req_1\"", q(TS), "\"m\"", USAGE, extraRoot);
     }
 
+    /** 정상 줄의 message 안에 content를 넣는다. */
+    private static String inContent(String content) {
+        String ok = usageLine(USAGE);
+        String at = "\"role\":\"assistant\"";
+        assertThat(ok).contains(at);
+        return ok.replace(at, at + ",\"content\":" + content);
+    }
+
     private static String keyed(String id, String requestId) {
         return line("\"assistant\"", id, requestId, q(TS), "\"m\"", USAGE, null);
     }
@@ -196,6 +204,11 @@ class WorkerRsJobsUsageCasesTest {
         in.put("deep-tool-input-200", bytes(extra("\"toolUseResult\":" + "{\"a\":".repeat(200) + "1" + "}".repeat(200))));
         in.put("lone-surrogate-escape", bytes(extra("\"content\":\"x\\ud83d y\"")));
         in.put("lone-surrogate-in-unused-root-field", bytes(line("\"assistant\"", "\"msg_1\"", null, q(TS), "\"m\"", USAGE, "\"note\":\"\\udc00\"")));
+        // 실제 줄처럼 message.content 안 — 파서가 message를 읽더라도 content는 풀지 않아야 한다
+        in.put("invalid-utf8-in-message-content", splice(inContent("\"a\u0001b\""), (byte) 0xFF));
+        in.put("lone-surrogate-in-message-content", bytes(inContent("[{\"type\":\"text\",\"text\":\"x\\ud83d y\"}]")));
+        in.put("deep-tool-input-200-in-message-content", bytes(inContent("[{\"type\":\"tool_use\",\"name\":\"t\",\"input\":"
+                + "{\"a\":".repeat(200) + "1" + "}".repeat(200) + "}]")));
         in.put("model-missing", bytes(line("\"assistant\"", "\"msg_1\"", null, q(TS), null, USAGE, null)));
         in.put("model-blank", bytes(line("\"assistant\"", "\"msg_1\"", null, q(TS), "\"  \"", USAGE, null)));
         in.put("model-number", bytes(line("\"assistant\"", "\"msg_1\"", null, q(TS), "3", USAGE, null)));
@@ -487,7 +500,13 @@ class WorkerRsJobsUsageCasesTest {
         var cfg = new UsageCollectProperties(true, 300, false, List.of(), null, configured, 1, null);
         String got = ReflectionTestUtils.invokeMethod(collector(cfg, mock(WorkerHttpClient.class), tmp), "machineName");
         if (configured == null || configured.isBlank()) {
-            assertThat(got).isEqualTo(InetAddress.getLocalHost().getHostName());
+            String host;
+            try {
+                host = InetAddress.getLocalHost().getHostName();
+            } catch (IOException e) {
+                host = "unknown";   // Java 수집기와 같은 대체
+            }
+            assertThat(got).isEqualTo(host);
             got = "{hostname}";
         }
         ObjectNode n = cases.add(name);

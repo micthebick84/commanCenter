@@ -1409,6 +1409,71 @@
     }
   },
   {
+    "name": "invalid-utf8-in-message-content",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6ImH/YiJ9fQ=="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "lone-surrogate-in-message-content",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRleHQiLCJ0ZXh0IjoieFx1ZDgzZCB5In1dfX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "deep-tool-input-200-in-message-content",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50IiwiY29udGVudCI6W3sidHlwZSI6InRvb2xfdXNlIiwibmFtZSI6InQiLCJpbnB1dCI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOjF9fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX1dfX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
     "name": "model-missing",
     "in": {
       "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="

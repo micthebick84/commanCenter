@@ -62,6 +62,7 @@ fn config(root: &TempDir, server: &FakeServer, kinds: &[&str], vault: bool) -> C
         deploy: (has("DEPLOY") || has("UNDEPLOY") || has("CLOSE"))
             .then(|| fake_deploy_config(root.path())),
         close: has("CLOSE").then(|| close_config(vault.then_some(vault_dir))),
+        jobs: netis_worker_rs::jobs::config::JobsConfig::default(),
     }
 }
 

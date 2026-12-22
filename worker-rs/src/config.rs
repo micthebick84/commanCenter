@@ -2,6 +2,7 @@
 //! home directory as arguments so tests never touch the real ones.
 
 use crate::contract::{self, IMPLEMENTED_KINDS, known_kinds};
+use crate::jobs::config::JobsConfig;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -26,10 +27,12 @@ pub struct Config {
     pub auth_check_interval: Duration,
     pub home: PathBuf,
     /// `Some` when the configured kinds contain `DEPLOY`, `UNDEPLOY` or `CLOSE` (closing needs
-    /// docker to stop the deployment and to read the artifact).
+    /// docker to stop the deployment and to read the artifact), or an owned job needs docker.
     pub deploy: Option<DeployConfig>,
     /// `Some` only when the configured kinds contain `CLOSE`.
     pub close: Option<CloseConfig>,
+    /// The periodic jobs named by `WORKER_JOBS`; empty when none is named.
+    pub jobs: JobsConfig,
 }
 
 /// Hand-written so the API key and repo tokens are never printed (`***` when set).
@@ -51,12 +54,13 @@ impl std::fmt::Debug for Config {
             .field("home", &self.home)
             .field("deploy", &self.deploy)
             .field("close", &self.close)
+            .field("jobs", &self.jobs)
             .finish()
     }
 }
 
 /// Value of `key`, trimmed; `None` when missing or blank.
-fn get<'a>(env: &'a HashMap<String, String>, key: &str) -> Option<&'a str> {
+pub(crate) fn get<'a>(env: &'a HashMap<String, String>, key: &str) -> Option<&'a str> {
     env.get(key).map(|v| v.trim()).filter(|v| !v.is_empty())
 }
 
@@ -293,7 +297,7 @@ fn close_from_env(env: &HashMap<String, String>) -> Result<CloseConfig, String> 
 /// raw value is kept (no trim).
 pub const DEFAULT_BRANCH_PREFIX: &str = "netismaker/";
 
-fn branch_prefix(env: &HashMap<String, String>) -> String {
+pub(crate) fn branch_prefix(env: &HashMap<String, String>) -> String {
     match env.get("BRANCH_PREFIX") {
         Some(p) if !p.trim().is_empty() => p.clone(),
         _ => DEFAULT_BRANCH_PREFIX.to_string(),
@@ -340,7 +344,11 @@ const JDK8_MAVEN: &str = "jdk8-maven";
 
 /// A non-positive or blank number falls back to the default like the Java record constructors;
 /// text that is not a number is fatal (Spring refuses to bind it).
-fn int_or_default(env: &HashMap<String, String>, key: &str, default: i64) -> Result<i64, String> {
+pub(crate) fn int_or_default(
+    env: &HashMap<String, String>,
+    key: &str,
+    default: i64,
+) -> Result<i64, String> {
     match get(env, key) {
         None => Ok(default),
         Some(raw) => {
@@ -352,7 +360,7 @@ fn int_or_default(env: &HashMap<String, String>, key: &str, default: i64) -> Res
     }
 }
 
-fn bool_or_default(
+pub(crate) fn bool_or_default(
     env: &HashMap<String, String>,
     key: &str,
     default: bool,
@@ -628,6 +636,13 @@ fn check_cloudflare_api_base(base: &str) -> Result<(), String> {
     }
 }
 
+/// `WORKTREE_ROOT`, else `~/netis-maker/worktrees`.
+pub(crate) fn worktree_root(env: &HashMap<String, String>, home: &Path) -> PathBuf {
+    get(env, "WORKTREE_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join("netis-maker").join("worktrees"))
+}
+
 fn deploy_from_env(
     env: &HashMap<String, String>,
     home: &Path,
@@ -660,9 +675,7 @@ fn deploy_from_env(
     };
     Ok(DeployConfig {
         docker_bin,
-        worktree_root: get(env, "WORKTREE_ROOT")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join("netis-maker").join("worktrees")),
+        worktree_root: worktree_root(env, home),
         public_host: get(env, "DEPLOY_PUBLIC_HOST")
             .unwrap_or("localhost")
             .to_string(),
@@ -733,9 +746,11 @@ impl Config {
         }
         let kinds = parse_kinds(env, implemented)?;
         let claude_cli = find_claude(env, home)?;
+        let jobs = JobsConfig::from_env(env, home, &api_base_url)?;
         let deploy = if kinds
             .iter()
             .any(|k| k == "DEPLOY" || k == "UNDEPLOY" || k == "CLOSE")
+            || jobs.needs_docker()
         {
             Some(deploy_from_env(env, home, &worker_id)?)
         } else {
@@ -767,6 +782,7 @@ impl Config {
             home: home.to_path_buf(),
             deploy,
             close,
+            jobs,
         })
     }
 }

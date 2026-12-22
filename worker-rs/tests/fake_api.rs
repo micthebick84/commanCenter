@@ -166,6 +166,7 @@ fn start(
         home,
         deploy: setup.deploy.then(|| fake_deploy_config(root.path())),
         close: None,
+        jobs: netis_worker_rs::jobs::config::JobsConfig::default(),
     };
     if let Some(adjust) = setup.adjust {
         config = adjust(config);

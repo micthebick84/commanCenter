@@ -13,10 +13,10 @@ cargo build --release --locked         # target/release/netis-worker-rs(.exe)
 
 `contract/` holds golden files shared with the Java side. A Java test owns and guards them; do not edit by hand. `tests/contract_texts.rs` checks that every wording fragment in `contract/deploy-texts.json` appears in `src/**/*.rs` (a short exclusion list covers Java-only code, each with a reason). After a deploy-code change in Java, regenerate with `-Dcontract.update=true` and rerun the Rust tests.
 
-The close step has its own golden files (`claim-close*.json`, `close-*.json`, `result-close*.json`, `close-texts.json`, `cases/close-*`), written and guarded by `WorkerRsCloseContractTest`, `WorkerRsCloseCasesTest` and `WorkerRsCloseRequestCasesTest`. Refresh everything from the repository root, then rerun the Rust tests (`--features test-bins`, or some tests are silently skipped):
+The close step has its own golden files (`claim-close*.json`, `close-*.json`, `result-close*.json`, `close-texts.json`, `cases/close-*`), written and guarded by `WorkerRsCloseContractTest`, `WorkerRsCloseCasesTest` and `WorkerRsCloseRequestCasesTest`. The periodic jobs' files (`cases/job-*`, `deployed-tasks.json`, `usage-call.json`, `runtime-status-*.json` and others) come from `WorkerRsJobsCasesTest`, `WorkerRsJobsUsageCasesTest` and `WorkerRsCleanupCasesTest`. Refresh everything from the repository root, then rerun the Rust tests (`--features test-bins`, or some tests are silently skipped):
 
 ```bash
-JAVA_HOME=<jdk 21> ./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' --tests '*WorkerRsCloseContractTest' --tests '*WorkerRsCloseCasesTest' --tests '*WorkerRsCloseRequestCasesTest' -Dcontract.update=true --no-daemon
+JAVA_HOME=<jdk 21> ./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' --tests '*WorkerRsCloseContractTest' --tests '*WorkerRsCloseCasesTest' --tests '*WorkerRsCloseRequestCasesTest' --tests '*WorkerRsJobs*' --tests '*WorkerRsCleanupCasesTest' -Dcontract.update=true --no-daemon
 ```
 
 `tests/contract_texts.rs` also checks that every `close_text(...)` call in `src/**/*.rs` takes a literal that is in `contract/close-texts.json`, and that every text of that file is used by such a call or listed as Java-only (the interrupt texts) with the reason.
@@ -110,10 +110,12 @@ A cron setting takes only `second minute hour * * *` with plain numbers, or `-`;
 All lean towards keeping or towards showing.
 
 - Status check and docker cleanup: a container counts as gone only on `no such object` / `no such container` (not any `no such`). A status answer counts only with exactly one `true|false`-shaped line (ssh may add warnings).
-- Docker cleanup: a protected list without a body is a failure; a failing `ps` or `images` (or a line of one of our containers that cannot be read) skips the whole round, DNS included; an unreadable stop time keeps the container (Java falls back to the creation time); status and stop time are read again right before `rm -f`; the summary counts what was really removed.
-- Usage: links and junctions below `projects` are not entered (Java enters junctions), and a `projects` folder that is itself a symbolic link is read (Java finds nothing in it); folders that cannot be opened are not named in the log. A line nested deeper than 1,000 or with a string over 20,000,000 characters is read (Java counts it unreadable); a line that is not UTF-8 as a whole is unreadable, and a lone surrogate escape becomes U+FFFD.
+- Status check and docker cleanup: a task list without a body is a failure (Java reads it as none).
+- Docker cleanup: a failing `ps` or `images` (or a line of one of our containers that cannot be read) skips the whole round, DNS included; an unreadable stop time keeps the container (Java falls back to the creation time); status and stop time are read again right before `rm -f`; the summary counts what was really removed.
+- Usage: links and junctions below `projects` are not entered (Java enters junctions), and a `projects` folder that is itself a symbolic link is read (Java finds nothing in it); folders that cannot be opened are not named in the log; ignored Symphony folders are warned about once and only counted; the send warning carries the standard reason phrase of the status. A line nested deeper than 1,000 or with a string over 20,000,000 characters is read (Java counts it unreadable); a line that is not UTF-8 as a whole is unreadable, and a lone surrogate escape becomes U+FFFD.
 - Worktree cleanup: a folder to delete that is a link, or whose state cannot be read, is an error and stays; folders above are looked at again right before a delete; a reference folder whose source cannot be determined because of a read error stays; a reference folder of unknown source with a `git worktree lock` stays (Java deletes it); a root that is, or contains, the home folder is refused.
 - Repo cache cleanup: a worktree path behind a broken link or junction holds the cache (Java deletes it); a `.git/worktrees/*` entry that is a junction holds it; the owner folder is looked at again right before the rename and `.trash` before each of its entries; a `.trash` replaced by a link in the middle of a round ends the round without a summary.
+- Daily times: only `second minute hour * * *` with plain numbers, or `-`, is accepted (Java takes any Spring cron). Any other value stops the whole worker, its task kinds included.
 
 ### Check tool
 

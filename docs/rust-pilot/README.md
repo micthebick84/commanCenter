@@ -46,7 +46,7 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE
 
 **되돌리기** — 두 줄을 지우고 `stop-public.ps1 -Only worker-rs`·`-Only worker` 후 작업 스케줄러로 재기동(진행 중 작업이 없을 때). 서버는 재기동으로 끊긴 `배포중`을 `배포실패(재기동으로 중단)`로 돌린다.
 
-**계약** — 배포 문구·Dockerfile 블록·기본값·시작 실패 표지는 `worker-rs/contract/`에 Java가 만든 목록으로 있고, Java 배포 코드를 바꾸면 `WorkerRsContractTest`·`WorkerRsDeployCasesTest`가 실패한다. 갱신은 `./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' -Dcontract.update=true --no-daemon` 뒤에 `cd worker-rs && cargo test --locked --features test-bins`로 Rust 쪽이 새 문구를 따라가는지 확인한다. `worker-rs/tests/contract_texts.rs`는 문구 목록의 모든 조각이 Rust 소스에 그대로 있는지 대조하고, Java에만 남는 코드의 문구(미리 빌드 실행기 부재, 인터럽트, DNS GC)만 이유와 함께 제외한다.
+**계약** — 배포 문구·Dockerfile 블록·기본값·시작 실패 표지는 `worker-rs/contract/`에 Java가 만든 목록으로 있고, Java 배포 코드를 바꾸면 `WorkerRsContractTest`·`WorkerRsDeployCasesTest`가 실패한다. 갱신은 `./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' -Dcontract.update=true --no-daemon` 뒤에 `cd worker-rs && cargo test --locked --features test-bins`로 Rust 쪽이 새 문구를 따라가는지 확인한다. `worker-rs/tests/contract_texts.rs`는 문구 목록의 모든 조각이 Rust 소스에 그대로 있는지 대조하고, Java에만 남는 코드의 문구(미리 빌드 실행기 부재, 인터럽트)만 이유와 함께 제외한다.
 
 **측정 항목** (`docs/rust-pilot/phase2-results.md`): Rust가 처리한 배포 건수와 성공·실패(Java 처리분과 나란히), 걸린 시간 비교, 상주 메모리, 코드·시험 줄 수와 같은 범위 Java 줄 수, 2단계 동안 Java 배포 코드가 바뀌어 계약 시험이 잡아 준 횟수.
 
@@ -114,7 +114,7 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN
 | 0 | `WORKER_RS_JOBS` 없음 | 병합·재기동 | 기존 동작 그대로. 다섯 작업은 Java |
 | 1 | `WORKER_RS_JOBS=RECONCILE,DOCKER_GC` | 점검 도구의 `docker` 목록을 눈으로 확인. 도커 서버가 있는 원격 PC의 워커에서 도커 정리·상태 대조가 꺼져 있는지 확인(원격 조회는 그때 승인받는다) | 하루: `reconcile: 확인 … · 보고 … · 모름 …`(시간마다)과 `GC: 컨테이너 …` 줄이 끊기지 않음, 라이브 컨테이너·이미지 목록, 잘못된 배포중단됨 0건 |
 | 2 | 1단계 + `USAGE` | 같은 기록을 Java와 Rust 수집기에 넣은 결과의 차이 0(설계 §7.3) | 첫 회차가 이어 읽기인지(`새 줄`이 평소 수준), 보고 화면의 PC 이름이 같은지, 하루 동안 `거절`·`못 읽은 줄` |
-| 3 | 다섯 이름 모두 | 점검 도구 `worktrees`·`repos`의 개수가 그날 새벽 Java 요약 줄과 맞는지 | 이틀 밤: 02:30·03:00의 `worktree 정리 완료`·`레포 캐시 정리 완료` 줄, 지운 캐시가 30일 넘게 안 쓴 것인지 |
+| 3 | 다섯 이름 모두 | 점검 도구 `worktrees`·`repos`의 개수가 그날 새벽 Java 요약 줄과 맞는지. `WORKTREE_CLEANUP_CRON`·`REPO_CACHE_CLEANUP_CRON`을 넣었다면 `초 분 시 * * *` 또는 `-`인지 — 다른 모양이면 worker-rs 전체가 뜨지 않는다 | 이틀 밤: 02:30·03:00의 `worktree 정리 완료`·`레포 캐시 정리 완료` 줄, 지운 캐시가 30일 넘게 안 쓴 것인지 |
 | 4 | 3단계 + `WORKER_JAVA_ENABLED=false` | `WORKER_RS_KINDS`에 `ANALYSIS,DEPLOY,UNDEPLOY,CLOSE`가 있음. Java 워커의 유실 보고가 비었음(`dead-letter`의 `<WORKER_ID>.jsonl`). 구현·디자인은 원격 워커만 맡게 되므로 **원격 워커가 살아 있고 `IMPLEMENTATION,DESIGN`을 받는지 사람이 확인** | 메모리 전후, 다음 구현이 원격에서 시작되는지 |
 
 **되돌리기** — 1–3단계: `WORKER_RS_JOBS`에서 그 이름을 빼고 두 워커를 재기동한다. 4단계: `WORKER_JAVA_ENABLED` 줄을 지우고 작업 스케줄러로 기동한다(Java 워커가 뜬다). 사용량 이어 읽기 파일과 잠금 파일은 Java와 같이 쓰므로 넘길 때와 되돌릴 때 준비할 것이 없다.
@@ -138,6 +138,8 @@ $LASTEXITCODE
 - 종료 코드 0 = 모두 읽음, 2 = **확인하지 못한 것이 있음**(또는 오류). 2면 빈 목록을 "지울 것 없음"으로 읽지 않는다.
 - 실제 회차는 지우기 직전에 다시 확인하므로 목록보다 적게 지울 수 있다. 잠금을 잡지 않으므로 "사용 중(락)"은 보이지 않는다. `docker`는 이름 없는(dangling) 이미지를 보여 주지 않는다.
 - `..._ENABLED=false`나 cron `-`로 꺼 둔 작업은 점검하지 않고 오류로 알린다.
+
+**계약** — 주기 작업의 요청 본문과 판단 사례는 `worker-rs/contract/`에 Java가 만든다(`WorkerRsJobsCasesTest`·`WorkerRsJobsUsageCasesTest`·`WorkerRsCleanupCasesTest`). Java 주기 작업을 바꾸는 PR은 같은 PR에서 `worker-rs`를 맞춘다. 갱신은 `./gradlew test --tests '*WorkerRsJobs*' --tests '*WorkerRsCleanupCasesTest' -Dcontract.update=true --no-daemon` 뒤에 `cd worker-rs && cargo test --locked --features test-bins`. 실행 주기·설정 이름·기본값은 이 계약이 지키지 않는다.
 
 ## 3단계: 사용량 서비스(usage-rs) 전환·되돌리기·장애 영향
 

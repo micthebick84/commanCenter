@@ -37,6 +37,27 @@ const GIT_ACTIVITY_FILES: [&str; 6] = [
     "worktrees",
 ];
 
+// The reasons of a holder that mean "could not look", not "is in use". The holder texts below are
+// made from them, and the jobs check tool treats a holder with one of them as a failed check.
+const LIST_UNREADABLE: &str = "목록 읽기 실패";
+const META_UNREADABLE: &str = "메타 읽기 실패";
+const GITDIR_UNREADABLE: &str = "gitdir 읽기 실패";
+const GITDIR_UNRESOLVED: &str = "gitdir 경로 해석 실패";
+const ROOT_UNREACHABLE: &str = "worktree-root 접근 불가";
+const NO_PARENT: &str = "존재하는 상위 경로 없음";
+const PARENT_UNCONFIRMED: &str = "상위 경로 존재 확인 불가";
+const PARENT_UNRESOLVED: &str = "상위 경로 해석 실패";
+pub const UNSEEN_REASONS: [&str; 8] = [
+    LIST_UNREADABLE,
+    META_UNREADABLE,
+    GITDIR_UNREADABLE,
+    GITDIR_UNRESOLVED,
+    ROOT_UNREACHABLE,
+    NO_PARENT,
+    PARENT_UNCONFIRMED,
+    PARENT_UNRESOLVED,
+];
+
 /// What the log says when [`run_once`] returns `None`.
 pub const SKIPPED: &str = "레포 캐시 정리 건너뜀 — 같은 repos-dir을 다른 워커가 정리 중";
 
@@ -475,7 +496,7 @@ fn live_worktrees(dir: &Path, worktree_root: Option<&Path>) -> Vec<String> {
             .iter()
             .filter_map(|entry| holder(entry, worktree_root))
             .collect(),
-        Err(_) => vec![format!("{} (목록 읽기 실패)", meta.display())],
+        Err(_) => vec![format!("{} ({LIST_UNREADABLE})", meta.display())],
     }
 }
 
@@ -486,7 +507,7 @@ fn holder(entry: &Path, worktree_root: Option<&Path>) -> Option<String> {
         Ok(Some(found)) => found,
         // pruned in the meantime
         Ok(None) => return None,
-        Err(_) => return because("메타 읽기 실패"),
+        Err(_) => return because(META_UNREADABLE),
     };
     // a link (a junction too) is not judged
     if is_link(&found) {
@@ -502,7 +523,7 @@ fn holder(entry: &Path, worktree_root: Option<&Path>) -> Option<String> {
         return because("git worktree lock");
     }
     let Ok(text) = std::fs::read_to_string(entry.join("gitdir")) else {
-        return because("gitdir 읽기 실패");
+        return because(GITDIR_UNREADABLE);
     };
     // Java `String.trim`
     let gitdir = text.trim_matches(|c| c <= ' ');
@@ -510,13 +531,13 @@ fn holder(entry: &Path, worktree_root: Option<&Path>) -> Option<String> {
         return because("gitdir 비어 있음");
     }
     if gitdir.contains('\0') || (cfg!(windows) && gitdir.chars().any(|c| c < ' ')) {
-        return because("gitdir 경로 해석 실패");
+        return because(GITDIR_UNRESOLVED);
     }
     let mut target: PathBuf = Path::new(gitdir).components().collect();
     if !target.is_absolute() {
         // git wrote it from where the folder really is (reading only)
         let Ok(from) = entry.canonicalize() else {
-            return because("gitdir 경로 해석 실패");
+            return because(GITDIR_UNRESOLVED);
         };
         target = normalized(&unverbatim(from).join(&target));
     }
@@ -541,7 +562,7 @@ fn holder(entry: &Path, worktree_root: Option<&Path>) -> Option<String> {
 /// that it holds the cache.
 fn unconfirmed_absence(missing: &Path, worktree_root: Option<&Path>) -> Option<String> {
     let Some(root) = worktree_root else {
-        return Some("worktree-root 접근 불가".to_string());
+        return Some(ROOT_UNREACHABLE.to_string());
     };
     let absolute = std::path::absolute(missing).unwrap_or_else(|_| missing.to_path_buf());
     let absolute = normalized(&absolute);
@@ -549,10 +570,10 @@ fn unconfirmed_absence(missing: &Path, worktree_root: Option<&Path>) -> Option<S
         presence_following(p) != Presence::Absent || presence_no_follow(p) != Presence::Absent
     });
     let Some(p) = nearest else {
-        return Some("존재하는 상위 경로 없음".to_string());
+        return Some(NO_PARENT.to_string());
     };
     if presence_following(p) != Presence::Exists {
-        return Some(format!("상위 경로 존재 확인 불가: {}", p.display()));
+        return Some(format!("{PARENT_UNCONFIRMED}: {}", p.display()));
     }
     match p.canonicalize() {
         Ok(real) if real.starts_with(root) => None,
@@ -560,7 +581,7 @@ fn unconfirmed_absence(missing: &Path, worktree_root: Option<&Path>) -> Option<S
             "worktree-root 밖 — 볼륨·링크 끊김?: {}",
             p.display()
         )),
-        Err(_) => Some(format!("상위 경로 해석 실패: {}", p.display())),
+        Err(_) => Some(format!("{PARENT_UNRESOLVED}: {}", p.display())),
     }
 }
 

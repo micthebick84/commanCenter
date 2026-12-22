@@ -589,22 +589,125 @@ fn a_refused_folder_and_a_missing_setting_exit_2() {
 }
 
 #[test]
-fn an_absent_folder_is_said_not_counted_as_nothing() {
+fn an_absent_folder_is_not_counted_as_nothing() {
     let server = api(200, "[]");
     for (command, key) in [("worktrees", "WORKTREE_ROOT"), ("repos", "REPOS_DIR")] {
         let mut case = Case::new(json!([]), &server.base_url);
         case.env.insert(key, text(case.tree.path("no-such-folder")));
         let run = case.run(&[command]);
-        assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+        assert_eq!(run.code, 2, "{}{}", run.out, run.err);
         assert!(
-            run.out.contains("폴더가 없어 검사한 것이 없음"),
+            run.err.contains("폴더가 없어 검사한 것이 없음"),
             "{}",
-            run.out
+            run.err
         );
         assert!(!run.out.contains(DRY), "{}", run.out);
         assert!(!case.tree.path("no-such-folder").exists());
+
+        case.env.insert(key, text(case.tree.path("a-file")));
+        std::fs::write(case.tree.path("a-file"), "x").unwrap();
+        let run = case.run(&[command]);
+        assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+        assert!(run.err.contains("폴더가 아님"), "{}", run.err);
+        assert!(!run.out.contains(DRY), "{}", run.out);
         case.tree.finish();
     }
+}
+
+/// A repo with a worktree `task-1`, locked with `git worktree lock` when `lock`.
+fn git_worktree_setup(lock: bool) -> Value {
+    let dir = "worktrees/acme/widgets/task-1";
+    let mut steps = vec![
+        json!({ "op": "repo", "path": "repos/acme/widgets" }),
+        json!({ "op": "worktree", "repo": "repos/acme/widgets", "path": dir }),
+    ];
+    if lock {
+        steps.push(json!({ "op": "gitlock", "repo": "repos/acme/widgets", "path": dir }));
+    }
+    steps.push(json!({ "op": "ageTree", "path": dir, "days": 30 }));
+    Value::Array(steps)
+}
+
+#[test]
+fn a_locked_worktree_is_no_problem() {
+    let server = api(200, "[]");
+    let case = Case::new(git_worktree_setup(true), &server.base_url);
+    let run = case.run(&["worktrees"]);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert_eq!(run.err, "");
+    assert_eq!(
+        case.items(&run),
+        ["GIT_LOCKED  worktrees/acme/widgets/task-1"]
+    );
+    case.tree.finish();
+}
+
+#[test]
+fn a_lock_that_cannot_be_told_is_not_reported_as_somebodys_lock() {
+    let server = api(200, "[]");
+    for (git, reason) in [
+        (Some(&b"junk"[..]), "gitdir: 줄이 없음"),
+        (Some(&[0xff, 0xfe][..]), ".git을 읽을 수 없음"),
+        (None, ".git을 읽을 수 없음"),
+    ] {
+        let case = Case::new(
+            json!([{ "op": "dir", "path": "worktrees/acme/widgets/task-1" }]),
+            &server.base_url,
+        );
+        let dir = case.tree.path("worktrees/acme/widgets/task-1");
+        match git {
+            Some(bytes) => std::fs::write(dir.join(".git"), bytes).unwrap(),
+            None => std::fs::create_dir(dir.join(".git")).unwrap(),
+        }
+        common::tree::age_tree(&dir, 30);
+        let run = case.run(&["worktrees"]);
+        assert_eq!(run.code, 2, "{reason}: {}{}", run.out, run.err);
+        assert_eq!(
+            case.items(&run),
+            ["GIT_LOCKED  worktrees/acme/widgets/task-1"]
+        );
+        let err = run.err.replace('\\', "/");
+        assert!(err.contains("잠금 여부를 확인하지 못함"), "{err}");
+        assert!(err.contains("worktrees/acme/widgets/task-1"), "{err}");
+        assert!(err.contains(reason), "{reason}: {err}");
+        case.tree.finish();
+    }
+}
+
+#[test]
+fn docker_says_what_it_looks_at_and_what_it_cannot_predict() {
+    let server = api(200, DEPLOYED);
+    let cf = cloudflare();
+    let mut case = Case::docker(docker_script(), &server.base_url).with_dns(&cf.base_url);
+    case.env.insert(
+        "DOCKER_HOST",
+        "ssh://someone@deploy.example.test".to_string(),
+    );
+    case.env
+        .insert("DEPLOY_PUBLIC_HOST", "deploy.example.test".to_string());
+    let run = case.run(&["docker"]);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    let first_item = run.out.find("REMOVED  ").expect("an item");
+    for said in [
+        format!("API: {}", server.base_url),
+        "docker 데몬: 원격 ssh://deploy.example.test".to_string(),
+        "공개 호스트: deploy.example.test".to_string(),
+        "기준 도메인: apps.example.test".to_string(),
+        "DNS 소유자: owner-1".to_string(),
+    ] {
+        let at = run
+            .out
+            .find(&said)
+            .unwrap_or_else(|| panic!("{said}: {}", run.out));
+        assert!(at < first_item, "{said}: {}", run.out);
+    }
+    assert!(!run.out.contains("someone"), "{}", run.out);
+    let last = run.out.lines().last().unwrap();
+    assert!(
+        last.contains("다시 확인") && last.contains("dangling"),
+        "{last}"
+    );
+    case.tree.finish();
 }
 
 /// Makes `dir` unlistable until dropped.
@@ -695,10 +798,14 @@ fn the_api_key_is_never_printed() {
     assert!(run.err.contains("***"), "{}", run.err);
     case.tree.finish();
 
-    let with_password = refused_base_url().replace("http://", "http://user:s3cretpass@");
-    let case = Case::new(json!([]), &with_password);
-    let run = case.run(&["worktrees"]);
+    // the address is printed, so the password has a place where it could have leaked
+    let refused = refused_base_url();
+    let with_password = refused.replace("http://", "http://user:s3cretpass@");
+    let case = Case::docker(docker_script(), &with_password);
+    let run = case.run(&["docker"]);
     assert_eq!(run.code, 2);
+    let host = refused.trim_start_matches("http://");
+    assert!(run.out.contains(host), "{}", run.out);
     case.tree.finish();
 }
 

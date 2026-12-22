@@ -11,6 +11,7 @@
 //! that an empty list never passes for "nothing to delete".
 
 use std::collections::{HashMap, HashSet};
+use std::fs::Metadata;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -22,7 +23,7 @@ use netis_worker_rs::dns::Cloudflare;
 use netis_worker_rs::docker::Docker;
 use netis_worker_rs::jobs::config::{Job, JobsConfig};
 use netis_worker_rs::jobs::docker_gc::{self, GcInputs};
-use netis_worker_rs::jobs::fsview::{is_plain_dir, plain_dirs};
+use netis_worker_rs::jobs::fsview::plain_dirs;
 use netis_worker_rs::jobs::{repo_cache, worktrees};
 use netis_worker_rs::log;
 use netis_worker_rs::mask::{hide_token_values, mask_note};
@@ -137,6 +138,20 @@ fn shown(dir: &Path) -> String {
         .to_string()
 }
 
+/// The job would do nothing here, so nothing was checked: a mistyped or missing setting must not
+/// pass for "nothing to delete".
+fn require_folder(dir: &Path, what: &str) -> Result<(), String> {
+    let why = match std::fs::metadata(dir) {
+        Ok(m) if m.is_dir() => return Ok(()),
+        Ok(_) => format!("{what}: 폴더가 아님 — 검사한 것이 없음"),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            format!("{what} 폴더가 없어 검사한 것이 없음")
+        }
+        Err(e) => format!("{what}: 상태를 읽지 못함 ({e})"),
+    };
+    Err(format!("{why} (경로 설정을 확인할 것): {}", shown(dir)))
+}
+
 /// The real folders in `dir`; one that cannot be listed is a problem, one that is gone is not.
 fn listed(dir: &Path, out: &mut Out) -> Vec<PathBuf> {
     plain_dirs(dir).unwrap_or_else(|e| {
@@ -182,6 +197,30 @@ fn cache_verdict(o: repo_cache::Outcome) -> &'static str {
     }
 }
 
+/// The job calls a worktree locked also when it cannot tell (Java `isGitLocked`). This looks again,
+/// only reading: `Ok` when a `locked` file is really there, else why that is not known. The job
+/// asks the configured and the resolved path, and either can lead to the file.
+fn really_locked(dir: &Path) -> Result<(), String> {
+    let first = lock_file(dir);
+    match dir.canonicalize() {
+        Ok(real) if first.is_err() => lock_file(&real).or(first),
+        _ => first,
+    }
+}
+
+fn lock_file(dir: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(dir.join(".git"))
+        .map_err(|e| format!(".git을 읽을 수 없음 ({e})"))?;
+    let rest = text
+        .trim()
+        .strip_prefix("gitdir:")
+        .ok_or(".git에 gitdir: 줄이 없음")?;
+    let locked = dir.join(rest.trim()).join("locked");
+    std::fs::symlink_metadata(&locked)
+        .map(|_| ())
+        .map_err(|e| format!("locked 파일의 상태를 알 수 없음 ({e})"))
+}
+
 fn check_worktrees(s: &Settings, out: &mut Out) -> Result<(), String> {
     let started = Instant::now();
     let jobs = s.job(Job::WorktreeCleanup)?;
@@ -201,10 +240,7 @@ fn check_worktrees(s: &Settings, out: &mut Out) -> Result<(), String> {
         shown(&repos)
     ));
     let judged = worktrees::judge_only(&cfg, &repos, &s.home, &active, SystemTime::now())?;
-    if !cfg.root.is_dir() {
-        out.say("worktree-root 폴더가 없어 검사한 것이 없음 (경로 설정을 확인할 것)");
-        return Ok(());
-    }
+    require_folder(&cfg.root, "worktree-root")?;
     // the judgement only logs a folder it cannot list and goes on without it
     let root = std::path::absolute(&cfg.root).map_err(|e| format!("worktree-root: {e}"))?;
     for a in listed(&root, out) {
@@ -221,6 +257,14 @@ fn check_worktrees(s: &Settings, out: &mut Out) -> Result<(), String> {
             worktree_verdict(*outcome),
             dir.display()
         ));
+        if *outcome == worktrees::Outcome::GitLocked
+            && let Err(why) = really_locked(dir)
+        {
+            out.problem(&format!(
+                "잠금 여부를 확인하지 못함 — {why}: {}",
+                dir.display()
+            ));
+        }
         if *outcome == worktrees::Outcome::Unknown {
             out.problem(&format!("판단에 필요한 것을 읽지 못함: {}", dir.display()));
         }
@@ -242,10 +286,7 @@ fn check_repos(s: &Settings, out: &mut Out) -> Result<(), String> {
         shown(&cfg.worktree_root)
     ));
     let report = repo_cache::judge_only(&cfg, &repos, &s.home, SystemTime::now())?;
-    if !repos.is_dir() {
-        out.say("repos-dir 폴더가 없어 검사한 것이 없음 (경로 설정을 확인할 것)");
-        return Ok(());
-    }
+    require_folder(&repos, "repos-dir")?;
     let root = std::path::absolute(&repos).map_err(|e| format!("repos-dir: {e}"))?;
     for owner in listed(&root, out) {
         if !name(&owner).starts_with('.') {
@@ -256,11 +297,17 @@ fn check_repos(s: &Settings, out: &mut Out) -> Result<(), String> {
         use repo_cache::Outcome::{Failed, Unknown};
         let verdict = cache_verdict(*outcome);
         // UNKNOWN is also the verdict of a folder that is not netisMaker's, which is no problem
-        if *outcome == Unknown && !is_ours(&root, key) {
-            out.say(&format!(
-                "{verdict}  {key} (netisMaker 캐시가 아니라 건드리지 않음)"
-            ));
-            continue;
+        if *outcome == Unknown {
+            match is_ours(&root, key) {
+                Ok(true) => {}
+                Ok(false) => {
+                    out.say(&format!(
+                        "{verdict}  {key} (netisMaker 캐시가 아니라 건드리지 않음)"
+                    ));
+                    continue;
+                }
+                Err(e) => out.problem(&format!("netisMaker 캐시인지 확인하지 못함: {key} ({e})")),
+            }
         }
         out.say(&format!("{verdict}  {key}"));
         if matches!(outcome, Unknown | Failed) {
@@ -277,7 +324,7 @@ fn check_repos(s: &Settings, out: &mut Out) -> Result<(), String> {
     for (key, holders) in &report.holders {
         for holder in holders
             .iter()
-            .filter(|h| UNSEEN.iter().any(|why| h.contains(why)))
+            .filter(|h| repo_cache::UNSEEN_REASONS.iter().any(|why| h.contains(why)))
         {
             out.problem(&format!("읽지 못함: {key} ← {holder}"));
         }
@@ -285,21 +332,27 @@ fn check_repos(s: &Settings, out: &mut Out) -> Result<(), String> {
     Ok(())
 }
 
-/// The reasons of a holder line that mean "could not look", not "is in use".
-const UNSEEN: [&str; 5] = [
-    "읽기 실패",
-    "해석 실패",
-    "접근 불가",
-    "확인 불가",
-    "상위 경로 없음",
-];
-
 /// The mark of a netisMaker cache, as the job looks for it: a `.git` folder and `<name>.lock`.
-/// Only reads. (`symlink_metadata` says "not a file" for a link.)
-fn is_ours(repos: &Path, key: &str) -> bool {
-    let dir = repos.join(key);
-    let mark = repos.join(format!("{key}.lock"));
-    is_plain_dir(&dir.join(".git")) && std::fs::symlink_metadata(mark).is_ok_and(|m| m.is_file())
+/// Only reads. An error when the look itself fails, so that "could not read" never passes for
+/// "not ours".
+fn is_ours(repos: &Path, key: &str) -> io::Result<bool> {
+    ours(
+        std::fs::symlink_metadata(repos.join(key).join(".git")),
+        std::fs::symlink_metadata(repos.join(format!("{key}.lock"))),
+    )
+}
+
+/// Whether the looks at `.git` and `<name>.lock` show a netisMaker cache. "Not found" and the
+/// wrong kind (a link is neither a folder nor a file here) mean no.
+fn ours(dir: io::Result<Metadata>, mark: io::Result<Metadata>) -> io::Result<bool> {
+    let is = |look: io::Result<Metadata>, kind: fn(&Metadata) -> bool| match look {
+        Ok(m) => Ok(kind(&m)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    };
+    let dir = is(dir, Metadata::is_dir)?;
+    let mark = is(mark, Metadata::is_file)?;
+    Ok(dir && mark)
 }
 
 /// What an earlier round left in `.trash`: the next round deletes it too.
@@ -326,6 +379,16 @@ fn check_docker(s: &Settings, out: &mut Out) -> Result<(), String> {
     if deploy.dns.is_some() && get(&s.env, "DEPLOY_DNS_OWNER_ID").is_none() {
         return Err("DEPLOY_DNS_OWNER_ID가 없음 — 배포를 하는 워커의 값을 줄 것".to_string());
     }
+    out.say(&format!("API: {}", without_user(&s.api_base_url)));
+    out.say(&format!("docker 데몬: {}", daemon(s, deploy.remote_daemon)));
+    out.say(&format!(
+        "공개 호스트: {}, 기준 도메인: {}",
+        deploy.public_host, deploy.base_domain
+    ));
+    match &deploy.dns {
+        Some(d) => out.say(&format!("DNS 소유자: {}", d.owner_id)),
+        None => out.say("DNS: 설정 없음 — 레코드는 검사하지 않음"),
+    }
     let protected: HashSet<String> = s
         .api()
         .deployed_tasks()
@@ -333,15 +396,7 @@ fn check_docker(s: &Settings, out: &mut Out) -> Result<(), String> {
         .iter()
         .map(|t| netis_worker_rs::docker::container_name(t.id))
         .collect();
-    out.say(&format!(
-        "docker 데몬: {}, 보호 작업 {}개",
-        if deploy.remote_daemon {
-            "원격(DOCKER_HOST)"
-        } else {
-            "로컬"
-        },
-        protected.len()
-    ));
+    out.say(&format!("보호 작업 {}개", protected.len()));
     let docker = Docker::new(&deploy);
     let dns = deploy.dns.as_ref().map(Cloudflare::new);
     let inputs = GcInputs {
@@ -367,17 +422,39 @@ fn check_docker(s: &Settings, out: &mut Out) -> Result<(), String> {
         found.plan.containers.len(),
         found.plan.images.len()
     ));
-    match (&found.dns, &inputs.dns) {
-        (_, None) => out.say("DNS: 설정 없음 — 레코드는 검사하지 않음"),
-        (Ok(hosts), Some(_)) => out.say(&format!(
+    match &found.dns {
+        Ok(hosts) if inputs.dns.is_some() => out.say(&format!(
             "{DRY}GC: 공개 주소 DNS 레코드 {}개 제거",
             hosts.len()
         )),
-        (Err(e), Some(_)) => {
-            out.problem(&format!("DNS: 조회 실패 — 지울 레코드를 알 수 없음 ({e})"))
-        }
+        Ok(_) => {}
+        Err(e) => out.problem(&format!("DNS: 조회 실패 — 지울 레코드를 알 수 없음 ({e})")),
     }
+    out.say(
+        "참고: 실제 실행은 지우기 직전에 다시 확인하므로 여기보다 적게 지울 수 있고, \
+         여기에 없는 dangling 이미지도 정리한다",
+    );
     Ok(())
+}
+
+/// `url` without a user name (or password) in front of the host.
+fn without_user(url: &str) -> String {
+    let (scheme, rest) = match url.split_once("://") {
+        Some((scheme, rest)) => (format!("{scheme}://"), rest),
+        None => (String::new(), url),
+    };
+    let end = rest.find('/').unwrap_or(rest.len());
+    let (authority, path) = rest.split_at(end);
+    let host = authority.rsplit('@').next().unwrap_or(authority);
+    format!("{scheme}{host}{path}")
+}
+
+/// The docker daemon being asked, for showing.
+fn daemon(s: &Settings, remote: bool) -> String {
+    match get(&s.env, "DOCKER_HOST") {
+        Some(host) if remote => format!("원격 {}", without_user(host)),
+        _ => "로컬".to_string(),
+    }
 }
 
 fn main() -> ExitCode {
@@ -428,5 +505,26 @@ fn main() -> ExitCode {
         ExitCode::from(2)
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_not_found_or_the_wrong_kind_means_not_ours() {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let folder = || std::fs::symlink_metadata(here);
+        let file = || std::fs::symlink_metadata(here.join("Cargo.toml"));
+        let missing = || Err(io::ErrorKind::NotFound.into());
+        let denied = || Err(io::ErrorKind::PermissionDenied.into());
+        assert!(ours(folder(), file()).unwrap());
+        assert!(!ours(missing(), file()).unwrap());
+        assert!(!ours(folder(), missing()).unwrap());
+        assert!(!ours(file(), file()).unwrap());
+        assert!(!ours(folder(), folder()).unwrap());
+        assert!(ours(denied(), file()).is_err());
+        assert!(ours(folder(), denied()).is_err());
     }
 }

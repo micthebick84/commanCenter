@@ -335,6 +335,7 @@ fn usage_calls_match_contract_text() {
         assert_eq!(sent.method, golden[key]["method"].as_str().unwrap());
         assert_eq!(sent.url, golden[key]["path"].as_str().unwrap());
         assert_eq!(sent.header("X-Worker-API-Key"), Some("fake-api-key"));
+        assert_eq!(sent.header("Content-Type"), Some("application/json"));
         assert_eq!(sent.body, golden[key]["bodyText"].as_str().unwrap());
     }
 }

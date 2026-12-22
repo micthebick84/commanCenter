@@ -11,7 +11,7 @@
 use crate::jobs::config::RepoCacheConfig;
 use crate::jobs::fsview::{
     Presence, guarded_root, is_plain_dir, normalized, plain_dirs, presence_following,
-    presence_no_follow, try_job_lock,
+    presence_no_follow, there, try_job_lock,
 };
 use crate::log;
 use crate::repo::GitCache;
@@ -71,16 +71,32 @@ pub fn run_once(
     home: &Path,
     now: SystemTime,
 ) -> Result<Option<Report>, String> {
-    run(cfg, cache, home, now, &|_| {})
+    run(cfg, cache, home, now, &NO_STEPS)
 }
 
-/// [`run_once`] with a step between a cache's first judgement and its repo lock, for tests.
+/// Places inside a round where a test can change the folders.
+struct Steps<'a> {
+    /// Between a cache's first judgement and its repo lock.
+    before_lock: &'a dyn Fn(&str),
+    /// Inside the repo lock, after the second judgement, before the looks that guard the rename.
+    before_rename: &'a dyn Fn(&str),
+    /// Before each entry of `.trash` is looked at and deleted.
+    before_entry: &'a dyn Fn(&Path),
+}
+
+const NO_STEPS: Steps = Steps {
+    before_lock: &|_| {},
+    before_rename: &|_| {},
+    before_entry: &|_| {},
+};
+
+/// [`run_once`] with [`Steps`].
 fn run(
     cfg: &RepoCacheConfig,
     cache: &GitCache,
     home: &Path,
     now: SystemTime,
-    before_lock: &dyn Fn(&str),
+    steps: &Steps,
 ) -> Result<Option<Report>, String> {
     let Some(repos) = guarded_root(&cache.repos_dir, home, "repos-dir")? else {
         return Ok(Some(Report::default()));
@@ -101,13 +117,13 @@ fn run(
     let mut report = Report::default();
     for found in round.caches()? {
         let outcome = if found.is_ours() {
-            round.clean(cache, &found, &mut report.holders, before_lock)
+            round.clean(cache, &found, &mut report.holders, steps)
         } else {
             Outcome::Unknown
         };
         report.outcomes.push((found.key, outcome));
     }
-    round.empty_trash(&mut report)?;
+    round.empty_trash(&mut report, steps)?;
     Ok(Some(report))
 }
 
@@ -322,20 +338,23 @@ impl<'a> Round<'a> {
         cache: &GitCache,
         c: &Found,
         holders: &mut Vec<(String, Vec<String>)>,
-        before_lock: &dyn Fn(&str),
+        steps: &Steps,
     ) -> Outcome {
         // without the lock first: most caches end here and nobody has to wait
         if let Some(kept) = self.judge(c, holders) {
             return kept;
         }
-        before_lock(&c.key);
+        (steps.before_lock)(&c.key);
         let moved = self.require_cache_under(c).and_then(|()| {
             // the lock file is in the owner folder, which was just seen to be a real one
             cache.try_with_repo_lock(&c.key, || {
                 // another worker may have started to use it since the first judgement
                 match self.judge(c, holders) {
                     Some(kept) => Ok(kept),
-                    None => self.move_to_trash(c).map(|()| Outcome::Deleted),
+                    None => {
+                        (steps.before_rename)(&c.key);
+                        self.move_to_trash(c).map(|()| Outcome::Deleted)
+                    }
                 }
             })
         });
@@ -399,11 +418,12 @@ impl<'a> Round<'a> {
 
     /// Outside every repo lock: what this round moved and what earlier ones could not delete
     /// (Java `deleteContained` for every direct child). Links are removed, never entered.
-    fn empty_trash(&self, report: &mut Report) -> Result<(), String> {
+    fn empty_trash(&self, report: &mut Report, steps: &Steps) -> Result<(), String> {
         let trash = self.require_trash()?;
         let listed: io::Result<Vec<PathBuf>> = std::fs::read_dir(&trash)
             .and_then(|entries| entries.map(|e| e.map(|e| e.path())).collect());
         for entry in listed.map_err(|e| format!("{}: {e}", trash.display()))? {
+            (steps.before_entry)(&entry);
             self.require_trash()?;
             let deleted = delete_tree_counted(&entry);
             report.freed_bytes += deleted.freed_bytes;
@@ -427,9 +447,8 @@ fn last_used(repos: &Path, dir: &Path, key: &str) -> Option<SystemTime> {
     let marker = repos.join(format!("{key}{LAST_USED_SUFFIX}"));
     let mut latest = None;
     for path in std::iter::once(marker).chain(GIT_ACTIVITY_FILES.iter().map(|f| git.join(f))) {
-        match std::fs::symlink_metadata(path).and_then(|m| m.modified()) {
-            Ok(time) => latest = latest.max(Some(time)),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        match there(std::fs::symlink_metadata(path).and_then(|m| m.modified())) {
+            Ok(time) => latest = latest.max(time),
             Err(_) => return None,
         }
     }
@@ -463,10 +482,10 @@ fn live_worktrees(dir: &Path, worktree_root: Option<&Path>) -> Vec<String> {
 /// Why one metadata entry holds the cache, or `None` when it does not.
 fn holder(entry: &Path, worktree_root: Option<&Path>) -> Option<String> {
     let because = |why: &str| Some(format!("{} ({why})", entry.display()));
-    let found = match std::fs::symlink_metadata(entry) {
-        Ok(found) => found,
+    let found = match there(std::fs::symlink_metadata(entry)) {
+        Ok(Some(found)) => found,
         // pruned in the meantime
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
+        Ok(None) => return None,
         Err(_) => return because("메타 읽기 실패"),
     };
     // a link (a junction too) is not judged
@@ -518,16 +537,18 @@ fn holder(entry: &Path, worktree_root: Option<&Path>) -> Option<String> {
 /// Java `unconfirmedAbsence`: `None` when a missing worktree path can be believed, else why not.
 /// Worktrees are all made below `worktree-root`, so the nearest ancestor that is there has to be
 /// below it; otherwise the place itself may be out of sight (a volume that is not attached).
+/// Unlike Java's `Files.notExists`, a link that is there but leads nowhere ends the search, so
+/// that it holds the cache.
 fn unconfirmed_absence(missing: &Path, worktree_root: Option<&Path>) -> Option<String> {
     let Some(root) = worktree_root else {
         return Some("worktree-root 접근 불가".to_string());
     };
     let absolute = std::path::absolute(missing).unwrap_or_else(|_| missing.to_path_buf());
     let absolute = normalized(&absolute);
-    let there = absolute
-        .ancestors()
-        .find(|p| presence_following(p) != Presence::Absent);
-    let Some(p) = there else {
+    let nearest = absolute.ancestors().find(|p| {
+        presence_following(p) != Presence::Absent || presence_no_follow(p) != Presence::Absent
+    });
+    let Some(p) = nearest else {
         return Some("존재하는 상위 경로 없음".to_string());
     };
     if presence_following(p) != Presence::Exists {
@@ -631,6 +652,20 @@ mod tests {
 
         /// One round; `hook` runs between the first judgement and the lock of the cache.
         fn round(&self, hook: &dyn Fn()) -> Result<Option<Report>, String> {
+            let ran = std::cell::Cell::new(false);
+            let round = self.round_with(&Steps {
+                before_lock: &|key| {
+                    assert_eq!(key, "acme/widgets");
+                    ran.set(true);
+                    hook();
+                },
+                ..NO_STEPS
+            });
+            assert!(ran.get(), "the hook did not run");
+            round
+        }
+
+        fn round_with(&self, steps: &Steps) -> Result<Option<Report>, String> {
             let cfg = RepoCacheConfig {
                 at: DailyAt {
                     hour: 3,
@@ -648,20 +683,7 @@ mod tests {
                 lock_poll: Duration::from_millis(10),
                 git_timeout: Duration::from_secs(10),
             };
-            let ran = std::cell::Cell::new(false);
-            let round = run(
-                &cfg,
-                &cache,
-                &self.path("home"),
-                SystemTime::now(),
-                &|key| {
-                    assert_eq!(key, "acme/widgets");
-                    ran.set(true);
-                    hook();
-                },
-            );
-            assert!(ran.get(), "the hook did not run");
-            round
+            run(&cfg, &cache, &self.path("home"), SystemTime::now(), steps)
         }
 
         fn outcome(&self, hook: &dyn Fn()) -> Outcome {
@@ -735,6 +757,86 @@ mod tests {
         assert!(f.path("outside/keep.txt").is_file());
         assert!(f.path("outside/acme/widgets/.git/HEAD").is_file());
         assert_eq!(std::fs::read_dir(f.path("outside")).unwrap().count(), 2);
+    }
+
+    /// The repo lock is held in the owner folder, and Windows refuses to rename a folder with an
+    /// open file in it: only the cache folder can be swapped there, Unix can swap both.
+    #[test]
+    fn a_folder_swapped_for_a_link_right_before_the_rename_is_not_moved() {
+        let owner = ("repos/acme", "outside/acme");
+        let cache = ("repos/acme/widgets", "outside/acme/widgets");
+        let levels = if cfg!(windows) {
+            vec![cache]
+        } else {
+            vec![owner, cache]
+        };
+        for (level, to) in levels {
+            let f = Fixture::new("rename");
+            let ran = std::cell::Cell::new(false);
+            let report = f.round_with(&Steps {
+                before_rename: &|_| {
+                    ran.set(true);
+                    f.swap(level, to);
+                },
+                ..NO_STEPS
+            });
+            assert!(ran.get(), "the step did not run");
+            let report = report.unwrap().unwrap();
+            let want = [("acme/widgets".to_string(), Outcome::Failed)];
+            assert_eq!(report.outcomes, want, "{level}");
+            // the link is still where it was put, and what it leads to is whole
+            assert!(f.path(level).exists(), "{level}");
+            assert!(
+                f.path("outside/acme/widgets/.git/HEAD").is_file(),
+                "{level}"
+            );
+            let trash = std::fs::read_dir(f.path("repos/.trash")).unwrap().count();
+            assert_eq!(trash, 0, "{level}");
+        }
+    }
+
+    #[test]
+    fn a_trash_swapped_for_a_link_between_two_entries_deletes_nothing_outside() {
+        let f = Fixture::new("entries");
+        // the same names on both sides: a path through the link would find these
+        for name in ["a", "b"] {
+            for root in ["repos/.trash", "outside"] {
+                let dir = f.path(&format!("{root}/{name}"));
+                std::fs::create_dir_all(&dir).unwrap();
+                std::fs::write(dir.join("pack"), "x").unwrap();
+            }
+        }
+        // nothing to move in this round: only the leftovers
+        std::fs::remove_file(f.path("repos/acme/widgets.lock")).unwrap();
+        let seen = std::cell::Cell::new(0);
+        let round = f.round_with(&Steps {
+            before_entry: &|_| {
+                seen.set(seen.get() + 1);
+                if seen.get() == 2 {
+                    f.swap("repos/.trash", "outside");
+                }
+            },
+            ..NO_STEPS
+        });
+        assert!(seen.get() >= 2, "the step did not run twice");
+        assert!(f.path("outside/a/pack").is_file());
+        assert!(f.path("outside/b/pack").is_file());
+        assert!(round.is_err(), "{round:?}");
+    }
+
+    /// Unix cannot produce this: `/` is always there, and a relative path is made absolute.
+    #[cfg(windows)]
+    #[test]
+    fn a_path_with_no_ancestor_at_all_holds() {
+        let missing = ('A'..='Z')
+            .map(|letter| PathBuf::from(format!(r"{letter}:\")))
+            .find(|drive| presence_following(drive) == Presence::Absent)
+            .expect("a drive letter that is not used");
+        let root = std::env::temp_dir().canonicalize().unwrap();
+        assert_eq!(
+            unconfirmed_absence(&missing.join("wt").join("task-1"), Some(&root)),
+            Some("존재하는 상위 경로 없음".to_string())
+        );
     }
 
     #[test]

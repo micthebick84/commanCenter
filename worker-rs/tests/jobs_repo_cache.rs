@@ -420,6 +420,45 @@ fn a_repos_dir_and_worktree_root_behind_links_work_like_plain_ones() {
     }
 }
 
+/// Differs from Java on purpose: a link that leads nowhere is not a confirmed absence.
+#[test]
+fn a_worktree_behind_a_broken_link_holds_the_cache() {
+    // a folder above the worktree is the broken link, or the worktree folder itself
+    for level in ["worktrees/l", "worktrees/l/task-1"] {
+        let t = Old::new();
+        std::fs::create_dir_all(t.path("volume")).unwrap();
+        link(&t.path(level), &t.path("volume"));
+        let gitdir = t.path("worktrees/l/task-1/.git");
+        t.write(
+            "repos/acme/widgets/.git/worktrees/task-1/gitdir",
+            gitdir.to_str().unwrap(),
+        );
+        age_tree(&t.path("repos/acme/widgets/.git"), 31);
+        std::fs::remove_dir(t.path("volume")).unwrap();
+
+        let judged = judge_only(
+            &config(t.path("worktrees")),
+            &t.path("repos"),
+            &t.path("home"),
+            SystemTime::now(),
+        )
+        .unwrap();
+        let done = t.report();
+
+        let want = format!(
+            "{} (상위 경로 존재 확인 불가: {})",
+            t.path("worktrees/l/task-1").display(),
+            t.path(level).display()
+        );
+        for report in [judged, done] {
+            assert_eq!(only(&report), Outcome::Worktree, "{level}");
+            assert_eq!(report.holders[0].1, vec![want.clone()], "{level}");
+        }
+        assert!(t.path("repos/acme/widgets/a.txt").is_file(), "{level}");
+        unlink(&t.path(level));
+    }
+}
+
 #[test]
 fn a_linked_trash_folder_fails_the_round() {
     let t = Old::new();

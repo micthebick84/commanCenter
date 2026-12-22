@@ -625,6 +625,40 @@ fn a_locked_reference_behind_a_linked_root_stays() {
     locked_behind_a_linked_root("_refs/task-1/1", "repos/acme/widgets/.git/worktrees/1");
 }
 
+/// Without `locked` the only thing that keeps the folder is finding its source: the repo lock of
+/// that cache is held by someone else.
+#[test]
+fn a_reference_behind_a_linked_root_finds_its_source_cache() {
+    let base = TempDir::new("linked-source");
+    let real = sub(base.path(), "x/y/real");
+    put(
+        &real,
+        "_refs/task-1/1/.git",
+        "gitdir: ../../../../repos/acme/widgets/.git/worktrees/1\n",
+    );
+    put(&real, "_refs/task-1/1/a.txt", "x");
+    let repos = sub(base.path(), "x/y/repos");
+    std::fs::create_dir_all(sub(&repos, "acme/widgets/.git")).unwrap();
+    age_tree(&real, 30);
+    let root = base.path().join("wt");
+    link(&root, &real);
+    let holder = std::fs::File::create(sub(&repos, "acme/widgets.lock")).unwrap();
+    holder.lock().unwrap();
+
+    let round = run_once(
+        &config(root.clone()),
+        &cache(&repos),
+        &base.path().join("home"),
+        &|| Ok(HashSet::new()),
+        SystemTime::now(),
+    );
+
+    let dir = sub(&root, "_refs/task-1/1");
+    assert!(dir.join("a.txt").is_file(), "deleted: {}", dir.display());
+    assert_eq!(round, Ok(Round::Done(vec![(dir, Outcome::Busy)])));
+    unlink(&root);
+}
+
 // ---- the case runner ----------------------------------------------------------------------------
 
 #[test]

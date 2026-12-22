@@ -1,5 +1,6 @@
 //! Cloudflare DNS registrar: one CNAME per deployment, `{host} -> {tunnel}.cfargotunnel.com`,
-//! proxied. Counterpart of Java `CloudflareDnsRegistrar` (`upsert`, `delete`, `findId`).
+//! proxied. Counterpart of Java `CloudflareDnsRegistrar` (`upsert`, `delete`, `findId`,
+//! `listOwned`).
 //!
 //! The token only ever goes into the `Authorization` header: it is never logged and never part
 //! of an error message. Error texts match the Java registrar.
@@ -16,6 +17,8 @@ use crate::log;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_BODY_BYTES: u64 = 4 * 1024 * 1024;
+/// Most pages of 100 records read by [`Cloudflare::list_owned`].
+const MAX_LIST_PAGES: i64 = 100;
 
 pub struct Cloudflare {
     agent: ureq::Agent,
@@ -94,6 +97,36 @@ impl Cloudflare {
         self.call("DELETE", &format!("{}/{id}", self.records()), None)?;
         log::info(&format!("공개 주소 DNS 삭제: {host}"));
         Ok(())
+    }
+
+    /// Names of the records carrying this worker's comment, for the stale-record sweep.
+    pub fn list_owned(&self) -> Result<Vec<String>, String> {
+        let mut names: Vec<String> = Vec::new();
+        let mut page = 1;
+        loop {
+            let url = format!(
+                "{}?type=CNAME&per_page=100&page={page}&comment.exact={}",
+                self.records(),
+                encode(&self.owner_tag)
+            );
+            let json = self.call("GET", &url, None)?;
+            let records = json["result"]
+                .as_array()
+                .ok_or("Cloudflare API GET 실패: 응답에 result 목록이 없음")?;
+            // The server may ignore or misread comment.exact: match the comment again so a
+            // record that is not ours is never taken for one.
+            for r in records {
+                let name = as_text(&r["name"]);
+                if as_text(&r["comment"]) == self.owner_tag && !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            let total = json["result_info"]["total_pages"].as_i64().unwrap_or(1);
+            page += 1;
+            if page > total.min(MAX_LIST_PAGES) {
+                return Ok(names);
+            }
+        }
     }
 
     fn find_id(&self, host: &str) -> Result<Option<String>, String> {

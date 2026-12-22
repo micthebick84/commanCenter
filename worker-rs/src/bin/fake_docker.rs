@@ -14,6 +14,10 @@
 //!
 //! `sleepMs` delays the answer; `stdout` / `stderr` are printed as they are.
 //!
+//! A response may carry `byArg`, an object `ending -> response`: when the arguments joined with
+//! one space end with a key, that response answers instead (for one sub-command asked in several
+//! formats or about several containers). No match leaves the response itself.
+//!
 //! A `cp` response may also carry `cpText` (file content) or `cpBytes` (that many bytes of a
 //! fixed pattern, byte i = `(i ^ (i >> 8)) & 0xff`): the file is written to the destination
 //! (the 3rd argument) before the answer, like a successful `docker cp <container>:<path> <file>`.
@@ -66,12 +70,21 @@ fn main() {
         let _ = std::fs::write(p, serde_json::Value::Object(counters).to_string());
     }
 
-    let response = script
+    let mut response = script
         .get(&sub)
         .and_then(|list| list.as_array())
         .filter(|list| !list.is_empty())
         .map(|list| list[index.min(list.len() - 1)].clone())
         .unwrap_or(serde_json::Value::Null);
+    let joined = args.join(" ");
+    let chosen = response["byArg"].as_object().and_then(|by| {
+        by.iter()
+            .find(|(ending, _)| joined.ends_with(ending.as_str()))
+            .map(|(_, r)| r.clone())
+    });
+    if let Some(r) = chosen {
+        response = r;
+    }
 
     if let Some(ms) = response["sleepMs"].as_u64() {
         std::thread::sleep(Duration::from_millis(ms));

@@ -1,0 +1,221 @@
+//! Docker and public-DNS cleanup (Java `DockerGcJob`, `DockerGcPlanner`,
+//! `LocalDockerTarget.gc`, `DnsRegisteringDeployTarget.gc`; spec 2026-12-22 §5.3).
+//!
+//! When in doubt nothing is removed: the round is skipped when the protected list, `ps` or
+//! `images` fails, a container is removed only after a fresh "stopped", images are never forced,
+//! and a DNS record goes only when its container is certainly stopped.
+
+use super::config::DockerGcConfig;
+use super::docker_cli::{self, ContainerRow, OWN_PREFIX};
+use crate::api::ApiClient;
+use crate::dns::Cloudflare;
+use crate::docker::{ContainerStatus, Docker, container_name, route};
+use crate::log;
+use std::collections::{HashMap, HashSet};
+use time::OffsetDateTime;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct GcPlan {
+    pub containers: Vec<String>,
+    pub images: Vec<String>,
+}
+
+/// Java `DockerGcPlanner.plan`; `images` are `repository:tag`, newest first.
+pub fn plan(
+    containers: &[ContainerRow],
+    images: &[String],
+    now: OffsetDateTime,
+    cfg: &DockerGcConfig,
+    protected: &HashSet<String>,
+) -> GcPlan {
+    let grace_before = now.checked_sub(cfg.grace.try_into().unwrap_or(time::Duration::MAX));
+    let mut in_use: HashSet<&str> = HashSet::new();
+    let mut remove = Vec::new();
+    for c in containers {
+        if !c.name.starts_with(OWN_PREFIX) {
+            continue;
+        }
+        let active =
+            c.state.eq_ignore_ascii_case("running") || c.state.eq_ignore_ascii_case("restarting");
+        if active || protected.contains(&c.name) {
+            // a protected container keeps its image even when stopped, so `docker start` works
+            in_use.insert(&c.image);
+        } else if let (Some(at), Some(limit)) = (c.grace_ref, grace_before)
+            && at < limit
+        {
+            remove.push(c.name.clone());
+        }
+    }
+    // the newest `keep_images` tags per repository stay; images in use always stay and count
+    let mut kept: HashMap<&str, usize> = HashMap::new();
+    let mut remove_images = Vec::new();
+    for tag in images {
+        if !tag.starts_with(OWN_PREFIX) {
+            continue;
+        }
+        let repo = tag.rsplit_once(':').map_or(tag.as_str(), |(repo, _)| repo);
+        let count = kept.entry(repo).or_insert(0);
+        if in_use.contains(tag.as_str()) || *count < cfg.keep_images {
+            *count += 1;
+        } else {
+            remove_images.push(tag.clone());
+        }
+    }
+    GcPlan {
+        containers: remove,
+        images: remove_images,
+    }
+}
+
+pub struct GcInputs<'a> {
+    pub docker: &'a Docker,
+    pub dns: Option<&'a Cloudflare>,
+    pub base_domain: &'a str,
+    pub slug_suffix: &'a str,
+}
+
+/// What a round did: the counts of what was really removed and the lines it logged
+/// (`<LEVEL> <message>`).
+#[derive(Debug, Default)]
+pub struct Round {
+    pub containers: usize,
+    pub images: usize,
+    pub dns: usize,
+    pub lines: Vec<String>,
+}
+
+impl Round {
+    fn info(&mut self, msg: String) {
+        log::info(&msg);
+        self.lines.push(format!("INFO {msg}"));
+    }
+
+    fn warn(&mut self, msg: String) {
+        log::warn(&msg);
+        self.lines.push(format!("WARN {msg}"));
+    }
+}
+
+fn listed_plan(
+    docker: &Docker,
+    cfg: &DockerGcConfig,
+    protected: &HashSet<String>,
+    now: OffsetDateTime,
+) -> Result<GcPlan, String> {
+    let containers = docker_cli::owned_containers(docker)
+        .map_err(|e| format!("docker ps 조회 실패 — 이번 주기 스킵: {e}"))?;
+    let images = docker_cli::own_images(docker)
+        .map_err(|e| format!("docker images 조회 실패 — 이번 주기 스킵: {e}"))?;
+    Ok(plan(&containers, &images, now, cfg, protected))
+}
+
+/// The hosts of our records, or the warning to log.
+fn owned_hosts(dns: &Cloudflare) -> Result<Vec<String>, String> {
+    dns.list_owned()
+        .map_err(|e| format!("공개 주소 DNS 목록 조회 실패 — 이번 주기 DNS 정리 스킵: {e}"))
+}
+
+/// A record of an unprotected task whose container is certainly stopped (running = deployed but
+/// not yet reported; unknown = daemon out of reach: both stay).
+fn record_is_stale(i: &GcInputs, host: &str, protected: &HashSet<String>) -> bool {
+    let Some(id) = route::task_id_of(host, i.base_domain, i.slug_suffix) else {
+        return false;
+    };
+    let container = container_name(id);
+    !protected.contains(&container)
+        && docker_cli::status(i.docker, &container) == ContainerStatus::Stopped
+}
+
+/// What a round would remove, without removing anything: the plan and the DNS names.
+pub fn collect(
+    i: &GcInputs,
+    cfg: &DockerGcConfig,
+    protected: &HashSet<String>,
+    now: OffsetDateTime,
+) -> Result<(GcPlan, Vec<String>), String> {
+    let plan = listed_plan(i.docker, cfg, protected, now)?;
+    let mut names = Vec::new();
+    if let Some(dns) = i.dns {
+        match owned_hosts(dns) {
+            Ok(hosts) => names.extend(
+                hosts
+                    .into_iter()
+                    .filter(|h| record_is_stale(i, h, protected)),
+            ),
+            Err(warning) => log::warn(&warning),
+        }
+    }
+    Ok((plan, names))
+}
+
+pub fn run_once(api: &ApiClient, i: &GcInputs, cfg: &DockerGcConfig, now: OffsetDateTime) {
+    round(api, i, cfg, now);
+}
+
+/// [`run_once`] with its outcome.
+pub fn round(api: &ApiClient, i: &GcInputs, cfg: &DockerGcConfig, now: OffsetDateTime) -> Round {
+    let mut out = Round::default();
+    let protected: HashSet<String> = match api.deployed_tasks() {
+        Ok(tasks) => tasks.iter().map(|t| container_name(t.id)).collect(),
+        Err(e) => {
+            out.warn(format!(
+                "GC 보호 목록 조회 실패 — 이번 주기 스킵 (fail-closed): {e}"
+            ));
+            return out;
+        }
+    };
+    let plan = match listed_plan(i.docker, cfg, &protected, now) {
+        Ok(plan) => plan,
+        Err(warning) => {
+            out.warn(warning);
+            return out;
+        }
+    };
+    for name in &plan.containers {
+        // the container may have come back since the listing: only a certain "stopped" goes
+        if docker_cli::status(i.docker, name) != ContainerStatus::Stopped {
+            out.info(format!("GC 스킵: {name} 가 계획 수립 후 다시 활성화됨"));
+            continue;
+        }
+        match docker_cli::remove_container(i.docker, name) {
+            Ok(()) => out.containers += 1,
+            Err(e) => out.warn(format!("GC 컨테이너 제거 {name} 실패: {e}")),
+        }
+    }
+    for image in &plan.images {
+        match docker_cli::remove_image(i.docker, image) {
+            Ok(()) => out.images += 1,
+            Err(e) => out.warn(format!("GC 이미지 제거 {image} 실패: {e}")),
+        }
+    }
+    if let Err(e) = docker_cli::prune_dangling(i.docker) {
+        out.warn(format!("GC dangling prune 실패: {e}"));
+    }
+    out.info(format!(
+        "GC: 컨테이너 {}개, 이미지 {}개 제거",
+        out.containers, out.images
+    ));
+    if let Some(dns) = i.dns {
+        sweep_dns(i, dns, &protected, &mut out);
+    }
+    out
+}
+
+fn sweep_dns(i: &GcInputs, dns: &Cloudflare, protected: &HashSet<String>, out: &mut Round) {
+    let hosts = match owned_hosts(dns) {
+        Ok(hosts) => hosts,
+        Err(warning) => return out.warn(warning),
+    };
+    for host in hosts {
+        if !record_is_stale(i, &host, protected) {
+            continue;
+        }
+        match dns.delete(&host) {
+            Ok(()) => out.dns += 1,
+            Err(e) => out.warn(format!("GC 공개 주소 DNS 삭제 실패: {host} — {e}")),
+        }
+    }
+    if out.dns > 0 {
+        out.info(format!("GC: 공개 주소 DNS 레코드 {}개 제거", out.dns));
+    }
+}

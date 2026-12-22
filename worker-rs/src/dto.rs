@@ -727,6 +727,54 @@ pub struct ActiveTask {
     pub status: String,
 }
 
+/// `POST /worker/tasks/{id}/runtime-status` (Java `WorkerRuntimeStatusRequest`).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeStatus<'a> {
+    pub worker_id: &'a str,
+    pub running: bool,
+    pub detail: &'a str,
+}
+
+/// `POST /worker/usage/claude-code-events` (Java `ClaudeCodeUsageBatchRequest`).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageBatch {
+    pub machine: String,
+    pub unreadable_lines: i64,
+    pub events: Vec<UsageEvent>,
+}
+
+/// One usage record (Java `ClaudeCodeUsageEvent`, same field order; `None` is sent as `null`).
+/// `occurred_at` is the decimal number of [`crate::javatime::epoch_decimal`].
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageEvent {
+    pub event_key: String,
+    pub occurred_at: Box<RawValue>,
+    pub category: String,
+    pub model: String,
+    pub speed: Option<String>,
+    pub service_tier: Option<String>,
+    pub entrypoint: Option<String>,
+    pub session_id: Option<String>,
+    pub sidechain: bool,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub cache_write5m_tokens: i64,
+    pub cache_write1h_tokens: i64,
+    pub cache_read_tokens: i64,
+}
+
+/// `received` counts every event sent, skipped ones included.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct UsageBatchReply {
+    pub received: i64,
+    pub inserted: i64,
+    pub updated: i64,
+    pub skipped: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartupRequest {

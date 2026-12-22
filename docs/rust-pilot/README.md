@@ -25,7 +25,7 @@
 ## 켜고 끄기
 
 - 켜기: `public.env`에 `WORKER_RS_ENABLED=true`(선택: `WORKER_RS_ID`, `WORKER_RS_KINDS`, 기본 `win-rs-worker-1`·`ANALYSIS`) 추가 → `scripts\stop-public.ps1 -Only worker-rs` → 작업 스케줄러로 기동. worker-rs는 스위치에 더해 `start-public.ps1 -WithWorkers`일 때만 뜬다(작업 스케줄러 `netisMaker-public`은 이미 `-WithWorkers`를 넘긴다 — 손으로 띄울 때 빠뜨리지 말 것). 인터뷰 서비스 다음에 뜨고, 첫 빌드는 900초 안에 끝나야 하며, `WORKER_RS_ID`가 Java 워커의 `WORKER_ID`(기본 `win-worker-1`)와 같으면 띄우지 않는다. 스위치가 꺼져 있으면 시작 스크립트는 worker-rs에 대해 아무것도 하지 않는다.
-- 끄기: `public.env`에 `WORKER_JAVA_ENABLED=false`(주기 작업 4단계)가 있으면 그 줄을 먼저 지운다 — 남겨 두고 스위치를 지우면 이 PC에 워커가 하나도 없다. 그다음 스위치를 지우고 `stop-public.ps1 -Only worker-rs`. `WORKER_RS_KINDS`에 DEPLOY가 없으면(1단계 상태) Java 워커는 손대지 않았으므로 그것으로 원래 상태다. **DEPLOY가 들어 있으면(배포 전담 전환 뒤)** `public.env`의 Java `WORKER_KINDS` 줄도 지우고 Java 워커를 재기동해야 한다(아니면 배포·배포 중지를 맡는 워커가 없다) — 아래 "2단계 되돌리기"를 따른다. **CLOSE가 들어 있으면(종료 전담 전환 뒤)** Java `WORKER_KINDS` 줄도 전환 전 값(`CLOSE` 포함)으로 되돌리고 Java 워커를 재기동해야 한다(아니면 종료를 맡는 워커가 없다) — 아래 "종료 단계: 전환·되돌리기·주의"의 되돌리기를 따른다. 하트비트 행은 "끊김"으로 남으니 필요하면 지운다. **`WORKER_RS_JOBS`를 쓰던 중이면** 스위치를 끈 뒤 Java 워커도 재기동한다(`stop-public.ps1 -Only worker` → 작업 스케줄러) — 떠 있는 Java 워커는 그 작업이 꺼진 채라 아무도 하지 않는다.
+- 끄기(worker-rs 자체를 끄는 절차): **`WORKER_RS_KINDS`에 무엇이 들어 있든 같다.** 진행 중 작업이 없을 때 `public.env`에서 ① `WORKER_JAVA_ENABLED=false`(주기 작업 4단계)가 있으면 그 줄을 먼저 지우고(아니면 Java 워커가 뜨지 않아 이 PC에 워커가 하나도 없다) ② `WORKER_RS_ENABLED=true` 줄을 지우고 ③ Java `WORKER_KINDS` 줄을 지운다(Java 워커가 모든 종류를 받는다) → `stop-public.ps1 -Only worker-rs,worker` → 작업 스케줄러(Java 워커가 다시 뜨며 `WORKER_RS_JOBS`에 있던 주기 작업도 Java가 맡는다). 하트비트 행은 "끊김"으로 남으니 필요하면 지운다. 아래 단계별 "되돌리기"는 worker-rs를 켠 채 맡긴 일만 돌려주는 절차라 끄는 방법이 아니다.
 - 워커 DTO·비밀 env 목록·상태 이름·분석 프롬프트를 바꾸면 Java `WorkerRsContractTest`가 `worker-rs/contract/`와 달라 실패한다. 갱신: `./gradlew test --tests '*WorkerRsContractTest' -Dcontract.update=true --no-daemon`.
 
 ## 2단계: 배포 전환·되돌리기·측정
@@ -114,7 +114,7 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN
 | 0 | `WORKER_RS_JOBS` 없음 | 병합·재기동 | 기존 동작 그대로. 다섯 작업은 Java |
 | 1 | `WORKER_RS_JOBS=RECONCILE,DOCKER_GC` | 점검 도구의 `docker` 목록을 눈으로 확인. 도커 서버가 있는 원격 PC의 워커에서 도커 정리·상태 대조가 꺼져 있는지 확인(원격 조회는 그때 승인받는다) | 하루: `reconcile: 확인 … · 보고 … · 모름 …`(시간마다)과 `GC: 컨테이너 …` 줄이 끊기지 않음, 라이브 컨테이너·이미지 목록, 잘못된 배포중단됨 0건 |
 | 2 | 1단계 + `USAGE` | 같은 기록을 Java와 Rust 수집기에 넣은 결과의 차이 0(설계 §7.3). 도구는 `worker-rs/tests/usage_real_check.rs`와 `ClaudeUsageRealCheck`이고 명령은 두 파일의 머리 주석에 있다. 2026-12-22 이 PC 결과: 파일 2,347개·이벤트 52,706건에서 차이 0, 라이브 상태 파일 사본으로는 처음부터 다시 읽는 것 0. 그 뒤 어느 쪽 수집기가 바뀐 경우에만 켜기 전에 다시 돌린다 | 첫 회차가 이어 읽기인지(`새 줄`이 평소 수준), 보고 화면의 PC 이름이 같은지, 하루 동안 `거절`·`못 읽은 줄` |
-| 3 | 다섯 이름 모두 | 점검 도구 `worktrees`·`repos`는 그날 새벽 Java 회차가 지운 뒤에 돌리게 되므로 지운 개수는 비교할 수 없다. Java 요약 줄의 남긴 개수와 도구 요약의 남긴 개수가 맞는지, 기한을 넘겼는데 Java가 이유 없이 남긴 것을 도구가 지우겠다고 내지 않는지 본다(회차 뒤에 기한을 넘긴 것은 낼 수 있다). `WORKTREE_CLEANUP_CRON`·`REPO_CACHE_CLEANUP_CRON`을 넣었다면 `초 분 시 * * *` 또는 `-`인지 — 다른 모양이면 worker-rs 전체가 뜨지 않는다 | 이틀 밤: 02:30·03:00의 `worktree 정리 완료`·`레포 캐시 정리 완료` 줄, 지운 캐시가 30일 넘게 안 쓴 것인지 |
+| 3 | 다섯 이름 모두 | 점검 도구 `worktrees`·`repos`는 그날 새벽 Java 회차가 지운 뒤에 돌리게 되므로 지운 개수는 비교할 수 없다. Java 요약 줄의 남긴 사유별 개수(Java는 남긴 합계를 적지 않는다)와 도구 요약의 사유별 개수가 맞는지(도구의 `사용 중(락)`은 늘 0이다), 기한을 넘겼는데 Java가 이유 없이 남긴 것을 도구가 지우겠다고 내지 않는지 본다(회차 뒤에 기한을 넘긴 것은 낼 수 있다). `WORKTREE_CLEANUP_CRON`·`REPO_CACHE_CLEANUP_CRON`을 넣었다면 `초 분 시 * * *` 또는 `-`인지 — 다른 모양이면 worker-rs 전체가 뜨지 않는다 | 이틀 밤: 02:30·03:00의 `worktree 정리 완료`·`레포 캐시 정리 완료` 줄, 지운 캐시가 30일 넘게 안 쓴 것인지 |
 | 4 | 3단계 + `WORKER_JAVA_ENABLED=false` | `WORKER_RS_KINDS`에 `ANALYSIS,DEPLOY,UNDEPLOY,CLOSE`가 있음. Java 워커의 유실 보고가 비었음(`dead-letter`의 `<WORKER_ID>.jsonl`). 구현·디자인은 원격 워커만 맡게 되므로 **원격 워커가 살아 있고 `IMPLEMENTATION,DESIGN`을 받는지 사람이 확인** | 메모리 전후, 다음 구현이 원격에서 시작되는지 |
 
 4단계에 남는 위험은 사용자가 그때 판단한다: 원격 PC 두 대가 모두 꺼지면 구현이 대기열에서 기다린다. DB 작업은 원격 워커에서 처음 도는 것이 된다. 관리 화면의 워커 목록에는 이 PC Java 워커가 꺼진 것으로 남는다. 3단계 뒤에 멈춰도 되며, 그때는 메모리 이득이 없고 Java 워커는 계속 떠 있다.
@@ -169,7 +169,7 @@ usage-rs가 받는 설정: 시작 스크립트가 `WORKER_API_KEY`(API가 보는
 3. **수집**: 워커마다 `USAGE_API_BASE_URL=http://<API PC>:8095`. 이 PC 워커 먼저(`stop-public.ps1 -Only worker,worker-rs` → 작업 스케줄러, 진행 중인 작업이 없을 때 — `USAGE`를 맡은 쪽이 새 주소를 읽어야 한다) 한 회차 확인(수집기 표 `com.claude_usage_collector`의 마지막 보고 시각) → 원격 워커 두 대(jar 갱신 + `worker.env`).
 4. **조회**: `public.env`에 `NUXT_USAGE_PROXY_TARGET=http://localhost:8095` → 프론트 `.output`을 평소 프론트 반영 절차대로 다시 빌드하고 프론트를 재기동한다(시작 스크립트로는 `-RebuildFront` — 작업 스케줄러 `netisMaker-public`은 이 인자를 넘기지 않는다; 빌드는 이 값이 든 환경에서 해야 한다). 보고서 화면에서 직접 확인.
 
-**되돌리기는 켠 순서의 반대로**: 4는 `NUXT_USAGE_PROXY_TARGET` 줄을 지우고 프론트를 다시 빌드·재기동, 3은 각 워커의 `USAGE_API_BASE_URL` 줄을 지우고 `USAGE`를 맡은 워커를 재기동(이 PC는 `stop-public.ps1 -Only worker,worker-rs` → 작업 스케줄러. Java 워커만 재기동하면 worker-rs가 멈춘 주소로 계속 보낸다) (그동안 못 보낸 것은 다음 회차에 API로 간다), 2는 `USAGE_RS_ENABLED` 줄을 지우고 `stop-public.ps1 -Only usage-rs`, 1은 방화벽 규칙 삭제(서비스를 멈춘 뒤). **3이나 4가 켜진 채로 서비스만 끄지 않는다.** Java 경로는 그대로 있으므로 스위치만 지우면 예전 상태다.
+**되돌리기는 켠 순서의 반대로**: 4는 `NUXT_USAGE_PROXY_TARGET` 줄을 지우고 프론트를 다시 빌드·재기동, 3은 각 워커의 `USAGE_API_BASE_URL` 줄을 지우고 `USAGE`를 맡은 워커를 재기동(이 PC는 `stop-public.ps1 -Only worker,worker-rs` → 작업 스케줄러. Java 워커만 재기동하면 worker-rs가 멈춘 주소로 계속 보낸다). 3에서 그동안 못 보낸 것은 다음 회차에 API로 간다. 2는 `USAGE_RS_ENABLED` 줄을 지우고 `stop-public.ps1 -Only usage-rs`, 1은 방화벽 규칙 삭제(서비스를 멈춘 뒤). **3이나 4가 켜진 채로 서비스만 끄지 않는다.** Java 경로는 그대로 있으므로 스위치만 지우면 예전 상태다.
 
 **usage-rs가 내려가 있을 때** (스위치는 켜져 있는데 죽었거나, 재기동 때 빌드가 실패한 경우 — 이전 실행 파일로 넘어가지 않는다):
 

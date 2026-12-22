@@ -4,8 +4,10 @@
 //! The polling thread processes one claim at a time: `ANALYSIS`, `DEPLOY` (with the build-log
 //! relay), `UNDEPLOY` or `CLOSE`.
 //!
-//! A panic in a thread's own loop code ends the whole process (`worker-rs fatal: ...`,
-//! exit code 1) so a half-dead daemon never keeps heartbeating while it no longer polls.
+//! A panic in the own loop code of the poll, heartbeat or maintenance thread ends the whole
+//! process (`worker-rs fatal: ...`, exit code 1) so a half-dead daemon never keeps
+//! heartbeating while it no longer polls. A panic in a periodic job's loop stops only that
+//! group (see [`jobs`]); at shutdown the job threads are waited for at most 5 s.
 //! A claim of a kind this worker is not configured for is fatal too (fail-stop): [`run_with`]
 //! stops every thread and returns the reason, and `main` ends the process with exit code 1 -
 //! the server's dead-worker recovery then requeues what was captured.

@@ -23,7 +23,7 @@ use crate::patch::javastr::{java_is_blank, java_trim};
 /// Java `KEY_MAX`, in UTF-16 units.
 const KEY_MAX: usize = 200;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct UsageLine {
     pub event_key: String,
     pub occurred_at: OffsetDateTime,
@@ -40,6 +40,27 @@ pub struct UsageLine {
     pub cache_write_5m: i64,
     pub cache_write_1h: i64,
     pub cache_read: i64,
+}
+
+// Hand-written: `cwd` is a folder path and is never printed.
+impl fmt::Debug for UsageLine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UsageLine")
+            .field("event_key", &self.event_key)
+            .field("occurred_at", &self.occurred_at)
+            .field("model", &self.model)
+            .field("speed", &self.speed)
+            .field("service_tier", &self.service_tier)
+            .field("entrypoint", &self.entrypoint)
+            .field("session_id", &self.session_id)
+            .field("sidechain", &self.sidechain)
+            .field("input", &self.input)
+            .field("output", &self.output)
+            .field("cache_write_5m", &self.cache_write_5m)
+            .field("cache_write_1h", &self.cache_write_1h)
+            .field("cache_read", &self.cache_read)
+            .finish_non_exhaustive()
+    }
 }
 
 impl UsageLine {

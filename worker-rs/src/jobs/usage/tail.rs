@@ -12,6 +12,9 @@ const BUFFER_SIZE: usize = 1 << 20;
 /// written and is left. Stops at the line end where `budget` bytes are reached, so a line longer
 /// than the budget still comes through.
 ///
+/// A read error can come after some lines were handed over: the collector keeps what it merged,
+/// leaves the file's mark where it was and reads those lines again next round.
+///
 /// Memory is the read buffer and the one line being put together: lines are not collected, and
 /// the file and the budget do not count. A single line is not capped (nor is it in Java).
 pub fn read(

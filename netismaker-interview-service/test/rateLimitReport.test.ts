@@ -120,6 +120,32 @@ describe('RateLimitReporter', () => {
     warn.mockRestore();
   });
 
+  it('전송이 시간 초과(TimeoutError)로 끝나면 그 뒤에 줄 선 보고는 버린다 — API가 멈춰도 flush()는 쌓인 보고 수와 무관하게 요청 하나의 시간 제한 안에 끝나고, 그 뒤 새 보고는 다시 보낸다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let stalled = true;
+    // 멈춘 API: 요청마다 100ms 뒤 TimeoutError(클라이언트의 AbortSignal.timeout이 내는 것과 같은 이름)
+    const postRateLimit = vi.fn(() =>
+      stalled
+        ? new Promise<void>((_, reject) =>
+            setTimeout(() => reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' })), 100),
+          )
+        : Promise.resolve(),
+    );
+    const r = new RateLimitReporter({ postRateLimit });
+    // 여러 턴이 같은 보고기에 쌓는다(서비스 수명 동안 하나) — 20건
+    for (let i = 0; i < 20; i++) r.report({ status: 'allowed', rateLimitType: 'five_hour', utilization: i / 100 });
+    const started = Date.now();
+    await r.flush();
+    expect(Date.now() - started).toBeLessThan(600); // 버리지 않으면 20 × 100ms
+    expect(postRateLimit).toHaveBeenCalledTimes(1);
+    stalled = false;
+    r.report({ status: 'allowed', rateLimitType: 'seven_day', utilization: 0.5 });
+    await r.flush();
+    expect(postRateLimit).toHaveBeenCalledTimes(2);
+    expect((postRateLimit.mock.calls[1] as unknown as [{ limitType: string }])[0].limitType).toBe('seven_day');
+    warn.mockRestore();
+  });
+
   it('일시 오류(500)는 경고 1회 후에도 다음 보고를 계속 시도한다', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const postRateLimit = vi

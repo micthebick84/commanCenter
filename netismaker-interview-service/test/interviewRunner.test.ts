@@ -3912,3 +3912,39 @@ describe('InterviewRunner 소유 상실 뒤 같은 PC 재claim — claimSeq는 �
     }
   });
 });
+
+describe('InterviewRunner — API가 연결은 받고 답하지 않을 때(실제 JavaApiClient)', () => {
+  const cfg = { apiBaseUrl: 'http://api:8090', workerApiKey: 'KEY', workerId: 'iw-1' };
+
+  it('API가 어떤 요청에도 답하지 않아도(하트비트·활동·결과·실패·사용량 보고) run은 끝난다 — 보고마다 시도별 시간 제한·재시도 상한, 사용량 보고는 시간 초과 뒤 줄 선 것을 버린다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(30));
+    const urls: string[] = [];
+    // 멈춘 API: 모든 요청(하트비트·활동·보고)이 연결만 받고 답하지 않는다 — 신호가 끊어야만 끝난다(신호가 없는 턴 하트비트는 영영 안 끝나지만
+    // 티커가 기다리지 않고 보내기만 하므로 보고를 막지 않는다).
+    const fetchFn = vi.fn((input: string | URL, init: { signal?: AbortSignal } = {}) => {
+      urls.push(String(input));
+      const sig = init.signal;
+      if (sig?.aborted) return Promise.reject(sig.reason);
+      return new Promise<Response>((_, reject) => sig?.addEventListener('abort', () => reject(sig.reason)));
+    });
+    const client = new JavaApiClient(cfg, fetchFn as never, { delaysMs: [1, 1], sleep: async () => {} });
+    const q = vi.fn(() => usageAwareQuestionStream());
+    const runner = new InterviewRunner(client, q as never, { ...deps, heartbeatIntervalMs: 10 } as never);
+    try {
+      const outcome = await Promise.race([
+        runner.run({ ...questionClaim, claimSeq: 5 }).then(() => 'returned' as const),
+        new Promise<'stuck'>((r) => setTimeout(() => r('stuck'), 3_000)),
+      ]);
+      expect(outcome).toBe('returned');
+      const hits = (part: string) => urls.filter((u) => u.includes(part)).length;
+      expect(hits('/question?')).toBe(3); // 첫 시도 + 재시도 2회, 시도마다 30ms에 끊김
+      expect(hits('/fail?')).toBe(3); // 결과 보고 실패 → 실패 보고도 같은 상한
+      expect(hits('/rate-limits?')).toBe(1); // 창 2개 중 첫 보고가 시간 초과 → 뒤에 줄 선 하나는 버림
+    } finally {
+      timeout.mockRestore();
+      warn.mockRestore();
+    }
+  });
+});

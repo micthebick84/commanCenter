@@ -38,6 +38,20 @@ export const DEPLOY_TOOL_TIMEOUT_MS = 45_000;
  */
 export const ACTIVITY_POST_TIMEOUT_MS = 10_000;
 
+/**
+ * 턴 결과 보고(question·plan·fail) **시도 하나**의 상한(ms). API가 연결은 받고 답하지 않아도 보고가 끝나게 한다 — 시도마다 새로 건다.
+ * 처리기가 느려 끊겨도 해가 없다: 서버가 세션 행을 잠가 보고를 한 번만 반영하므로 재시도는 409를 받고 성공으로 끝난다({@link JavaApiClient.report}).
+ * 최악: 시도 8번 × 20초 + 재시도 대기 합계 60초 = 약 220초, 결과 보고가 실패하면 러너가 실패 보고(같은 상한)를 한 번 더 보내 약 440초 — 여기에
+ * 활동 전송기 정리(10초)와 사용량 보고 드레인(10초)을 더해도 서버가 하트비트 두절로 턴을 되돌리는 600초 안이다(보고를 시작하면 하트비트는 멈춘다).
+ */
+export const REPORT_ATTEMPT_TIMEOUT_MS = 20_000;
+
+/**
+ * 사용량(구독 한도) 보고 1회 상한(ms). 바디가 작고 API는 보통 바로 답한다 — API가 멈춰도 턴 끝의 사용량 보고 드레인(RateLimitReporter.flush)이
+ * 이 시간 안에 끝나게 한다(시간 초과 뒤에 줄 선 보고는 보고기가 버린다).
+ */
+export const RATE_LIMIT_POST_TIMEOUT_MS = 10_000;
+
 /** 원격 DB 프록시 호출 1회 상한(ms) — API 문장 제한 30초 + 왕복 여유. */
 export const DB_TOOL_TIMEOUT_MS = 60_000;
 
@@ -153,14 +167,15 @@ export class JavaApiClient {
    * reportRetry 간격으로 다시 보낸다. 서버는 RUNNING이고 이 워커가 쥔 세션에만 기록하므로(아니면 409) 같은
    * 보고가 두 번 반영되지는 않는다 — 그래서 재시도에서 받은 409는 "앞선 시도가 이미 반영됐는데 응답만 잃었다"로
    * 보고 성공 처리한다(그사이 사용자가 세션을 끝냈어도 이 결과는 더 쓸 데가 없다). 첫 시도의 409와 그 밖의 4xx는
-   * 재시도 없이 HttpStatusError, 재시도를 다 써도 안 되면 마지막 원인으로 던진다.
+   * 재시도 없이 HttpStatusError, 재시도를 다 써도 안 되면 마지막 원인으로 던진다. 시도마다 {@link REPORT_ATTEMPT_TIMEOUT_MS} 시간 제한을 새로
+   * 건다(한 신호를 재사용하면 첫 시간 초과 뒤 모든 재시도가 바로 끊긴다) — 시간 초과(TimeoutError)는 네트워크 오류처럼 다시 보낸다.
    */
   private async report(path: string, init: RequestInit, label: string): Promise<void> {
     const delays = this.reportRetry.delaysMs;
     for (let attempt = 0; ; attempt++) {
       let failure: Error;
       try {
-        const res = await this.fetchFn(this.url(path), init);
+        const res = await this.fetchFn(this.url(path), { ...init, signal: AbortSignal.timeout(REPORT_ATTEMPT_TIMEOUT_MS) });
         if (res.ok) return;
         if (res.status === 409 && attempt > 0) {
           // eslint-disable-next-line no-console
@@ -323,12 +338,16 @@ export class JavaApiClient {
     }
   }
 
-  /** 구독 한도 스냅샷 보고 (스펙 2026-09-05 §4.1). 실패 처리(비활성/경고)는 RateLimitReporter 책임 — 404 식별용 HttpStatusError. */
+  /**
+   * 구독 한도 스냅샷 보고 (스펙 2026-09-05 §4.1). 실패 처리(비활성/경고·시간 초과 뒤 줄 선 보고 버리기)는 RateLimitReporter 책임 — 404 식별용
+   * HttpStatusError, {@link RATE_LIMIT_POST_TIMEOUT_MS}를 넘기면 TimeoutError.
+   */
   async postRateLimit(body: WorkerRateLimitRequest): Promise<void> {
     const res = await this.fetchFn(this.url(`/worker/usage/rate-limits?${this.wq()}`), {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(RATE_LIMIT_POST_TIMEOUT_MS),
     });
     if (!res.ok) throw new HttpStatusError(res.status, `rate-limit failed: ${res.status}`);
   }

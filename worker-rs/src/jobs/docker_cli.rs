@@ -26,7 +26,7 @@ const OUTPUT_TAIL_UNITS: usize = 300;
 pub struct ContainerRow {
     pub name: String,
     pub state: String,
-    /// Finish time (creation time if it never ran); `None` for a running or unreadable one.
+    /// Finish time (creation time if it never ran); `None` for a running one or an unreadable time.
     pub grace_ref: Option<OffsetDateTime>,
     pub image: String,
 }
@@ -96,9 +96,10 @@ pub fn owned_containers(d: &Docker) -> Result<Vec<ContainerRow>, String> {
     Ok(rows)
 }
 
-/// Java `inspectGraceRef`: the finish time, or the creation time when it never ran or the finish
-/// time cannot be read.
-fn grace_ref(d: &Docker, name: &str) -> Option<OffsetDateTime> {
+/// Java `inspectGraceRef`: the finish time, or the creation time when it never ran (finish year
+/// 2000 or earlier). Unlike Java an unreadable finish time gives `None` (the container stays):
+/// the creation time is always older and could remove a container that stopped a minute ago.
+pub fn grace_ref(d: &Docker, name: &str) -> Option<OffsetDateTime> {
     let output = run(
         d,
         &["inspect", "-f", "{{.State.FinishedAt}}|{{.Created}}", name],
@@ -110,9 +111,11 @@ fn grace_ref(d: &Docker, name: &str) -> Option<OffsetDateTime> {
     if answers.next().is_some() {
         return None;
     }
-    match parse_offset_date_time(p[0]) {
-        Some(finished) if finished.year() > 2000 => Some(finished),
-        _ => parse_offset_date_time(p[1]),
+    let finished = parse_offset_date_time(p[0])?;
+    if finished.year() > 2000 {
+        Some(finished)
+    } else {
+        parse_offset_date_time(p[1])
     }
 }
 

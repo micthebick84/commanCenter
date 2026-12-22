@@ -16,7 +16,8 @@
 //!
 //! A response may carry `byArg`, an object `ending -> response`: when the arguments joined with
 //! one space end with a key, that response answers instead (for one sub-command asked in several
-//! formats or about several containers). No match leaves the response itself.
+//! formats or about several containers). When several keys match, the longest ending wins (two
+//! different endings of one string never have the same length). No match leaves the response.
 //!
 //! A `cp` response may also carry `cpText` (file content) or `cpBytes` (that many bytes of a
 //! fixed pattern, byte i = `(i ^ (i >> 8)) & 0xff`): the file is written to the destination
@@ -79,7 +80,8 @@ fn main() {
     let joined = args.join(" ");
     let chosen = response["byArg"].as_object().and_then(|by| {
         by.iter()
-            .find(|(ending, _)| joined.ends_with(ending.as_str()))
+            .filter(|(ending, _)| joined.ends_with(ending.as_str()))
+            .max_by_key(|(ending, _)| ending.len())
             .map(|(_, r)| r.clone())
     });
     if let Some(r) = chosen {

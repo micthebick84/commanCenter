@@ -431,17 +431,20 @@ fn listings_skip_noise_and_use_the_java_arguments() {
 }
 
 #[test]
-fn finish_time_follows_java() {
+fn creation_time_stands_in_only_for_a_container_that_never_ran() {
     for (answer, expected) in [
         (
             "2026-11-01T00:00:00Z|2026-10-01T00:00:00Z\n",
             Some("2026-11-01T00:00:00Z"),
         ),
-        // Java falls back to the creation time when the finish time cannot be read
+        // never ran (year <= 2000): the creation time
         (
-            "garbage|2026-10-01T00:00:00Z\n",
+            "0001-01-01T00:00:00Z|2026-10-01T00:00:00Z\n",
             Some("2026-10-01T00:00:00Z"),
         ),
+        // an unreadable finish time is not "never ran": the creation time is always older
+        ("garbage|2026-10-01T00:00:00Z\n", None),
+        ("|2026-10-01T00:00:00Z\n", None),
         ("garbage|garbage\n", None),
         ("0001-01-01T00:00:00Z|garbage\n", None),
         ("no separator\n", None),
@@ -562,6 +565,7 @@ fn gc_removes_the_planned_container_and_image() {
             "inspect -f {{.State.FinishedAt}}|{{.Created}} netis-task-5",
             "images --format {{.Repository}}:{{.Tag}}|{{.ID}}",
             "inspect -f {{.State.Running}}|{{.State.Restarting}} netis-task-5",
+            "inspect -f {{.State.FinishedAt}}|{{.Created}} netis-task-5",
             "rm -f netis-task-5",
             "rmi netis-task-5:aaa",
             "image prune -f --filter label=netis-maker.task",
@@ -650,6 +654,52 @@ fn gc_rechecks_before_removing() {
                 .contains(&"INFO GC 스킵: netis-task-5 가 계획 수립 후 다시 활성화됨".to_string())
         );
     }
+}
+
+#[test]
+fn gc_reads_the_time_again_before_removing() {
+    for again in [
+        // a redeploy of the same name, still being filled by `docker cp`
+        out("0001-01-01T00:00:00Z|2026-12-01T11:59:00Z\n"),
+        out("garbage|2026-10-01T00:00:00Z\n"),
+        failed("Cannot connect"),
+    ] {
+        let server = api_server(200, "[]");
+        let fake = Fake::new();
+        let mut script = baseline();
+        script["inspect"] = json!([out(OLD), out("false|false\n"), again]);
+        let report = round(&server, &fake.docker(script), None);
+        assert_eq!(fake.calls_of("inspect").len(), 3);
+        assert!(fake.calls_of("rm").is_empty(), "{:?}", fake.calls());
+        assert_eq!(report.containers, 0);
+        assert_eq!(
+            report.lines[0],
+            "INFO GC 스킵: netis-task-5 의 정지 시각이 유예 안이거나 읽을 수 없음"
+        );
+    }
+}
+
+#[test]
+fn gc_warnings_carry_only_the_masked_end_of_docker_output() {
+    let server = api_server(200, "[]");
+    let fake = Fake::new();
+    let mut script = baseline();
+    // the token straddles the cut: cutting before masking would leave its tail readable
+    let secret = "ghp_FAKEFAKEFAKEFAKEFAKE12345";
+    script["rmi"] = json!([failed(&format!(
+        "HEAD{} {secret} {}",
+        "a".repeat(100),
+        "b".repeat(280)
+    ))]);
+    let report = round(&server, &fake.docker(script), None);
+    assert_eq!(
+        report.lines[0],
+        format!(
+            "WARN GC 이미지 제거 netis-task-5:aaa 실패: exit 1: {} *** {}",
+            "a".repeat(15),
+            "b".repeat(280)
+        )
+    );
 }
 
 #[test]

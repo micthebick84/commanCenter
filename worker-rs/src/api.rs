@@ -272,32 +272,24 @@ impl ApiClient {
     /// Tasks whose worktrees must be kept. A missing body is a failure, not an empty list:
     /// reading "nothing active" from a broken 2xx would let cleanup delete live worktrees.
     pub fn active_worktree_tasks(&self) -> Result<Vec<ActiveTask>, ApiError> {
-        let reply = Self::require_success(self.get("/worker/active-worktree-tasks")?)?;
+        self.task_list("/worker/active-worktree-tasks", "active worktree task list")
+    }
+
+    /// A task list that guards deletions: no body (or `null`) is a failure, only `[]` is empty.
+    /// `what` names the list in the error.
+    fn task_list(&self, path: &str, what: &str) -> Result<Vec<ActiveTask>, ApiError> {
+        let reply = Self::require_success(self.get(path)?)?;
         if reply.body.trim().is_empty() {
-            return Err(ApiError::Transport(
-                "active worktree task list has no body".to_string(),
-            ));
+            return Err(ApiError::Transport(format!("{what} has no body")));
         }
-        serde_json::from_str::<Vec<ActiveTask>>(&reply.body).map_err(|e| {
-            ApiError::Transport(format!(
-                "invalid active worktree task list: {}",
-                parse_failure(&e)
-            ))
-        })
+        serde_json::from_str::<Vec<ActiveTask>>(&reply.body)
+            .map_err(|e| ApiError::Transport(format!("invalid {what}: {}", parse_failure(&e))))
     }
 
     /// Deployments the docker jobs compare and protect. A missing or `null` body is a failure:
     /// Java reads it as "none", and the cleanup would then run with nothing protected.
     pub fn deployed_tasks(&self) -> Result<Vec<ActiveTask>, ApiError> {
-        let reply = Self::require_success(self.get("/worker/deployed-tasks")?)?;
-        if reply.body.trim().is_empty() {
-            return Err(ApiError::Transport(
-                "deployed task list has no body".to_string(),
-            ));
-        }
-        serde_json::from_str::<Vec<ActiveTask>>(&reply.body).map_err(|e| {
-            ApiError::Transport(format!("invalid deployed task list: {}", parse_failure(&e)))
-        })
+        self.task_list("/worker/deployed-tasks", "deployed task list")
     }
 
     /// Reports that a container stopped or came back (`POST /worker/tasks/{id}/runtime-status`).

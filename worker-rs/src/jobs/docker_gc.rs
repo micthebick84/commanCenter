@@ -20,6 +20,12 @@ pub struct GcPlan {
     pub images: Vec<String>,
 }
 
+/// Stopped longer than the grace time; an unknown time never is.
+fn past_grace(at: Option<OffsetDateTime>, now: OffsetDateTime, cfg: &DockerGcConfig) -> bool {
+    let limit = now.checked_sub(cfg.grace.try_into().unwrap_or(time::Duration::MAX));
+    matches!((at, limit), (Some(at), Some(limit)) if at < limit)
+}
+
 /// Java `DockerGcPlanner.plan`; `images` are `repository:tag`, newest first.
 pub fn plan(
     containers: &[ContainerRow],
@@ -28,7 +34,6 @@ pub fn plan(
     cfg: &DockerGcConfig,
     protected: &HashSet<String>,
 ) -> GcPlan {
-    let grace_before = now.checked_sub(cfg.grace.try_into().unwrap_or(time::Duration::MAX));
     let mut in_use: HashSet<&str> = HashSet::new();
     let mut remove = Vec::new();
     for c in containers {
@@ -40,9 +45,7 @@ pub fn plan(
         if active || protected.contains(&c.name) {
             // a protected container keeps its image even when stopped, so `docker start` works
             in_use.insert(&c.image);
-        } else if let (Some(at), Some(limit)) = (c.grace_ref, grace_before)
-            && at < limit
-        {
+        } else if past_grace(c.grace_ref, now, cfg) {
             remove.push(c.name.clone());
         }
     }
@@ -175,6 +178,14 @@ pub fn round(api: &ApiClient, i: &GcInputs, cfg: &DockerGcConfig, now: OffsetDat
         // the container may have come back since the listing: only a certain "stopped" goes
         if docker_cli::status(i.docker, name) != ContainerStatus::Stopped {
             out.info(format!("GC 스킵: {name} 가 계획 수립 후 다시 활성화됨"));
+            continue;
+        }
+        // The status goes by name only: a redeploy of the same name sits in `created` (stopped)
+        // while `docker cp` fills it. Its time must still be past the grace period.
+        if !past_grace(docker_cli::grace_ref(i.docker, name), now, cfg) {
+            out.info(format!(
+                "GC 스킵: {name} 의 정지 시각이 유예 안이거나 읽을 수 없음"
+            ));
             continue;
         }
         match docker_cli::remove_container(i.docker, name) {

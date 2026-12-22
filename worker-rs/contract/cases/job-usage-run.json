@@ -1,0 +1,2831 @@
+[
+  {
+    "name": "same-key-takes-max",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": true,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_dup\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"sessionId\":\"first\",\"message\":{\"id\":\"dup\",\"model\":\"m-10\",\"usage\":{\"input_tokens\":10,\"output_tokens\":1,\"cache_creation\":{\"ephemeral_5m_input_tokens\":6,\"ephemeral_1h_input_tokens\":3}},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            },
+            {
+              "path": "beta/two.jsonl",
+              "mtimeNanos": 1796000523456789200,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_dup\",\"timestamp\":\"2026-11-02T00:00:00.5+09:00\",\"cwd\":\"C:/fake/elsewhere\",\"sessionId\":\"second\",\"message\":{\"id\":\"dup\",\"model\":\"later\",\"usage\":{\"input_tokens\":4,\"output_tokens\":9,\"cache_read_input_tokens\":7,\"cache_creation\":{\"ephemeral_5m_input_tokens\":2,\"ephemeral_1h_input_tokens\":8}},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 2,
+            "newLines": 2,
+            "symphony": 1,
+            "direct": 1,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "dup:req_dup",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-10",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": "first",
+                  "sidechain": false,
+                  "inputTokens": 10,
+                  "outputTokens": 9,
+                  "cacheWrite5mTokens": 6,
+                  "cacheWrite1hTokens": 8,
+                  "cacheReadTokens": 7
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 319,
+                "size": 319,
+                "mtimeMillis": 1796000523456
+              },
+              "{projects}/beta/two.jsonl": {
+                "offset": 342,
+                "size": 342,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "direct-dropped",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_old\",\"timestamp\":\"2026-09-30T14:59:59.999Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"old\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_boundary\",\"timestamp\":\"2026-09-30T15:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"boundary\",\"model\":\"m-2\",\"usage\":{\"input_tokens\":2,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_direct\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/elsewhere\",\"message\":{\"id\":\"direct\",\"model\":\"m-3\",\"usage\":{\"input_tokens\":3,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_extra\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:\\\\Fake\\\\Extra\\\\x\",\"message\":{\"id\":\"extra\",\"model\":\"m-4\",\"usage\":{\"input_tokens\":4,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_no-cwd\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"message\":{\"id\":\"no-cwd\",\"model\":\"m-5\",\"usage\":{\"input_tokens\":5,\"output_tokens\":1},\"role\":\"assistant\"}}\n{broken\n{\"type\":\"assistant\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"message\":{\"usage\":{\"input_tokens\":1,\"output_tokens\":2,\"cache_read_input_tokens\":3},\"role\":\"assistant\"}}\n{\"type\":\"user\"}\n\n{\"type\":\"assistant\",\"partial\":"
+                }
+              ]
+            },
+            {
+              "path": "alpha/notes.txt",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_not-jsonl\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"not-jsonl\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            },
+            {
+              "path": "beta/subagents/deep.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_nested\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"nested\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_nested-2\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"nested-2\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\r\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 2,
+            "newLines": 11,
+            "symphony": 4,
+            "direct": 0,
+            "directDropped": 2,
+            "beforeCountFrom": 1,
+            "unreadable": 2,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 2,
+              "events": [
+                {
+                  "eventKey": "boundary:req_boundary",
+                  "occurredAt": 1.7907804E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-2",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 2,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "extra:req_extra",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-4",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 4,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "nested:req_nested",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "nested-2:req_nested-2",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 1241,
+                "size": 1271,
+                "mtimeMillis": 1796000523456
+              },
+              "{projects}/beta/subagents/deep.jsonl": {
+                "offset": 453,
+                "size": 453,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "direct-included",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": true,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_old\",\"timestamp\":\"2026-09-30T14:59:59.999Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"old\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_boundary\",\"timestamp\":\"2026-09-30T15:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"boundary\",\"model\":\"m-2\",\"usage\":{\"input_tokens\":2,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_direct\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/elsewhere\",\"message\":{\"id\":\"direct\",\"model\":\"m-3\",\"usage\":{\"input_tokens\":3,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_extra\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:\\\\Fake\\\\Extra\\\\x\",\"message\":{\"id\":\"extra\",\"model\":\"m-4\",\"usage\":{\"input_tokens\":4,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_no-cwd\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"message\":{\"id\":\"no-cwd\",\"model\":\"m-5\",\"usage\":{\"input_tokens\":5,\"output_tokens\":1},\"role\":\"assistant\"}}\n{broken\n{\"type\":\"assistant\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"message\":{\"usage\":{\"input_tokens\":1,\"output_tokens\":2,\"cache_read_input_tokens\":3},\"role\":\"assistant\"}}\n{\"type\":\"user\"}\n\n{\"type\":\"assistant\",\"partial\":"
+                }
+              ]
+            },
+            {
+              "path": "alpha/notes.txt",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_not-jsonl\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"not-jsonl\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            },
+            {
+              "path": "beta/subagents/deep.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_nested\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"nested\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_nested-2\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"nested-2\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\r\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 2,
+            "newLines": 11,
+            "symphony": 4,
+            "direct": 2,
+            "directDropped": 0,
+            "beforeCountFrom": 1,
+            "unreadable": 2,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 2,
+              "events": [
+                {
+                  "eventKey": "boundary:req_boundary",
+                  "occurredAt": 1.7907804E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-2",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 2,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "direct:req_direct",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "DIRECT",
+                  "model": "m-3",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 3,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "extra:req_extra",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-4",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 4,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "no-cwd:req_no-cwd",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "DIRECT",
+                  "model": "m-5",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 5,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "nested:req_nested",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "nested-2:req_nested-2",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 1241,
+                "size": 1271,
+                "mtimeMillis": 1796000523456
+              },
+              "{projects}/beta/subagents/deep.jsonl": {
+                "offset": 453,
+                "size": 453,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "two-batches",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{broken\n"
+                },
+                {
+                  "repeat": {
+                    "template": "{\"type\":\"assistant\",\"requestId\":\"req_k{i}\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"k{i}\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n",
+                    "count": 1001
+                  }
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1002,
+            "symphony": 1001,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 1,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 10,
+            "updated": 6,
+            "rejected": 4
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 1,
+              "size": 1000,
+              "first": {
+                "eventKey": "k0:req_k0",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              },
+              "last": {
+                "eventKey": "k999:req_k999",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              }
+            },
+            {
+              "machine": "pc-test",
+              "unreadableLines": 1,
+              "size": 1,
+              "first": {
+                "eventKey": "k1000:req_k1000",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              },
+              "last": {
+                "eventKey": "k1000:req_k1000",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              }
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 220010,
+                "size": 220010,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "second-batch-fails",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000524456789100,
+              "append": [
+                {
+                  "repeat": {
+                    "template": "{\"type\":\"assistant\",\"requestId\":\"req_k{i}\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"k{i}\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n",
+                    "count": 1001
+                  }
+                }
+              ]
+            }
+          ],
+          "replies": [
+            {
+              "status": 200,
+              "inserted": 5,
+              "updated": 3,
+              "skipped": 2
+            },
+            {
+              "status": 500,
+              "inserted": 5,
+              "updated": 3,
+              "skipped": 2
+            }
+          ]
+        },
+        {
+          "writes": [ ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1001,
+            "symphony": 1001,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": false,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "size": 1000,
+              "first": {
+                "eventKey": "k0:req_k0",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              },
+              "last": {
+                "eventKey": "k999:req_k999",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              }
+            },
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "size": 1,
+              "first": {
+                "eventKey": "k1000:req_k1000",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              },
+              "last": {
+                "eventKey": "k1000:req_k1000",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              }
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1001,
+            "symphony": 1001,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 10,
+            "updated": 6,
+            "rejected": 4
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "size": 1000,
+              "first": {
+                "eventKey": "k0:req_k0",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              },
+              "last": {
+                "eventKey": "k999:req_k999",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              }
+            },
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "size": 1,
+              "first": {
+                "eventKey": "k1000:req_k1000",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              },
+              "last": {
+                "eventKey": "k1000:req_k1000",
+                "occurredAt": 1.7934912E+9,
+                "category": "SYMPHONY",
+                "model": "m-1",
+                "speed": null,
+                "serviceTier": null,
+                "entrypoint": null,
+                "sessionId": null,
+                "sidechain": false,
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "cacheWrite5mTokens": 0,
+                "cacheWrite1hTokens": 0,
+                "cacheReadTokens": 0
+              }
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 220216,
+                "size": 220216,
+                "mtimeMillis": 1796000524456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "budget-spans-two-files",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 1,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a1\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a1\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                },
+                {
+                  "pad": {
+                    "prefix": "{\"type\":\"user\",\"pad\":\"",
+                    "char": "x",
+                    "count": 600000,
+                    "suffix": "\"}\n"
+                  }
+                },
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a2\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a2\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            },
+            {
+              "path": "beta/two.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_b1\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"b1\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                },
+                {
+                  "pad": {
+                    "prefix": "{\"type\":\"user\",\"pad\":\"",
+                    "char": "x",
+                    "count": 600000,
+                    "suffix": "\"}\n"
+                  }
+                },
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_b2\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"b2\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            },
+            {
+              "path": "gamma/three.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_c\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"c\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [ ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 3,
+            "newLines": 5,
+            "symphony": 3,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": true,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a1:req_a1",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "a2:req_a2",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "b1:req_b1",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 600457,
+                "size": 600457,
+                "mtimeMillis": 1796000523456
+              },
+              "{projects}/beta/two.jsonl": {
+                "offset": 600241,
+                "size": 600457,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 3,
+            "newLines": 2,
+            "symphony": 2,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "b2:req_b2",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "c:req_c",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 600457,
+                "size": 600457,
+                "mtimeMillis": 1796000523456
+              },
+              "{projects}/beta/two.jsonl": {
+                "offset": 600457,
+                "size": 600457,
+                "mtimeMillis": 1796000523456
+              },
+              "{projects}/gamma/three.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "no-files",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [ ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 0,
+            "newLines": 0,
+            "symphony": 0,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [ ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": { }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "budget-hit-then-resume",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 1,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                },
+                {
+                  "pad": {
+                    "prefix": "{\"type\":\"user\",\"pad\":\"",
+                    "char": "x",
+                    "count": 1100000,
+                    "suffix": "\"}\n"
+                  }
+                },
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_b\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"b\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            },
+            {
+              "path": "beta/two.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_c\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"c\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [ ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 2,
+            "newLines": 2,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": true,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 1100239,
+                "size": 1100453,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 2,
+            "newLines": 2,
+            "symphony": 2,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "b:req_b",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "c:req_c",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 1100453,
+                "size": 1100453,
+                "mtimeMillis": 1796000523456
+              },
+              "{projects}/beta/two.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "server-error-keeps-state",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000524456789100,
+              "append": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_b\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"b\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 500,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [ ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": false,
+            "inserted": 0,
+            "updated": 0,
+            "rejected": 0
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "b:req_b",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "b:req_b",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 428,
+                "size": 428,
+                "mtimeMillis": 1796000524456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "server-error-first-round",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 500,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [ ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": false,
+            "inserted": 0,
+            "updated": 0,
+            "rejected": 0
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": null
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "deleted-file-mark-removed",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            },
+            {
+              "path": "beta/two.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_b\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"b\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [
+            {
+              "path": "beta/two.jsonl",
+              "delete": true
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 2,
+            "newLines": 2,
+            "symphony": 2,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "b:req_b",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              },
+              "{projects}/beta/two.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 0,
+            "symphony": 0,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [ ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "resume-appended-only",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"user\""
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000525456789100,
+              "append": [
+                {
+                  "text": "}\n{\"type\":\"assistant\",\"requestId\":\"req_b\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"b\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 228,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 2,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "b:req_b",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 444,
+                "size": 444,
+                "mtimeMillis": 1796000525456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "resume-same-size-new-mtime",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523457789100
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523457
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "resume-sub-millisecond-mtime-change-ignored",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456889100
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 0,
+            "symphony": 0,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [ ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "resume-nothing-changed",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [ ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 0,
+            "symphony": 0,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [ ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "resume-rewritten-shorter",
+    "in": {
+      "op": "run",
+      "config": {
+        "worktreeRoot": "C:/fake/wt",
+        "reposDir": "C:/fake/netis/repos",
+        "includeDirect": false,
+        "countFrom": "2026-10-01",
+        "machine": "pc-test",
+        "maxMbPerRun": 256,
+        "symphonyRoots": [
+          "C:/fake/extra"
+        ]
+      },
+      "rounds": [
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000523456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_a\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"a\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n{\"type\":\"assistant\",\"requestId\":\"req_b\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"b\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        },
+        {
+          "writes": [
+            {
+              "path": "alpha/one.jsonl",
+              "mtimeNanos": 1796000524456789100,
+              "content": [
+                {
+                  "text": "{\"type\":\"assistant\",\"requestId\":\"req_c\",\"timestamp\":\"2026-11-01T00:00:00Z\",\"cwd\":\"C:/fake/wt/acme/widgets/task-1\",\"message\":{\"id\":\"c\",\"model\":\"m-1\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1},\"role\":\"assistant\"}}\n"
+                }
+              ]
+            }
+          ],
+          "reply": {
+            "status": 200,
+            "inserted": 5,
+            "updated": 3,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    "out": {
+      "rounds": [
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 2,
+            "symphony": 2,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "a:req_a",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                },
+                {
+                  "eventKey": "b:req_b",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 428,
+                "size": 428,
+                "mtimeMillis": 1796000523456
+              }
+            }
+          }
+        },
+        {
+          "result": {
+            "skipped": false,
+            "files": 1,
+            "newLines": 1,
+            "symphony": 1,
+            "direct": 0,
+            "directDropped": 0,
+            "beforeCountFrom": 0,
+            "unreadable": 0,
+            "budgetHit": false,
+            "sent": true,
+            "inserted": 5,
+            "updated": 3,
+            "rejected": 2
+          },
+          "batches": [
+            {
+              "machine": "pc-test",
+              "unreadableLines": 0,
+              "events": [
+                {
+                  "eventKey": "c:req_c",
+                  "occurredAt": 1.7934912E+9,
+                  "category": "SYMPHONY",
+                  "model": "m-1",
+                  "speed": null,
+                  "serviceTier": null,
+                  "entrypoint": null,
+                  "sessionId": null,
+                  "sidechain": false,
+                  "inputTokens": 1,
+                  "outputTokens": 1,
+                  "cacheWrite5mTokens": 0,
+                  "cacheWrite1hTokens": 0,
+                  "cacheReadTokens": 0
+                }
+              ]
+            }
+          ],
+          "state": {
+            "version": 1,
+            "files": {
+              "{projects}/alpha/one.jsonl": {
+                "offset": 214,
+                "size": 214,
+                "mtimeMillis": 1796000524456
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "machine-trimmed",
+    "in": {
+      "op": "machine",
+      "configured": "  pc-test  "
+    },
+    "out": "pc-test"
+  },
+  {
+    "name": "machine-blank-uses-hostname",
+    "in": {
+      "op": "machine",
+      "configured": "   "
+    },
+    "out": "{hostname}"
+  },
+  {
+    "name": "machine-unset-uses-hostname",
+    "in": {
+      "op": "machine",
+      "configured": null
+    },
+    "out": "{hostname}"
+  },
+  {
+    "name": "machine-100",
+    "in": {
+      "op": "machine",
+      "configured": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+    },
+    "out": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+  },
+  {
+    "name": "machine-101",
+    "in": {
+      "op": "machine",
+      "configured": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+    },
+    "out": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+  },
+  {
+    "name": "machine-utf16-cut",
+    "in": {
+      "op": "machine",
+      "configured": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "out": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+  }
+]

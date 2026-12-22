@@ -15,10 +15,6 @@ const NOT_EMITTED_BY_RUST: &[(&str, &str)] = &[
         "미리 빌드 중단(인터럽트)",
         "Java: thread interrupt while waiting; the Rust worker has no interruptible wait",
     ),
-    (
-        "공개 주소 DNS 목록 조회 실패 — 이번 주기 DNS 정리 스킵",
-        "Java: the DNS GC pass; GC and reconcile stay in the Java worker",
-    ),
 ];
 
 fn collect_sources(dir: &Path, out: &mut String) {

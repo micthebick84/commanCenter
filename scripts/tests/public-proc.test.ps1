@@ -453,6 +453,101 @@ try {
     try {
         Assert-True (((Save-PreviousLog $RunDir 'busy.log') -eq $null) -and (Test-Path (Join-Path $RunDir 'busy.log'))) 'Save-PreviousLog: log in use -> null, left in place'
     } finally { $fs.Dispose() }
+
+    # ---- Resolve-WorkerJobs --------------------------------------------------
+    $r = Resolve-WorkerJobs ' reconcile, DOCKER_GC,,docker_gc' 'true'
+    Assert-Equal 'RECONCILE,DOCKER_GC' (@($r.Jobs) -join ',') 'Resolve-WorkerJobs: trims, ignores case / blanks / repeats'
+    Assert-Equal 0 (@($r.Unknown)).Count 'Resolve-WorkerJobs: no unknown names'
+    $r = Resolve-WorkerJobs 'repo_cache_cleanup,worktree_cleanup,usage,docker_gc,reconcile' 'TRUE'
+    Assert-Equal 'RECONCILE,DOCKER_GC,USAGE,WORKTREE_CLEANUP,REPO_CACHE_CLEANUP' (@($r.Jobs) -join ',') 'Resolve-WorkerJobs: fixed order'
+    $r = Resolve-WorkerJobs 'USAGE,WORKTREE_CLEANP' 'true'
+    Assert-True (($r.Jobs -is [string[]]) -and ($r.Jobs.Count -eq 1) -and ($r.Jobs[0] -eq 'USAGE')) 'Resolve-WorkerJobs: one job stays an array'
+    Assert-True (($r.Unknown -is [string[]]) -and ($r.Unknown.Count -eq 1) -and ($r.Unknown[0] -ceq 'WORKTREE_CLEANP')) 'Resolve-WorkerJobs: unknown name reported as typed'
+    foreach ($off in @('', 'false', 'yes')) {
+        $r = Resolve-WorkerJobs 'USAGE' $off
+        Assert-True (($r.Jobs -is [string[]]) -and ($r.Jobs.Count -eq 0)) "Resolve-WorkerJobs: WORKER_RS_ENABLED='$off' -> no jobs"
+    }
+    $r = Resolve-WorkerJobs '' 'true'
+    Assert-True (($r.Jobs.Count -eq 0) -and ($r.Unknown.Count -eq 0)) 'Resolve-WorkerJobs: empty list -> both empty'
+    $r = Resolve-WorkerJobs $null $null
+    Assert-True (($r.Jobs.Count -eq 0) -and ($r.Unknown.Count -eq 0)) 'Resolve-WorkerJobs: unset -> both empty'
+
+    # ---- Get-JavaJobEnv ------------------------------------------------------
+    $je = Get-JavaJobEnv 'RECONCILE', 'USAGE'
+    Assert-Equal 'DEPLOY_RECONCILE_ENABLED=false,USAGE_COLLECT_ENABLED=false' `
+        ((@($je.Keys) | Sort-Object | ForEach-Object { "$_=$($je[$_])" }) -join ',') 'Get-JavaJobEnv: only the given jobs'
+    foreach ($pair in @(@('RECONCILE', 'DEPLOY_RECONCILE_ENABLED'), @('DOCKER_GC', 'DEPLOY_GC_ENABLED'), @('USAGE', 'USAGE_COLLECT_ENABLED'),
+            @('WORKTREE_CLEANUP', 'WORKTREE_CLEANUP_ENABLED'), @('REPO_CACHE_CLEANUP', 'REPO_CACHE_CLEANUP_ENABLED'))) {
+        $je = Get-JavaJobEnv @($pair[0])
+        Assert-Equal $pair[1] (@($je.Keys) -join ',') "Get-JavaJobEnv: $($pair[0])"
+    }
+    Assert-Equal 0 (Get-JavaJobEnv @()).Count 'Get-JavaJobEnv: no jobs -> empty'
+
+    # ---- Test-JavaWorkerOff / Get-UnownedJobs ----------------------------------
+    Assert-True (Test-JavaWorkerOff ' FALSE ') 'Test-JavaWorkerOff: false, trimmed, any case'
+    foreach ($v in @($null, '', 'true', '0', 'no', 'off')) {
+        Assert-True (-not (Test-JavaWorkerOff $v)) "Test-JavaWorkerOff: '$v' keeps the Java worker"
+    }
+    $four = 'RECONCILE', 'DOCKER_GC', 'USAGE', 'WORKTREE_CLEANUP'
+    Assert-Equal 'REPO_CACHE_CLEANUP' (@(Get-UnownedJobs $four 'false' @{}) -join ',') 'Get-UnownedJobs: Java off, the fifth job is left'
+    foreach ($v in @('false', ' Off ', 'NO', '0')) {
+        Assert-Equal 0 (@(Get-UnownedJobs $four 'false' @{ REPO_CACHE_CLEANUP_ENABLED = $v })).Count "Get-UnownedJobs: switched off with '$v' is not unowned"
+    }
+    foreach ($v in @($null, '', 'true')) {
+        Assert-Equal 1 (@(Get-UnownedJobs $four 'false' @{ REPO_CACHE_CLEANUP_ENABLED = $v })).Count "Get-UnownedJobs: flag '$v' means on"
+    }
+    Assert-Equal 0 (@(Get-UnownedJobs $four 'false' @{ REPO_CACHE_CLEANUP_CRON = ' - ' })).Count 'Get-UnownedJobs: cron - is switched off too'
+    Assert-Equal 1 (@(Get-UnownedJobs $four 'false' @{ REPO_CACHE_CLEANUP_CRON = '0 0 3 * * *'; WORKTREE_CLEANUP_CRON = '-' })).Count 'Get-UnownedJobs: only its own cron counts'
+    Assert-Equal 0 (@(Get-UnownedJobs @() '' @{})).Count 'Get-UnownedJobs: Java on -> nothing unowned'
+    Assert-Equal 5 (@(Get-UnownedJobs @() 'false' @{})).Count 'Get-UnownedJobs: Java off, no list -> all five'
+    Assert-Equal 'USAGE' (@(Select-EnabledJobs @('USAGE', 'DOCKER_GC') @{ DEPLOY_GC_ENABLED = 'false' }) -join ',') 'Select-EnabledJobs: drops switched-off jobs'
+    $names = @(Get-JobSwitchNames)
+    Assert-True (($names.Count -eq 7) -and ($names -contains 'DEPLOY_GC_ENABLED') -and ($names -contains 'WORKTREE_CLEANUP_CRON')) 'Get-JobSwitchNames: five flags and two crons' ($names -join ',')
+
+    # ---- Write-JobsRecord / Test-JobsRecordStale -------------------------------
+    Assert-True (-not (Test-JobsRecordStale $RunDir 'worker' @())) 'jobs record: missing + empty list is not stale'
+    Assert-True (Test-JobsRecordStale $RunDir 'worker' @('USAGE')) 'jobs record: missing + a list is stale'
+    Assert-True ((Write-JobsRecord $RunDir 'worker' @('RECONCILE', 'USAGE')) -eq $true) 'jobs record: a written record answers true'
+    Assert-True (Test-Path (Join-Path $RunDir 'worker.jobs')) 'jobs record: file is <name>.jobs'
+    Assert-True (-not (Test-JobsRecordStale $RunDir 'worker' @('RECONCILE', 'USAGE'))) 'jobs record: same list'
+    Assert-True (Test-JobsRecordStale $RunDir 'worker' @('USAGE')) 'jobs record: other list is stale'
+    Assert-True (Test-JobsRecordStale $RunDir 'worker' @()) 'jobs record: list removed is stale'
+    $null = Write-JobsRecord $RunDir 'worker' @()
+    Assert-True (-not (Test-JobsRecordStale $RunDir 'worker' @())) 'jobs record: an empty list overwrites'
+    $threw = $false; $wrote = $null
+    try { $wrote = Write-JobsRecord (Join-Path $RunDir 'no-such-dir') 'worker' @('USAGE') } catch { $threw = $true }
+    Assert-True ((-not $threw) -and ($wrote -eq $false)) 'jobs record: an unwritable path answers false, no throw'
+
+    # a record that cannot be overwritten must not stay behind (read-only file: overwrite fails, forced removal works)
+    $record = Join-Path $RunDir 'worker.jobs'
+    $null = Write-JobsRecord $RunDir 'worker' @('RECONCILE')
+    Set-ItemProperty -LiteralPath $record -Name IsReadOnly -Value $true
+    $wrote = Write-JobsRecord $RunDir 'worker' @('USAGE')
+    Assert-True (($wrote -eq $false) -and (-not (Test-Path -LiteralPath $record))) 'jobs record: failed write removes the old record' "wrote=$wrote"
+
+    # locked file: neither write nor removal works; still no throw, and reading it falls back to an empty list
+    $null = Write-JobsRecord $RunDir 'worker' @('RECONCILE')
+    $fs = [IO.File]::Open($record, 'Open', 'ReadWrite', 'None')
+    try {
+        $threw = $false; $wrote = $null
+        try { $wrote = Write-JobsRecord $RunDir 'worker' @('USAGE') } catch { $threw = $true }
+        Assert-True ((-not $threw) -and ($wrote -eq $false)) 'jobs record: locked file answers false, no throw' "threw=$threw wrote=$wrote"
+        Assert-Equal 0 (@(Read-JobsRecord $RunDir 'worker')).Count 'jobs record: unreadable reads as an empty list'
+        Assert-True (-not (Test-JobsRecordStale $RunDir 'worker' @())) 'jobs record: unreadable + empty list is not stale'
+        Assert-True (Test-JobsRecordStale $RunDir 'worker' @('RECONCILE')) 'jobs record: unreadable + a list is stale'
+    } finally { $fs.Dispose() }
+    Assert-Equal 'RECONCILE' (@(Read-JobsRecord $RunDir 'worker') -join ',') 'jobs record: read back after the lock'
+
+    # ---- Get-OwnedRsJobs -------------------------------------------------------
+    $list = 'RECONCILE', 'USAGE'
+    Assert-Equal 'RECONCILE' (@(Get-OwnedRsJobs $list $true @('RECONCILE')) -join ',') 'Get-OwnedRsJobs: running + older list -> only what it was started with'
+    Assert-Equal 'USAGE' (@(Get-UnownedJobs (Get-OwnedRsJobs $list $true @('RECONCILE')) 'false' @{ DEPLOY_GC_ENABLED = 'false'; WORKTREE_CLEANUP_ENABLED = 'false'; REPO_CACHE_CLEANUP_ENABLED = 'false' }) -join ',') `
+        'Get-OwnedRsJobs: running + older list -> the new job is unowned'
+    Assert-Equal 'RECONCILE,USAGE' (@(Get-OwnedRsJobs $list $true @('USAGE', 'RECONCILE')) -join ',') 'Get-OwnedRsJobs: running + same list -> all of them'
+    Assert-Equal 'RECONCILE,USAGE' (@(Get-OwnedRsJobs $list $false @()) -join ',') 'Get-OwnedRsJobs: not running -> the setting counts'
+    Assert-Equal 0 (@(Get-OwnedRsJobs $list $true @())).Count 'Get-OwnedRsJobs: running without a record owns nothing'
+    Assert-Equal 'USAGE' (@(Get-OwnedRsJobs @('USAGE') $true @('USAGE', 'DOCKER_GC')) -join ',') 'Get-OwnedRsJobs: a recorded job no longer listed is not owned'
+    Assert-Equal 0 (@(Get-UnownedJobs (Get-OwnedRsJobs $list $true @()) '' @{})).Count 'Get-OwnedRsJobs: Java on -> nothing unowned'
 }
 catch {
     $script:failures++

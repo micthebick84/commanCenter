@@ -39,3 +39,4 @@ impl Drop for TempDir {
 pub mod deploy;
 pub mod git;
 pub mod http;
+pub mod tree;

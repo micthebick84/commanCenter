@@ -37,6 +37,12 @@ required-features = ["test-bins"]
 name = "netis-patch-check"
 path = "src/bin/patch_check.rs"
 
+# Operator tool: shows what the periodic cleanup jobs would delete right now, changing nothing (see src/bin/jobs_check.rs).
+# No feature gate: it is run before a job is switched over.
+[[bin]]
+name = "netis-jobs-check"
+path = "src/bin/jobs_check.rs"
+
 [features]
 test-bins = []
 
@@ -46,7 +52,8 @@ serde = { version = "1", features = ["derive"] }
 # raw_value keeps a close usage cost as its JSON number text (scale intact, see dto::DecimalText); pure Rust, and unlike
 # arbitrary_precision it does not change how serde_json::Value holds numbers.
 serde_json = { version = "1", features = ["raw_value"] }
-time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset"] }
+# large-dates: years of more than four digits, which Java's OffsetDateTime reads (src/javatime.rs).
+time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset", "large-dates"] }
 
 # TLS (Cloudflare DNS over https) uses the OS TLS stack: SChannel on Windows, so no C compiler is needed.
 # The pins (native-tls here, schannel in the Windows table below) keep windows-sys at 0.59:

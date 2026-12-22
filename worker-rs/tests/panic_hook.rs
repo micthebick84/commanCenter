@@ -84,6 +84,7 @@ fn panic_while_processing_a_claim_is_logged_with_its_secrets_masked() {
         home,
         deploy: Some(fake_deploy_config(root.path())),
         close: None,
+        jobs: netis_worker_rs::jobs::config::JobsConfig::default(),
     };
     let script: Value = json!({
         "run": [{"exit": 0, "stdout": "c0ffee123456\n"}],

@@ -71,7 +71,7 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-fn claude_config_dir(env: &HashMap<String, String>, home: &Path) -> PathBuf {
+pub(crate) fn claude_config_dir(env: &HashMap<String, String>, home: &Path) -> PathBuf {
     match env_value(env, "CLAUDE_CONFIG_DIR") {
         Some(dir) if !dir.trim().is_empty() => PathBuf::from(dir),
         _ => home.join(".claude"),

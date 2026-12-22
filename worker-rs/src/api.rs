@@ -5,7 +5,7 @@
 
 use crate::dto::{
     ActiveTask, ArtifactInfo, CloseProgressRequest, DeployLogChunk, Heartbeat, PatchInfo,
-    ResultRequest, StartupRequest, TaskClaim,
+    ResultRequest, RuntimeStatus, StartupRequest, TaskClaim, UsageBatch, UsageBatchReply,
 };
 use crate::log;
 use crate::mask::{mask, mask_note};
@@ -272,18 +272,57 @@ impl ApiClient {
     /// Tasks whose worktrees must be kept. A missing body is a failure, not an empty list:
     /// reading "nothing active" from a broken 2xx would let cleanup delete live worktrees.
     pub fn active_worktree_tasks(&self) -> Result<Vec<ActiveTask>, ApiError> {
-        let reply = Self::require_success(self.get("/worker/active-worktree-tasks")?)?;
+        self.task_list("/worker/active-worktree-tasks", "active worktree task list")
+    }
+
+    /// A task list that guards deletions: no body (or `null`) is a failure, only `[]` is empty.
+    /// `what` names the list in the error.
+    fn task_list(&self, path: &str, what: &str) -> Result<Vec<ActiveTask>, ApiError> {
+        let reply = Self::require_success(self.get(path)?)?;
         if reply.body.trim().is_empty() {
-            return Err(ApiError::Transport(
-                "active worktree task list has no body".to_string(),
-            ));
+            return Err(ApiError::Transport(format!("{what} has no body")));
         }
-        serde_json::from_str::<Vec<ActiveTask>>(&reply.body).map_err(|e| {
-            ApiError::Transport(format!(
-                "invalid active worktree task list: {}",
-                parse_failure(&e)
-            ))
-        })
+        serde_json::from_str::<Vec<ActiveTask>>(&reply.body)
+            .map_err(|e| ApiError::Transport(format!("invalid {what}: {}", parse_failure(&e))))
+    }
+
+    /// Deployments the docker jobs compare and protect. A missing or `null` body is a failure:
+    /// Java reads it as "none", and the cleanup would then run with nothing protected.
+    pub fn deployed_tasks(&self) -> Result<Vec<ActiveTask>, ApiError> {
+        self.task_list("/worker/deployed-tasks", "deployed task list")
+    }
+
+    /// Reports that a container stopped or came back (`POST /worker/tasks/{id}/runtime-status`).
+    pub fn post_runtime_status(
+        &self,
+        task_id: i64,
+        running: bool,
+        detail: &str,
+    ) -> Result<(), ApiError> {
+        let path = format!("/worker/tasks/{task_id}/runtime-status");
+        let body = RuntimeStatus {
+            worker_id: &self.worker_id,
+            running,
+            detail,
+        };
+        Self::require_success(self.post_json(&path, &body)?).map(|_| ())
+    }
+
+    /// Sends one batch of usage events; an answer without a readable body is an error.
+    pub fn post_usage_events(&self, batch: &UsageBatch) -> Result<UsageBatchReply, ApiError> {
+        // compact like Java's body (`send_json` writes it indented; the golden file pins the text)
+        let body = serde_json::to_string(batch)
+            .map_err(|e| ApiError::Transport(format!("writing usage batch: {e}")))?;
+        let resp = self
+            .agent
+            .post(self.url("/worker/usage/claude-code-events"))
+            .header("X-Worker-API-Key", &self.api_key)
+            .header("Content-Type", "application/json")
+            .send(body.as_str())
+            .map_err(|e| ApiError::Transport(e.to_string()))?;
+        let reply = Self::require_success(Self::read_reply(resp)?)?;
+        serde_json::from_str::<UsageBatchReply>(&reply.body)
+            .map_err(|e| ApiError::Transport(format!("invalid usage reply: {}", parse_failure(&e))))
     }
 }
 

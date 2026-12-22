@@ -1,0 +1,299 @@
+[
+  {
+    "name": "at:2026-12-01T10:20:30Z",
+    "in": {
+      "text": "2026-12-01T10:20:30Z"
+    },
+    "out": {
+      "epochSecond": 1796120430,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30+09:00",
+    "in": {
+      "text": "2026-12-01T10:20:30+09:00"
+    },
+    "out": {
+      "epochSecond": 1796088030,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30-05:30",
+    "in": {
+      "text": "2026-12-01T10:20:30-05:30"
+    },
+    "out": {
+      "epochSecond": 1796140230,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30.123Z",
+    "in": {
+      "text": "2026-12-01T10:20:30.123Z"
+    },
+    "out": {
+      "epochSecond": 1796120430,
+      "nano": 123000000
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30.123456789Z",
+    "in": {
+      "text": "2026-12-01T10:20:30.123456789Z"
+    },
+    "out": {
+      "epochSecond": 1796120430,
+      "nano": 123456789
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30.1Z",
+    "in": {
+      "text": "2026-12-01T10:20:30.1Z"
+    },
+    "out": {
+      "epochSecond": 1796120430,
+      "nano": 100000000
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30.1234567890Z",
+    "in": {
+      "text": "2026-12-01T10:20:30.1234567890Z"
+    },
+    "out": {
+      "error": "Text '2026-12-01T10:20:30.1234567890Z' could not be parsed at index 29"
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30.Z",
+    "in": {
+      "text": "2026-12-01T10:20:30.Z"
+    },
+    "out": {
+      "epochSecond": 1796120430,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30,5Z",
+    "in": {
+      "text": "2026-12-01T10:20:30,5Z"
+    },
+    "out": {
+      "error": "Text '2026-12-01T10:20:30,5Z' could not be parsed at index 19"
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20Z",
+    "in": {
+      "text": "2026-12-01T10:20Z"
+    },
+    "out": {
+      "epochSecond": 1796120400,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01t10:20:30z",
+    "in": {
+      "text": "2026-12-01t10:20:30z"
+    },
+    "out": {
+      "epochSecond": 1796120430,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30+0900",
+    "in": {
+      "text": "2026-12-01T10:20:30+0900"
+    },
+    "out": {
+      "error": "Text '2026-12-01T10:20:30+0900' could not be parsed, unparsed text found at index 22"
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30+09",
+    "in": {
+      "text": "2026-12-01T10:20:30+09"
+    },
+    "out": {
+      "epochSecond": 1796088030,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30+09:00:30",
+    "in": {
+      "text": "2026-12-01T10:20:30+09:00:30"
+    },
+    "out": {
+      "epochSecond": 1796088000,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30",
+    "in": {
+      "text": "2026-12-01T10:20:30"
+    },
+    "out": {
+      "error": "Text '2026-12-01T10:20:30' could not be parsed at index 19"
+    }
+  },
+  {
+    "name": "at:2026-12-01 10:20:30Z",
+    "in": {
+      "text": "2026-12-01 10:20:30Z"
+    },
+    "out": {
+      "error": "Text '2026-12-01 10:20:30Z' could not be parsed at index 10"
+    }
+  },
+  {
+    "name": "at:2026-02-30T10:20:30Z",
+    "in": {
+      "text": "2026-02-30T10:20:30Z"
+    },
+    "out": {
+      "error": "Text '2026-02-30T10:20:30Z' could not be parsed: Invalid date 'FEBRUARY 30'"
+    }
+  },
+  {
+    "name": "at:2028-02-29T00:00:00Z",
+    "in": {
+      "text": "2028-02-29T00:00:00Z"
+    },
+    "out": {
+      "epochSecond": 1835395200,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T24:00:00Z",
+    "in": {
+      "text": "2026-12-01T24:00:00Z"
+    },
+    "out": {
+      "error": "Text '2026-12-01T24:00:00Z' could not be parsed: Invalid value for HourOfDay (valid values 0 - 23): 24"
+    }
+  },
+  {
+    "name": "at:2026-12-01T24:00:01Z",
+    "in": {
+      "text": "2026-12-01T24:00:01Z"
+    },
+    "out": {
+      "error": "Text '2026-12-01T24:00:01Z' could not be parsed: Invalid value for HourOfDay (valid values 0 - 23): 24"
+    }
+  },
+  {
+    "name": "at:2026-12-31T23:59:60Z",
+    "in": {
+      "text": "2026-12-31T23:59:60Z"
+    },
+    "out": {
+      "error": "Text '2026-12-31T23:59:60Z' could not be parsed: Invalid value for SecondOfMinute (valid values 0 - 59): 60"
+    }
+  },
+  {
+    "name": "at:0001-01-01T00:00:00Z",
+    "in": {
+      "text": "0001-01-01T00:00:00Z"
+    },
+    "out": {
+      "epochSecond": -62135596800,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:0000-01-01T00:00:00Z",
+    "in": {
+      "text": "0000-01-01T00:00:00Z"
+    },
+    "out": {
+      "epochSecond": -62167219200,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:-0001-01-01T00:00:00Z",
+    "in": {
+      "text": "-0001-01-01T00:00:00Z"
+    },
+    "out": {
+      "epochSecond": -62198755200,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:+12026-01-01T00:00:00Z",
+    "in": {
+      "text": "+12026-01-01T00:00:00Z"
+    },
+    "out": {
+      "epochSecond": 317336745600,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:12026-01-01T00:00:00Z",
+    "in": {
+      "text": "12026-01-01T00:00:00Z"
+    },
+    "out": {
+      "error": "Text '12026-01-01T00:00:00Z' could not be parsed at index 0"
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30+18:00",
+    "in": {
+      "text": "2026-12-01T10:20:30+18:00"
+    },
+    "out": {
+      "epochSecond": 1796055630,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30+18:01",
+    "in": {
+      "text": "2026-12-01T10:20:30+18:01"
+    },
+    "out": {
+      "error": "Text '2026-12-01T10:20:30+18:01' could not be parsed: Zone offset not in valid range: -18:00 to +18:00"
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30-18:00",
+    "in": {
+      "text": "2026-12-01T10:20:30-18:00"
+    },
+    "out": {
+      "epochSecond": 1796185230,
+      "nano": 0
+    }
+  },
+  {
+    "name": "at:2026-12-01T10:20:30Z ",
+    "in": {
+      "text": "2026-12-01T10:20:30Z "
+    },
+    "out": {
+      "error": "Text '2026-12-01T10:20:30Z ' could not be parsed, unparsed text found at index 20"
+    }
+  },
+  {
+    "name": "at:",
+    "in": {
+      "text": ""
+    },
+    "out": {
+      "error": "Text '' could not be parsed at index 0"
+    }
+  }
+]

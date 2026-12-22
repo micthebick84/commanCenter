@@ -338,6 +338,120 @@ function Get-UsageRsBlocker([string]$DbPassword) {
     return $null
 }
 
+# ---- periodic job owners (spec 2026-12-22-rust-worker-periodic-jobs-design.md sections 6.2 / 6.3) ----
+# Arrays come out unrolled from a function: wrap calls in @(...).
+
+# Pure. The five jobs in their fixed order: WORKER_RS_JOBS name -> the switches that turn the job off
+# (the *_ENABLED flag both workers honour, and for the daily jobs the cron variable where '-' means off).
+function Get-WorkerJobTable {
+    return [ordered]@{
+        RECONCILE          = @{ Flag = 'DEPLOY_RECONCILE_ENABLED'; Cron = $null }
+        DOCKER_GC          = @{ Flag = 'DEPLOY_GC_ENABLED'; Cron = $null }
+        USAGE              = @{ Flag = 'USAGE_COLLECT_ENABLED'; Cron = $null }
+        WORKTREE_CLEANUP   = @{ Flag = 'WORKTREE_CLEANUP_ENABLED'; Cron = 'WORKTREE_CLEANUP_CRON' }
+        REPO_CACHE_CLEANUP = @{ Flag = 'REPO_CACHE_CLEANUP_ENABLED'; Cron = 'REPO_CACHE_CLEANUP_CRON' }
+    }
+}
+
+# Pure. Every variable that can switch a job off (the caller reads them for Get-UnownedJobs).
+function Get-JobSwitchNames {
+    foreach ($entry in (Get-WorkerJobTable).Values) {
+        $entry.Flag
+        if ($entry.Cron) { $entry.Cron }
+    }
+}
+
+# Pure. Which jobs worker-rs gets from WORKER_RS_JOBS (names trimmed, any case, like the Rust worker;
+# fixed order) and which names are unknown. Unless WORKER_RS_ENABLED is 'true' - the same test that
+# gates the worker-rs start - Jobs is empty.
+function Resolve-WorkerJobs([string]$List, [string]$RsEnabled) {
+    $table = Get-WorkerJobTable
+    $named = @{}
+    $unknown = @()
+    foreach ($part in ([string]$List -split ',')) {
+        $name = $part.Trim()
+        if (-not $name) { continue }
+        if (@($table.Keys) -contains $name) { $named[$name.ToUpperInvariant()] = $true }
+        else { $unknown += $name }
+    }
+    $jobs = @()
+    if ($RsEnabled -eq 'true') { $jobs = @($table.Keys | Where-Object { $named.ContainsKey($_) }) }
+    return @{ Jobs = [string[]]$jobs; Unknown = [string[]]$unknown }
+}
+
+# Pure. Extra environment of the Java worker: the jobs given to worker-rs are switched off.
+function Get-JavaJobEnv([string[]]$Jobs) {
+    $table = Get-WorkerJobTable
+    $vars = @{}
+    foreach ($job in @($Jobs)) {
+        if ($job) { $vars[$table[$job].Flag] = 'false' }
+    }
+    return $vars
+}
+
+# Pure. $Jobs without those the operator switched off himself ($Flags: variable name -> value).
+# The off values are the ones both workers take as false; empty means on.
+function Select-EnabledJobs([string[]]$Jobs, [hashtable]$Flags) {
+    $table = Get-WorkerJobTable
+    foreach ($job in @($Jobs)) {
+        if (-not $job) { continue }
+        $entry = $table[$job]
+        if (@('false', 'off', 'no', '0') -contains ([string]$Flags[$entry.Flag]).Trim()) { continue }
+        if ($entry.Cron -and ([string]$Flags[$entry.Cron]).Trim() -eq '-') { continue }
+        $job
+    }
+}
+
+# Pure. WORKER_JAVA_ENABLED: only 'false' (trimmed, any case) keeps the Java worker from starting.
+function Test-JavaWorkerOff([string]$Value) {
+    return (([string]$Value).Trim() -eq 'false')
+}
+
+# Pure. Jobs nobody on this PC runs: only possible while the Java worker is switched off.
+# $Jobs = what worker-rs gets; jobs the operator switched off do not count.
+function Get-UnownedJobs([string[]]$Jobs, [string]$JavaEnabled, [hashtable]$Flags) {
+    if (-not (Test-JavaWorkerOff $JavaEnabled)) { return }
+    $rest = @((Get-WorkerJobTable).Keys | Where-Object { @($Jobs) -notcontains $_ })
+    Select-EnabledJobs $rest $Flags
+}
+
+# <RunDir>\<Name>.jobs: the job list the service was last started with. $true when written. On failure
+# the old record is removed if possible (a wrong one would mislead later runs) and $false is answered.
+# Never throws.
+function Write-JobsRecord([string]$RunDir, [string]$Name, [string[]]$Jobs) {
+    $file = $null
+    try {
+        $file = Join-Path $RunDir "$Name.jobs"
+        Set-Content -LiteralPath $file -Value (@($Jobs) -join ',') -Encoding ascii -ErrorAction Stop
+        return $true
+    } catch {
+        try { Remove-Item -LiteralPath $file -Force -ErrorAction Stop } catch { }
+        return $false
+    }
+}
+
+# The recorded list; no (or unreadable) record reads as an empty list. Wrap calls in @(...).
+function Read-JobsRecord([string]$RunDir, [string]$Name) {
+    try {
+        $line = Get-Content -LiteralPath (Join-Path $RunDir "$Name.jobs") -ErrorAction Stop | Select-Object -First 1
+        ([string]$line) -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+    } catch { }
+}
+
+# True when the recorded list differs from $Jobs. A service started before this record existed only
+# counts as stale once a list is set.
+function Test-JobsRecordStale([string]$RunDir, [string]$Name, [string[]]$Jobs) {
+    return ((@(Read-JobsRecord $RunDir $Name) -join ',') -ne (@($Jobs) -join ','))
+}
+
+# Pure. The listed jobs worker-rs can be counted on for: all of $Jobs when it is about to be started,
+# but while it is running only those it was started with ($Recorded), since this run does not restart it.
+function Get-OwnedRsJobs([string[]]$Jobs, [bool]$RsRunning, [string[]]$Recorded) {
+    foreach ($job in @($Jobs)) {
+        if ($job -and (-not $RsRunning -or @($Recorded) -contains $job)) { $job }
+    }
+}
+
 # Spec 5.2: the process that really does the work, or $null.
 # $Root: the app's folder; for 'worker' it is the jar path, for 'worker-rs' / 'usage-rs' the exe path that start-public ran.
 function Find-AppPid([string]$Name, [int]$WrapperPid, [string]$Root) {

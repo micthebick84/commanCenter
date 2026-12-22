@@ -105,11 +105,22 @@ fn listed_plan(
     protected: &HashSet<String>,
     now: OffsetDateTime,
 ) -> Result<GcPlan, String> {
+    listed(docker, cfg, protected, now).map(|(_, plan)| plan)
+}
+
+/// [`listed_plan`] with the containers it was made from.
+fn listed(
+    docker: &Docker,
+    cfg: &DockerGcConfig,
+    protected: &HashSet<String>,
+    now: OffsetDateTime,
+) -> Result<(Vec<ContainerRow>, GcPlan), String> {
     let containers = docker_cli::owned_containers(docker)
         .map_err(|e| format!("docker ps 조회 실패 — 이번 주기 스킵: {e}"))?;
     let images = docker_cli::own_images(docker)
         .map_err(|e| format!("docker images 조회 실패 — 이번 주기 스킵: {e}"))?;
-    Ok(plan(&containers, &images, now, cfg, protected))
+    let plan = plan(&containers, &images, now, cfg, protected);
+    Ok((containers, plan))
 }
 
 /// The hosts of our records, or the warning to log.
@@ -118,15 +129,65 @@ fn owned_hosts(dns: &Cloudflare) -> Result<Vec<String>, String> {
         .map_err(|e| format!("공개 주소 DNS 목록 조회 실패 — 이번 주기 DNS 정리 스킵: {e}"))
 }
 
-/// A record of an unprotected task whose container is certainly stopped (running = deployed but
-/// not yet reported; unknown = daemon out of reach: both stay).
-fn record_is_stale(i: &GcInputs, host: &str, protected: &HashSet<String>) -> bool {
-    let Some(id) = route::task_id_of(host, i.base_domain, i.slug_suffix) else {
-        return false;
-    };
+/// The status of the container behind a record of an unprotected task of ours; `None` for any
+/// other record.
+fn record_status(i: &GcInputs, host: &str, protected: &HashSet<String>) -> Option<ContainerStatus> {
+    let id = route::task_id_of(host, i.base_domain, i.slug_suffix)?;
     let container = container_name(id);
-    !protected.contains(&container)
-        && docker_cli::status(i.docker, &container) == ContainerStatus::Stopped
+    (!protected.contains(&container)).then(|| docker_cli::status(i.docker, &container))
+}
+
+/// Only a certainly stopped container makes a record stale (running = deployed but not yet
+/// reported; unknown = daemon out of reach: both stay).
+fn record_is_stale(i: &GcInputs, host: &str, protected: &HashSet<String>) -> bool {
+    record_status(i, host, protected) == Some(ContainerStatus::Stopped)
+}
+
+/// What a round would remove, and what could not be told, so that "nothing to remove" never
+/// stands for "could not look".
+#[derive(Debug, Clone, PartialEq)]
+pub struct Preview {
+    pub plan: GcPlan,
+    /// The DNS names that would be deleted (empty without DNS); `Err` when they could not be listed.
+    pub dns: Result<Vec<String>, String>,
+    /// Containers (stopped, unprotected, time unreadable) and DNS names (container state unknown)
+    /// that a round keeps only because it cannot tell.
+    pub unread: Vec<String>,
+}
+
+/// Looks like a round does, without removing anything.
+pub fn preview(
+    i: &GcInputs,
+    cfg: &DockerGcConfig,
+    protected: &HashSet<String>,
+    now: OffsetDateTime,
+) -> Result<Preview, String> {
+    let (containers, plan) = listed(i.docker, cfg, protected, now)?;
+    let mut unread: Vec<String> = containers
+        .iter()
+        .filter(|c| {
+            c.name.starts_with(OWN_PREFIX)
+                && !c.state.eq_ignore_ascii_case("running")
+                && !c.state.eq_ignore_ascii_case("restarting")
+                && !protected.contains(&c.name)
+                && c.grace_ref.is_none()
+        })
+        .map(|c| c.name.clone())
+        .collect();
+    let dns = i.dns.map_or(Ok(Vec::new()), |dns| {
+        owned_hosts(dns).map(|hosts| {
+            let mut stale = Vec::new();
+            for host in hosts {
+                match record_status(i, &host, protected) {
+                    Some(ContainerStatus::Stopped) => stale.push(host),
+                    Some(ContainerStatus::Unknown) => unread.push(host),
+                    _ => {}
+                }
+            }
+            stale
+        })
+    });
+    Ok(Preview { plan, dns, unread })
 }
 
 /// What a round would remove, without removing anything: the plan and the DNS names.
@@ -136,19 +197,12 @@ pub fn collect(
     protected: &HashSet<String>,
     now: OffsetDateTime,
 ) -> Result<(GcPlan, Vec<String>), String> {
-    let plan = listed_plan(i.docker, cfg, protected, now)?;
-    let mut names = Vec::new();
-    if let Some(dns) = i.dns {
-        match owned_hosts(dns) {
-            Ok(hosts) => names.extend(
-                hosts
-                    .into_iter()
-                    .filter(|h| record_is_stale(i, h, protected)),
-            ),
-            Err(warning) => log::warn(&warning),
-        }
-    }
-    Ok((plan, names))
+    let found = preview(i, cfg, protected, now)?;
+    let names = found.dns.unwrap_or_else(|warning| {
+        log::warn(&warning);
+        Vec::new()
+    });
+    Ok((found.plan, names))
 }
 
 pub fn run_once(api: &ApiClient, i: &GcInputs, cfg: &DockerGcConfig, now: OffsetDateTime) {

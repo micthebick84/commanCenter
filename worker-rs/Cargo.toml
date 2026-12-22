@@ -37,6 +37,12 @@ required-features = ["test-bins"]
 name = "netis-patch-check"
 path = "src/bin/patch_check.rs"
 
+# Operator tool: shows what the periodic cleanup jobs would delete right now, changing nothing (see src/bin/jobs_check.rs).
+# No feature gate: it is run before a job is switched over.
+[[bin]]
+name = "netis-jobs-check"
+path = "src/bin/jobs_check.rs"
+
 [features]
 test-bins = []
 

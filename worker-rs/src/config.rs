@@ -714,6 +714,15 @@ fn deploy_from_env(
     })
 }
 
+/// The deploy settings on their own, whatever `WORKER_KINDS` says (the jobs check tool).
+pub fn deploy_config_from_env(
+    env: &HashMap<String, String>,
+    home: &Path,
+    worker_id: &str,
+) -> Result<DeployConfig, String> {
+    deploy_from_env(env, home, worker_id)
+}
+
 impl Config {
     /// Settings for the kinds this program implements (`contract::IMPLEMENTED_KINDS`). No
     /// `WORKER_KINDS` means `ANALYSIS` only.

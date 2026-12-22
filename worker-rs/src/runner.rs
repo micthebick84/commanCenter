@@ -20,6 +20,7 @@ use crate::deploy::{self, DeployDeps};
 use crate::dns::Cloudflare;
 use crate::docker::Docker;
 use crate::dto::{Heartbeat, ResultRequest, TaskClaim};
+use crate::jobs::{self, JobsContext, schedule::SystemClock};
 use crate::log;
 use crate::mask::SecretMasker;
 use crate::mcp::McpSupport;
@@ -51,6 +52,8 @@ const REPLAY_MAX_ATTEMPTS: u32 = 3;
 const HOSTNAME_MAX_UNITS: usize = 100;
 /// How often a sleeping thread looks at the stop flag.
 const STOP_CHECK: Duration = Duration::from_millis(50);
+/// How long a stop waits for the periodic job threads; a round still running then is left behind.
+const JOBS_SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone)]
 pub struct Timings {
@@ -228,6 +231,9 @@ pub fn run_with(
     if takes(&config, "CLOSE") && (config.deploy.is_none() || config.close.is_none()) {
         return Err("CLOSE configured without deploy and close settings".to_string());
     }
+    if config.jobs.needs_docker() && config.deploy.is_none() {
+        return Err("RECONCILE/DOCKER_GC configured without deploy settings".to_string());
+    }
     log::add_configured_secrets(&configured_tokens(&config));
     let mcp = McpSupport::init(&config.home.join(".claude.json"), &mcp_out_file(&config));
     for line in startup_lines(&config) {
@@ -282,7 +288,24 @@ pub fn run_with(
         parent_env_os: &parent_env_os,
         docker_setup: opts.docker.as_ref(),
     };
-    std::thread::scope(|s| {
+    // outside the scope: a job in a long round must not hold back the end of the worker
+    let job_threads = jobs::spawn(
+        JobsContext {
+            cfg: config.jobs.clone(),
+            worker_id: config.worker_id.clone(),
+            api_base_url: config.api_base_url.clone(),
+            api_key: config.api_key.clone(),
+            deploy: config.deploy.clone(),
+            docker_setup: opts.docker.clone(),
+            cache: cache.clone(),
+            home: config.home.clone(),
+            env: opts.env.clone(),
+            hostname: hostname.clone(),
+            clock: Arc::new(SystemClock),
+        },
+        stop.clone(),
+    );
+    let outcome = std::thread::scope(|s| {
         let polling = s.spawn(|| guarded("polling", || shared.poll_loop()));
         s.spawn(|| guarded("heartbeat", || shared.heartbeat_loop()));
         s.spawn(|| guarded("admin", || shared.admin_loop()));
@@ -293,7 +316,9 @@ pub fn run_with(
         // Whatever ended the polling thread ends the other two as well.
         stop.store(true, Ordering::Relaxed);
         outcome
-    })
+    });
+    job_threads.wait_up_to(JOBS_SHUTDOWN_WAIT);
+    outcome
 }
 
 struct Shared<'a> {
@@ -387,19 +412,28 @@ pub fn close_vault_not_a_folder_warning(vault: &std::path::Path) -> String {
 
 /// The lines written at startup after the MCP preparation, in order.
 pub fn startup_lines(config: &Config) -> Vec<StartupLine> {
-    let mut lines = vec![startup_line(
-        Level::Info,
-        format!(
-            "worker-rs started: id={} kinds={}",
-            config.worker_id,
-            config.kinds.join(",")
-        ),
-    )];
+    let mut started = format!(
+        "worker-rs started: id={} kinds={}",
+        config.worker_id,
+        config.kinds.join(",")
+    );
+    if !config.jobs.owned.is_empty() {
+        let names: Vec<&str> = config.jobs.owned.iter().map(|j| j.name()).collect();
+        started.push_str(&format!(" jobs={}", names.join(",")));
+    }
+    let mut lines = vec![startup_line(Level::Info, started)];
     if let Some(d) = &config.deploy {
-        lines.push(startup_line(
-            Level::Info,
-            prebuild_tools_line(&d.toolchains),
-        ));
+        // settings read for the docker jobs alone: this worker pre-builds nothing
+        let only_jobs = config.jobs.needs_docker()
+            && !["DEPLOY", "UNDEPLOY", "CLOSE"]
+                .iter()
+                .any(|k| takes(config, k));
+        if !only_jobs {
+            lines.push(startup_line(
+                Level::Info,
+                prebuild_tools_line(&d.toolchains),
+            ));
+        }
         let (info, warning) = docker_daemon_lines(d.remote_daemon, &d.public_host);
         lines.extend(info.map(|l| startup_line(Level::Info, l)));
         lines.extend(warning.map(|l| startup_line(Level::Warn, l)));
@@ -414,6 +448,7 @@ pub fn startup_lines(config: &Config) -> Vec<StartupLine> {
             Some(_) => {}
         }
     }
+    lines.extend(jobs::startup_lines(&config.jobs));
     lines
 }
 

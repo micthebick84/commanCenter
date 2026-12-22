@@ -34,10 +34,10 @@ import static org.mockito.Mockito.when;
  * <pre>
  * USAGE_CHECK_PROJECTS=복사본을 "projects"로 품은 폴더 USAGE_CHECK_OUT=파일 \
  *   [USAGE_CHECK_ROOTS=쉼표 목록(글자로만 씀)] [USAGE_CHECK_MAX_MB=256] \
- *   ./gradlew test --tests '*ClaudeUsageRealCheck'
+ *   ./gradlew test --tests '*ClaudeUsageRealCheck' --rerun
  * </pre>
  *
- * 결과 파일에는 세션 id가 있다 — 이 PC 밖으로 내보내지 말고 끝나면 지울 것.
+ * --rerun이 없으면 gradle이 바뀐 것이 없다며 건너뛴다(결과 파일이 안 생긴다). 결과 파일에는 세션 id가 있다 — 이 PC 밖으로 내보내지 말고 끝나면 지울 것.
  */
 @EnabledIfEnvironmentVariable(named = "USAGE_CHECK_PROJECTS", matches = ".+")
 @EnabledIfEnvironmentVariable(named = "USAGE_CHECK_OUT", matches = ".+")

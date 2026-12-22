@@ -371,6 +371,139 @@ fn discard_under_lock_reports_leftovers_as_an_error() {
     drop(held);
 }
 
+// ---- links and unknown states at the new entry points -------------------------------------------
+
+/// `link` must still be a link to the registered worktree `target`, which is untouched.
+fn assert_link_left_alone(f: &Fixture, link: &Path, target: &Path, target_name: &str) {
+    assert!(target.join("first.txt").exists(), "target was emptied");
+    assert!(target.join(".git").is_file());
+    assert!(git(&f.cache_dir, &["worktree", "list"]).contains(target_name));
+    assert!(std::fs::symlink_metadata(link).is_ok(), "the link is gone");
+    assert!(link.join("first.txt").exists());
+}
+
+#[test]
+fn discard_under_lock_refuses_a_folder_that_is_a_link() {
+    let f = fixture();
+    // `mklink` does not accept the `/` of the repo key: rebuild with native separators
+    let target: PathBuf = add_worktree(&f, "task-9").components().collect();
+    let link = target.parent().unwrap().join("task-5");
+    make_dir_link(&link, &target);
+    git(
+        &f.cache_dir,
+        &["branch", "netismaker/task-5", "origin/main"],
+    );
+
+    let err =
+        f.wt.discard_under_lock(&f.c, &f.key, WorktreeKind::Task, 5, "netismaker/")
+            .unwrap_err();
+    assert!(err.contains("task-5") && err.contains("링크"), "{err}");
+    assert_link_left_alone(&f, &link, &target, "task-9");
+    assert!(branches(&f).contains(&"netismaker/task-5".to_string()));
+}
+
+#[test]
+fn discard_ref_under_lock_refuses_a_folder_that_is_a_link() {
+    let f = fixture();
+    // `mklink` does not accept the `/` of the repo key: rebuild with native separators
+    let target: PathBuf = add_worktree(&f, "ref-9").components().collect();
+    let link = target.parent().unwrap().join("ref-5");
+    make_dir_link(&link, &target);
+
+    for cache_dir in [Some(f.cache_dir.as_path()), None] {
+        let err = discard_ref_under_lock(&f.c, &link, cache_dir).unwrap_err();
+        assert!(err.contains("ref-5") && err.contains("링크"), "{err}");
+        assert_link_left_alone(&f, &link, &target, "ref-9");
+    }
+}
+
+#[test]
+fn ref_with_a_cache_in_an_unknown_state_stays() {
+    let root = TempDir::new("ref-unknown");
+    let c = cache(&root.path().join("repos"));
+    let dir = root.path().join("ref");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), "a").unwrap();
+
+    let linked = root.path().join("linked-git");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::create_dir_all(root.path().join("real-git")).unwrap();
+    make_dir_link(&linked.join(".git"), &root.path().join("real-git"));
+    let file = root.path().join("file-git");
+    std::fs::create_dir_all(&file).unwrap();
+    std::fs::write(file.join(".git"), "gitdir: elsewhere").unwrap();
+
+    for cache_dir in [root.path().join("bad\0cache"), linked, file] {
+        let got = discard_ref_under_lock(&c, &dir, Some(&cache_dir));
+        assert!(got.is_err(), "{}: {got:?}", cache_dir.display());
+        assert!(dir.join("a.txt").exists());
+    }
+}
+
+#[test]
+fn a_folder_in_an_unknown_state_is_an_error_and_keeps_the_branches() {
+    let f = fixture();
+    git(
+        &f.cache_dir,
+        &["branch", "netismaker/task-5", "origin/main"],
+    );
+    let wt = Worktrees {
+        root: f.wt_root.path().join("bad\0root"),
+    };
+    let got = wt.discard_under_lock(&f.c, &f.key, WorktreeKind::Task, 5, "netismaker/");
+    assert!(got.is_err(), "{got:?}");
+    assert!(branches(&f).contains(&"netismaker/task-5".to_string()));
+
+    let bad = f.wt_root.path().join("bad\0ref");
+    for cache_dir in [Some(f.cache_dir.as_path()), None] {
+        let got = discard_ref_under_lock(&f.c, &bad, cache_dir);
+        assert!(got.is_err(), "{got:?}");
+    }
+}
+
+#[test]
+fn counted_delete_does_not_count_a_file_it_could_not_delete() {
+    let root = TempDir::new("counted-fail");
+    let tree = root.path().join("tree");
+    let stuck = tree.join("stuck");
+    std::fs::create_dir_all(&stuck).unwrap();
+    std::fs::write(tree.join("gone.bin"), vec![0u8; 4]).unwrap();
+    std::fs::write(stuck.join("kept.bin"), vec![0u8; 1000]).unwrap();
+
+    // no delete sharing: the file cannot be deleted while this handle is open
+    #[cfg(windows)]
+    let held = {
+        use std::os::windows::fs::OpenOptionsExt;
+        File::options()
+            .read(true)
+            .share_mode(0)
+            .open(stuck.join("kept.bin"))
+            .unwrap()
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o500)).unwrap();
+        if std::fs::write(stuck.join("probe"), "x").is_ok() {
+            return; // root ignores the permission
+        }
+    }
+
+    let got = delete_tree_counted(&tree);
+    assert_eq!(got.freed_bytes, 4);
+    assert!(got.failures >= 1);
+    assert!(got.first_error.is_some());
+    assert!(stuck.join("kept.bin").exists());
+
+    #[cfg(windows)]
+    drop(held);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+}
+
 #[cfg(windows)]
 fn make_dir_link(link: &Path, target: &Path) {
     let out = std::process::Command::new("cmd")

@@ -55,9 +55,7 @@ impl Worktrees {
 
     /// `<root>/<local_key>/patch-before-<task_id>` or `patch-after-<task_id>`.
     pub fn patch_dir(&self, local_key: &str, kind: PatchKind, task_id: i64) -> PathBuf {
-        self.root
-            .join(local_key)
-            .join(format!("{}{task_id}", kind.prefix()))
+        self.kind_dir(local_key, kind.kind(), task_id)
     }
 
     /// A detached worktree of one commit, for the partial patch's "before" and "after" builds
@@ -180,7 +178,8 @@ impl Worktrees {
     /// Java `WorktreeService.discardUnderLock`: the caller holds the repo lock of `local_key`.
     /// The folder is `<root>/<local_key>/<kind prefix><task_id>`, the cache
     /// `<repos_dir>/<local_key>`; local branches go for [`WorktreeKind::Task`] only. A
-    /// `git worktree lock`ed folder is left alone; leftovers after the delete are an error.
+    /// `git worktree lock`ed folder is left alone; leftovers after the delete are an error, and so
+    /// is a folder that is a link or whose state cannot be read (see [`folder_present`]).
     pub fn discard_under_lock(
         &self,
         cache: &GitCache,
@@ -191,6 +190,7 @@ impl Worktrees {
     ) -> Result<Discard, String> {
         let dir = self.kind_dir(local_key, kind, task_id);
         let repo_dir = cache.repos_dir.join(local_key);
+        folder_present(&dir)?;
         let branches = (kind == WorktreeKind::Task).then_some(branch_prefix);
         discard_dir(cache, &repo_dir, &dir, task_id, branches)
     }
@@ -228,16 +228,20 @@ fn discard_dir(
 }
 
 /// Java `WorktreeService.discardRefUnderLock`, for one read-only reference worktree. With a
-/// `cache_dir` the caller holds that cache's repo lock. Without one (or when it has no `.git`
-/// folder: the source cache is unknown) there is no lock check and no git, only the folder goes.
+/// `cache_dir` the caller holds that cache's repo lock. Without one (or when it has no `.git`:
+/// the source cache is unknown) there is no lock check and no git, only the folder goes.
 /// Reference worktrees are detached, so there is no branch to delete.
+///
+/// An error, with nothing deleted: `ref_dir` is a link or its state cannot be read
+/// ([`folder_present`]), or it cannot be told whether `cache_dir` is a cache
+/// ([`given_cache`]).
 pub fn discard_ref_under_lock(
     cache: &GitCache,
     ref_dir: &Path,
     cache_dir: Option<&Path>,
 ) -> Result<Discard, String> {
-    let cache_dir = cache_dir.filter(|d| has_git_dir(d));
-    let present = std::fs::symlink_metadata(ref_dir).is_ok();
+    let present = folder_present(ref_dir)?;
+    let cache_dir = given_cache(cache_dir)?;
     if present && cache_dir.is_some() && is_git_locked(ref_dir) {
         return Ok(Discard::GitLocked);
     }
@@ -247,6 +251,45 @@ pub fn discard_ref_under_lock(
         Ok(Discard::Removed)
     } else {
         Ok(Discard::Absent)
+    }
+}
+
+/// The folder a new discard entry point is about to delete: `false` only when it is not there.
+/// A link is refused, because `git worktree remove` follows it and deletes the worktree it
+/// points at; so is any state that cannot be read.
+fn folder_present(dir: &Path) -> Result<bool, String> {
+    match std::fs::symlink_metadata(dir) {
+        Ok(meta) if is_link(&meta) => Err(format!(
+            "worktree 폴더가 링크라 지우지 않음: {}",
+            dir.display()
+        )),
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(format!(
+            "worktree 폴더 상태를 알 수 없어 지우지 않음: {} ({e})",
+            dir.display()
+        )),
+    }
+}
+
+/// The given source cache of a reference worktree: with a plain `.git` folder it is used, without
+/// any `.git` there is none. Anything else is unknown, and then nothing may be deleted.
+fn given_cache(cache_dir: Option<&Path>) -> Result<Option<&Path>, String> {
+    let Some(dir) = cache_dir else {
+        return Ok(None);
+    };
+    let git_dir = dir.join(".git");
+    let unknown = |why: String| {
+        format!(
+            "원본 캐시를 알 수 없어 지우지 않음: {} ({why})",
+            git_dir.display()
+        )
+    };
+    match std::fs::symlink_metadata(&git_dir) {
+        Ok(meta) if meta.is_dir() && !is_link(&meta) => Ok(Some(dir)),
+        Ok(_) => Err(unknown("폴더가 아님".to_string())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(unknown(e.to_string())),
     }
 }
 
@@ -277,9 +320,13 @@ const KINDS: [(WorktreeKind, &str); 5] = [
 ];
 
 impl WorktreeKind {
-    /// The enum order is the order of [`KINDS`].
+    /// Looked up by kind in [`KINDS`], so the order of the table and of the enum do not matter.
     fn prefix(self) -> &'static str {
-        KINDS[self as usize].1
+        KINDS
+            .iter()
+            .find(|(kind, _)| *kind == self)
+            .map(|(_, prefix)| *prefix)
+            .expect("every kind has a row in KINDS")
     }
 }
 

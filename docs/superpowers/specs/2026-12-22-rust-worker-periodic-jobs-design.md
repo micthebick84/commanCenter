@@ -1,6 +1,6 @@
-# Rust 워커 — 주기 작업 이식 설계 (2026-12-22, 승인 전)
+# Rust 워커 — 주기 작업 이식 설계 (2026-12-22, 승인됨)
 
-- 상태: 승인 대기(검토자 읽기 반영). 사용자가 정한 것은 §3, 작성자 판단은 §10에 모았다.
+- 상태: 승인됨(2026-12-22, 검토자 읽기 반영). 사용자가 정한 것은 §3, 작성자 판단은 §10에 모았다.
 - 범위: `worker-rs`(주기 작업 다섯 개), Java 계약 시험(`worker-rs/contract/` 쓰기), 시작 스크립트(`scripts/start-public.ps1`·`public-proc.ps1`). API·프론트·인터뷰 서비스·DB 변경 없음. Java 워커의 제품 코드 변경 없음.
 - 근거: `2026-11-28-rust-worker-skeleton-design.md`(이하 "1단계"), `2026-11-29-rust-worker-deploy-design.md`(이하 "배포 이식"), `2026-12-01-rust-worker-close-design.md`(이하 "종료 이식").
 

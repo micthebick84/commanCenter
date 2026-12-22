@@ -439,16 +439,33 @@ fn normalized(path: &Path) -> PathBuf {
 mod tests {
     use super::*;
     use crate::jobs::config::DailyAt;
-    use std::cell::Cell;
+
+    fn make_old(folder: &Path) {
+        let mut options = std::fs::OpenOptions::new();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_WRITE_ATTRIBUTES; FILE_FLAG_BACKUP_SEMANTICS opens folders
+            options.access_mode(0x0100).custom_flags(0x0200_0000);
+        }
+        #[cfg(not(windows))]
+        options.read(true);
+        let month_ago = SystemTime::now() - Duration::from_secs(30 * 86_400);
+        options
+            .open(folder)
+            .unwrap()
+            .set_modified(month_ago)
+            .unwrap();
+    }
 
     /// The repo lock is taken without waiting, so a test cannot make the round wait for another
     /// holder: the folder is made again in the step between the judgement and the lock instead.
+    /// Without that step the same old folder is removed, so only the new folder time keeps it.
     #[test]
     fn rejudges_inside_the_repo_lock() {
         let base =
             std::env::temp_dir().join(format!("netis-worker-rs-rejudge-{}", std::process::id()));
         let dir = base.join("wt").join("acme").join("ghost").join("task-9");
-        std::fs::create_dir_all(&dir).unwrap();
         let cfg = WorktreeCleanupConfig {
             root: base.join("wt"),
             branch_prefix: "netismaker/".to_string(),
@@ -467,25 +484,37 @@ mod tests {
             lock_poll: Duration::from_millis(10),
             git_timeout: Duration::from_secs(10),
         };
-        // old by the first judgement's clock; made again just before the lock
-        let later = SystemTime::now() + Duration::from_secs(8 * 86_400);
-        let made_again = Cell::new(false);
-        let round = run(
-            &cfg,
-            &cache,
-            &base.join("home"),
-            &|| Ok(HashSet::new()),
-            later,
-            &|folder| {
-                std::fs::remove_dir(folder).unwrap();
-                std::fs::create_dir(folder).unwrap();
-                made_again.set(true);
-            },
-        );
+        let round = |before_lock: &dyn Fn(&Path)| {
+            std::fs::create_dir_all(&dir).unwrap();
+            make_old(&dir);
+            run(
+                &cfg,
+                &cache,
+                &base.join("home"),
+                &|| Ok(HashSet::new()),
+                SystemTime::now(),
+                before_lock,
+            )
+        };
+
+        let made_again = round(&|folder| {
+            std::fs::remove_dir(folder).unwrap();
+            std::fs::create_dir(folder).unwrap();
+        });
         let kept = dir.is_dir();
+        let untouched = round(&|_| {});
+        let left = dir.is_dir();
         crate::worktree::remove_dir_no_follow(&base).unwrap();
-        assert!(made_again.get());
-        assert_eq!(round, Ok(Round::Done(vec![(dir, Outcome::TooNew)])));
+
+        assert_eq!(
+            made_again,
+            Ok(Round::Done(vec![(dir.clone(), Outcome::TooNew)]))
+        );
         assert!(kept);
+        assert_eq!(
+            untouched,
+            Ok(Round::Done(vec![(dir.clone(), Outcome::Removed)]))
+        );
+        assert!(!left);
     }
 }

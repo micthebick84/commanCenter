@@ -265,6 +265,9 @@ fn refuses_the_home_folder() {
         guarded_root(Path::new("  "), &home, "repos-dir").unwrap_err(),
         "repos-dir(REPOS_DIR)이 비어 있어 정리를 거부한다"
     );
+    // a filesystem root is refused for itself, not only for holding the home folder
+    let root = base.path().ancestors().last().unwrap();
+    assert!(guarded_root(root, &base.path().join("nobody"), "worktree-root").is_err());
     let file = base.path().join("file");
     std::fs::write(&file, "x").unwrap();
     for none in [base.path().join("missing"), file] {

@@ -75,8 +75,13 @@ export class ClaimLoop {
       let claim: InterviewClaimResponse | null = null;
       try {
         claim = await this.client.claim();
-      } catch {
+      } catch (err) {
         claim = null; // transient API error: back off and retry next tick
+        if ((err as Error).name === 'TimeoutError') {
+          // 기동 알림으로 되돌리지 않는다 — 알림은 이 워커의 RUNNING 세션을 모두 되돌려 진행 중인 다른 턴까지 끊는다.
+          // eslint-disable-next-line no-console
+          console.warn('[claim-loop] claim 시간 초과 — API가 이미 배정한 세션이 있으면 하트비트 두절로 서버가 되돌린다');
+        }
       }
       if (claim) {
         const sid = claim.sessionId;

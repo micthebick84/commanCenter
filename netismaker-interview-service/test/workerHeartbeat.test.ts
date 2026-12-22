@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JavaApiClient } from '../src/api/javaClient.js';
 import type { ClaudeAuthStatus } from '../src/claudeAuth.js';
 import { WorkerHeartbeatReporter, serviceVersion } from '../src/workerHeartbeat.js';
 import type { WorkerHeartbeatRequest } from '../src/types.js';
+import { hang, settledWithin, shrinkTimeouts } from './fixtures/hangingApi.js';
 
 const DEAD: ClaudeAuthStatus = { ok: false, method: 'CREDENTIALS', expiresAt: '2026-10-31T02:23:45.460Z' };
 const ALIVE: ClaudeAuthStatus = { ok: true, method: 'CREDENTIALS', expiresAt: '2026-12-01T00:00:00.000Z' };
@@ -106,6 +108,27 @@ describe('WorkerHeartbeatReporter (스펙 2026-11-02 §5)', () => {
     release(ALIVE);
     await Promise.all([first, second]);
     expect(client.workerHeartbeat).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('WorkerHeartbeatReporter — API가 연결은 받고 답하지 않을 때(실제 JavaApiClient)', () => {
+  it('멈춘 보고는 시간 제한으로 끝나고 다음 회차가 새로 보낸다 — 하나가 멈춰 뒤의 보고를 모두 막지 않는다', async () => {
+    shrinkTimeouts(20);
+    const fetchFn = vi
+      .fn()
+      .mockImplementationOnce((_u: string, init: RequestInit) => hang(init))
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const client = new JavaApiClient({ apiBaseUrl: 'http://api:8090', workerApiKey: 'KEY', workerId: 'iw-1' }, fetchFn as never);
+    const reporter = new WorkerHeartbeatReporter(client, {
+      workerId: 'iw-1',
+      version: 'v',
+      intervalMs: 20_000,
+      authIntervalMs: 300_000,
+      checkAuth: async () => ALIVE,
+    });
+    expect(await settledWithin(reporter.tick(), 3_000)).toBeUndefined();
+    expect(await settledWithin(reporter.tick(), 3_000)).toBeUndefined();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 });
 

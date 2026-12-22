@@ -47,10 +47,14 @@ import static org.mockito.Mockito.when;
  * {@code "run"}이면 {@code in.rounds}를 같은 임시 홈에서 차례로 돈다. 회차의 {@code writes}는 {@code {projects}} 아래 파일 조작이다:
  * {@code content}(새로 씀)·{@code append}(덧붙임)·{@code delete}·셋 다 없으면 수정 시각만 바꿈. {@code mtimeNanos}는 조작 뒤의 수정 시각
  * (epoch 나노초). 내용은 조각 목록이고 조각은 {@code {"text"}}, {@code {"pad":{prefix,char,count,suffix}}}(prefix + char×count + suffix),
- * {@code {"repeat":{template,count}}}(template의 {i} = 0부터) 중 하나다. 시험 설정은 worktreeRoot {@code C:/fake/wt},
- * reposDir {@code C:/fake/netis/repos}. {@code reply}는 묶음마다 돌려주는 응답이다. {@code out.rounds}의 {@code batches}는 가짜 서버가
- * 받은 JSON 그대로이되, 한 묶음이라도 이벤트가 100건을 넘는 회차는 모든 묶음을
- * {@code {machine,unreadableLines,size,first,last}}로 줄여 적는다.
+ * {@code {"repeat":{template,count}}}(template의 {i} = 0부터) 중 하나다. {@code reply}는 묶음마다 돌려주는 응답이다. {@code out.rounds}의 {@code batches}는 가짜 서버가
+ * 받은 JSON이되, 한 묶음이라도 이벤트가 100건을 넘는 회차는 모든 묶음을
+ * {@code {machine,unreadableLines,size,first,last}}로 줄여 적는다. {@code reply} 대신 {@code replies}(목록)가 있으면 n번째 묶음에 n번째
+ * 응답을 돌려준다(목록보다 묶음이 많으면 마지막 것). {@code in.config}의 worktreeRoot·reposDir은 SYMPHONY 판정에 쓰는 값이다.
+ *
+ * <p>적어 둔 묶음의 숫자는 JSON 트리를 거치며 표기가 바뀐다({@code 1.7934912E+9}) — 전선 위의 정확한 글자는 {@code usage-call.json}이
+ * 묶는다. {@code machine} 사례의 {@code configured}는 운영자가 설정한 값이다: {@code UsageCollectProperties}가 빈 값을 {@code machineName()}에
+ * 닿기 전에 null로 바꾸므로 빈 값도 호스트 이름이 된다.
  * {@code state}는 회차 뒤 상태 파일(없으면 null)이고 키의 임시 경로는 {@code {projects}/…}(구분자 {@code /})로 바꾼다.
  */
 class WorkerRsJobsUsageCasesTest {
@@ -397,12 +401,30 @@ class WorkerRsJobsUsageCasesTest {
         ObjectNode o = contract.api.createObjectNode();
         ArrayNode a = o.putArray("writes");
         for (ObjectNode w : writes) a.add(w);
-        o.putObject("reply").put("status", status).put("inserted", 5).put("updated", 3).put("skipped", 2);
+        o.set("reply", reply(status));
         return o;
     }
 
+    private ObjectNode reply(int status) {
+        return contract.api.createObjectNode().put("status", status).put("inserted", 5).put("updated", 3)
+                .put("skipped", 2);
+    }
+
+    /** 묶음마다 다른 응답을 주는 회차. */
+    private ObjectNode roundByBatch(int[] statuses, ObjectNode... writes) {
+        ObjectNode o = round(200, writes);
+        o.remove("reply");
+        ArrayNode a = o.putArray("replies");
+        for (int s : statuses) a.add(reply(s));
+        return o;
+    }
+
+    private static final String WORKTREE_ROOT = "C:/fake/wt";
+    private static final String REPOS_DIR = "C:/fake/netis/repos";
+
     private ObjectNode config(boolean includeDirect, int maxMb) {
         ObjectNode o = contract.api.createObjectNode();
+        o.put("worktreeRoot", WORKTREE_ROOT).put("reposDir", REPOS_DIR);
         o.put("includeDirect", includeDirect).put("countFrom", "2026-10-01").put("machine", "pc-test")
                 .put("maxMbPerRun", maxMb);
         o.putArray("symphonyRoots").add("C:/fake/extra");
@@ -413,9 +435,13 @@ class WorkerRsJobsUsageCasesTest {
     void usageRunCases() throws Exception {
         WorkerRsJobsCasesTest.Cases cases = new WorkerRsJobsCasesTest.Cases(contract);
 
-        String same1 = event("dup", SYM + ",\"sessionId\":\"first\"", TS, 10) + "\n";
+        String same1 = line("\"assistant\"", "\"dup\"", "\"req_dup\"", q(TS), "\"m-10\"",
+                "{\"input_tokens\":10,\"output_tokens\":1,"
+                        + "\"cache_creation\":{\"ephemeral_5m_input_tokens\":6,\"ephemeral_1h_input_tokens\":3}}",
+                SYM + ",\"sessionId\":\"first\"") + "\n";
         String same2 = line("\"assistant\"", "\"dup\"", "\"req_dup\"", q("2026-11-02T00:00:00.5+09:00"), "\"later\"",
-                "{\"input_tokens\":4,\"output_tokens\":9,\"cache_read_input_tokens\":7,\"cache_creation_input_tokens\":2}",
+                "{\"input_tokens\":4,\"output_tokens\":9,\"cache_read_input_tokens\":7,"
+                        + "\"cache_creation\":{\"ephemeral_5m_input_tokens\":2,\"ephemeral_1h_input_tokens\":8}}",
                 DIR_CWD + ",\"sessionId\":\"second\"") + "\n";
         run(cases, "same-key-takes-max", config(true, 256), round(200,
                 write("alpha/one.jsonl", MTIME, text(same1)),
@@ -438,8 +464,23 @@ class WorkerRsJobsUsageCasesTest {
                     write("beta/subagents/deep.jsonl", MTIME, text(sym("nested") + sym("nested-2").replace("\n", "\r\n")))));
         }
 
+        // 깨진 줄 하나 — 읽지 못한 줄 수는 모든 묶음에 같은 값으로 실린다
         run(cases, "two-batches", config(false, 256), round(200, write("alpha/one.jsonl", MTIME,
-                repeat(event("k{i}", SYM, TS, 1) + "\n", 1001))));
+                text("{broken\n"), repeat(event("k{i}", SYM, TS, 1) + "\n", 1001))));
+        run(cases, "second-batch-fails", config(false, 256),
+                round(200, write("alpha/one.jsonl", MTIME, text(sym("a")))),
+                roundByBatch(new int[]{200, 500}, op("alpha/one.jsonl", "append", MTIME + 1_000_000_000L,
+                        repeat(event("k{i}", SYM, TS, 1) + "\n", 1001))),
+                round(200));
+        // 파일 하나는 상한(1MB) 안, 둘을 합치면 넘는다 — 셋째 파일은 그 회차에 손대지 않는다
+        run(cases, "budget-spans-two-files", config(false, 1),
+                round(200,
+                        write("alpha/one.jsonl", MTIME, text(sym("a1")),
+                                pad("{\"type\":\"user\",\"pad\":\"", "x", 600_000, "\"}\n"), text(sym("a2"))),
+                        write("beta/two.jsonl", MTIME, text(sym("b1")),
+                                pad("{\"type\":\"user\",\"pad\":\"", "x", 600_000, "\"}\n"), text(sym("b2"))),
+                        write("gamma/three.jsonl", MTIME, text(sym("c")))),
+                round(200));
         run(cases, "no-files", config(false, 256), round(200));
 
         run(cases, "budget-hit-then-resume", config(false, 1),
@@ -485,11 +526,11 @@ class WorkerRsJobsUsageCasesTest {
         contract.checkJson("cases/job-usage-run.json", cases.arr);
     }
 
-    private ClaudeCodeUsageCollector collector(UsageCollectProperties cfg, WorkerHttpClient http, Path home)
-            throws Exception {
+    private ClaudeCodeUsageCollector collector(UsageCollectProperties cfg, WorkerHttpClient http, Path home,
+                                               String worktreeRoot, String reposDir) throws Exception {
         WorkerProperties props = mock(WorkerProperties.class);
-        when(props.worktreeRoot()).thenReturn("C:/fake/wt");
-        when(props.reposDir()).thenReturn("C:/fake/netis/repos");
+        when(props.worktreeRoot()).thenReturn(worktreeRoot);
+        when(props.reposDir()).thenReturn(reposDir);
         var ctor = ClaudeCodeUsageCollector.class.getDeclaredConstructor(WorkerProperties.class,
                 UsageCollectProperties.class, WorkerHttpClient.class, Path.class, Map.class);
         ctor.setAccessible(true);
@@ -498,7 +539,8 @@ class WorkerRsJobsUsageCasesTest {
 
     private void machine(WorkerRsJobsCasesTest.Cases cases, String name, String configured) throws Exception {
         var cfg = new UsageCollectProperties(true, 300, false, List.of(), null, configured, 1, null);
-        String got = ReflectionTestUtils.invokeMethod(collector(cfg, mock(WorkerHttpClient.class), tmp), "machineName");
+        String got = ReflectionTestUtils.invokeMethod(
+                collector(cfg, mock(WorkerHttpClient.class), tmp, WORKTREE_ROOT, REPOS_DIR), "machineName");
         if (configured == null || configured.isBlank()) {
             String host;
             try {
@@ -549,16 +591,17 @@ class WorkerRsJobsUsageCasesTest {
                 config.get("countFrom").asText(), config.get("machine").asText(), config.get("maxMbPerRun").asInt(), null);
 
         List<JsonNode> received = new ArrayList<>();
-        JsonNode[] reply = new JsonNode[1];
+        List<JsonNode> replies = new ArrayList<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         try {
             server.createContext("/worker/usage/claude-code-events", ex -> {
                 JsonNode body = exact.readTree(ex.getRequestBody().readAllBytes());
                 received.add(body);
-                int status = reply[0].get("status").asInt();
+                JsonNode reply = replies.get(Math.min(received.size(), replies.size()) - 1);
+                int status = reply.get("status").asInt();
                 ObjectNode res = contract.api.createObjectNode();
-                res.put("received", body.get("events").size()).put("inserted", reply[0].get("inserted").asInt())
-                        .put("updated", reply[0].get("updated").asInt()).put("skipped", reply[0].get("skipped").asInt());
+                res.put("received", body.get("events").size()).put("inserted", reply.get("inserted").asInt())
+                        .put("updated", reply.get("updated").asInt()).put("skipped", reply.get("skipped").asInt());
                 byte[] out = contract.api.writeValueAsBytes(res);
                 ex.getResponseHeaders().add("Content-Type", "application/json");
                 ex.sendResponseHeaders(status, out.length);
@@ -569,12 +612,15 @@ class WorkerRsJobsUsageCasesTest {
             WorkerProperties clientProps = mock(WorkerProperties.class);
             when(clientProps.apiBaseUrl()).thenReturn("http://127.0.0.1:" + server.getAddress().getPort());
             when(clientProps.apiKey()).thenReturn("fake-api-key");
-            ClaudeCodeUsageCollector collector = collector(cfg, new WorkerHttpClient(clientProps), home);
+            ClaudeCodeUsageCollector collector = collector(cfg, new WorkerHttpClient(clientProps), home,
+                    config.get("worktreeRoot").asText(), config.get("reposDir").asText());
 
             for (ObjectNode round : rounds) {
                 inRounds.add(round);
                 for (JsonNode w : round.get("writes")) apply(projects, w);
-                reply[0] = round.get("reply");
+                replies.clear();
+                if (round.has("replies")) round.get("replies").forEach(replies::add);
+                else replies.add(round.get("reply"));
                 received.clear();
                 Object result = ReflectionTestUtils.invokeMethod(collector, "runOnce");
                 ObjectNode out = outRounds.addObject();

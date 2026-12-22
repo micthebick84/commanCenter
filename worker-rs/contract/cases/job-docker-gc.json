@@ -276,7 +276,7 @@
     }
   },
   {
-    "name": "in-use-counts-toward-keep",
+    "name": "in-use-at-end-not-counted-beforehand",
     "in": {
       "containers": [
         {

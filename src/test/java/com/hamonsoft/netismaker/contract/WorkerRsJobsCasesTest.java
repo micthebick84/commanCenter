@@ -235,7 +235,7 @@ class WorkerRsJobsCasesTest {
                 img("netis-task-2:b"), img("netis-task-2:a"));
         gc(cases, "keep-one", List.of(), many, 1, Set.of());
         gc(cases, "keep-two", List.of(), many, 2, Set.of());
-        gc(cases, "in-use-counts-toward-keep",
+        gc(cases, "in-use-at-end-not-counted-beforehand",
                 List.of(c("netis-task-1", "running", 0, "netis-task-1:a")), many, 2, Set.of());
         gc(cases, "in-use-newest-fills-keep-one",
                 List.of(c("netis-task-1", "running", 0, "netis-task-1:c")), many, 1, Set.of());

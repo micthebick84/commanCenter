@@ -52,6 +52,12 @@
 #                               Java worker, which then needs WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE;
 #                               other deploy settings come from this file like the Java worker's);
 #                               anything else = worker-rs is not touched at all
+#   WORKER_RS_JOBS              periodic jobs worker-rs runs instead of the Java worker (comma list of RECONCILE,
+#                               DOCKER_GC, USAGE, WORKTREE_CLEANUP, REPO_CACHE_CLEANUP; default empty = all Java;
+#                               needs WORKER_RS_ENABLED=true). worker-rs gets it as WORKER_JOBS, the Java worker gets
+#                               the matching *_ENABLED=false. After a change restart worker and worker-rs together
+#   WORKER_JAVA_ENABLED         false = do not start the Java worker even with -WithWorkers (a running one is not
+#                               stopped); jobs left without an owner fail the run. Anything else = start it
 #   USAGE_RS_ENABLED            true = also start usage-rs (gets WORKER_API_KEY as the API sees it, USAGE_RS_JWKS_URL =
 #                               http://localhost:9000/oauth2/jwks, USAGE_RS_ISSUER = the auth origin; USAGE_RS_PORT,
 #                               USAGE_COUNT_FROM and SPRING_DATASOURCE_* reach it from this file like they reach the API);
@@ -542,8 +548,27 @@ if ($WithWorkers) {
     }
     if ($sp) { $sp = $sp -replace '\\', '/' }
 
-    if (Test-ServiceAlive $RunDir 'worker') {
+    # Who runs which periodic job (spec 2026-12-22-rust-worker-periodic-jobs-design.md sections 6.2 / 6.3):
+    # worker-rs gets the listed ones, the Java worker gets them switched off, the rest stays with Java.
+    $jobPlan = Resolve-WorkerJobs $env:WORKER_RS_JOBS $env:WORKER_RS_ENABLED
+    $rsJobs = @($jobPlan.Jobs)
+    foreach ($unknownJob in @($jobPlan.Unknown)) {
+        Write-Host "[warn] WORKER_RS_JOBS: unknown job ignored (the Java worker keeps it): $unknownJob"
+    }
+    $jobFlags = @{}
+    foreach ($k in @(Get-JobSwitchNames)) { $jobFlags[$k] = [Environment]::GetEnvironmentVariable($k, 'Process') }
+    $unowned = @(Get-UnownedJobs $rsJobs $env:WORKER_JAVA_ENABLED $jobFlags)
+    if ($unowned.Count -gt 0) { Write-Host "[FAIL] jobs without an owner: $($unowned -join ', ')"; $failed += 'jobs' }
+
+    if (Test-JavaWorkerOff $env:WORKER_JAVA_ENABLED) {
+        if (Test-ServiceAlive $RunDir 'worker') {
+            Write-Host "[warn] worker: still running although WORKER_JAVA_ENABLED=false - .\scripts\stop-public.ps1 -Only worker"
+        } else {
+            Write-Host "[off]  worker: WORKER_JAVA_ENABLED=false"
+        }
+    } elseif (Test-ServiceAlive $RunDir 'worker') {
         Write-Host "[skip] worker: already running"
+        if (Test-JobsRecordStale $RunDir 'worker' $rsJobs) { Write-Host "[warn] worker: started with other WORKER_RS_JOBS - restart worker and worker-rs together" }
     } else {
         Write-Host "[..]   worker starting"
         $workerEnv = @{
@@ -553,6 +578,8 @@ if ($WithWorkers) {
             WORKER_ID      = $(if ($env:WORKER_ID) { $env:WORKER_ID } else { 'win-worker-1' })
             CLAUDE_CLI     = $claudeCli
         }
+        $javaJobEnv = Get-JavaJobEnv $rsJobs
+        foreach ($k in $javaJobEnv.Keys) { $workerEnv[$k] = $javaJobEnv[$k] }
         if ($sp) { $workerEnv['SUPERPOWERS_PLUGIN_PATH'] = $sp }
         else { Write-Host "[warn] superpowers plugin not found - SDD implementation requests fall back to REVIEW (set SUPERPOWERS_PLUGIN_PATH)" }
         $workerJar = Get-ServiceJar 'netis-maker' $Root 'worker'
@@ -560,6 +587,7 @@ if ($WithWorkers) {
             $failed += 'worker'
         } else {
             $workerPid = Start-Service-Proc 'worker' $Root "`"$JavaExe`" $JavaOpts -jar `"$workerJar`" --spring.profiles.active=worker" $workerEnv
+            Write-JobsRecord $RunDir 'worker' $rsJobs
             # Find-AppPid's worker lookup takes the jar path (the JVM is the wrapper's child running it)
             if (Wait-Log 'worker' $SpringOk $SpringFail 240 $workerPid) { Write-Host "[ok]   worker ready"; Register-Service 'worker' $workerPid $workerJar }
             else { Write-Host "[FAIL] worker - see .run\worker.log"; $failed += 'worker' }
@@ -600,6 +628,7 @@ if ($WithWorkers) {
                 Write-Host "[FAIL] worker-rs: WORKER_RS_ID must differ from WORKER_ID ($sameId)"; $failed += 'worker-rs'
             } elseif (Test-ServiceAlive $RunDir 'worker-rs') {
                 Write-Host "[skip] worker-rs: already running"
+                if (Test-JobsRecordStale $RunDir 'worker-rs' $rsJobs) { Write-Host "[warn] worker-rs: started with other WORKER_RS_JOBS - restart worker and worker-rs together" }
             } else {
                 $rsExe = Get-ServiceExe 'netis-worker-rs' (Join-Path $Root 'worker-rs') 'worker-rs'
                 if (-not $rsExe) {
@@ -612,11 +641,14 @@ if ($WithWorkers) {
                         CLAUDE_CLI     = $claudeCli
                         WORKER_ID      = $rsId
                         WORKER_KINDS   = $(if ($env:WORKER_RS_KINDS) { $env:WORKER_RS_KINDS } else { 'ANALYSIS' })
-                        # DNS records this worker creates carry the Java worker's name as owner tag, so the Java
-                        # worker's DNS GC still reclaims them. Only read when WORKER_RS_KINDS includes DEPLOY.
+                        # DNS records this worker creates carry the Java worker's name as owner tag, so whichever
+                        # worker runs the DNS GC reclaims them. Read for deploys (WORKER_RS_KINDS) and docker jobs.
                         DEPLOY_DNS_OWNER_ID = (Get-EffectiveWorkerId $env:WORKER_ID 'win-worker-1')
                         WORKER_VERSION = "rs-$($script:workerRsSha7)"
+                        # always passed: an empty value removes a WORKER_JOBS inherited from elsewhere
+                        WORKER_JOBS    = ($rsJobs -join ',')
                     }
+                    Write-JobsRecord $RunDir 'worker-rs' $rsJobs
                     # Find-AppPid's worker-rs lookup takes the exe path (the process is the wrapper's child running it)
                     if (Wait-Log 'worker-rs' 'worker-rs started:' 'worker-rs fatal' 60 $rsPid) { Write-Host "[ok]   worker-rs ready"; Register-Service 'worker-rs' $rsPid $rsExe }
                     else { Write-Host "[FAIL] worker-rs - see .run\worker-rs.log"; $failed += 'worker-rs' }
@@ -624,6 +656,11 @@ if ($WithWorkers) {
             }
         } catch {
             Write-Host "[FAIL] worker-rs - $($_.Exception.Message)"; $failed += 'worker-rs'
+        }
+        # the Java worker was told not to run these, so nobody does while worker-rs is down
+        if ($failed -contains 'worker-rs') {
+            $waiting = @(Select-EnabledJobs $rsJobs $jobFlags)
+            if ($waiting.Count -gt 0) { Write-Host "[FAIL] worker-rs: jobs waiting until it is fixed: $($waiting -join ', ')" }
         }
     }
 }

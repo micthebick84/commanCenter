@@ -1,11 +1,13 @@
 //! The retention cleanup of task worktrees (Java `WorktreeCleanupJob` and
 //! `WorktreeCleanupPlanner`): `<root>/<a>/<b>/<kind>-<id>` and the read-only reference worktrees
 //! `<root>/_refs/task-<id>/<catalog id>` older than the retention days. When something cannot be
-//! told, the folder stays. Paths are the configured ones; resolved (`canonicalize`) paths are
-//! only compared, never handed to git or a delete.
+//! told, the folder stays. Git and deletes get the configured paths; resolved (`canonicalize`)
+//! paths are only for reading and comparing.
 
 use crate::jobs::config::WorktreeCleanupConfig;
-use crate::jobs::fsview::{guarded_root, is_plain_dir, plain_dirs, try_job_lock};
+use crate::jobs::fsview::{
+    guarded_root, is_plain_dir, normalized, parents_still_plain, plain_dirs, there, try_job_lock,
+};
 use crate::log;
 use crate::repo::GitCache;
 use crate::worktree::{
@@ -13,7 +15,7 @@ use crate::worktree::{
 };
 use std::collections::HashSet;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 const JOB_LOCK: &str = ".worktree-cleanup.lock";
@@ -398,14 +400,6 @@ fn lock_verdict(dir: &Path) -> Outcome {
     }
 }
 
-/// Every level between `root` (which may be a link) and `dir` is still a real folder.
-fn parents_still_plain(root: &Path, dir: &Path) -> bool {
-    dir.ancestors()
-        .skip(1)
-        .take_while(|p| *p != root)
-        .all(is_plain_dir)
-}
-
 /// Java `WorktreeCleanupPlanner.judge`; [`Outcome::Removed`] stands for "may be removed".
 fn judge(
     task_id: i64,
@@ -435,15 +429,6 @@ fn last_activity(dir: &Path) -> Option<SystemTime> {
         Ok(git) => Some(folder.max(git.modified().ok()?)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Some(folder),
         Err(_) => None,
-    }
-}
-
-/// "Not found" becomes `None`; any other error stays an error (it cannot be told).
-fn there<T>(found: io::Result<T>) -> io::Result<Option<T>> {
-    match found {
-        Ok(value) => Ok(Some(value)),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e),
     }
 }
 
@@ -503,25 +488,6 @@ fn ref_source_key(ref_dir: &Path, repos_dir: &Path) -> io::Result<Option<String>
         Some(m) if m.is_dir() && !is_link(&m) => Ok(Some(format!("{owner}/{repo}"))),
         _ => Ok(None),
     }
-}
-
-/// Java `Path.normalize`: `.` and `..` removed by text alone.
-fn normalized(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => match out.components().next_back() {
-                Some(Component::Normal(_)) => {
-                    out.pop();
-                }
-                Some(Component::RootDir) => {}
-                _ => out.push(part),
-            },
-            _ => out.push(part),
-        }
-    }
-    out
 }
 
 #[cfg(test)]

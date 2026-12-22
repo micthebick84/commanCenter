@@ -5,7 +5,7 @@
 use crate::worktree::is_link;
 use std::fs::{File, Metadata, OpenOptions, TryLockError};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Presence {
@@ -106,4 +106,40 @@ pub fn try_job_lock(file: &Path) -> io::Result<Option<File>> {
         Err(TryLockError::WouldBlock) => Ok(None),
         Err(TryLockError::Error(e)) => Err(e),
     }
+}
+
+/// Every level between `root` (which may be a link) and `dir` is still a real folder.
+pub(crate) fn parents_still_plain(root: &Path, dir: &Path) -> bool {
+    dir.ancestors()
+        .skip(1)
+        .take_while(|p| *p != root)
+        .all(is_plain_dir)
+}
+
+/// "Not found" becomes `None`; any other error stays an error (it cannot be told).
+pub(crate) fn there<T>(found: io::Result<T>) -> io::Result<Option<T>> {
+    match found {
+        Ok(value) => Ok(Some(value)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Java `Path.normalize`: `.` and `..` removed by text alone.
+pub(crate) fn normalized(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => match out.components().next_back() {
+                Some(Component::Normal(_)) => {
+                    out.pop();
+                }
+                Some(Component::RootDir) => {}
+                _ => out.push(part),
+            },
+            _ => out.push(part),
+        }
+    }
+    out
 }

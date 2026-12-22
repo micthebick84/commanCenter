@@ -136,29 +136,7 @@ impl Collector {
         };
 
         let mut round = Round::new(&self.cfg, self.symphony_roots());
-        let mut marks = Vec::new();
-        let mut present = HashSet::new();
-        let mut remaining = self.cfg.max_bytes_per_run;
-        for (key, path) in files {
-            present.insert(key.clone());
-            if round.result.budget_hit {
-                continue; // the other files are not touched this round
-            }
-            match read_on(&path, state.files.get(&key), remaining, &mut round) {
-                Ok(None) => {}
-                Ok(Some((start, mark))) => {
-                    remaining = remaining.saturating_sub(mark.offset - start);
-                    round.result.budget_hit = remaining == 0;
-                    marks.push((key, mark));
-                }
-                // deleted since the walk (Claude Code's cleanup): its old mark goes too
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    present.remove(&key);
-                }
-                // skipped this round only; the previous mark stays
-                Err(e) => log::warn(&unreadable_warning(&path, &e)),
-            }
-        }
+        let (marks, present) = read_files(files, &state, self.cfg.max_bytes_per_run, &mut round);
 
         let Round {
             mut result,
@@ -245,6 +223,40 @@ impl Collector {
             })
             .collect()
     }
+}
+
+/// Reads the listed files on from their marks into `round` until the budget is used up: the new
+/// marks, and the keys of the files that are still there.
+fn read_files(
+    files: Vec<(String, PathBuf)>,
+    state: &State,
+    budget: u64,
+    round: &mut Round,
+) -> (Vec<(String, FileMark)>, HashSet<String>) {
+    let mut marks = Vec::new();
+    let mut present = HashSet::new();
+    let mut remaining = budget;
+    for (key, path) in files {
+        present.insert(key.clone());
+        if round.result.budget_hit {
+            continue; // the other files are not touched this round
+        }
+        match read_on(&path, state.files.get(&key), remaining, round) {
+            Ok(None) => {}
+            Ok(Some((start, mark))) => {
+                remaining = remaining.saturating_sub(mark.offset - start);
+                round.result.budget_hit = remaining == 0;
+                marks.push((key, mark));
+            }
+            // deleted since the walk (Claude Code's cleanup): its old mark goes too
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                present.remove(&key);
+            }
+            // skipped this round only; the previous mark stays
+            Err(e) => log::warn(&unreadable_warning(&path, &e)),
+        }
+    }
+    (marks, present)
 }
 
 /// Reads `path` on from its mark into `round`: the start position and the new mark, or `None`
@@ -469,8 +481,11 @@ fn warn_walk(path: &Path, e: &io::Error) {
 fn unreadable_warning(path: &Path, e: &io::Error) -> String {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     format!(
-        "Claude 사용량 기록을 읽지 못해 이번 회차에서 건너뜀: {name} ({:?})",
-        e.kind()
+        "Claude 사용량 기록을 읽지 못해 이번 회차에서 건너뜀: {name} ({:?}{})",
+        e.kind(),
+        e.raw_os_error()
+            .map(|n| format!(", os error {n}"))
+            .unwrap_or_default()
     )
 }
 
@@ -522,6 +537,36 @@ mod tests {
             unreadable_warning(&path, &e),
             "Claude 사용량 기록을 읽지 못해 이번 회차에서 건너뜀: a.jsonl (PermissionDenied)"
         );
+    }
+
+    #[test]
+    fn a_listed_file_that_is_gone_leaves_the_present_set() {
+        let cfg = UsageConfig {
+            first_delay: std::time::Duration::ZERO,
+            interval: std::time::Duration::ZERO,
+            include_direct: true,
+            symphony_roots: Vec::new(),
+            count_from: time::macros::date!(2026 - 10 - 01),
+            machine: None,
+            max_bytes_per_run: 1,
+            api_base_url: String::new(),
+            worktree_root: PathBuf::new(),
+        };
+        let gone = std::env::temp_dir()
+            .join(format!("netis-usage-gone-{}", std::process::id()))
+            .join("gone.jsonl");
+        let mut state = State::default();
+        let mark = FileMark {
+            offset: 1,
+            size: 1,
+            mtime_millis: 1,
+        };
+        state.files.insert("gone".to_string(), mark);
+        let mut round = Round::new(&cfg, Vec::new());
+        let (marks, present) =
+            read_files(vec![("gone".to_string(), gone)], &state, 100, &mut round);
+        assert!(marks.is_empty());
+        assert!(present.is_empty());
     }
 
     #[test]

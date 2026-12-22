@@ -3921,8 +3921,7 @@ describe('InterviewRunner — API가 연결은 받고 답하지 않을 때(실�
     const realTimeout = AbortSignal.timeout.bind(AbortSignal);
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => realTimeout(30));
     const urls: string[] = [];
-    // 멈춘 API: 모든 요청(하트비트·활동·보고)이 연결만 받고 답하지 않는다 — 신호가 끊어야만 끝난다(신호가 없는 턴 하트비트는 영영 안 끝나지만
-    // 티커가 기다리지 않고 보내기만 하므로 보고를 막지 않는다).
+    // 멈춘 API: 모든 요청(하트비트·활동·보고)이 연결만 받고 답하지 않는다 — 신호가 끊어야만 끝난다.
     const fetchFn = vi.fn((input: string | URL, init: { signal?: AbortSignal } = {}) => {
       urls.push(String(input));
       const sig = init.signal;

@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JavaApiClient } from '../src/api/javaClient.js';
 import { ClaimLoop } from '../src/claimLoop.js';
 import { freshClaim } from './fixtures/claims.js';
+import { hang, settledWithin, shrinkTimeouts } from './fixtures/hangingApi.js';
 
 describe('ClaimLoop', () => {
   it('claims work, hands it to the runner, then continues; stops when stop() called', async () => {
@@ -509,7 +511,6 @@ describe('ClaimLoop 같은 세션이 겹칠 때(소유 상실 뒤 재claim)', ()
 
   it('런너가 던지면 그 claim의 순번으로 fail을 보낸다(실제 JavaApiClient)', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { JavaApiClient } = await import('../src/api/javaClient.js');
     const urls: string[] = [];
     let claimed = false;
     const fetchFn = vi.fn(async (input: string | URL) => {
@@ -533,5 +534,63 @@ describe('ClaimLoop 같은 세션이 겹칠 때(소유 상실 뒤 재claim)', ()
     const fail = urls.find((u) => u.includes('/fail?'));
     expect(fail).toBe('http://api:8090/worker/interviews/42/fail?workerId=iw-1&claimSeq=5&reason=runner%20crashed%3A%20boom');
     vi.restoreAllMocks();
+  });
+});
+
+describe('ClaimLoop — API가 연결은 받고 답하지 않을 때(실제 JavaApiClient)', () => {
+  const cfg = { apiBaseUrl: 'http://api:8090', workerApiKey: 'KEY', workerId: 'iw-1' };
+  const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    shrinkTimeouts(20);
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** 엔드포인트마다 첫 요청만 멈추는 API. */
+  function apiHangingFirst(part: string) {
+    const urls: string[] = [];
+    let hung = false;
+    let claimed = false;
+    const fetchFn = (url: string, init: RequestInit) => {
+      urls.push(url);
+      if (url.includes(part) && !hung) {
+        hung = true;
+        return hang(init);
+      }
+      if (url.includes('/startup?')) return json({ released: [], failed: [] });
+      if (url.includes('/claim?') && !claimed) {
+        claimed = true;
+        return json(freshClaim);
+      }
+      return Promise.resolve(new Response(null, { status: 204 }));
+    };
+    return { client: new JavaApiClient(cfg, fetchFn as never), urls };
+  }
+
+  it('claim이 멈추면 시간 제한 뒤 경고를 남기고 다시 claim해 세션을 받는다', async () => {
+    const { client, urls } = apiHangingFirst('/claim?');
+    const run = vi.fn().mockResolvedValue(undefined);
+    const loop = new ClaimLoop(client, { run } as never, { pollIntervalMs: 1 });
+    const done = loop.start();
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+    loop.stop();
+    expect(await settledWithin(done, 3_000)).toBeUndefined();
+    expect(warn.mock.calls.filter(([m]) => String(m).includes('claim 시간 초과'))).toHaveLength(1);
+    // 진행 중인 다른 턴까지 되돌리므로 claim이 끊겼다고 기동 알림을 다시 보내지 않는다
+    expect(urls.filter((u) => u.includes('/startup?'))).toHaveLength(1);
+  });
+
+  it('기동 알림이 멈추면 시간 제한 뒤 다시 알리고, 알림이 끝난 다음에만 claim한다', async () => {
+    const { client, urls } = apiHangingFirst('/startup?');
+    const run = vi.fn().mockResolvedValue(undefined);
+    const loop = new ClaimLoop(client, { run } as never, { pollIntervalMs: 1 });
+    const done = loop.start();
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+    loop.stop();
+    expect(await settledWithin(done, 3_000)).toBeUndefined();
+    expect(urls.slice(0, 3).map((u) => (u.includes('/startup?') ? 'startup' : 'claim'))).toEqual(['startup', 'startup', 'claim']);
   });
 });

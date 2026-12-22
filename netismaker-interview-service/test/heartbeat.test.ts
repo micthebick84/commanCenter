@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeartbeatTicker } from '../src/runner/heartbeat.js';
-import { HttpStatusError } from '../src/api/javaClient.js';
+import { HttpStatusError, JavaApiClient } from '../src/api/javaClient.js';
+import { hang, shrinkTimeouts } from './fixtures/hangingApi.js';
 
 // fake timers: 실타이머(2ms 간격 + 9ms 슬립)는 러너 부하 시 인터벌이 밀려 ~1/10 간헐 실패했다
 // (CI/로컬 공통). 가짜 타이머로 발화 횟수를 결정적으로 고정한다.
@@ -58,5 +59,27 @@ describe('HeartbeatTicker onLost', () => {
     ticker.stop();
     expect(onLost).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('HeartbeatTicker — API가 연결은 받고 답하지 않을 때(실제 JavaApiClient)', () => {
+  it('멈춘 하트비트는 시간 제한으로 끊겨 경고를 남기고, 소유 상실로 보지 않고 계속 보낸다', async () => {
+    vi.useRealTimers(); // AbortSignal.timeout은 가짜 타이머를 따르지 않는다
+    shrinkTimeouts(20);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchFn = vi.fn((_u: string, init: RequestInit) => hang(init));
+    const client = new JavaApiClient({ apiBaseUrl: 'http://api:8090', workerApiKey: 'KEY', workerId: 'iw-1' }, fetchFn as never);
+    const onLost = vi.fn();
+    const ticker = new HeartbeatTicker(client.forTurn({ claimSeq: 5 }), 42, 10, onLost);
+    try {
+      ticker.start();
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('session=42 실패')), { timeout: 3_000 });
+      const sent = fetchFn.mock.calls.length;
+      await vi.waitFor(() => expect(fetchFn.mock.calls.length).toBeGreaterThan(sent), { timeout: 3_000 });
+      expect(onLost).not.toHaveBeenCalled();
+    } finally {
+      ticker.stop();
+      vi.restoreAllMocks();
+    }
   });
 });

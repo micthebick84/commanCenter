@@ -52,6 +52,22 @@ export const REPORT_ATTEMPT_TIMEOUT_MS = 20_000;
  */
 export const RATE_LIMIT_POST_TIMEOUT_MS = 10_000;
 
+/**
+ * claim 1회 상한(ms). 일부러 넉넉하다 — 서버가 세션을 배정한 뒤 응답 전에 끊으면 그 세션은 RUNNING에 묶였다가 하트비트 두절(600초)로 되돌려지고
+ * 자동 재개 횟수(턴당 2회)를 하나 쓴다. 보통은 바로 답하고, DB 연결이 모자라면 배정·DB 접속정보·제안 후보·배포 작업 조회가 저마다 20초(API의
+ * 연결 대기 상한)까지 기다린다. 첨부 렌더링은 기다리지 않는다(서버가 그 세션을 건너뛴다).
+ */
+export const CLAIM_TIMEOUT_MS = 120_000;
+
+/** 기동 알림 1회 상한(ms) — 서버가 이 워커의 RUNNING 세션마다 따로 트랜잭션을 돈다. 끊겨도 다시 알리면 된다(이미 되돌린 세션은 서버가 건너뛴다). */
+export const STARTUP_TIMEOUT_MS = 120_000;
+
+/**
+ * 하트비트(서비스·세션) 1회 상한(ms) — 기본 보내는 간격(20초·15초)보다 짧게. 서비스 하트비트는 앞 보고가 끝나야 다음을 보내므로 하나가 멈추면
+ * 그동안 이 PC가 죽은 것으로 보인다(관리 화면 60초, 질문 세션 이어받기 10분).
+ */
+export const HEARTBEAT_TIMEOUT_MS = 10_000;
+
 /** 원격 DB 프록시 호출 1회 상한(ms) — API 문장 제한 30초 + 왕복 여유. */
 export const DB_TOOL_TIMEOUT_MS = 60_000;
 
@@ -123,12 +139,13 @@ export class JavaApiClient {
 
   /**
    * 기동 알림 — 이전 프로세스가 잡고 있던 RUNNING 세션을 API가 되돌리게 한다(첫 claim 전에 1회).
-   * 404(알림을 모르는 구 API)면 null, 그 밖의 비정상 응답은 HttpStatusError.
+   * 404(알림을 모르는 구 API)면 null, 그 밖의 비정상 응답은 HttpStatusError, {@link STARTUP_TIMEOUT_MS}를 넘기면 TimeoutError.
    */
   async startup(): Promise<{ released: number[]; failed: number[] } | null> {
     const res = await this.fetchFn(this.url(`/worker/interviews/startup?${this.wq()}`), {
       method: 'POST',
       headers: this.headers(),
+      signal: AbortSignal.timeout(STARTUP_TIMEOUT_MS),
     });
     if (res.status === 404) return null;
     if (!res.ok) throw new HttpStatusError(res.status, `startup failed: ${res.status}`);
@@ -148,6 +165,7 @@ export class JavaApiClient {
     return new TurnClient(this, typeof claim.claimSeq === 'number' ? claim.claimSeq : undefined);
   }
 
+  /** 할 일이 없으면(204) null. {@link CLAIM_TIMEOUT_MS}를 넘기면 TimeoutError — 서버는 이미 세션을 배정했을 수 있다. */
   async claim(): Promise<InterviewClaimResponse | null> {
     // workerId is a QUERY param (LOCKED CONTRACT); auth is the X-Worker-API-Key header.
     let qs = `workerId=${encodeURIComponent(this.cfg.workerId)}`;
@@ -156,6 +174,7 @@ export class JavaApiClient {
     const res = await this.fetchFn(this.url(`/worker/interviews/claim?${qs}`), {
       method: 'POST',
       headers: this.headers(),
+      signal: AbortSignal.timeout(CLAIM_TIMEOUT_MS),
     });
     if (res.status === 204) return null;
     if (!res.ok) throw new Error(`claim failed: ${res.status}`);
@@ -354,26 +373,29 @@ export class JavaApiClient {
 
   /**
    * 서비스 하트비트 — Java 워커와 같은 POST /worker/heartbeat(바디에 workerId, 쿼리 없음). 관리 화면 "워커 헬스"의 한 줄.
-   * 실패 처리(경고 1회)는 호출자(WorkerHeartbeatReporter) 책임.
+   * 실패 처리(경고 1회)는 호출자(WorkerHeartbeatReporter) 책임. {@link HEARTBEAT_TIMEOUT_MS}를 넘기면 TimeoutError.
    */
   async workerHeartbeat(body: WorkerHeartbeatRequest): Promise<void> {
     const res = await this.fetchFn(this.url('/worker/heartbeat'), {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(HEARTBEAT_TIMEOUT_MS),
     });
     if (!res.ok) throw new HttpStatusError(res.status, `worker heartbeat failed: ${res.status}`);
   }
 
   /**
    * 세션 하트비트 — 부르면 늘 보낸다(턴을 보고하기 시작한 뒤에는 보내지 않는 규칙은 {@link TurnClient.heartbeat}).
-   * 2xx가 아니면 HttpStatusError(409 = 소유 상실: claimSeq 불일치·서버의 턴 재큐 — 티커가 onLost로 처리).
+   * 2xx가 아니면 HttpStatusError(409 = 소유 상실: claimSeq 불일치·서버의 턴 재큐 — 티커가 onLost로 처리). {@link HEARTBEAT_TIMEOUT_MS}를
+   * 넘기면 TimeoutError(소유 상실이 아니다 — 다음 회차가 다시 보낸다).
    */
   async heartbeat(id: number, claimSeq: number | undefined): Promise<void> {
     // workerId는 쿼리파라미터(Java @RequestParam). 바디 없음.
     const res = await this.fetchFn(this.url(`/worker/interviews/${id}/heartbeat?${this.wq()}${this.seqQs(claimSeq)}`), {
       method: 'POST',
       headers: this.headers(),
+      signal: AbortSignal.timeout(HEARTBEAT_TIMEOUT_MS),
     });
     if (!res.ok) throw new HttpStatusError(res.status, `heartbeat failed: ${res.status}`);
   }

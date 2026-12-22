@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JavaApiClient, HttpStatusError } from '../src/api/javaClient.js';
 import type { WorkerPlanRequest, WorkerQuestionRequest } from '../src/types.js';
 import { freshClaim } from './fixtures/claims.js';
+import { hang, settledWithin, shrinkTimeouts } from './fixtures/hangingApi.js';
 
 const cfg = { apiBaseUrl: 'http://api:8090', workerApiKey: 'KEY', workerId: 'iw-1' };
 
@@ -673,6 +674,38 @@ describe('JavaApiClient 원격 첨부·정리', () => {
     expect(timeout).toHaveBeenCalledWith(10_000);
     expect(fetchMock.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
     timeout.mockRestore();
+  });
+
+  const heartbeatBody = {
+    workerId: 'iw-1',
+    hostname: 'h',
+    version: 'v',
+    claudeSessionOk: true,
+    vpnStatus: null,
+    mcps: [],
+    lostReportCount: 0,
+    claudeAuthMethod: null,
+    claudeAuthExpiresAt: null,
+  };
+  const pollingCalls: [string, number, (c: JavaApiClient) => Promise<unknown>][] = [
+    ['claim', 120_000, (c) => c.claim()],
+    ['startup', 120_000, (c) => c.startup()],
+    ['workerHeartbeat', 10_000, (c) => c.workerHeartbeat(heartbeatBody)],
+    ['heartbeat', 10_000, (c) => c.heartbeat(42, 5)],
+  ];
+
+  it.each(pollingCalls)('%s: 요청마다 %ims 시간 제한을 건다', async (_name, ms, call) => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ released: [], failed: [] }), { status: 200 }));
+    await call(new JavaApiClient(cfg, fetchMock as never));
+    expect(timeout.mock.calls).toEqual([[ms]]);
+    expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBe(timeout.mock.results[0]!.value);
+  });
+
+  it.each(pollingCalls)('%s: API가 답하지 않으면 TimeoutError로 끝난다', async (_name, _ms, call) => {
+    shrinkTimeouts(20);
+    const client = new JavaApiClient(cfg, ((_u: string, init: RequestInit) => hang(init)) as never);
+    expect(await settledWithin(call(client), 3_000)).toBe('TimeoutError');
   });
 
   it('cleanupCandidates는 비정상 응답이면 던진다', async () => {

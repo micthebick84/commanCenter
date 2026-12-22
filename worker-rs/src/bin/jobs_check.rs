@@ -22,7 +22,7 @@ use netis_worker_rs::dns::Cloudflare;
 use netis_worker_rs::docker::Docker;
 use netis_worker_rs::jobs::config::{Job, JobsConfig};
 use netis_worker_rs::jobs::docker_gc::{self, GcInputs};
-use netis_worker_rs::jobs::fsview::plain_dirs;
+use netis_worker_rs::jobs::fsview::{is_plain_dir, plain_dirs};
 use netis_worker_rs::jobs::{repo_cache, worktrees};
 use netis_worker_rs::log;
 use netis_worker_rs::mask::{hide_token_values, mask_note};
@@ -253,7 +253,19 @@ fn check_repos(s: &Settings, out: &mut Out) -> Result<(), String> {
         }
     }
     for (key, outcome) in &report.outcomes {
-        out.say(&format!("{}  {key}", cache_verdict(*outcome)));
+        use repo_cache::Outcome::{Failed, Unknown};
+        let verdict = cache_verdict(*outcome);
+        // UNKNOWN is also the verdict of a folder that is not netisMaker's, which is no problem
+        if *outcome == Unknown && !is_ours(&root, key) {
+            out.say(&format!(
+                "{verdict}  {key} (netisMaker 캐시가 아니라 건드리지 않음)"
+            ));
+            continue;
+        }
+        out.say(&format!("{verdict}  {key}"));
+        if matches!(outcome, Unknown | Failed) {
+            out.problem(&format!("판단에 필요한 것을 읽지 못함: {key}"));
+        }
     }
     trash(&root.join(".trash"), out);
     let summary = repo_cache::summary(&report, cfg.unused_days, started.elapsed().as_millis());
@@ -261,13 +273,33 @@ fn check_repos(s: &Settings, out: &mut Out) -> Result<(), String> {
     for line in repo_cache::holder_lines(&report) {
         out.say(&format!("{DRY}{line}"));
     }
-    // a cache held because something about its worktrees could not be read
+    // a cache held because something about its worktrees could not be read or seen
     for (key, holders) in &report.holders {
-        for holder in holders.iter().filter(|h| h.contains("읽기 실패")) {
+        for holder in holders
+            .iter()
+            .filter(|h| UNSEEN.iter().any(|why| h.contains(why)))
+        {
             out.problem(&format!("읽지 못함: {key} ← {holder}"));
         }
     }
     Ok(())
+}
+
+/// The reasons of a holder line that mean "could not look", not "is in use".
+const UNSEEN: [&str; 5] = [
+    "읽기 실패",
+    "해석 실패",
+    "접근 불가",
+    "확인 불가",
+    "상위 경로 없음",
+];
+
+/// The mark of a netisMaker cache, as the job looks for it: a `.git` folder and `<name>.lock`.
+/// Only reads. (`symlink_metadata` says "not a file" for a link.)
+fn is_ours(repos: &Path, key: &str) -> bool {
+    let dir = repos.join(key);
+    let mark = repos.join(format!("{key}.lock"));
+    is_plain_dir(&dir.join(".git")) && std::fs::symlink_metadata(mark).is_ok_and(|m| m.is_file())
 }
 
 /// What an earlier round left in `.trash`: the next round deletes it too.

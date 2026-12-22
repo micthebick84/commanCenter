@@ -285,15 +285,108 @@ fn repos_creates_no_file() {
 }
 
 #[test]
+fn repos_without_a_trash_folder_does_not_make_one() {
+    let server = api(200, "[]");
+    let case = Case::new(
+        json!([
+            { "op": "file", "path": "repos/acme/old/.git/HEAD", "text": "ref" },
+            { "op": "file", "path": "repos/acme/old.lock", "text": "" },
+            { "op": "ageTree", "path": "repos/acme/old", "days": 90 },
+        ]),
+        &server.base_url,
+    );
+    let before = case.state();
+    let run = case.run(&["repos"]);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert_eq!(case.items(&run), ["DELETED  acme/old"]);
+    assert_eq!(case.state(), before);
+    assert!(!case.tree.path("repos/.trash").exists());
+    case.tree.finish();
+}
+
+#[test]
+fn a_cache_whose_times_cannot_be_told_exits_2() {
+    // marked as ours, but `.git` holds none of the files whose time says when it was used
+    let server = api(200, "[]");
+    let case = Case::new(
+        json!([
+            { "op": "dir", "path": "repos/acme/bare/.git" },
+            { "op": "file", "path": "repos/acme/bare.lock", "text": "" },
+        ]),
+        &server.base_url,
+    );
+    let run = case.run(&["repos"]);
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert_eq!(case.items(&run), ["UNKNOWN  acme/bare"]);
+    assert!(run.err.contains("acme/bare"), "{}", run.err);
+    case.tree.finish();
+}
+
+#[test]
+fn a_folder_that_is_not_a_cache_is_no_problem() {
+    let server = api(200, "[]");
+    let case = Case::new(
+        json!([{ "op": "file", "path": "repos/acme/other/.git/HEAD", "text": "ref" }]),
+        &server.base_url,
+    );
+    let run = case.run(&["repos"]);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert_eq!(run.err, "");
+    let items = case.items(&run);
+    assert_eq!(items.len(), 1);
+    assert!(items[0].starts_with("UNKNOWN  acme/other ("), "{items:?}");
+    case.tree.finish();
+}
+
+#[test]
+fn a_holder_that_cannot_be_read_exits_2() {
+    let server = api(200, "[]");
+    let case = Case::new(
+        json!([
+            { "op": "file", "path": "repos/acme/held/.git/HEAD", "text": "ref" },
+            { "op": "dir", "path": "repos/acme/held/.git/worktrees/task-1" },
+            { "op": "file", "path": "repos/acme/held.lock", "text": "" },
+            { "op": "ageTree", "path": "repos/acme/held", "days": 90 },
+        ]),
+        &server.base_url,
+    );
+    let run = case.run(&["repos"]);
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert_eq!(case.items(&run), ["WORKTREE  acme/held"]);
+    assert!(run.err.contains("gitdir 읽기 실패"), "{}", run.err);
+    case.tree.finish();
+}
+
+#[test]
+fn an_unknown_worktree_exits_2() {
+    // a reference worktree whose `.git` file cannot be read as text
+    let server = api(200, "[]");
+    let case = Case::new(
+        json!([{ "op": "file", "path": "worktrees/_refs/task-1/1/.git", "text": "" }]),
+        &server.base_url,
+    );
+    let dir = case.tree.path("worktrees/_refs/task-1/1");
+    std::fs::write(dir.join(".git"), [0xff, 0xfe]).unwrap();
+    common::tree::age_tree(&dir, 30);
+    let run = case.run(&["worktrees"]);
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert_eq!(case.items(&run), ["UNKNOWN  worktrees/_refs/task-1/1"]);
+    assert!(run.err.contains("읽지 못함"), "{}", run.err);
+    case.tree.finish();
+}
+
+#[test]
 fn docker_only_reads() {
     let server = api(200, DEPLOYED);
     let cf = cloudflare();
     let case = Case::docker(docker_script(), &server.base_url).with_dns(&cf.base_url);
+    let before = case.state();
 
     let run = case.run(&["docker"]);
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     assert_eq!(run.err, "");
+    assert_eq!(case.state(), before);
     assert_eq!(
         case.items(&run),
         [
@@ -520,12 +613,14 @@ struct Unlistable(PathBuf);
 impl Unlistable {
     fn new(dir: &Path) -> Unlistable {
         set_listable(dir, false);
+        // made before the assert, so that a failure restores the folder too
+        let guard = Unlistable(dir.to_path_buf());
         assert!(
             std::fs::read_dir(dir).is_err(),
             "still listable: {}",
             dir.display()
         );
-        Unlistable(dir.to_path_buf())
+        guard
     }
 }
 

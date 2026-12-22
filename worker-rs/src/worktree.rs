@@ -505,7 +505,7 @@ fn remove_worktree(
 
 /// Java `isGitLocked`: true when the worktree's admin folder has a `locked` file; an unreadable
 /// or unusual `.git` counts as locked (do not touch).
-fn is_git_locked(dir: &Path) -> bool {
+pub(crate) fn is_git_locked(dir: &Path) -> bool {
     let git_file = dir.join(".git");
     if is_absent(&git_file) {
         return false;

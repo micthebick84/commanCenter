@@ -34,6 +34,10 @@ pub struct Tree {
 
 impl Tree {
     pub fn build(case: &Value) -> Tree {
+        for key in case.as_object().expect("case").keys() {
+            let known = ["name", "setup", "config", "active", "out"];
+            assert!(known.contains(&key.as_str()), "unknown case key: {key}");
+        }
         let tmp = TempDir::new("case");
         let root = tmp.path().join("c");
         for d in ["repos", "worktrees", "outside"] {
@@ -80,6 +84,21 @@ impl Tree {
                 .unwrap_or_else(|| panic!("step without {key}: {step}"))
         };
         let days = || step["days"].as_u64().expect("days");
+        let fields: &[&str] = match text("op") {
+            "dir" | "repo" | "hold" => &["path"],
+            "file" => &["path", "text"],
+            "branch" => &["repo", "name"],
+            "worktree" | "gitlock" => &["repo", "path"],
+            "link" => &["path", "target"],
+            "ageTree" | "age" => &["path", "days"],
+            other => panic!("unknown setup step: {other}"),
+        };
+        for key in step.as_object().expect("step").keys() {
+            assert!(
+                key == "op" || fields.contains(&key.as_str()),
+                "unknown field in a step: {step}"
+            );
+        }
         match text("op") {
             "dir" => std::fs::create_dir_all(self.path(text("path"))).unwrap(),
             "file" => {

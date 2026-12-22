@@ -89,7 +89,6 @@ fn run(
         cfg,
         cache,
         worktrees: Worktrees { root: root.clone() },
-        repos_real: resolved_dir(&cache.repos_dir),
         active: &active,
         before_lock,
     };
@@ -101,7 +100,9 @@ fn run(
         }
         // only when empty: a plain remove_dir refuses anything else
         Found::EndOfTaskDir(dir) => {
-            let _ = std::fs::remove_dir(dir);
+            if parents_still_plain(&root, dir) && is_plain_dir(dir) {
+                let _ = std::fs::remove_dir(dir);
+            }
         }
     })?;
     Ok(Round::Done(done))
@@ -120,7 +121,6 @@ pub fn judge_only(
         return Ok(Vec::new());
     };
     guarded_root(repos_dir, home, "repos-dir")?;
-    let repos_real = resolved_dir(repos_dir);
     let mut judged = Vec::new();
     scan(&root, &mut |found| {
         let Found::Candidate(c) = found else {
@@ -133,13 +133,11 @@ pub fn judge_only(
             now,
             cfg.retention_days,
         );
-        // a reference worktree without a known source cache has no lock to honour
-        let checks_lock = match c.shape {
-            Shape::Target { .. } => true,
-            Shape::Reference => ref_source_key(&c.dir, repos_real.as_deref()).is_some(),
-        };
-        if outcome == Outcome::Removed && checks_lock && is_git_locked(&c.dir) {
-            outcome = Outcome::GitLocked;
+        if outcome == Outcome::Removed {
+            outcome = match c.shape {
+                Shape::Reference if ref_source_key(&c.dir, repos_dir).is_err() => Outcome::Unknown,
+                _ => lock_verdict(&c.dir),
+            };
         }
         judged.push((c.dir, outcome));
     })?;
@@ -247,6 +245,14 @@ fn is_catalog_id(name: &str) -> bool {
 }
 
 fn plain_dirs_or_skip(dir: &Path) -> Vec<PathBuf> {
+    // listed a while ago: it may have been swapped for a link since
+    if !is_plain_dir(dir) {
+        log::warn(&format!(
+            "worktree 정리: 폴더가 아니거나 링크로 바뀌어 그 하위만 건너뜀 — {}",
+            dir.display()
+        ));
+        return Vec::new();
+    }
     plain_dirs(dir).unwrap_or_else(|e| {
         log::warn(&format!(
             "worktree 정리: 디렉터리를 읽지 못해 그 하위만 건너뜀 — {} ({e})",
@@ -260,7 +266,6 @@ struct Cleanup<'a> {
     cfg: &'a WorktreeCleanupConfig,
     cache: &'a GitCache,
     worktrees: Worktrees,
-    repos_real: Option<PathBuf>,
     active: &'a HashSet<i64>,
     before_lock: &'a dyn Fn(&Path),
 }
@@ -312,13 +317,27 @@ impl Cleanup<'_> {
     }
 
     fn clean_reference(&self, c: &Candidate) -> Result<Outcome, String> {
-        let Some(key) = ref_source_key(&c.dir, self.repos_real.as_deref()) else {
-            discard_ref_under_lock(self.cache, &c.dir, None)?;
-            log::info(&format!(
-                "참조 worktree 원본 캐시를 찾지 못해 폴더만 지움: {}",
-                c.dir.display()
-            ));
-            return Ok(Outcome::Removed);
+        let key = match ref_source_key(&c.dir, &self.cache.repos_dir) {
+            Ok(key) => key,
+            Err(e) => {
+                log::warn(&format!(
+                    "참조 worktree 원본 캐시를 확인할 수 없어 남김: {} ({e})",
+                    c.dir.display()
+                ));
+                return Ok(Outcome::Unknown);
+            }
+        };
+        let Some(key) = key else {
+            // no known source: no repo lock and no git, but a locked folder still stays
+            (self.before_lock)(&c.dir);
+            let outcome = self.delete(c, || discard_ref_under_lock(self.cache, &c.dir, None))?;
+            if outcome == Outcome::Removed {
+                log::info(&format!(
+                    "참조 worktree 원본 캐시를 찾지 못해 폴더만 지움: {}",
+                    c.dir.display()
+                ));
+            }
+            return Ok(outcome);
         };
         let cache_dir = self.cache.repos_dir.join(&key);
         self.under_repo_lock(c, &key, || {
@@ -326,7 +345,7 @@ impl Cleanup<'_> {
         })
     }
 
-    /// Takes the repo lock without waiting, judges again, then discards.
+    /// Takes the repo lock without waiting, judges again, then deletes.
     fn under_repo_lock(
         &self,
         c: &Candidate,
@@ -336,17 +355,55 @@ impl Cleanup<'_> {
         (self.before_lock)(&c.dir);
         let locked = self.cache.try_with_repo_lock(key, || {
             // a retry may have made the worktree again since the first judgement
-            let again = self.judge(c, SystemTime::now());
-            if again != Outcome::Removed {
-                return Ok(again);
+            match self.judge(c, SystemTime::now()) {
+                Outcome::Removed => self.delete(c, discard),
+                again => Ok(again),
             }
-            Ok(match discard()? {
-                Discard::Removed | Discard::Absent => Outcome::Removed,
-                Discard::GitLocked => Outcome::GitLocked,
-            })
         })?;
         Ok(locked.unwrap_or(Outcome::Busy))
     }
+
+    /// The last looks before a delete: `git worktree lock`, then the folders above.
+    fn delete(
+        &self,
+        c: &Candidate,
+        discard: impl FnOnce() -> Result<Discard, String>,
+    ) -> Result<Outcome, String> {
+        let lock = lock_verdict(&c.dir);
+        if lock != Outcome::Removed {
+            return Ok(lock);
+        }
+        // a folder above that became a link since the listing would lead the delete elsewhere
+        if !parents_still_plain(&self.worktrees.root, &c.dir) {
+            return Err("상위 폴더가 링크이거나 폴더가 아니라 지우지 않음".to_string());
+        }
+        Ok(match discard()? {
+            Discard::Removed | Discard::Absent => Outcome::Removed,
+            Discard::GitLocked => Outcome::GitLocked,
+        })
+    }
+}
+
+/// Whether `git worktree lock` allows a delete: [`Outcome::Removed`], or why the folder stays.
+/// Both the configured and the resolved path are asked, because a relative `gitdir` behind a
+/// linked root only leads to the lock file from the resolved one.
+fn lock_verdict(dir: &Path) -> Outcome {
+    if is_git_locked(dir) {
+        return Outcome::GitLocked;
+    }
+    match dir.canonicalize() {
+        Ok(real) if is_git_locked(&real) => Outcome::GitLocked,
+        Ok(_) => Outcome::Removed,
+        Err(_) => Outcome::Unknown,
+    }
+}
+
+/// Every level between `root` (which may be a link) and `dir` is still a real folder.
+fn parents_still_plain(root: &Path, dir: &Path) -> bool {
+    dir.ancestors()
+        .skip(1)
+        .take_while(|p| *p != root)
+        .all(is_plain_dir)
 }
 
 /// Java `WorktreeCleanupPlanner.judge`; [`Outcome::Removed`] stands for "may be removed".
@@ -381,39 +438,71 @@ fn last_activity(dir: &Path) -> Option<SystemTime> {
     }
 }
 
-/// The resolved path of a folder, for comparisons; `None` when it is not there or not a folder.
-fn resolved_dir(dir: &Path) -> Option<PathBuf> {
-    dir.canonicalize().ok().filter(|real| real.is_dir())
+/// "Not found" becomes `None`; any other error stays an error (it cannot be told).
+fn there<T>(found: io::Result<T>) -> io::Result<Option<T>> {
+    match found {
+        Ok(value) => Ok(Some(value)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// Java `refSourceKey`: the `<a>/<b>` of the cache a reference worktree was made from, read from
-/// its `.git` file. `None` when it cannot be trusted; the folder is then removed without git.
-fn ref_source_key(ref_dir: &Path, repos_real: Option<&Path>) -> Option<String> {
-    let repos_real = repos_real?;
+/// its `.git` file. `Ok(None)`: there is no source that can be trusted. `Err`: it cannot be told
+/// (Java treats that like `None`), and the folder must stay.
+fn ref_source_key(ref_dir: &Path, repos_dir: &Path) -> io::Result<Option<String>> {
+    let Some(repos_real) = there(repos_dir.canonicalize())? else {
+        return Ok(None);
+    };
     let git_file = ref_dir.join(".git");
-    let meta_data = std::fs::symlink_metadata(&git_file).ok()?;
-    if !meta_data.is_file() || is_link(&meta_data) {
-        return None;
+    match there(std::fs::symlink_metadata(&git_file))? {
+        Some(m) if m.is_file() && !is_link(&m) => {}
+        _ => return Ok(None),
     }
-    let text = std::fs::read_to_string(&git_file).ok()?;
-    let raw = text.lines().next()?.strip_prefix(GITDIR_PREFIX)?.trim();
+    let Some(text) = there(std::fs::read_to_string(&git_file))? else {
+        return Ok(None);
+    };
+    let first = text.lines().next().unwrap_or("");
+    let raw = first.strip_prefix(GITDIR_PREFIX).map_or("", str::trim);
     if raw.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let meta = normalized(&ref_dir.join(raw));
-    let worktrees = meta.parent().filter(|p| name_of(p) == Some("worktrees"))?;
-    let dot_git = worktrees.parent().filter(|p| name_of(p) == Some(".git"))?;
-    let cache = dot_git.parent()?.canonicalize().ok()?;
-    let mut below = cache.strip_prefix(repos_real).ok()?.components();
-    let (owner, repo) = (below.next()?, below.next()?);
-    if below.next().is_some() {
-        return None;
+    // git wrote a relative path from where the folder really is (reading only)
+    let Some(from) = there(ref_dir.canonicalize())? else {
+        return Ok(None);
+    };
+    let meta = normalized(&from.join(raw));
+    let Some(dot_git) = meta
+        .parent()
+        .filter(|p| name_of(p) == Some("worktrees"))
+        .and_then(Path::parent)
+        .filter(|p| name_of(p) == Some(".git"))
+    else {
+        return Ok(None);
+    };
+    let Some(cache) = dot_git.parent() else {
+        return Ok(None);
+    };
+    let Some(cache) = there(cache.canonicalize())? else {
+        return Ok(None);
+    };
+    let Ok(below) = cache.strip_prefix(&repos_real) else {
+        return Ok(None);
+    };
+    let mut parts = below.components();
+    let (Some(owner), Some(repo), None) = (parts.next(), parts.next(), parts.next()) else {
+        return Ok(None);
+    };
+    let (Some(owner), Some(repo)) = (owner.as_os_str().to_str(), repo.as_os_str().to_str()) else {
+        return Err(io::Error::other("cache folder name is not UTF-8"));
+    };
+    if owner.starts_with('.') {
+        return Ok(None);
     }
-    let (owner, repo) = (owner.as_os_str().to_str()?, repo.as_os_str().to_str()?);
-    if owner.starts_with('.') || !is_plain_dir(&cache.join(".git")) {
-        return None;
+    match there(std::fs::symlink_metadata(cache.join(".git")))? {
+        Some(m) if m.is_dir() && !is_link(&m) => Ok(Some(format!("{owner}/{repo}"))),
+        _ => Ok(None),
     }
-    Some(format!("{owner}/{repo}"))
 }
 
 /// Java `Path.normalize`: `.` and `..` removed by text alone.
@@ -516,5 +605,214 @@ mod tests {
             Ok(Round::Done(vec![(dir.clone(), Outcome::Removed)]))
         );
         assert!(!left);
+    }
+
+    // ---- a parent folder swapped for a link during the round -------------------------------------
+
+    struct Swap {
+        base: PathBuf,
+    }
+
+    impl Swap {
+        fn new(tag: &str) -> Swap {
+            let base = std::env::temp_dir()
+                .join(format!("netis-worker-rs-swap-{tag}-{}", std::process::id()));
+            std::fs::create_dir_all(&base).unwrap();
+            Swap { base }
+        }
+
+        fn path(&self, relative: &str) -> PathBuf {
+            relative
+                .split('/')
+                .fold(self.base.clone(), |p, c| p.join(c))
+        }
+
+        /// A month old folder with a file in it.
+        fn old_folder(&self, relative: &str) {
+            let dir = self.path(relative);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("keep.txt"), "keep").unwrap();
+            make_old(&dir);
+        }
+
+        /// Moves `relative` away and puts a link to `target` in its place.
+        fn swap(&self, relative: &str, target: &str) {
+            let at = self.path(relative);
+            std::fs::rename(&at, self.path("moved-away")).unwrap();
+            let target = self.path(target);
+            #[cfg(windows)]
+            assert!(
+                std::process::Command::new("cmd")
+                    .args(["/c", "mklink", "/J"])
+                    .arg(&at)
+                    .arg(&target)
+                    .output()
+                    .unwrap()
+                    .status
+                    .success()
+            );
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&target, &at).unwrap();
+        }
+
+        /// One round over `wt`; `hook` runs before the first locked (or unlocked) delete.
+        fn round(&self, hook: &dyn Fn()) -> Vec<(PathBuf, Outcome)> {
+            let cfg = WorktreeCleanupConfig {
+                root: self.path("wt"),
+                branch_prefix: "netismaker/".to_string(),
+                at: DailyAt {
+                    hour: 2,
+                    minute: 30,
+                    second: 0,
+                },
+                retention_days: 7,
+            };
+            let cache = GitCache {
+                repos_dir: self.path("repos"),
+                github_pat: None,
+                gitlab_token: None,
+                lock_wait: Duration::from_secs(1),
+                lock_poll: Duration::from_millis(10),
+                git_timeout: Duration::from_secs(10),
+            };
+            let done = std::cell::Cell::new(false);
+            let round = run(
+                &cfg,
+                &cache,
+                &self.path("home"),
+                &|| Ok(HashSet::new()),
+                SystemTime::now(),
+                &|_| {
+                    if !done.replace(true) {
+                        hook();
+                    }
+                },
+            );
+            assert!(done.get(), "the hook did not run");
+            match round {
+                Ok(Round::Done(done)) => done,
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
+    impl Drop for Swap {
+        fn drop(&mut self) {
+            let _ = crate::worktree::remove_dir_no_follow(&self.base);
+        }
+    }
+
+    #[test]
+    fn a_target_whose_parent_became_a_link_is_not_deleted() {
+        for level in ["wt/acme", "wt/acme/ghost"] {
+            let t = Swap::new("target");
+            t.old_folder("wt/acme/ghost/task-9");
+            t.old_folder("outside/ghost/task-9");
+            t.old_folder("outside/task-9");
+            let to = if level == "wt/acme" {
+                "outside"
+            } else {
+                "outside/ghost"
+            };
+            let done = t.round(&|| t.swap(level, to));
+            assert!(t.path("outside/ghost/task-9/keep.txt").is_file(), "{level}");
+            assert!(t.path("outside/task-9/keep.txt").is_file(), "{level}");
+            assert_eq!(
+                done,
+                vec![(t.path("wt/acme/ghost/task-9"), Outcome::Failed)]
+            );
+        }
+    }
+
+    #[test]
+    fn a_reference_whose_parent_became_a_link_is_not_deleted() {
+        // with a known source cache (under its repo lock) and without one
+        for sourced in [true, false] {
+            for (level, to) in [
+                ("wt/_refs", "outside"),
+                ("wt/_refs/task-1", "outside/task-1"),
+            ] {
+                let t = Swap::new("reference");
+                t.old_folder("wt/_refs/task-1/1");
+                t.old_folder("outside/task-1/1");
+                if sourced {
+                    let cache_git = t.path("repos/acme/widgets/.git");
+                    std::fs::create_dir_all(&cache_git).unwrap();
+                    let line = format!("gitdir: {}/worktrees/1\n", cache_git.display());
+                    let dir = t.path("wt/_refs/task-1/1");
+                    std::fs::write(dir.join(".git"), line).unwrap();
+                    make_old(&dir.join(".git"));
+                    make_old(&dir);
+                }
+                let done = t.round(&|| t.swap(level, to));
+                let at = format!("{level}, sourced {sourced}");
+                assert!(t.path("outside/task-1/1/keep.txt").is_file(), "{at}");
+                assert_eq!(
+                    done,
+                    vec![(t.path("wt/_refs/task-1/1"), Outcome::Failed)],
+                    "{at}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_folder_swapped_for_a_link_before_it_is_listed_is_not_entered() {
+        // at every level that is listed after the first candidate has been handled
+        for (level, inside) in [
+            ("wt/zeta", "outside/widgets/task-7"),
+            ("wt/acme/zeta", "outside/task-7"),
+            ("wt/_refs", "outside/task-7/1"),
+        ] {
+            let t = Swap::new("listing");
+            t.old_folder("wt/acme/ghost/task-9");
+            std::fs::create_dir_all(t.path(level)).unwrap();
+            t.old_folder(inside);
+            let done = t.round(&|| t.swap(level, "outside"));
+            assert!(t.path(inside).join("keep.txt").is_file(), "{level}");
+            assert_eq!(
+                done,
+                vec![(t.path("wt/acme/ghost/task-9"), Outcome::Removed)],
+                "{level}"
+            );
+        }
+    }
+
+    // ---- what cannot be told ----------------------------------------------------------------------
+
+    #[test]
+    fn an_unreadable_time_is_unknown() {
+        let bad = std::env::temp_dir().join("nul\0byte");
+        assert_eq!(last_activity(&bad), None);
+        assert_eq!(
+            judge(
+                1,
+                &HashSet::new(),
+                last_activity(&bad),
+                SystemTime::now(),
+                7
+            ),
+            Outcome::Unknown
+        );
+    }
+
+    /// Unix only: a Windows folder cannot be made unlistable without changing its ACL.
+    #[cfg(unix)]
+    #[test]
+    fn an_unlistable_folder_loses_only_its_own_subtree() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = Swap::new("unlistable");
+        t.old_folder("wt/acme/ghost/task-9");
+        t.old_folder("wt/closed/ghost/task-8");
+        let mode =
+            |m| std::fs::set_permissions(t.path("wt/closed"), std::fs::Permissions::from_mode(m));
+        mode(0o000).unwrap();
+        let done = t.round(&|| {});
+        mode(0o755).unwrap();
+        assert_eq!(
+            done,
+            vec![(t.path("wt/acme/ghost/task-9"), Outcome::Removed)]
+        );
+        assert!(t.path("wt/closed/ghost/task-8/keep.txt").is_file());
     }
 }

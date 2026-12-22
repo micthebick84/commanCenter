@@ -459,3 +459,183 @@ fn fsview_reads_without_following_links() {
         .or_else(|_| std::fs::remove_file(&dangling))
         .unwrap();
 }
+
+// ---- reference folders whose source cannot be told or is not known -------------------------------
+
+fn sub(base: &Path, relative: &str) -> PathBuf {
+    relative
+        .split('/')
+        .fold(base.to_path_buf(), |p, c| p.join(c))
+}
+
+fn put(base: &Path, relative: &str, text: &str) {
+    let path = sub(base, relative);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn unlink(path: &Path) {
+    std::fs::remove_dir(path)
+        .or_else(|_| std::fs::remove_file(path))
+        .unwrap();
+}
+
+/// The round and the read-only judgement over `root` both give `expected` for the folder `dir`,
+/// and `dir` keeps its `a.txt`.
+fn assert_kept(base: &Path, root: &Path, dir: &Path, expected: Outcome) {
+    let repos = base.join("repos");
+    let home = base.join("home");
+    let now = SystemTime::now();
+    let cfg = config(root.to_path_buf());
+    let judged = judge_only(&cfg, &repos, &home, &HashSet::new(), now).unwrap();
+    let round = run_once(&cfg, &cache(&repos), &home, &|| Ok(HashSet::new()), now).unwrap();
+    assert!(dir.join("a.txt").is_file(), "deleted: {}", dir.display());
+    let done = vec![(dir.to_path_buf(), expected)];
+    assert_eq!(judged, done, "judge_only");
+    assert_eq!(round, Round::Done(done), "run_once");
+}
+
+/// Makes `file` fail to read with an error other than "not found" while the result lives.
+#[cfg(windows)]
+fn unreadable(file: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(file)
+        .unwrap()
+}
+
+/// Unix: the mode is enough, there is nothing to hold.
+#[cfg(unix)]
+struct Held;
+
+#[cfg(unix)]
+fn unreadable(file: &Path) -> Held {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    assert!(std::fs::read(file).is_err(), "needs a user other than root");
+    Held
+}
+
+#[test]
+fn a_reference_whose_git_file_cannot_be_read_is_unknown() {
+    let base = TempDir::new("ref-unreadable");
+    let root = base.path().join("wt");
+    put(&root, "_refs/task-1/1/.git", "gitdir: nowhere\n");
+    put(&root, "_refs/task-1/1/a.txt", "x");
+    std::fs::create_dir_all(base.path().join("repos")).unwrap();
+    age_tree(&root, 30);
+    let dir = sub(&root, "_refs/task-1/1");
+    let _held = unreadable(&dir.join(".git"));
+    assert_kept(base.path(), &root, &dir, Outcome::Unknown);
+}
+
+/// The state of `<cache>/.git` cannot be read: the cache folder may not be searched.
+#[cfg(unix)]
+#[test]
+fn a_reference_whose_cache_cannot_be_looked_into_is_unknown() {
+    use std::os::unix::fs::PermissionsExt;
+    let base = TempDir::new("ref-closed-cache");
+    let root = base.path().join("wt");
+    let cache_dir = sub(base.path(), "repos/acme/widgets");
+    std::fs::create_dir_all(cache_dir.join(".git")).unwrap();
+    let gitdir = format!("gitdir: {}/.git/worktrees/1\n", cache_dir.display());
+    put(&root, "_refs/task-1/1/.git", &gitdir);
+    put(&root, "_refs/task-1/1/a.txt", "x");
+    age_tree(&root, 30);
+    let mode = |m| std::fs::set_permissions(&cache_dir, std::fs::Permissions::from_mode(m));
+    mode(0o000).unwrap();
+    let dir = sub(&root, "_refs/task-1/1");
+    assert_kept(base.path(), &root, &dir, Outcome::Unknown);
+    mode(0o755).unwrap();
+}
+
+#[test]
+fn a_locked_reference_of_an_unknown_source_stays() {
+    // the owner folder of the cache is a link to a place outside repos-dir
+    let base = TempDir::new("ref-linked-owner");
+    let root = base.path().join("wt");
+    put(
+        base.path(),
+        "elsewhere/acme/widgets/.git/worktrees/1/locked",
+        "",
+    );
+    link(
+        &sub(base.path(), "repos/acme"),
+        &sub(base.path(), "elsewhere/acme"),
+    );
+    let gitdir = format!(
+        "gitdir: {}/repos/acme/widgets/.git/worktrees/1\n",
+        base.path().display()
+    );
+    put(&root, "_refs/task-1/1/.git", &gitdir);
+    put(&root, "_refs/task-1/1/a.txt", "x");
+    age_tree(&root, 30);
+    let dir = sub(&root, "_refs/task-1/1");
+    assert_kept(base.path(), &root, &dir, Outcome::GitLocked);
+    unlink(&sub(base.path(), "repos/acme"));
+}
+
+#[test]
+fn a_reference_with_a_git_folder_is_treated_as_locked() {
+    let base = TempDir::new("ref-clone");
+    let root = base.path().join("wt");
+    put(&root, "_refs/task-1/1/.git/HEAD", "ref: refs/heads/main\n");
+    put(&root, "_refs/task-1/1/a.txt", "x");
+    age_tree(&root, 30);
+    let dir = sub(&root, "_refs/task-1/1");
+    assert_kept(base.path(), &root, &dir, Outcome::GitLocked);
+}
+
+// ---- a linked worktree-root and a relative gitdir ------------------------------------------------
+
+/// `<base>/x/y/real` holds `folder`, whose relative gitdir goes four levels up (to `<base>/x/y`
+/// from there) and then into `target`; the configured root is the link `<base>/wt`.
+fn locked_behind_a_linked_root(folder: &str, target: &str) {
+    let base = TempDir::new("linked-relative");
+    let real = sub(base.path(), "x/y/real");
+    put(
+        &real,
+        &format!("{folder}/.git"),
+        &format!("gitdir: ../../../../{target}\n"),
+    );
+    put(&real, &format!("{folder}/a.txt"), "x");
+    put(base.path(), &format!("x/y/{target}/locked"), "");
+    age_tree(&real, 30);
+    let root = base.path().join("wt");
+    link(&root, &real);
+    // repos-dir is where the relative path ends from the real folder, and nowhere else
+    assert_kept(
+        &sub(base.path(), "x/y"),
+        &root,
+        &sub(&root, folder),
+        Outcome::GitLocked,
+    );
+    unlink(&root);
+}
+
+#[test]
+fn a_locked_target_behind_a_linked_root_stays() {
+    locked_behind_a_linked_root("acme/widgets/task-1", "meta");
+}
+
+#[test]
+fn a_locked_reference_behind_a_linked_root_stays() {
+    locked_behind_a_linked_root("_refs/task-1/1", "repos/acme/widgets/.git/worktrees/1");
+}
+
+// ---- the case runner ----------------------------------------------------------------------------
+
+#[test]
+#[should_panic(expected = "unknown field")]
+fn the_case_runner_refuses_an_unknown_step_field() {
+    Tree::build(&json!({"name": "n", "config": {}, "out": {},
+        "setup": [{"op": "dir", "path": "outside/a", "days": 1}]}));
+}
+
+#[test]
+#[should_panic(expected = "unknown case key")]
+fn the_case_runner_refuses_an_unknown_case_key() {
+    Tree::build(&json!({"name": "n", "config": {}, "out": {}, "setup": [], "extra": 1}));
+}

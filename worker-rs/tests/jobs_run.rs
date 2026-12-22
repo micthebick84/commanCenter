@@ -525,6 +525,12 @@ impl Running {
                 env.insert(key.to_string(), v);
             }
         }
+        // answers the login probe without starting a process, which would otherwise be part of
+        // how long a stop takes
+        env.insert(
+            "CLAUDE_CODE_OAUTH_TOKEN".to_string(),
+            "fake-oauth-token".to_string(),
+        );
         let opts = RunOptions {
             env,
             os_env: None,
@@ -612,6 +618,13 @@ fn shutdown_does_not_wait_for_a_long_job() {
     });
     let running = Running::start(config(&fx, &server, jobs), Some(docker));
     wait_until("the long round", || inside.load(Ordering::SeqCst));
+    // only the three idle loops and the wait for the job are measured
+    wait_until("the login probe to be done", || {
+        server
+            .requests()
+            .iter()
+            .any(|r| r.url.contains("heartbeat") && r.body.contains("ENV_TOKEN"))
+    });
     let asked = Instant::now();
     running.finish().unwrap();
     let took = asked.elapsed();

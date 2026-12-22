@@ -1,5 +1,6 @@
 //! The run loop: three threads (polling, heartbeat, admin) around one shared API client,
 //! dead-letter store and login state (Java `WorkerMainLoop` heartbeat / startup / poll).
+//! The periodic jobs, when configured, run on threads of their own beside them ([`jobs`]).
 //! The polling thread processes one claim at a time: `ANALYSIS`, `DEPLOY` (with the build-log
 //! relay), `UNDEPLOY` or `CLOSE`.
 //!
@@ -209,14 +210,16 @@ fn mcp_out_file(config: &Config) -> PathBuf {
 }
 
 /// Production entry point. `Err` = a fatal condition (the reason, without the `worker-rs fatal:`
-/// prefix), returned after every thread has stopped; `main` logs it and exits with code 1.
+/// prefix), returned after the three threads have stopped; `main` logs it and exits with code 1.
+/// A job thread still in a round may be running then, and the line may come up to 5 s later.
 /// `Ok` only when `stop` was set from outside (tests); `main` never sets it.
 pub fn run(config: Config, timings: Timings, stop: Arc<AtomicBool>) -> Result<(), String> {
     run_with(config, timings, stop, RunOptions::from_process())
 }
 
-/// [`run`] with injected options. On a fatal condition the stop flag is set, all three threads
-/// are joined, and the reason is returned.
+/// [`run`] with injected options. On a fatal condition the stop flag is set, the three threads
+/// are joined, the job threads get 5 s to end (one still in a round is left running), and the
+/// reason is returned.
 pub fn run_with(
     config: Config,
     timings: Timings,
@@ -302,6 +305,7 @@ pub fn run_with(
             env: opts.env.clone(),
             hostname: hostname.clone(),
             clock: Arc::new(SystemClock),
+            on_loop_fault: log::error,
         },
         stop.clone(),
     );
@@ -345,14 +349,19 @@ struct DeployRuntime {
     worktrees: Worktrees,
 }
 
+/// The docker of the settings, shared by deploys and the periodic jobs.
+pub(crate) fn docker_for(cfg: &DeployConfig, setup: Option<&DockerSetup>) -> Docker {
+    let docker = Docker::new(cfg);
+    match setup {
+        Some(change) => change(docker),
+        None => docker,
+    }
+}
+
 impl DeployRuntime {
     fn new(cfg: &DeployConfig, setup: Option<&DockerSetup>) -> DeployRuntime {
-        let docker = Docker::new(cfg);
         DeployRuntime {
-            docker: match setup {
-                Some(change) => change(docker),
-                None => docker,
-            },
+            docker: docker_for(cfg, setup),
             dns: cfg.dns.as_ref().map(Cloudflare::new),
             worktrees: Worktrees {
                 root: cfg.worktree_root.clone(),

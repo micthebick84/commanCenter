@@ -49,7 +49,8 @@ fn run_main() -> ExitCode {
             };
             // `run` prints `worker-rs started: ...` once the MCP file is prepared, then
             // starts the threads; nothing ever sets `stop` in a real run, so it only returns
-            // with a fatal reason (all threads already stopped).
+            // with a fatal reason. The three run threads have stopped then; a job thread still in
+            // a round may be running, and the fatal line may come up to 5 s later.
             match runner::run(cfg, timings, Arc::new(AtomicBool::new(false))) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(reason) => {

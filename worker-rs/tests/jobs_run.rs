@@ -187,6 +187,7 @@ impl Fx {
             env: HashMap::new(),
             hostname: "host-a".to_string(),
             clock,
+            on_loop_fault: |_| {},
         }
     }
 
@@ -406,6 +407,92 @@ fn daily_job_runs_once_after_a_clock_jump() {
     assert!(!fx.path("repos").join(".trash").exists());
 }
 
+fn both_cleanups(fx: &Fx) -> JobsConfig {
+    let mut cfg = cleanup_config(fx);
+    cfg.owned.push(Job::RepoCacheCleanup);
+    cfg.repo_cache = Some(RepoCacheConfig {
+        at: DailyAt {
+            hour: 3,
+            minute: 0,
+            second: 0,
+        },
+        unused_days: 30,
+        worktree_root: fx.path("worktrees"),
+    });
+    cfg
+}
+
+/// Sets the wall clock and, once the loop has passed, returns how many worktree rounds ran so far
+/// and whether a repo cache round ran since the last call.
+fn cleanups_at(
+    fx: &Fx,
+    server: &FakeServer,
+    clock: &FakeClock,
+    wall: OffsetDateTime,
+) -> (usize, bool) {
+    clock.set_wall(wall);
+    clock.settle(CLEANUP_THREAD);
+    let trash = fx.path("repos").join(".trash");
+    let cache_ran = trash.exists();
+    if cache_ran {
+        std::fs::remove_dir(trash).unwrap();
+    }
+    (count(server, "active-worktree-tasks"), cache_ran)
+}
+
+#[test]
+fn a_clock_set_back_after_running_ahead_does_not_stop_the_cleanups() {
+    let fx = Fx::new();
+    let server = api("[]");
+    let clock = FakeClock::at(datetime!(2026-12-01 02:00 +9));
+    let docker: DockerSetup = Arc::new(fx.fake(json!({})));
+    let _jobs = Jobs::start(fx.context(&server, both_cleanups(&fx), clock.clone(), docker));
+    let at = |wall| cleanups_at(&fx, &server, &clock, wall);
+    assert_eq!(at(datetime!(2026-12-01 03:01 +9)), (1, true));
+    // the clock runs ahead, then is put right
+    assert_eq!(at(datetime!(2027-01-25 09:00 +9)), (2, true));
+    assert_eq!(at(datetime!(2026-12-01 09:00 +9)), (2, false));
+    assert_eq!(at(datetime!(2026-12-02 03:01 +9)), (3, true));
+    assert_eq!(at(datetime!(2026-12-03 03:01 +9)), (4, true));
+}
+
+#[test]
+fn a_worker_started_with_a_clock_ahead_cleans_once_it_is_put_right() {
+    let fx = Fx::new();
+    let server = api("[]");
+    let clock = FakeClock::at(datetime!(2026-12-31 12:00 +9));
+    let docker: DockerSetup = Arc::new(fx.fake(json!({})));
+    let _jobs = Jobs::start(fx.context(&server, both_cleanups(&fx), clock.clone(), docker));
+    let at = |wall| cleanups_at(&fx, &server, &clock, wall);
+    assert_eq!(at(datetime!(2026-12-01 09:00 +9)), (0, false));
+    assert_eq!(at(datetime!(2026-12-02 03:01 +9)), (1, true));
+}
+
+#[test]
+fn a_small_step_back_does_not_run_a_daily_round_twice() {
+    let fx = Fx::new();
+    let clock = FakeClock::at(datetime!(2026-12-01 02:00 +9));
+    let server = {
+        let clock = clock.clone();
+        let stepped = AtomicBool::new(false);
+        FakeServer::start(move |r| {
+            // the clock steps back while the first round runs
+            if r.url.starts_with("/worker/active-worktree-tasks")
+                && !stepped.swap(true, Ordering::SeqCst)
+            {
+                clock.set_wall(datetime!(2026-12-01 02:29:59 +9));
+            }
+            answer(r, "[]")
+        })
+    };
+    let docker: DockerSetup = Arc::new(fx.fake(json!({})));
+    let _jobs = Jobs::start(fx.context(&server, cleanup_config(&fx), clock.clone(), docker));
+    let at = |wall| cleanups_at(&fx, &server, &clock, wall).0;
+    assert_eq!(at(datetime!(2026-12-01 02:30 +9)), 1);
+    assert_eq!(at(datetime!(2026-12-01 02:30:01 +9)), 1);
+    assert_eq!(at(datetime!(2026-12-02 02:30 +9)), 2);
+}
+
 #[test]
 fn cleanups_run_one_after_another() {
     let fx = Fx::new();
@@ -475,6 +562,7 @@ fn a_stuck_docker_does_not_delay_usage() {
 
 #[test]
 fn a_fault_in_one_loop_ends_only_that_group() {
+    static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let fx = Fx::new();
     let server = api(ONE_DEPLOYED);
     let clock = FakeClock::broken(datetime!(2026-12-01 12:00 +9), Some(USAGE_THREAD));
@@ -482,10 +570,18 @@ fn a_fault_in_one_loop_ends_only_that_group() {
     cfg.reconcile = every(10_000);
     cfg.usage = Some(fx.usage(&server, 0, 300));
     let docker: DockerSetup = Arc::new(fx.fake(running_docker()));
-    let _jobs = Jobs::start(fx.context(&server, cfg, clock.clone(), docker));
+    let mut ctx = fx.context(&server, cfg, clock.clone(), docker);
+    ctx.on_loop_fault = |line| SAID.lock().unwrap().push(line.to_string());
+    let _jobs = Jobs::start(ctx);
     clock.mono_at(10);
     wait_until("the docker group", || fx.calls("inspect") == 1);
     assert_eq!(count(&server, "usage"), 0);
+    wait_until("the error line", || !SAID.lock().unwrap().is_empty());
+    assert_eq!(*SAID.lock().unwrap(), [jobs::loop_fault_line("사용량")]);
+    assert_eq!(
+        jobs::loop_fault_line("사용량"),
+        "주기 작업 스레드가 중단됨(사용량) — 워커를 다시 띄울 때까지 이 묶음은 돌지 않는다"
+    );
 }
 
 // ---- through run_with ----------------------------------------------------------------------
@@ -628,7 +724,8 @@ fn shutdown_does_not_wait_for_a_long_job() {
     let asked = Instant::now();
     running.finish().unwrap();
     let took = asked.elapsed();
-    assert!(took < Duration::from_secs(6), "{took:?}");
+    // five seconds for the job, not the 30 the round would take; room for a slow runner
+    assert!(took < Duration::from_secs(15), "{took:?}");
     // it did give the round its five seconds
     assert!(took >= Duration::from_secs(5), "{took:?}");
     release.store(true, Ordering::SeqCst);

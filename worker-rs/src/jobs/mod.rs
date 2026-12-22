@@ -23,8 +23,8 @@ use crate::docker::Docker;
 use crate::log;
 use crate::mask::{mask, mask_note};
 use crate::repo::GitCache;
-use crate::runner::{DockerSetup, Level, StartupLine};
-use config::{DockerGcConfig, Job, JobsConfig, UsageConfig};
+use crate::runner::{DockerSetup, Level, StartupLine, docker_for};
+use config::{DailyAt, DockerGcConfig, Job, JobsConfig, UsageConfig};
 use schedule::{Clock, next_daily, next_period};
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -38,6 +38,9 @@ use time::OffsetDateTime;
 /// How often a job thread looks at the clock and the stop flag.
 const TICK: Duration = Duration::from_millis(50);
 const ALIVE_EVERY: Duration = Duration::from_secs(3600);
+/// A daily round is never due later than a day after the wall clock (the hour is leeway); a next
+/// time further ahead was computed while the clock ran ahead.
+const MAX_DAILY_WAIT: time::Duration = time::Duration::hours(25);
 
 /// What the job threads work with; they outlive the borrow of the run loop, so all is owned.
 pub struct JobsContext {
@@ -53,6 +56,8 @@ pub struct JobsContext {
     pub env: HashMap<String, String>,
     pub hostname: String,
     pub clock: Arc<dyn Clock>,
+    /// Writes the line said when the loop of a group dies (the error log).
+    pub on_loop_fault: fn(&str),
 }
 
 pub struct JobThreads {
@@ -138,14 +143,29 @@ fn start(
         .name(format!("jobs-{group}"))
         .spawn(move || {
             if catch_unwind(AssertUnwindSafe(|| body(&ctx, &stop))).is_err() {
-                log::error(&format!(
-                    "주기 작업 스레드가 중단됨({label}) — 워커를 다시 띄울 때까지 이 묶음은 돌지 않는다"
-                ));
+                (ctx.on_loop_fault)(&loop_fault_line(label));
             }
         });
     match spawned {
         Ok(thread) => threads.push((group, thread)),
         Err(e) => log::error(&format!("주기 작업 스레드를 만들지 못함({label}): {e}")),
+    }
+}
+
+/// The error line of a group whose loop (not a round) panicked.
+pub fn loop_fault_line(group: &str) -> String {
+    format!("주기 작업 스레드가 중단됨({group}) — 워커를 다시 띄울 때까지 이 묶음은 돌지 않는다")
+}
+
+/// Computes `next` again when it lies out of reach: the wall clock ran ahead and was set back,
+/// and waiting for the stored time would stop the job until that date.
+fn keep_in_reach(job: Job, next: &mut OffsetDateTime, wall: OffsetDateTime, at: DailyAt) {
+    if *next - wall > MAX_DAILY_WAIT {
+        *next = next_daily(wall, at);
+        log::info(&format!(
+            "주기 작업 {}: 시계가 뒤로 바뀌어 다음 실행 시각을 다시 잡음",
+            job.name()
+        ));
     }
 }
 
@@ -169,11 +189,7 @@ fn api(ctx: &JobsContext, base_url: &str) -> ApiClient {
 
 /// The docker of one round, built like the deploy runtime's.
 fn docker(ctx: &JobsContext, cfg: &DeployConfig) -> Docker {
-    let docker = Docker::new(cfg);
-    match &ctx.docker_setup {
-        Some(change) => change(docker),
-        None => docker,
-    }
+    docker_for(cfg, ctx.docker_setup.as_ref())
 }
 
 /// Status check and cleanup, each at a fixed rate from the start; the check goes first.
@@ -271,6 +287,13 @@ fn cleanup_loop(ctx: &JobsContext, stop: &AtomicBool, started: OffsetDateTime) {
         .map(|c| (c, next_daily(started, c.at)));
     let api = api(ctx, &ctx.api_base_url);
     while !stopped(stop) {
+        let wall = ctx.clock.wall();
+        if let Some((cfg, next)) = &mut worktrees {
+            keep_in_reach(Job::WorktreeCleanup, next, wall, cfg.at);
+        }
+        if let Some((cfg, next)) = &mut repo_cache {
+            keep_in_reach(Job::RepoCacheCleanup, next, wall, cfg.at);
+        }
         if let Some((cfg, next)) = &mut worktrees
             && ctx.clock.wall() >= *next
         {

@@ -65,23 +65,25 @@
 
 **Files:**
 - Create: `src/test/java/com/hamonsoft/netismaker/contract/WorkerRsJobsCasesTest.java`
-- Generated: `worker-rs/contract/runtime-status-lost.json`, `runtime-status-recovered.json`, `usage-call.json`, `cases/job-docker-gc.json`, `cases/job-worktree-names.json`, `cases/job-usage-line.json`, `cases/job-usage-paths.json`, `cases/job-usage-tail.json`, `cases/job-usage-state.json`, `cases/job-usage-run.json`, `cases/job-summaries.json`, `cases/job-offset-datetime.json`
+- Generated: `worker-rs/contract/deployed-tasks.json`, `runtime-status-lost.json`, `runtime-status-recovered.json`, `usage-call.json`, `cases/job-docker-gc.json`, `cases/job-worktree-names.json`, `cases/job-usage-line.json`, `cases/job-usage-paths.json`, `cases/job-usage-tail.json`, `cases/job-usage-state.json`, `cases/job-usage-run.json`, `cases/job-summaries.json`, `cases/job-offset-datetime.json`
 
 **Interfaces:**
 - Consumes: `WorkerRsContractTest`의 `checkJson`·`requestBody`, `WorkerRsPatchContractTest.patchUploadAndLookupCallsMatchWorkerHttpClient`의 가짜 `HttpServer` 방식.
 - Produces: 사례 파일은 `[{"name":…, "in":{…}, "out":…}]`. 실패는 `"out":{"error":"<Java 예외 메시지>"}`.
+  - `deployed-tasks.json`: `DeployedTaskSummary` 세 건(`DEPLOYED`, `DEPLOY_LOST`, 배포 진행 중 하나)을 API ObjectMapper로 쓴 배열. Rust가 상태 이름을 잘못 알면 대조가 조용히 아무것도 안 하고 라이브 로그로도 드러나지 않는다.
   - `usage-call.json`: 진짜 `WorkerHttpClient.postClaudeCodeUsage`가 보낸 요청 `{method, path, headers(X-Worker-API-Key 이름만), bodyText}`. `bodyText`는 **보낸 글자 그대로**라 `occurredAt`의 `1796000523.456000000` 표기가 남는다. 이벤트 있음·빈 묶음 두 건.
   - `job-usage-run.json`: 임시 홈의 파일 목록 → `ClaudeCodeUsageCollector.runOnce()`가 보낸 묶음들, 결과 칸, 회차 뒤 상태 파일(키는 `{projects}/…`로 바꿔 적음).
 
 - [ ] **Step 1: 시험을 쓴다.** 사례는 아래를 모두 담는다(이름은 자유).
   - `job-docker-gc`(`DockerGcPlanner.plan`): 도는 컨테이너·`restarting`(대소문자 섞음)·보호된 정지 컨테이너의 이미지 보존, 유예 안/밖/경계 정확히 60분, 기준 시각 null은 남김, 이름 접두사가 다른 것, 이미지 보존 개수 1과 2, 쓰는 이미지가 보존 개수에 포함됨, 태그 없는 이미지, 빈 목록.
   - `job-worktree-names`(`WorktreeKind.parse`): 다섯 종류, `task-0`·`task-007`·`task--1`·`Task-1`·`task-1-x`·18자리·19자리·빈 글자.
-  - `job-usage-line`(`ClaudeCodeUsageLineParser.parse`): 빈 줄, 공백뿐, 깨진 JSON, 배열·숫자 최상위, JSON 뒤에 다른 글자, 앞의 UTF-8 BOM, 잘못된 UTF-8 바이트(`\xff`)가 `content` 안에 있음, `type`이 `user`·숫자, `usage` 없음·글자, `message.id` 없음·공백·숫자, `requestId` 있음·없음·공백, 키 길이 200·201(한글·이모지로 UTF-16 길이가 바이트·글자 수와 다름), `cache_creation` 있음·없음·합이 0·숫자, 토큰이 글자·음수·`1.9`·`1e3`·`9223372036854775808`·`1e30`, `isSidechain`이 `true`·`"true"`·`1`·`0`·`null`, 같은 칸 두 번(마지막이 이김), 깊이 200으로 겹친 도구 입력, `model` 없음·공백, `cwd` 숫자. 입력 바이트는 base64로 적는다.
+  - `job-usage-line`(`ClaudeCodeUsageLineParser.parse`): 빈 줄, 공백뿐, 깨진 JSON, 배열·숫자 최상위, JSON 뒤에 다른 글자, 앞의 UTF-8 BOM, 잘못된 UTF-8 바이트(`\xff`)가 `content` 안에 있음, `type`이 `user`·숫자, `usage` 없음·글자, `message.id` 없음·공백·숫자, `requestId` 있음·없음·공백, 키 길이 200·201(한글·이모지로 UTF-16 길이가 바이트·글자 수와 다름), `cache_creation` 있음·없음·합이 0·숫자, 토큰이 글자·음수·`1.9`·`1e3`·`9223372036854775808`·`1e30`, `isSidechain`이 `true`·`"true"`·`1`·`0`·`null`, 같은 칸 두 번(마지막이 이김), 깊이 200으로 겹친 도구 입력, `content` 안의 짝 없는 이스케이프 `\ud83d`(건너뛰는 값은 풀지 않아야 한다), `model` 없음·공백, `cwd` 숫자. 입력 바이트는 base64로 적는다.
   - `job-offset-datetime`(`OffsetDateTime.parse` → epoch 초·나노 또는 오류): `Z`, `+09:00`, 밀리·나노 9자리, 초 없음, 소문자 `t`·`z`, `+0900`, `+09`, 오프셋 없음, 공백 구분, 2월 30일, `24:00`, `0001-01-01T00:00:00Z`, `+18:00`·`+18:01`.
   - `job-usage-paths`(`normalize`·`roots`·`classify`): 역슬래시, `\\?\C:\`, `/c/…`, 겹 슬래시, 끝 슬래시, 대문자, 홈·드라이브 루트 설정 무시, `~`·`~/x` 펼침, 이름이 앞부분만 같은 폴더(`…/netis-maker2`), null·공백 cwd, reposDir 부모의 `close`.
   - `job-usage-tail`(`JsonlTail.read`): `\r\n`, 개행 없는 끝 조각, 중간 위치, 상한에 걸리는 줄 경계, 상한보다 큰 한 줄, 빈 파일, 끝을 넘는 위치.
   - `job-usage-state`: `unchanged`·`startOffset`의 네 갈래, 그리고 `load`에 준 글자 → 읽은 표시 또는 빈 상태(버전 2, `version` 소수, 음수 위치, `files` 배열, 깨진 JSON, 모르는 칸). 사례 `written-by-rust`는 `{"version":1,"files":{"C:\\fake\\a.jsonl":{"offset":10,"size":12,"mtimeMillis":1796000523456}}}`이고, Task 4가 이 글자와 같은 JSON을 저장하는지 본다(양쪽이 서로의 파일을 읽는다는 증거).
-  - `job-usage-run`(파일 이름은 소문자만 — 경로 정렬이 OS마다 다르다): 두 파일에 같은 응답 키(칸별 최댓값, 나머지는 먼저 읽은 줄), 시작일 이전, 직접 사용 버림·포함, 못 읽은 줄, 1,001건(묶음 2개), 0건(빈 묶음 1개), 상한 도달, 응답 500(상태 파일 그대로), 지워진 파일의 표시 제거.
+  - `job-usage-run`(파일 이름은 소문자만 — 경로 정렬이 OS마다 다르다): 두 파일에 같은 응답 키(칸별 최댓값, 나머지는 먼저 읽은 줄), 시작일 이전, 직접 사용 버림·포함, 못 읽은 줄, 1,001건(묶음 2개), 0건(빈 묶음 1개), 상한 도달, 응답 500(상태 파일 그대로), 지워진 파일의 표시 제거. 이어받기 세 건: Java가 쓴 상태 + 덧붙은 줄 → 덧붙은 줄만 보냄, 크기는 같고 수정 시각만 다름 → 처음부터, 아무것도 안 바뀜 → 빈 묶음. 파일 수정 시각은 밀리초 아래 자리가 있는 값(`…456.7891 ms`)으로 명시해 밀리초로 내리는 방법까지 묶는다.
+  - PC 이름(`machineName`, `job-usage-run`에 함께): 설정값 앞뒤 공백 제거, 공백뿐이면 호스트 이름, 101자는 100자(UTF-16)로 자름.
   - `job-summaries`: 세 요약 줄(사용량 `summary`는 상한 표시 있음·없음, `humanBytes` 0·1023·1024·1.5GB, `abbreviate` 5개·6개). worktree·레포 요약의 형식 글자는 `WorktreeCleanupJob.cleanup`·`RepoCacheCleanupJob.cleanup`을 돌려 로그 appender로 잡고 소요 시간은 `{ms}`로 바꾼다.
 - [ ] **Step 2:** `./gradlew test --tests '*WorkerRsJobsCasesTest' -Dcontract.update=true --no-daemon` → 파일 생성. 이어 `-D…` 없이 → PASS.
 - [ ] **Step 3:** 보고서에 적는다: JSON 뒤 글자, BOM, 잘못된 UTF-8, `isSidechain` 글자·숫자, 소수 토큰을 Java가 각각 어떻게 했는지.
@@ -233,7 +235,7 @@ pub fn run_once(api: &ApiClient, docker: &Docker) -> Option<Seen>;          // N
   도커 명령은 Java와 같은 인자를 쓴다: `ps -a --filter label=netis-maker.task --format {{.Names}}|{{.State}}|{{.Image}}`(30초), `images --format {{.Repository}}:{{.Tag}}|{{.ID}}`(30초), `inspect -f {{.State.FinishedAt}}|{{.Created}} <이름>`(30초, 종료 연도 2000 이하면 만든 시각), `inspect -f {{.State.Running}}|{{.State.Restarting}} <이름>`(30초), `rm -f`·`rmi`·`image prune -f --filter label=netis-maker.task`(각 60초).
 
 - [ ] **Step 1: 실패하는 시험** `tests/jobs_docker.rs`(가짜 API + `fake-docker` + 가짜 Cloudflare):
-  - 계약: `job-docker-gc.json` 전 사례, 상태 보고 본문 두 개, `usage-call.json` 두 건을 `bodyText`까지 글자 비교.
+  - 계약: `job-docker-gc.json` 전 사례, `deployed-tasks.json`을 가짜 API의 응답으로 쓴 대조(두 건만 조회), 상태 보고 본문 두 개, `usage-call.json` 두 건을 `bodyText`까지 글자 비교.
   - `classify_only_trusts_a_missing_container`: 종료 코드 1에 `Error: No such object: x`·`No such container: x` → `Stopped`; `no such host`·`No such file or directory`·`Cannot connect` → `Unknown`.
   - `reconcile_reports_lost_and_recovered_only`: 배포완료+정지 → `running=false`, 배포중단됨+실행 → `true`, `CLOSING`은 조회도 하지 않음, `Unknown`은 보고 0건.
   - `reconcile_continues_after_a_failed_report`.
@@ -271,6 +273,7 @@ pub fn summary(r: &RoundResult, max_mb: u64) -> String;
   - `state_keys_use_backslashes_on_windows`(`cfg(windows)`): `CLAUDE_CONFIG_DIR=C:/x/.claude`로 돌린 상태 키가 `C:\x\.claude\projects\…`.
   - `a_held_lock_skips_the_round`: 잠금 파일을 쥔 동안 요청 0건.
   - `links_are_not_followed`, `a_file_that_disappears_is_dropped_from_the_state`.
+  - `machine_is_unknown_without_a_host_name`: 설정과 호스트 이름이 모두 비면 `unknown`.
   - `nothing_private_leaves`: 보낸 본문 어디에도 `cwd` 값·`content` 글자·파일 경로가 없음.
 - [ ] **Step 2:** FAIL. **Step 3: 구현한다.** 순서는 Java `collectUnderLock`과 같다. 줄은 읽는 즉시 합치고 버린다(파일 도중 읽기 오류면 이미 합친 줄은 두고 표시는 옮기지 않는다 — 다시 보내도 서버가 합친다). 파일 정렬은 경로 **글자 전체**로 비교하고 Windows에서는 글자마다 대문자로 바꿔 비교한다(Java `WindowsPath.compareTo`; Rust `Path`의 순서는 단계별이라 다르다).
 - [ ] **Step 4:** PASS. **Step 5: Commit** — `feat(worker-rs): Claude 사용량 수집`
@@ -448,10 +451,12 @@ function Test-JobsRecordStale([string]$RunDir, [string]$Name, [string[]]$Jobs)  
 **Files:**
 - Create: `src/test/java/com/hamonsoft/netismaker/workerdaemon/ClaudeUsageRealCheck.java`, `worker-rs/tests/usage_real_check.rs`
 
-**Interfaces:** 둘 다 환경 변수 `USAGE_CHECK_PROJECTS`(고정 복사본의 `projects` 부모, `CLAUDE_CONFIG_DIR`로 넘김)와 `USAGE_CHECK_OUT`이 있을 때만 돈다(없으면 건너뜀). 각자 새 임시 홈과 자기 프로세스 안의 수신기를 쓰고 `budgetHit`가 아닐 때까지 회차를 되풀이한 뒤, 키별 마지막 이벤트를 키 순서로 `USAGE_CHECK_OUT`에 한 줄씩, 회차별 결과 칸 합계를 끝줄에 쓴다. 설정은 `include-direct=true`, 시작일·PC 이름은 둘이 같은 값.
+**Interfaces:** 둘 다 환경 변수 `USAGE_CHECK_PROJECTS`(고정 복사본의 `projects` 부모, `CLAUDE_CONFIG_DIR`로 넘김)와 `USAGE_CHECK_OUT`이 있을 때만 돈다(없으면 건너뜀). 각자 새 임시 홈과 자기 프로세스 안의 수신기를 쓰고 `budgetHit`가 아닐 때까지 회차를 되풀이한 뒤, 키별 마지막 이벤트를 키 순서로 `USAGE_CHECK_OUT`에 한 줄씩, 회차별 결과 칸 합계를 끝줄에 쓴다. 설정은 `include-direct=true`, 시작일·PC 이름은 둘이 같은 값. `symphony-roots`에는 실제 `~/netis-maker` 경로를 **글자로만** 넣는다(폴더에는 손대지 않음) — 임시 홈만 쓰면 모든 줄이 직접 사용으로 나뉘어 구분 규칙이 대조되지 않는다.
+
+`usage_real_check.rs`에는 읽기만 하는 시험이 하나 더 있다(`USAGE_CHECK_STATE`가 있을 때만): 라이브 상태 파일의 사본과 실제 기록 폴더의 크기·수정 시각을 비교해 `바뀌지 않음 N / 이어 읽기 N / 처음부터 N`을 찍는다.
 
 - [ ] **Step 1:** 두 시험을 쓰고 작은 지어낸 폴더로 두 출력이 같은 것을 본다. 커밋 — `test: 실제 사용량 기록 대조 도구`.
-- [ ] **Step 2:** 이 PC의 `~/.claude/projects`(약 4.3GB, 여유 87GB)를 스크래치 폴더로 복사하고 Java·Rust를 차례로 돌려 `diff`가 비는지 본다. 다르면 줄 단위 원인을 찾아 Task 1 사례에 지어낸 줄로 더하고 고친다. 실제 줄은 사례·커밋·보고에 옮기지 않는다. Rust의 최대 상주 메모리와 걸린 시간도 적는다.
+- [ ] **Step 2:** 이 PC의 `~/.claude/projects`(약 4.3GB, 여유 87GB)를 스크래치 폴더로 복사하고 Java·Rust를 차례로 돌려 `diff`가 비는지 본다. 다르면 줄 단위 원인을 찾아 Task 1 사례에 지어낸 줄로 더하고 고친다. 실제 줄은 사례·커밋·보고에 옮기지 않는다. 두 구분(Symphony·직접)이 모두 0보다 큰지 본다. Rust의 최대 상주 메모리와 걸린 시간도 적는다. 이어 상태 파일 사본으로 읽기 전용 시험을 돌린다: 거의 모두 "바뀌지 않음"이고 "처음부터"가 0이어야 한다(아니면 2단계를 켤 때 4.3GB를 다시 읽는다).
 - [ ] **Step 3:** 복사본과 출력 파일을 지운다.
 - [ ] **Step 4:** 전체 확인: Global Constraints의 Rust 명령, `./gradlew test --no-daemon`, 스크립트 시험, `cd usage-rs && cargo test --locked --features test-bins`는 바꾸지 않았으므로 생략한다.
 - [ ] **Step 5:** 새 검토자에게 브랜치 전체 검토를 맡기고, 지적을 반영한 뒤 PR은 사용자 승인을 받아 만든다.

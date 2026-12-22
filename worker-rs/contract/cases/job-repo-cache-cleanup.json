@@ -218,6 +218,240 @@
     }
   },
   {
+    "name": "recent-fetch-head-only",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/FETCH_HEAD",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "age",
+        "path": "repos/acme/widgets/.git/FETCH_HEAD",
+        "days": 0
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "RECENT"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "recent-index-only",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "age",
+        "path": "repos/acme/widgets/.git/index",
+        "days": 0
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "RECENT"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "recent-config-only",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "age",
+        "path": "repos/acme/widgets/.git/config",
+        "days": 0
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "RECENT"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "recent-head-log-only",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "age",
+        "path": "repos/acme/widgets/.git/logs/HEAD",
+        "days": 0
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "RECENT"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "recent-worktrees-folder-only",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "dir",
+        "path": "repos/acme/widgets/.git/worktrees"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "age",
+        "path": "repos/acme/widgets/.git/worktrees",
+        "days": 0
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "RECENT"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
     "name": "no-lock-sibling-unknown",
     "setup": [
       {
@@ -265,6 +499,11 @@
         "text": ""
       },
       {
+        "op": "file",
+        "path": "repos/acme/widgets.last-used",
+        "text": "marker"
+      },
+      {
         "op": "ageTree",
         "path": "repos/acme",
         "days": 31
@@ -285,6 +524,7 @@
         "repos/.trash",
         "repos/acme",
         "repos/acme/widgets",
+        "repos/acme/widgets.last-used",
         "repos/acme/widgets.lock",
         "repos/acme/widgets/a.txt",
         "worktrees"

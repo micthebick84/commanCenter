@@ -66,9 +66,11 @@ import static org.mockito.Mockito.when;
  * <p>{@code active}(worktree 사례만)는 진행 중 작업 id 목록이고 {@code "error"}면 조회가 실패한다.
  *
  * <p><b>out</b>: {@code outcomes}의 키는 worktree는 사례 폴더 기준 경로, 레포 캐시는 localKey. {@code branches}의 키는 {@code repo} 단계의
- * path이고 값은 {@code refs/heads}의 정렬된 짧은 이름. {@code holders} 문장 안의 사례 폴더는 {@code {root}}. {@code remaining}은 회차 뒤
+ * path이고 값은 {@code refs/heads}의 정렬된 짧은 이름. {@code worktreeMeta}(worktree 사례만)는 같은 키에 회차 뒤 남은
+ * {@code .git/worktrees/} 항목 이름(정렬, 폴더가 없으면 빈 목록). {@code holders} 문장 안의 사례 폴더는 {@code {root}}. {@code remaining}은 회차 뒤
  * 남은 모든 항목(사례 폴더 자신 제외)의 경로를 글자순으로 정렬한 것이다 — {@code .git}은 적되 안쪽은 빼고, 링크는 끝에
- * {@code " -> link"}를 붙이고 따라가지 않는다. 회차가 예외를 던지면 {@code out}은 {@code {"error":true, "remaining":[…]}}이다.
+ * {@code " -> link"}를 붙이고 따라가지 않는다. 회차가 예외를 던지면 {@code out}은 {@code {"error":true, "remaining":[…]}}이다
+ * (예외를 기대한다고 표시한 사례만 — 그 밖의 예외는 시험 실패).
  */
 class WorkerRsCleanupCasesTest {
 
@@ -106,6 +108,7 @@ class WorkerRsCleanupCasesTest {
         c.ageTree("worktrees", 8);
         out = worktreeRound(c);
         for (String d : List.of("task-5", "deploy-2", "design-3", "patch-before-4", "patch-after-6")) outcome(out, WT + d, "REMOVED");
+        meta(out, WIDGETS);
         assertThat(texts(out.get("branches").get(WIDGETS)))
                 .containsExactly("main", "netismaker/task-2-x", "netismaker/task-55-x");
 
@@ -156,6 +159,17 @@ class WorkerRsCleanupCasesTest {
         c = widgets(cases, "dot-git-folder-treated-as-locked").dir(WT + "task-1/.git").ageTree("worktrees", 30);
         outcome(worktreeRound(c), WT + "task-1", "GIT_LOCKED");
 
+        // .git 파일이 gitdir: 로 시작하지 않음 — 모르는 모양이라 잠긴 것으로 본다
+        c = widgets(cases, "dot-git-file-without-gitdir-treated-as-locked").file(WT + "task-1/.git", "not a gitdir line\n")
+                .ageTree("worktrees", 30);
+        outcome(worktreeRound(c), WT + "task-1", "GIT_LOCKED");
+
+        // 상대 경로 gitdir은 worktree 폴더 기준이다 — 잘못 풀면 locked를 못 보고 지운다
+        c = widgets(cases, "relative-gitdir-locked-kept")
+                .file(WT + "task-1/.git", "gitdir: " + "../".repeat(4) + "outside/meta\n")
+                .file("outside/meta/locked", "").ageTree("outside", 30).ageTree("worktrees", 30);
+        outcome(worktreeRound(c), WT + "task-1", "GIT_LOCKED");
+
         c = cases(cases, "orphan-without-cache-removed").file("worktrees/acme/ghost/task-9/a.txt", "x")
                 .ageTree("worktrees", 30);
         outcome(worktreeRound(c), "worktrees/acme/ghost/task-9", "REMOVED");
@@ -199,7 +213,8 @@ class WorkerRsCleanupCasesTest {
         c = widgets(cases, "ref-with-source-cache-removed").worktree(WIDGETS, REFS + "task-20/1").ageTree("worktrees", 30);
         out = worktreeRound(c);
         outcome(out, REFS + "task-20/1", "REMOVED");
-        assertThat(texts(out.get("remaining"))).doesNotContain(REFS + "task-20").contains(WIDGETS_LOCK);
+        meta(out, WIDGETS);   // 원본 캐시를 찾아 git으로 지웠다 — 폴더만 지웠으면 "1"이 남는다
+        assertThat(texts(out.get("remaining"))).doesNotContain(REFS + "task-20");
 
         c = cases(cases, "ref-without-source-cache-removed")
                 .file(REFS + "task-20/2/.git", "gitdir: {root}/repos/acme/gone/.git/worktrees/2\n")
@@ -210,7 +225,23 @@ class WorkerRsCleanupCasesTest {
 
         c = widgets(cases, "ref-source-lock-held-busy").worktree(WIDGETS, REFS + "task-20/1").ageTree("worktrees", 30)
                 .hold(WIDGETS_LOCK);
+        out = worktreeRound(c);
+        outcome(out, REFS + "task-20/1", "BUSY");
+        meta(out, WIDGETS, "1");
+
+        // 5. 상대 경로 gitdir — 원본을 찾아야 레포 락에 막힌다(못 찾으면 폴더만 지운다)
+        c = widgets(cases, "ref-relative-gitdir-source-found-busy")
+                .dir(WIDGETS + "/.git/worktrees/1")
+                .file(REFS + "task-20/1/.git", "gitdir: " + "../".repeat(4) + WIDGETS + "/.git/worktrees/1\n")
+                .ageTree("worktrees", 30).hold(WIDGETS_LOCK);
         outcome(worktreeRound(c), REFS + "task-20/1", "BUSY");
+
+        // repos 밖의 캐시는 믿지 않는다 — git 없이 폴더만 지워 그 캐시의 메타는 남는다
+        c = cases(cases, "ref-source-outside-repos-folder-only").repo("outside/acme/widgets")
+                .worktree("outside/acme/widgets", REFS + "task-20/1").ageTree("worktrees", 30);
+        out = worktreeRound(c);
+        outcome(out, REFS + "task-20/1", "REMOVED");
+        meta(out, "outside/acme/widgets", "1");
 
         c = widgets(cases, "ref-git-worktree-lock-kept").worktree(WIDGETS, REFS + "task-20/1")
                 .gitlock(WIDGETS, REFS + "task-20/1").ageTree("worktrees", 30);
@@ -266,13 +297,26 @@ class WorkerRsCleanupCasesTest {
                 .age(WIDGETS + "/.git/HEAD", 0);
         outcome(cacheRound(c), "acme/widgets", "RECENT");
 
+        // 사용 근거 파일 하나만 최근 — 그 파일을 읽지 않으면 지워진다(FETCH_HEAD와 .git/worktrees는 먼저 만든다)
+        c = widgets(cases, "recent-fetch-head-only").file(WIDGETS + "/.git/FETCH_HEAD", "")
+                .ageTree("repos/acme", 31).age(WIDGETS + "/.git/FETCH_HEAD", 0);
+        outcome(cacheRound(c), "acme/widgets", "RECENT");
+        for (String[] evidence : new String[][] {{"index", "index"}, {"config", "config"}, {"head-log", "logs/HEAD"}}) {
+            c = widgets(cases, "recent-" + evidence[0] + "-only").ageTree("repos/acme", 31)
+                    .age(WIDGETS + "/.git/" + evidence[1], 0);
+            outcome(cacheRound(c), "acme/widgets", "RECENT");
+        }
+        c = widgets(cases, "recent-worktrees-folder-only").dir(WIDGETS + "/.git/worktrees")
+                .ageTree("repos/acme", 31).age(WIDGETS + "/.git/worktrees", 0);
+        outcome(cacheRound(c), "acme/widgets", "RECENT");
+
         c = cases(cases, "no-lock-sibling-unknown").repo(WIDGETS).ageTree("repos/acme", 31);
         out = cacheRound(c);
         outcome(out, "acme/widgets", "UNKNOWN");
         assertThat(texts(out.get("remaining"))).doesNotContain(WIDGETS_LOCK);
 
         c = cases(cases, "no-git-folder-unknown").file(WIDGETS + "/a.txt", "x").file(WIDGETS_LOCK, "")
-                .ageTree("repos/acme", 31);
+                .file(WIDGETS_MARKER, "marker").ageTree("repos/acme", 31);
         outcome(cacheRound(c), "acme/widgets", "UNKNOWN");
 
         c = cases(cases, "no-activity-time-unknown").dir(WIDGETS + "/.git").file(WIDGETS_LOCK, "")
@@ -346,6 +390,8 @@ class WorkerRsCleanupCasesTest {
         final ObjectNode config;
         final List<Long> active = new ArrayList<>();
         boolean activeError;
+        /** 회차 예외를 기대하는 사례만 켠다(지금은 없음). */
+        boolean expectError;
 
         Case(ObjectNode node) {
             this.node = node;
@@ -471,7 +517,7 @@ class WorkerRsCleanupCasesTest {
         void run(Path root, WorkerProperties props, ObjectNode out) throws Exception;
     }
 
-    private JsonNode round(Case c, Job job, boolean withBranches) throws Exception {
+    private JsonNode round(Case c, Job job, boolean worktreeCase) throws Exception {
         Path root = Files.createDirectory(tmp.resolve("c" + ++seq));
         List<FileChannel> held = new ArrayList<>();
         try {
@@ -482,11 +528,15 @@ class WorkerRsCleanupCasesTest {
             try {
                 job.run(root, props, out);
             } catch (Exception e) {
+                if (!c.expectError) throw e;   // 시험 자신의 실수를 {"error":true}로 적지 않는다
                 out.removeAll();
                 out.put("error", true);
             }
             for (FileChannel ch : held) ch.close();
-            if (withBranches && !out.has("error")) branches(root, c.setup, out.putObject("branches"));
+            if (worktreeCase && !out.has("error")) {
+                branches(root, c.setup, out.putObject("branches"));
+                worktreeMeta(root, c.setup, out.putObject("worktreeMeta"));
+            }
             remaining(root).forEach(out.putArray("remaining")::add);
             return out;
         } finally {
@@ -611,6 +661,19 @@ class WorkerRsCleanupCasesTest {
         }
     }
 
+    private static void worktreeMeta(Path root, JsonNode setup, ObjectNode out) throws IOException {
+        for (JsonNode step : setup) {
+            if (!"repo".equals(step.get("op").asText())) continue;
+            String path = step.get("path").asText();
+            Path meta = root.resolve(path).resolve(".git").resolve("worktrees");
+            ArrayNode names = out.putArray(path);
+            if (!Files.isDirectory(meta)) continue;
+            try (var entries = Files.list(meta)) {
+                entries.map(p -> p.getFileName().toString()).sorted().forEach(names::add);
+            }
+        }
+    }
+
     private static List<String> remaining(Path root) throws IOException {
         List<String> found = new ArrayList<>();
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
@@ -641,6 +704,10 @@ class WorkerRsCleanupCasesTest {
 
     private static void outcome(JsonNode out, String key, String expected) {
         assertThat(out.path("outcomes").path(key).asText()).as(key + " in " + out).isEqualTo(expected);
+    }
+
+    private static void meta(JsonNode out, String repo, String... names) {
+        assertThat(texts(out.path("worktreeMeta").get(repo))).as("worktreeMeta in " + out).containsExactly(names);
     }
 
     private static void held(JsonNode out, String holder) {

@@ -507,16 +507,47 @@ try {
     # ---- Write-JobsRecord / Test-JobsRecordStale -------------------------------
     Assert-True (-not (Test-JobsRecordStale $RunDir 'worker' @())) 'jobs record: missing + empty list is not stale'
     Assert-True (Test-JobsRecordStale $RunDir 'worker' @('USAGE')) 'jobs record: missing + a list is stale'
-    Write-JobsRecord $RunDir 'worker' @('RECONCILE', 'USAGE')
+    Assert-True ((Write-JobsRecord $RunDir 'worker' @('RECONCILE', 'USAGE')) -eq $true) 'jobs record: a written record answers true'
     Assert-True (Test-Path (Join-Path $RunDir 'worker.jobs')) 'jobs record: file is <name>.jobs'
     Assert-True (-not (Test-JobsRecordStale $RunDir 'worker' @('RECONCILE', 'USAGE'))) 'jobs record: same list'
     Assert-True (Test-JobsRecordStale $RunDir 'worker' @('USAGE')) 'jobs record: other list is stale'
     Assert-True (Test-JobsRecordStale $RunDir 'worker' @()) 'jobs record: list removed is stale'
-    Write-JobsRecord $RunDir 'worker' @()
+    $null = Write-JobsRecord $RunDir 'worker' @()
     Assert-True (-not (Test-JobsRecordStale $RunDir 'worker' @())) 'jobs record: an empty list overwrites'
-    $threw = $false
-    try { Write-JobsRecord (Join-Path $RunDir 'no-such-dir') 'worker' @('USAGE') } catch { $threw = $true }
-    Assert-True (-not $threw) 'jobs record: an unwritable path does not throw'
+    $threw = $false; $wrote = $null
+    try { $wrote = Write-JobsRecord (Join-Path $RunDir 'no-such-dir') 'worker' @('USAGE') } catch { $threw = $true }
+    Assert-True ((-not $threw) -and ($wrote -eq $false)) 'jobs record: an unwritable path answers false, no throw'
+
+    # a record that cannot be overwritten must not stay behind (read-only file: overwrite fails, forced removal works)
+    $record = Join-Path $RunDir 'worker.jobs'
+    $null = Write-JobsRecord $RunDir 'worker' @('RECONCILE')
+    Set-ItemProperty -LiteralPath $record -Name IsReadOnly -Value $true
+    $wrote = Write-JobsRecord $RunDir 'worker' @('USAGE')
+    Assert-True (($wrote -eq $false) -and (-not (Test-Path -LiteralPath $record))) 'jobs record: failed write removes the old record' "wrote=$wrote"
+
+    # locked file: neither write nor removal works; still no throw, and reading it falls back to an empty list
+    $null = Write-JobsRecord $RunDir 'worker' @('RECONCILE')
+    $fs = [IO.File]::Open($record, 'Open', 'ReadWrite', 'None')
+    try {
+        $threw = $false; $wrote = $null
+        try { $wrote = Write-JobsRecord $RunDir 'worker' @('USAGE') } catch { $threw = $true }
+        Assert-True ((-not $threw) -and ($wrote -eq $false)) 'jobs record: locked file answers false, no throw' "threw=$threw wrote=$wrote"
+        Assert-Equal 0 (@(Read-JobsRecord $RunDir 'worker')).Count 'jobs record: unreadable reads as an empty list'
+        Assert-True (-not (Test-JobsRecordStale $RunDir 'worker' @())) 'jobs record: unreadable + empty list is not stale'
+        Assert-True (Test-JobsRecordStale $RunDir 'worker' @('RECONCILE')) 'jobs record: unreadable + a list is stale'
+    } finally { $fs.Dispose() }
+    Assert-Equal 'RECONCILE' (@(Read-JobsRecord $RunDir 'worker') -join ',') 'jobs record: read back after the lock'
+
+    # ---- Get-OwnedRsJobs -------------------------------------------------------
+    $list = 'RECONCILE', 'USAGE'
+    Assert-Equal 'RECONCILE' (@(Get-OwnedRsJobs $list $true @('RECONCILE')) -join ',') 'Get-OwnedRsJobs: running + older list -> only what it was started with'
+    Assert-Equal 'USAGE' (@(Get-UnownedJobs (Get-OwnedRsJobs $list $true @('RECONCILE')) 'false' @{ DEPLOY_GC_ENABLED = 'false'; WORKTREE_CLEANUP_ENABLED = 'false'; REPO_CACHE_CLEANUP_ENABLED = 'false' }) -join ',') `
+        'Get-OwnedRsJobs: running + older list -> the new job is unowned'
+    Assert-Equal 'RECONCILE,USAGE' (@(Get-OwnedRsJobs $list $true @('USAGE', 'RECONCILE')) -join ',') 'Get-OwnedRsJobs: running + same list -> all of them'
+    Assert-Equal 'RECONCILE,USAGE' (@(Get-OwnedRsJobs $list $false @()) -join ',') 'Get-OwnedRsJobs: not running -> the setting counts'
+    Assert-Equal 0 (@(Get-OwnedRsJobs $list $true @())).Count 'Get-OwnedRsJobs: running without a record owns nothing'
+    Assert-Equal 'USAGE' (@(Get-OwnedRsJobs @('USAGE') $true @('USAGE', 'DOCKER_GC')) -join ',') 'Get-OwnedRsJobs: a recorded job no longer listed is not owned'
+    Assert-Equal 0 (@(Get-UnownedJobs (Get-OwnedRsJobs $list $true @()) '' @{})).Count 'Get-OwnedRsJobs: Java on -> nothing unowned'
 }
 catch {
     $script:failures++

@@ -557,7 +557,9 @@ if ($WithWorkers) {
     }
     $jobFlags = @{}
     foreach ($k in @(Get-JobSwitchNames)) { $jobFlags[$k] = [Environment]::GetEnvironmentVariable($k, 'Process') }
-    $unowned = @(Get-UnownedJobs $rsJobs $env:WORKER_JAVA_ENABLED $jobFlags)
+    # a running worker-rs keeps the list it was started with
+    $rsOwned = @(Get-OwnedRsJobs $rsJobs (Test-ServiceAlive $RunDir 'worker-rs') @(Read-JobsRecord $RunDir 'worker-rs'))
+    $unowned = @(Get-UnownedJobs $rsOwned $env:WORKER_JAVA_ENABLED $jobFlags)
     if ($unowned.Count -gt 0) { Write-Host "[FAIL] jobs without an owner: $($unowned -join ', ')"; $failed += 'jobs' }
 
     if (Test-JavaWorkerOff $env:WORKER_JAVA_ENABLED) {
@@ -587,7 +589,7 @@ if ($WithWorkers) {
             $failed += 'worker'
         } else {
             $workerPid = Start-Service-Proc 'worker' $Root "`"$JavaExe`" $JavaOpts -jar `"$workerJar`" --spring.profiles.active=worker" $workerEnv
-            Write-JobsRecord $RunDir 'worker' $rsJobs
+            if (-not (Write-JobsRecord $RunDir 'worker' $rsJobs)) { Write-Host "[warn] worker: cannot write .run\worker.jobs - later job list checks may be wrong" }
             # Find-AppPid's worker lookup takes the jar path (the JVM is the wrapper's child running it)
             if (Wait-Log 'worker' $SpringOk $SpringFail 240 $workerPid) { Write-Host "[ok]   worker ready"; Register-Service 'worker' $workerPid $workerJar }
             else { Write-Host "[FAIL] worker - see .run\worker.log"; $failed += 'worker' }
@@ -648,7 +650,7 @@ if ($WithWorkers) {
                         # always passed: an empty value removes a WORKER_JOBS inherited from elsewhere
                         WORKER_JOBS    = ($rsJobs -join ',')
                     }
-                    Write-JobsRecord $RunDir 'worker-rs' $rsJobs
+                    if (-not (Write-JobsRecord $RunDir 'worker-rs' $rsJobs)) { Write-Host "[warn] worker-rs: cannot write .run\worker-rs.jobs - later job list checks may be wrong" }
                     # Find-AppPid's worker-rs lookup takes the exe path (the process is the wrapper's child running it)
                     if (Wait-Log 'worker-rs' 'worker-rs started:' 'worker-rs fatal' 60 $rsPid) { Write-Host "[ok]   worker-rs ready"; Register-Service 'worker-rs' $rsPid $rsExe }
                     else { Write-Host "[FAIL] worker-rs - see .run\worker-rs.log"; $failed += 'worker-rs' }

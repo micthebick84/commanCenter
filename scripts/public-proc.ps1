@@ -415,24 +415,41 @@ function Get-UnownedJobs([string[]]$Jobs, [string]$JavaEnabled, [hashtable]$Flag
     Select-EnabledJobs $rest $Flags
 }
 
-# <RunDir>\<Name>.jobs: the job list the service was last started with. Never throws.
+# <RunDir>\<Name>.jobs: the job list the service was last started with. $true when written. On failure
+# the old record is removed if possible (a wrong one would mislead later runs) and $false is answered.
+# Never throws.
 function Write-JobsRecord([string]$RunDir, [string]$Name, [string[]]$Jobs) {
+    $file = $null
     try {
-        Set-Content -LiteralPath (Join-Path $RunDir "$Name.jobs") -Value (@($Jobs) -join ',') -Encoding ascii -ErrorAction Stop
+        $file = Join-Path $RunDir "$Name.jobs"
+        Set-Content -LiteralPath $file -Value (@($Jobs) -join ',') -Encoding ascii -ErrorAction Stop
+        return $true
     } catch {
-        return
+        try { Remove-Item -LiteralPath $file -Force -ErrorAction Stop } catch { }
+        return $false
     }
 }
 
-# True when the recorded list differs from $Jobs; no (or unreadable) record compares as an empty list,
-# so a service started before this record existed only counts as stale once a list is set.
-function Test-JobsRecordStale([string]$RunDir, [string]$Name, [string[]]$Jobs) {
-    $recorded = ''
+# The recorded list; no (or unreadable) record reads as an empty list. Wrap calls in @(...).
+function Read-JobsRecord([string]$RunDir, [string]$Name) {
     try {
         $line = Get-Content -LiteralPath (Join-Path $RunDir "$Name.jobs") -ErrorAction Stop | Select-Object -First 1
-        $recorded = ([string]$line).Trim()
-    } catch { $recorded = '' }
-    return ($recorded -ne (@($Jobs) -join ','))
+        ([string]$line) -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+    } catch { }
+}
+
+# True when the recorded list differs from $Jobs. A service started before this record existed only
+# counts as stale once a list is set.
+function Test-JobsRecordStale([string]$RunDir, [string]$Name, [string[]]$Jobs) {
+    return ((@(Read-JobsRecord $RunDir $Name) -join ',') -ne (@($Jobs) -join ','))
+}
+
+# Pure. The listed jobs worker-rs can be counted on for: all of $Jobs when it is about to be started,
+# but while it is running only those it was started with ($Recorded), since this run does not restart it.
+function Get-OwnedRsJobs([string[]]$Jobs, [bool]$RsRunning, [string[]]$Recorded) {
+    foreach ($job in @($Jobs)) {
+        if ($job -and (-not $RsRunning -or @($Recorded) -contains $job)) { $job }
+    }
 }
 
 # Spec 5.2: the process that really does the work, or $null.

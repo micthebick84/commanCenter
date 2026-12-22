@@ -62,8 +62,9 @@
 #                               http://localhost:9000/oauth2/jwks, USAGE_RS_ISSUER = the auth origin; USAGE_RS_PORT,
 #                               USAGE_COUNT_FROM and SPRING_DATASOURCE_* reach it from this file like they reach the API);
 #                               anything else = usage-rs is not touched at all
-#   USAGE_API_BASE_URL          Java worker: where it posts usage events (unset = the API). Reaches the worker from
-#                               this file like its other optional settings; this script does not set it
+#   USAGE_API_BASE_URL          where the usage collector posts its events (unset = the API): the Java worker, or
+#                               worker-rs when WORKER_RS_JOBS has USAGE (restart worker and worker-rs together).
+#                               Reaches both from this file; this script does not set it
 #   NUXT_USAGE_PROXY_TARGET     frontend BUILD time: send the usage report paths there (needs -RebuildFront)
 # Secrets are read from there too, never stored in this file:
 #   SPRING_DATASOURCE_PASSWORD  DB password (both Spring apps; falls back to application.yml; usage-rs has no

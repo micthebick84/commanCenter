@@ -65,6 +65,7 @@ class WorkerRsContractTest {
     private static String hintFor(String file) {
         String cls;
         if (file.startsWith("cases/job-usage-") && !file.equals("cases/job-usage-paths.json")) cls = "WorkerRsJobsUsageCasesTest";
+        else if (file.equals("cases/job-worktree-cleanup.json") || file.equals("cases/job-repo-cache-cleanup.json")) cls = "WorkerRsCleanupCasesTest";
         else if (file.startsWith("cases/job-") || file.startsWith("runtime-status-") || file.equals("deployed-tasks.json")
                 || file.equals("usage-call.json")) cls = "WorkerRsJobsCasesTest";
         else if (file.startsWith("cases/patch-")) cls = "WorkerRsPatchCasesTest";

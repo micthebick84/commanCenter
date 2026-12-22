@@ -1,0 +1,994 @@
+[
+  {
+    "name": "unused-31-days-deleted",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.last-used",
+        "text": "marker"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "DELETED"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets.lock",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "unused-29-days-recent",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 29
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "RECENT"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "unused-days-from-config",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 6
+      }
+    ],
+    "config": {
+      "unusedDays": 3
+    },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "DELETED"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets.lock",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "recent-marker-only",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.last-used",
+        "text": "marker"
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "RECENT"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.last-used",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "recent-git-file-only",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.last-used",
+        "text": "marker"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "age",
+        "path": "repos/acme/widgets/.git/HEAD",
+        "days": 0
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "RECENT"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.last-used",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "no-lock-sibling-unknown",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "UNKNOWN"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "no-git-folder-unknown",
+    "setup": [
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/a.txt",
+        "text": "x"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "UNKNOWN"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "no-activity-time-unknown",
+    "setup": [
+      {
+        "op": "dir",
+        "path": "repos/acme/widgets/.git"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "UNKNOWN"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "live-worktree-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "worktree",
+        "repo": "repos/acme/widgets",
+        "path": "worktrees/acme/widgets/task-1"
+      },
+      {
+        "op": "ageTree",
+        "path": "worktrees",
+        "days": 31
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/worktrees/acme/widgets/task-1"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees",
+        "worktrees/acme",
+        "worktrees/acme/widgets",
+        "worktrees/acme/widgets/task-1",
+        "worktrees/acme/widgets/task-1/.git",
+        "worktrees/acme/widgets/task-1/a.txt"
+      ]
+    }
+  },
+  {
+    "name": "git-file-missing-folder-remains-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/gitdir",
+        "text": "{root}/worktrees/acme/widgets/task-1/.git\n"
+      },
+      {
+        "op": "dir",
+        "path": "worktrees/acme/widgets/task-1"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/worktrees/acme/widgets/task-1"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees",
+        "worktrees/acme",
+        "worktrees/acme/widgets",
+        "worktrees/acme/widgets/task-1"
+      ]
+    }
+  },
+  {
+    "name": "gone-worktree-under-root-deleted",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/gitdir",
+        "text": "{root}/worktrees/acme/widgets/task-1/.git\n"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "DELETED"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets.lock",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "gone-worktree-outside-root-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/gitdir",
+        "text": "{root}/outside/gone/task-1/.git\n"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/outside/gone/task-1 (worktree-root 밖 — 볼륨·링크 끊김?: {root}/outside)"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "worktree-root-missing-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/gitdir",
+        "text": "{root}/worktrees/acme/widgets/task-1/.git\n"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": {
+      "worktreeRoot": "missing-worktrees"
+    },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/worktrees/acme/widgets/task-1 (worktree-root 접근 불가)"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "locked-marker-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/gitdir",
+        "text": "{root}/worktrees/acme/widgets/task-1/.git\n"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/locked",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/repos/acme/widgets/.git/worktrees/task-1 (git worktree lock)"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "empty-gitdir-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/gitdir",
+        "text": "\n"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/repos/acme/widgets/.git/worktrees/task-1 (gitdir 비어 있음)"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "gitdir-is-folder-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "dir",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/gitdir"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/repos/acme/widgets/.git/worktrees/task-1 (gitdir 읽기 실패)"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "worktrees-meta-is-file-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees",
+        "text": "x"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/repos/acme/widgets/.git/worktrees (목록 읽기 실패)"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "relative-gitdir-kept",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "file",
+        "path": "worktrees/acme/widgets/task-1/.git",
+        "text": "x"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets/.git/worktrees/task-1/gitdir",
+        "text": "../../../../../../worktrees/acme/widgets/task-1/.git\n"
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "WORKTREE"
+      },
+      "holders": {
+        "acme/widgets": [
+          "{root}/worktrees/acme/widgets/task-1"
+        ]
+      },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees",
+        "worktrees/acme",
+        "worktrees/acme/widgets",
+        "worktrees/acme/widgets/task-1",
+        "worktrees/acme/widgets/task-1/.git"
+      ]
+    }
+  },
+  {
+    "name": "repo-lock-held-busy",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "hold",
+        "path": "repos/acme/widgets.lock"
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "acme/widgets": "BUSY"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "job-lock-held-skips-round",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/acme/widgets"
+      },
+      {
+        "op": "file",
+        "path": "repos/acme/widgets.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/acme",
+        "days": 31
+      },
+      {
+        "op": "hold",
+        "path": "repos/.repo-cache-cleanup.lock"
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": true,
+      "outcomes": { },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/acme",
+        "repos/acme/widgets",
+        "repos/acme/widgets.lock",
+        "repos/acme/widgets/.git",
+        "repos/acme/widgets/a.txt",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "leftover-trash-removed",
+    "setup": [
+      {
+        "op": "file",
+        "path": "repos/.trash/acme+gone-1/pack",
+        "text": "x"
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": { },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "worktrees"
+      ]
+    }
+  },
+  {
+    "name": "gitlab-flattened-path-deleted",
+    "setup": [
+      {
+        "op": "repo",
+        "path": "repos/_gitlab/group+proj"
+      },
+      {
+        "op": "file",
+        "path": "repos/_gitlab/group+proj.lock",
+        "text": ""
+      },
+      {
+        "op": "ageTree",
+        "path": "repos/_gitlab",
+        "days": 31
+      }
+    ],
+    "config": { },
+    "out": {
+      "skipped": false,
+      "outcomes": {
+        "_gitlab/group+proj": "DELETED"
+      },
+      "holders": { },
+      "trashLeft": 0,
+      "remaining": [
+        "outside",
+        "repos",
+        "repos/.repo-cache-cleanup.lock",
+        "repos/.trash",
+        "repos/_gitlab",
+        "repos/_gitlab/group+proj.lock",
+        "worktrees"
+      ]
+    }
+  }
+]

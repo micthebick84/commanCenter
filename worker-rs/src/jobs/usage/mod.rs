@@ -10,8 +10,10 @@
 //! (without its `cwd`), and, while reading or sending, the read buffer and one batch of 1,000.
 //!
 //! Differences from Java: links below `projects` (junctions too) are never entered, while Java
-//! walks into a junction; ignored Symphony folders are warned about once and only counted; the
-//! send warning has the standard reason phrase of the status.
+//! walks into a junction; when `projects` itself is a symbolic link, Java's `walkFileTree` does
+//! not enter it (no files) and this reads it (a junction there is read by both); a folder that
+//! cannot be listed is warned about without its name; ignored Symphony folders are warned about
+//! once and only counted; the send warning has the standard reason phrase of the status.
 
 pub mod line;
 pub mod paths;
@@ -471,17 +473,26 @@ fn list_jsonl(root: &str) -> Vec<(String, PathBuf)> {
     found
 }
 
-fn warn_walk(path: &Path, e: &io::Error) {
-    if e.kind() != io::ErrorKind::NotFound {
-        log::warn(&unreadable_warning(path, e));
+fn warn_walk(folder: &Path, e: &io::Error) {
+    if let Some(warning) = walk_warning(folder, e) {
+        log::warn(&warning);
     }
 }
 
-/// Names the file only, never its folder.
+/// The warning for a folder that could not be listed, none when it is simply gone. The folder is
+/// not named: Claude's project folders are named after working paths.
+fn walk_warning(_folder: &Path, e: &io::Error) -> Option<String> {
+    (e.kind() != io::ErrorKind::NotFound).then(|| skipped_warning("(폴더)", e))
+}
+
+/// Names the file only (a session id), never its folder.
 fn unreadable_warning(path: &Path, e: &io::Error) -> String {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    skipped_warning(&path.file_name().unwrap_or_default().to_string_lossy(), e)
+}
+
+fn skipped_warning(what: &str, e: &io::Error) -> String {
     format!(
-        "Claude 사용량 기록을 읽지 못해 이번 회차에서 건너뜀: {name} ({:?}{})",
+        "Claude 사용량 기록을 읽지 못해 이번 회차에서 건너뜀: {what} ({:?}{})",
         e.kind(),
         e.raw_os_error()
             .map(|n| format!(", os error {n}"))
@@ -567,6 +578,19 @@ mod tests {
             read_files(vec![("gone".to_string(), gone)], &state, 100, &mut round);
         assert!(marks.is_empty());
         assert!(present.is_empty());
+    }
+
+    #[test]
+    fn folder_warning_has_no_folder_name() {
+        // a project folder is named after a working path, so its name can carry a customer's
+        let folder = Path::new("projects").join("C--work-acme-marker");
+        let denied = io::Error::from(io::ErrorKind::PermissionDenied);
+        assert_eq!(
+            walk_warning(&folder, &denied).as_deref(),
+            Some("Claude 사용량 기록을 읽지 못해 이번 회차에서 건너뜀: (폴더) (PermissionDenied)")
+        );
+        let gone = io::Error::from(io::ErrorKind::NotFound);
+        assert_eq!(walk_warning(&folder, &gone), None);
     }
 
     #[test]

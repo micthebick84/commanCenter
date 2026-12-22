@@ -134,7 +134,7 @@ pub fn authenticated_url(
 pub const REF_NAMESPACE: &str = "refs/netis-refs/";
 
 /// Exit code and joined output of a git call ([`GitCache::run_ref_git`]).
-struct RefGitOutput {
+pub(crate) struct RefGitOutput {
     exit_code: i32,
     output: String,
 }
@@ -224,23 +224,49 @@ impl GitCache {
         key: &str,
         f: impl FnOnce() -> Result<T, String>,
     ) -> Result<T, String> {
-        let lock_path = self.repos_dir.join(format!("{key}.lock"));
-        if let Some(parent) = lock_path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("{e}"))?;
-        }
         // Keep the handle open while holding the lock; never delete the lock file.
-        let lock = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(false)
-            .open(&lock_path)
-            .map_err(|e| format!("{e}"))?;
+        let lock = self.open_lock_file(key)?;
         self.acquire(&lock, key)?;
         self.touch_last_used(key);
         let result = f();
         let _ = lock.unlock();
         drop(lock);
         result
+    }
+
+    /// [`GitCache::with_repo_lock`] without waiting (Java `GitRepoCache.tryWithRepoLock`, used by
+    /// the cleanup jobs): `Ok(None)` when another holder has the lock, and `f` does not run.
+    /// Creates the lock file like the waiting form, but never records `.last-used`, so that a
+    /// cleanup's own look is not counted as a use. Not re-entrant.
+    pub fn try_with_repo_lock<T>(
+        &self,
+        key: &str,
+        f: impl FnOnce() -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
+        let lock = self.open_lock_file(key)?;
+        match lock.try_lock() {
+            Ok(()) => {}
+            Err(TryLockError::WouldBlock) => return Ok(None),
+            Err(TryLockError::Error(e)) => return Err(format!("{e}")),
+        }
+        let result = f();
+        let _ = lock.unlock();
+        drop(lock);
+        result.map(Some)
+    }
+
+    /// Opens (and creates) `<repos_dir>/<key>.lock` and its folder. The lock file is never deleted.
+    fn open_lock_file(&self, key: &str) -> Result<File, String> {
+        let lock_path = self.repos_dir.join(format!("{key}.lock"));
+        if let Some(parent) = lock_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{e}"))?;
+        }
+        OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(false)
+            .open(&lock_path)
+            .map_err(|e| format!("{e}"))
     }
 
     fn do_fetch_only(&self, r: &RepoRef, branch: &str) -> Result<CheckedOut, String> {
@@ -404,7 +430,11 @@ impl GitCache {
     /// Java `runRefGit`: git without a credential helper, askpass or terminal prompt, started
     /// only through [`git_command`]. Stdout and stderr are joined into `output`. A git that
     /// cannot start, or runs out of time, is an error with a masked text.
-    fn run_ref_git(&self, dir: &Path, args: Vec<String>) -> Result<RefGitOutput, String> {
+    pub(crate) fn run_ref_git(
+        &self,
+        dir: &Path,
+        args: Vec<String>,
+    ) -> Result<RefGitOutput, String> {
         let mut cmd = git_command();
         cmd.current_dir(dir)
             .args(["-c", "credential.helper=", "-c", "core.askPass="])

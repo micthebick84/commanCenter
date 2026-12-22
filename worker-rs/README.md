@@ -1,6 +1,6 @@
 # worker-rs
 
-Rust pilot of the NetisMaker worker daemon (analysis, deploy, undeploy and task-close tasks). Pure-Rust dependencies; no C compiler is needed on Windows (https uses SChannel). On Linux, native-tls builds `openssl-sys`, which needs the system OpenSSL headers (`libssl-dev`), `pkg-config` and a C toolchain.
+Rust pilot of the NetisMaker worker daemon (analysis, deploy, undeploy and task-close tasks, and the periodic jobs named by `WORKER_JOBS`). Pure-Rust dependencies; no C compiler is needed on Windows (https uses SChannel). On Linux, native-tls builds `openssl-sys`, which needs the system OpenSSL headers (`libssl-dev`), `pkg-config` and a C toolchain.
 
 ## Build and test
 
@@ -29,13 +29,14 @@ JAVA_HOME=<jdk 21> ./gradlew test --tests '*WorkerRsContractTest' --tests '*Work
 | `API_BASE_URL` | yes | must start with `http://` |
 | `WORKER_API_KEY` | yes | sent as `X-Worker-API-Key` |
 | `WORKER_KINDS` | no | comma list of `ANALYSIS`, `DEPLOY`, `UNDEPLOY`, `CLOSE`; empty = `ANALYSIS` only (deploying and closing must be configured explicitly) |
+| `WORKER_JOBS` | no | the periodic jobs this worker runs; empty = none (see "Periodic jobs") |
 | `WORKER_VERSION` | no | `0.1.0`; at most 50 characters |
 | `REPOS_DIR` | no | `~/netis-maker/repos` |
 | `DEAD_LETTER_DIR` | no | `~/netis-maker/dead-letter` |
 | `CLAUDE_CLI` | no | else `claude(.exe)` on `PATH`, then `~/.local/bin` |
 | `GITHUB_PAT`, `GITLAB_TOKEN` | no | git credentials |
 
-Deploy settings are read and checked only when `WORKER_KINDS` has `DEPLOY`, `UNDEPLOY` or `CLOSE` (the close flow undeploys the task's stack; same names and defaults as the Java worker):
+Deploy settings are read and checked only when `WORKER_KINDS` has `DEPLOY`, `UNDEPLOY` or `CLOSE` (the close flow undeploys the task's stack) or `WORKER_JOBS` has `RECONCILE` or `DOCKER_GC` (same names and defaults as the Java worker):
 
 | Name | Default / meaning |
 |---|---|
@@ -66,7 +67,57 @@ Close settings are read only when `WORKER_KINDS` has `CLOSE` (same names and def
 | `GITLAB_TOKEN`, `GITHUB_PAT` | the merge credentials (GitHub merges go through the `gh` CLI found on `PATH`, like Java) |
 | `CLOSE_TEST_ONLY_PROJECT` | **Test only. Must stay empty in production.** When set, a claim whose repository path differs is failed before anything is done; it exists so an isolated end-to-end run cannot touch another project |
 
-Startup prints `worker-rs started: id=<id> kinds=<kinds>` (with a remote docker daemon also `배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost=<host>`, and a warning when that host is a loopback name); a bad setting prints `worker-rs fatal: <reason>` and exits 1.
+Startup prints `worker-rs started: id=<id> kinds=<kinds>`, followed by ` jobs=<jobs>` when periodic jobs run (with a remote docker daemon also `배포 docker 데몬: 원격 DOCKER_HOST 사용, publicHost=<host>`, and a warning when that host is a loopback name); a bad setting prints `worker-rs fatal: <reason>` and exits 1.
+
+## Periodic jobs (`WORKER_JOBS`)
+
+Five jobs taken over from the Java worker (spec `docs/superpowers/specs/2026-12-22-rust-worker-periodic-jobs-design.md`). `WORKER_JOBS` is a comma list; unset or empty = none, and an unknown name stops the startup. On the operator PC `start-public.ps1` sets it from `WORKER_RS_JOBS` and switches the same jobs off in the Java worker (`docs/rust-pilot/README.md`); nothing is switched on by default. A job's settings are read only when it is named, under the same names and defaults as the Java worker. `..._ENABLED=false` (or cron `-`) switches a named job off and logs `주기 작업 꺼짐: <JOB>(<setting>)`.
+
+| Job | Name | Default / meaning |
+|---|---|---|
+| `RECONCILE` | `DEPLOY_RECONCILE_ENABLED` | `true` |
+| | `DEPLOY_RECONCILE_INTERVAL_SEC` | `300` |
+| `DOCKER_GC` | `DEPLOY_GC_ENABLED` | `true` |
+| | `DEPLOY_GC_INTERVAL_MIN`, `DEPLOY_GC_ORPHAN_GRACE_MIN`, `DEPLOY_GC_KEEP_IMAGES` | `60`, `60`, `1` |
+| `USAGE` | `USAGE_COLLECT_ENABLED` | `true` |
+| | `USAGE_COLLECT_INTERVAL_SECONDS` | `300`, at least 30 |
+| | `USAGE_COLLECT_INCLUDE_DIRECT` | `false` |
+| | `USAGE_COLLECT_SYMPHONY_ROOTS` | comma list of extra Symphony folders |
+| | `USAGE_COLLECT_COUNT_FROM` | `2026-10-01` |
+| | `USAGE_COLLECT_MACHINE` | the host name |
+| | `USAGE_COLLECT_MAX_MB_PER_RUN` | `256`, at least 1 |
+| | `USAGE_API_BASE_URL` | `API_BASE_URL`; must start with `http://` |
+| | `CLAUDE_CONFIG_DIR` | `~/.claude` |
+| `WORKTREE_CLEANUP` | `WORKTREE_CLEANUP_ENABLED` | `true` |
+| | `WORKTREE_CLEANUP_CRON` | `0 30 2 * * *` |
+| | `WORKTREE_CLEANUP_RETENTION_DAYS` | `7`, at least 1 |
+| | `WORKTREE_ROOT`, `BRANCH_PREFIX` | as for deploy and close |
+| `REPO_CACHE_CLEANUP` | `REPO_CACHE_CLEANUP_ENABLED` | `true` |
+| | `REPO_CACHE_CLEANUP_CRON` | `0 0 3 * * *` |
+| | `REPO_CACHE_CLEANUP_UNUSED_DAYS` | `30` |
+| | `REPOS_DIR`, `WORKTREE_ROOT` | as above |
+
+A cron setting takes only `second minute hour * * *` with plain numbers, or `-`; anything else stops the startup. `RECONCILE` and `DOCKER_GC` also read the deploy settings above (whatever `WORKER_KINDS` says), and the DNS sweep uses `DEPLOY_DNS_OWNER_ID`.
+
+**Threads and failures.** One thread each for the docker jobs, usage, and the two daily cleanups. A round that fails or panics ends that round only: the log shows `worker-rs fatal: panic: …` followed by `주기 작업 <이름> 회차가 중단됨(다음 주기에 다시)`, and the worker goes on. If a group's loop itself panics, `주기 작업 스레드가 중단됨(<묶음>) …` is logged and that group stays off until the worker restarts. A daily time that passed while the worker was not running is not caught up. A successful status check logs `reconcile: 확인 N · 보고 N · 모름 N` at the first round and then at most once an hour.
+
+**Files shared with the Java worker**: the repo lock `<repo>.lock` and `.last-used`, the job locks `.worktree-cleanup.lock` (in `WORKTREE_ROOT`) and `.repo-cache-cleanup.lock` (in `REPOS_DIR`), and in `~/netis-maker` `claude-usage-collector.lock` and `claude-usage-collector.state.json` (same format, so either side reads on from the other's marks). On Windows the shared locks exclude Java and Rust from each other (measured in stage 1). On Linux the two use different kinds of locks and this was not checked, so do not run both there on the same folders.
+
+**Starting one by hand.** A hand-started worker with `WORKER_JOBS` deletes things. Give it temporary `REPOS_DIR`, `WORKTREE_ROOT` and home folders, and no live `DOCKER_HOST` or DNS settings: against a test API the protected list is empty, so the docker cleanup would remove stopped live containers and their images.
+
+### Differences from Java
+
+All lean towards keeping or towards showing.
+
+- Status check and docker cleanup: a container counts as gone only on `no such object` / `no such container` (not any `no such`). A status answer counts only with exactly one `true|false`-shaped line (ssh may add warnings).
+- Docker cleanup: a protected list without a body is a failure; a failing `ps` or `images` (or a line of one of our containers that cannot be read) skips the whole round, DNS included; an unreadable stop time keeps the container (Java falls back to the creation time); status and stop time are read again right before `rm -f`; the summary counts what was really removed.
+- Usage: links and junctions below `projects` are not entered (Java enters junctions), and a `projects` folder that is itself a symbolic link is read (Java finds nothing in it); folders that cannot be opened are not named in the log. A line nested deeper than 1,000 or with a string over 20,000,000 characters is read (Java counts it unreadable); a line that is not UTF-8 as a whole is unreadable, and a lone surrogate escape becomes U+FFFD.
+- Worktree cleanup: a folder to delete that is a link, or whose state cannot be read, is an error and stays; folders above are looked at again right before a delete; a reference folder whose source cannot be determined because of a read error stays; a reference folder of unknown source with a `git worktree lock` stays (Java deletes it); a root that is, or contains, the home folder is refused.
+- Repo cache cleanup: a worktree path behind a broken link or junction holds the cache (Java deletes it); a `.git/worktrees/*` entry that is a junction holds it; the owner folder is looked at again right before the rename and `.trash` before each of its entries; a `.trash` replaced by a link in the middle of a round ends the round without a summary.
+
+### Check tool
+
+`netis-jobs-check worktrees|repos|docker` shows what a cleanup would delete right now, changing nothing (`cargo run --release --locked --bin netis-jobs-check -- docker`). It takes the worker's environment: `API_BASE_URL` and `WORKER_API_KEY` are required, and `DEPLOY_DNS_OWNER_ID` when DNS is configured. How to load the operator PC's settings: `docs/rust-pilot/README.md` "주기 작업". Compare the first lines (paths, API, daemon, DNS owner) with the live settings before believing the list. Exit code 2 means something was not checked. A real round may remove less than listed.
 
 ## Run loop
 

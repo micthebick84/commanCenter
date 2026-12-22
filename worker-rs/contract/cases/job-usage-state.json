@@ -1,0 +1,456 @@
+[
+  {
+    "name": "no-mark",
+    "in": {
+      "op": "marks",
+      "prev": null,
+      "size": 10,
+      "mtimeMillis": 5000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 0
+    }
+  },
+  {
+    "name": "unchanged",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 10,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 10,
+      "mtimeMillis": 5000
+    },
+    "out": {
+      "unchanged": true,
+      "startOffset": 10
+    }
+  },
+  {
+    "name": "grown",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 10,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 15,
+      "mtimeMillis": 6000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 10
+    }
+  },
+  {
+    "name": "grown-same-mtime",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 10,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 15,
+      "mtimeMillis": 5000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 10
+    }
+  },
+  {
+    "name": "shrunk",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 10,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 9,
+      "mtimeMillis": 6000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 0
+    }
+  },
+  {
+    "name": "same-size-new-mtime",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 10,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 10,
+      "mtimeMillis": 5001
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 0
+    }
+  },
+  {
+    "name": "partial-unchanged",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 8,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 10,
+      "mtimeMillis": 5000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 8
+    }
+  },
+  {
+    "name": "partial-grown",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 8,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 20,
+      "mtimeMillis": 6000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 8
+    }
+  },
+  {
+    "name": "partial-new-mtime",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 8,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 10,
+      "mtimeMillis": 5001
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 0
+    }
+  },
+  {
+    "name": "offset-past-size",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 12,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 10,
+      "mtimeMillis": 5000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 0
+    }
+  },
+  {
+    "name": "offset-past-size-grown",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 12,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 11,
+      "mtimeMillis": 6000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 0
+    }
+  },
+  {
+    "name": "offset-equals-new-size",
+    "in": {
+      "op": "marks",
+      "prev": {
+        "offset": 12,
+        "size": 10,
+        "mtimeMillis": 5000
+      },
+      "size": 12,
+      "mtimeMillis": 6000
+    },
+    "out": {
+      "unchanged": false,
+      "startOffset": 12
+    }
+  },
+  {
+    "name": "written-by-rust",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"C:\\\\fake\\\\a.jsonl\":{\"offset\":10,\"size\":12,\"mtimeMillis\":1796000523456}}}"
+    },
+    "out": {
+      "fresh": false,
+      "files": {
+        "C:\\fake\\a.jsonl": {
+          "offset": 10,
+          "size": 12,
+          "mtimeMillis": 1796000523456
+        }
+      }
+    }
+  },
+  {
+    "name": "two-files",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"a\":{\"offset\":0,\"size\":0,\"mtimeMillis\":-1},\"b\":{\"offset\":5,\"size\":3,\"mtimeMillis\":0}}}"
+    },
+    "out": {
+      "fresh": false,
+      "files": {
+        "a": {
+          "offset": 0,
+          "size": 0,
+          "mtimeMillis": -1
+        },
+        "b": {
+          "offset": 5,
+          "size": 3,
+          "mtimeMillis": 0
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown-fields",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"extra\":true,\"files\":{\"a\":{\"offset\":1,\"size\":2,\"mtimeMillis\":3,\"x\":\"y\"}}}"
+    },
+    "out": {
+      "fresh": false,
+      "files": {
+        "a": {
+          "offset": 1,
+          "size": 2,
+          "mtimeMillis": 3
+        }
+      }
+    }
+  },
+  {
+    "name": "empty-files",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{}}"
+    },
+    "out": {
+      "fresh": false,
+      "files": { }
+    }
+  },
+  {
+    "name": "version-2",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":2,\"files\":{}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "version-fraction",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1.0,\"files\":{}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "version-text",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":\"1\",\"files\":{}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "version-missing",
+    "in": {
+      "op": "load",
+      "text": "{\"files\":{}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "files-array",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":[]}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "files-missing",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "negative-offset",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"a\":{\"offset\":-1,\"size\":2,\"mtimeMillis\":3}}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "negative-size",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"a\":{\"offset\":1,\"size\":-2,\"mtimeMillis\":3}}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "offset-fraction",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"a\":{\"offset\":1.0,\"size\":2,\"mtimeMillis\":3}}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "offset-text",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"a\":{\"offset\":\"1\",\"size\":2,\"mtimeMillis\":3}}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "offset-over-long",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"a\":{\"offset\":9223372036854775808,\"size\":2,\"mtimeMillis\":3}}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "mark-missing-field",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"a\":{\"offset\":1,\"size\":2}}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "one-bad-mark-empties-all",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{\"a\":{\"offset\":1,\"size\":2,\"mtimeMillis\":3},\"b\":null}}"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "top-array",
+    "in": {
+      "op": "load",
+      "text": "[]"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "broken",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{"
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "empty-text",
+    "in": {
+      "op": "load",
+      "text": ""
+    },
+    "out": {
+      "fresh": true,
+      "files": { }
+    }
+  },
+  {
+    "name": "trailing-text",
+    "in": {
+      "op": "load",
+      "text": "{\"version\":1,\"files\":{}} tail"
+    },
+    "out": {
+      "fresh": false,
+      "files": { }
+    }
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "id": 11,
+    "status": "DEPLOYED"
+  },
+  {
+    "id": 12,
+    "status": "DEPLOY_LOST"
+  },
+  {
+    "id": 13,
+    "status": "DEPLOYING"
+  }
+]

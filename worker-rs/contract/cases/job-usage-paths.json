@@ -1,0 +1,582 @@
+[
+  {
+    "name": "normalize-0",
+    "in": {
+      "op": "normalize",
+      "path": null
+    },
+    "out": ""
+  },
+  {
+    "name": "normalize-1",
+    "in": {
+      "op": "normalize",
+      "path": ""
+    },
+    "out": ""
+  },
+  {
+    "name": "normalize-2",
+    "in": {
+      "op": "normalize",
+      "path": "   "
+    },
+    "out": ""
+  },
+  {
+    "name": "normalize-3",
+    "in": {
+      "op": "normalize",
+      "path": "C:\\Fake\\Work"
+    },
+    "out": "c:/fake/work"
+  },
+  {
+    "name": "normalize-4",
+    "in": {
+      "op": "normalize",
+      "path": "\\\\?\\C:\\Fake"
+    },
+    "out": "c:/fake"
+  },
+  {
+    "name": "normalize-5",
+    "in": {
+      "op": "normalize",
+      "path": "//?/C:/Fake/"
+    },
+    "out": "c:/fake"
+  },
+  {
+    "name": "normalize-6",
+    "in": {
+      "op": "normalize",
+      "path": "/c/Fake/Home"
+    },
+    "out": "c:/fake/home"
+  },
+  {
+    "name": "normalize-7",
+    "in": {
+      "op": "normalize",
+      "path": "/c"
+    },
+    "out": "c:"
+  },
+  {
+    "name": "normalize-8",
+    "in": {
+      "op": "normalize",
+      "path": "/c/"
+    },
+    "out": "c:"
+  },
+  {
+    "name": "normalize-9",
+    "in": {
+      "op": "normalize",
+      "path": "/cc/fake"
+    },
+    "out": "/cc/fake"
+  },
+  {
+    "name": "normalize-10",
+    "in": {
+      "op": "normalize",
+      "path": "/1/fake"
+    },
+    "out": "/1/fake"
+  },
+  {
+    "name": "normalize-11",
+    "in": {
+      "op": "normalize",
+      "path": "C:/Fake//a///b/"
+    },
+    "out": "c:/fake/a/b"
+  },
+  {
+    "name": "normalize-12",
+    "in": {
+      "op": "normalize",
+      "path": "  C:/fake/x  "
+    },
+    "out": "c:/fake/x"
+  },
+  {
+    "name": "normalize-13",
+    "in": {
+      "op": "normalize",
+      "path": "/fake/unix/"
+    },
+    "out": "/fake/unix"
+  },
+  {
+    "name": "normalize-14",
+    "in": {
+      "op": "normalize",
+      "path": "//server/share/x"
+    },
+    "out": "/server/share/x"
+  },
+  {
+    "name": "normalize-15",
+    "in": {
+      "op": "normalize",
+      "path": "/"
+    },
+    "out": ""
+  },
+  {
+    "name": "normalize-16",
+    "in": {
+      "op": "normalize",
+      "path": "C:/"
+    },
+    "out": "c:"
+  },
+  {
+    "name": "normalize-17",
+    "in": {
+      "op": "normalize",
+      "path": "C:/ÄPFEL/İ"
+    },
+    "out": "c:/äpfel/i̇"
+  },
+  {
+    "name": "normalize-18",
+    "in": {
+      "op": "normalize",
+      "path": "relative\\Dir"
+    },
+    "out": "relative/dir"
+  },
+  {
+    "name": "roots-defaults",
+    "in": {
+      "op": "roots",
+      "worktreeRoot": "C:\\fake\\home\\wt",
+      "reposDir": "C:\\fake\\home\\netis-maker\\repos",
+      "home": "C:/fake/home",
+      "configured": [ ]
+    },
+    "out": {
+      "accepted": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker"
+      ],
+      "ignored": [ ]
+    }
+  },
+  {
+    "name": "roots-ignored-home-and-drive",
+    "in": {
+      "op": "roots",
+      "worktreeRoot": "C:/",
+      "reposDir": "C:/fake/home",
+      "home": "C:/fake/home",
+      "configured": [
+        "C:/Fake/Home/",
+        "D:\\",
+        "  ",
+        "~",
+        "/c/fake/home",
+        null
+      ]
+    },
+    "out": {
+      "accepted": [
+        "c:/fake/close",
+        "c:/fake/home/netis-maker"
+      ],
+      "ignored": [
+        "C:/",
+        "C:/fake/home",
+        "C:/Fake/Home/",
+        "D:\\",
+        "",
+        "C:/fake/home",
+        "/c/fake/home",
+        ""
+      ]
+    }
+  },
+  {
+    "name": "roots-tilde",
+    "in": {
+      "op": "roots",
+      "worktreeRoot": null,
+      "reposDir": null,
+      "home": "C:/fake/home",
+      "configured": [
+        "~/work",
+        "~\\more",
+        "~user/x",
+        " ~/spaced "
+      ]
+    },
+    "out": {
+      "accepted": [
+        "c:/fake/home/netis-maker",
+        "c:/fake/home/work",
+        "c:/fake/home/more",
+        "~user/x",
+        "c:/fake/home/spaced"
+      ],
+      "ignored": [ ]
+    }
+  },
+  {
+    "name": "roots-duplicates",
+    "in": {
+      "op": "roots",
+      "worktreeRoot": "C:/fake/wt",
+      "reposDir": "C:/fake/r/repos",
+      "home": "C:/fake/home",
+      "configured": [
+        "c:\\fake\\WT\\",
+        "/c/fake/wt"
+      ]
+    },
+    "out": {
+      "accepted": [
+        "c:/fake/wt",
+        "c:/fake/r/repos",
+        "c:/fake/r/close",
+        "c:/fake/home/netis-maker"
+      ],
+      "ignored": [ ]
+    }
+  },
+  {
+    "name": "roots-repos-without-parent",
+    "in": {
+      "op": "roots",
+      "worktreeRoot": "wt",
+      "reposDir": "repos",
+      "home": "C:/fake/home",
+      "configured": [ ]
+    },
+    "out": {
+      "accepted": [
+        "wt",
+        "repos",
+        "c:/fake/home/netis-maker"
+      ],
+      "ignored": [ ]
+    }
+  },
+  {
+    "name": "roots-no-home",
+    "in": {
+      "op": "roots",
+      "worktreeRoot": "C:/fake/wt",
+      "reposDir": "C:/fake/r/repos",
+      "home": "",
+      "configured": [
+        "~/work"
+      ]
+    },
+    "out": {
+      "accepted": [
+        "c:/fake/wt",
+        "c:/fake/r/repos",
+        "c:/fake/r/close",
+        "~/work"
+      ],
+      "ignored": [ ]
+    }
+  },
+  {
+    "name": "roots-nothing",
+    "in": {
+      "op": "roots",
+      "worktreeRoot": null,
+      "reposDir": null,
+      "home": null,
+      "configured": null
+    },
+    "out": {
+      "accepted": [ ],
+      "ignored": [ ]
+    }
+  },
+  {
+    "name": "classify-0",
+    "in": {
+      "op": "classify",
+      "cwd": null,
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-1",
+    "in": {
+      "op": "classify",
+      "cwd": "",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-2",
+    "in": {
+      "op": "classify",
+      "cwd": "  ",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-3",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/home/wt",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "SYMPHONY"
+  },
+  {
+    "name": "classify-4",
+    "in": {
+      "op": "classify",
+      "cwd": "C:\\Fake\\Home\\WT\\acme\\widgets\\task-1",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "SYMPHONY"
+  },
+  {
+    "name": "classify-5",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/home/wt2",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-6",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/home/netis-maker",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "SYMPHONY"
+  },
+  {
+    "name": "classify-7",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/home/netis-maker/close/x",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "SYMPHONY"
+  },
+  {
+    "name": "classify-8",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/home/netis-maker2",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-9",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/home/netis-maker-old/a",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-10",
+    "in": {
+      "op": "classify",
+      "cwd": "/d/fake/extra/a",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "SYMPHONY"
+  },
+  {
+    "name": "classify-11",
+    "in": {
+      "op": "classify",
+      "cwd": "\\\\?\\D:\\fake\\extra",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "SYMPHONY"
+  },
+  {
+    "name": "classify-12",
+    "in": {
+      "op": "classify",
+      "cwd": "D:/fake/extrax",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-13",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/home",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-14",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/home/other",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-15",
+    "in": {
+      "op": "classify",
+      "cwd": "relative/path",
+      "roots": [
+        "c:/fake/home/wt",
+        "c:/fake/home/netis-maker/repos",
+        "c:/fake/home/netis-maker/close",
+        "c:/fake/home/netis-maker",
+        "d:/fake/extra"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-close-C:/fake/r/close/task-1",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/r/close/task-1",
+      "roots": [
+        "c:/fake/r/repos",
+        "c:/fake/r/close"
+      ]
+    },
+    "out": "SYMPHONY"
+  },
+  {
+    "name": "classify-close-C:/fake/r/closed",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/r/closed",
+      "roots": [
+        "c:/fake/r/repos",
+        "c:/fake/r/close"
+      ]
+    },
+    "out": "DIRECT"
+  },
+  {
+    "name": "classify-close-C:/fake/r",
+    "in": {
+      "op": "classify",
+      "cwd": "C:/fake/r",
+      "roots": [
+        "c:/fake/r/repos",
+        "c:/fake/r/close"
+      ]
+    },
+    "out": "DIRECT"
+  }
+]

@@ -1,0 +1,174 @@
+[
+  {
+    "name": "name:task-1",
+    "in": {
+      "dirName": "task-1"
+    },
+    "out": {
+      "kind": "TASK",
+      "taskId": 1
+    }
+  },
+  {
+    "name": "name:deploy-22",
+    "in": {
+      "dirName": "deploy-22"
+    },
+    "out": {
+      "kind": "DEPLOY",
+      "taskId": 22
+    }
+  },
+  {
+    "name": "name:design-333",
+    "in": {
+      "dirName": "design-333"
+    },
+    "out": {
+      "kind": "DESIGN",
+      "taskId": 333
+    }
+  },
+  {
+    "name": "name:patch-before-4",
+    "in": {
+      "dirName": "patch-before-4"
+    },
+    "out": {
+      "kind": "PATCH_BEFORE",
+      "taskId": 4
+    }
+  },
+  {
+    "name": "name:patch-after-5",
+    "in": {
+      "dirName": "patch-after-5"
+    },
+    "out": {
+      "kind": "PATCH_AFTER",
+      "taskId": 5
+    }
+  },
+  {
+    "name": "name:task-0",
+    "in": {
+      "dirName": "task-0"
+    },
+    "out": null
+  },
+  {
+    "name": "name:task-007",
+    "in": {
+      "dirName": "task-007"
+    },
+    "out": null
+  },
+  {
+    "name": "name:task--1",
+    "in": {
+      "dirName": "task--1"
+    },
+    "out": null
+  },
+  {
+    "name": "name:task-+1",
+    "in": {
+      "dirName": "task-+1"
+    },
+    "out": null
+  },
+  {
+    "name": "name:Task-1",
+    "in": {
+      "dirName": "Task-1"
+    },
+    "out": null
+  },
+  {
+    "name": "name:TASK-1",
+    "in": {
+      "dirName": "TASK-1"
+    },
+    "out": null
+  },
+  {
+    "name": "name:task-1-x",
+    "in": {
+      "dirName": "task-1-x"
+    },
+    "out": null
+  },
+  {
+    "name": "name:task-1 ",
+    "in": {
+      "dirName": "task-1 "
+    },
+    "out": null
+  },
+  {
+    "name": "name: task-1",
+    "in": {
+      "dirName": " task-1"
+    },
+    "out": null
+  },
+  {
+    "name": "name:task-999999999999999999",
+    "in": {
+      "dirName": "task-999999999999999999"
+    },
+    "out": {
+      "kind": "TASK",
+      "taskId": 999999999999999999
+    }
+  },
+  {
+    "name": "name:task-1000000000000000000",
+    "in": {
+      "dirName": "task-1000000000000000000"
+    },
+    "out": null
+  },
+  {
+    "name": "name:task-",
+    "in": {
+      "dirName": "task-"
+    },
+    "out": null
+  },
+  {
+    "name": "name:patch-1",
+    "in": {
+      "dirName": "patch-1"
+    },
+    "out": null
+  },
+  {
+    "name": "name:patch-before-",
+    "in": {
+      "dirName": "patch-before-"
+    },
+    "out": null
+  },
+  {
+    "name": "name:other-1",
+    "in": {
+      "dirName": "other-1"
+    },
+    "out": null
+  },
+  {
+    "name": "name:task-\uff11",
+    "in": {
+      "dirName": "task-\uff11"
+    },
+    "out": null
+  },
+  {
+    "name": "name:",
+    "in": {
+      "dirName": ""
+    },
+    "out": null
+  }
+]

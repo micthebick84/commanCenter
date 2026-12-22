@@ -1,0 +1,460 @@
+[
+  {
+    "name": "active-and-protected-keep-images",
+    "in": {
+      "containers": [
+        {
+          "name": "netis-task-1",
+          "state": "running",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": "netis-task-1:aaa"
+        },
+        {
+          "name": "netis-task-2",
+          "state": "ReStarting",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": "netis-task-2:aaa"
+        },
+        {
+          "name": "netis-task-3",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": "netis-task-3:aaa"
+        },
+        {
+          "name": "netis-task-4",
+          "state": "RUNNING",
+          "graceRefAt": null,
+          "imageRef": null
+        },
+        {
+          "name": "netis-task-5",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": "netis-task-5:aaa"
+        }
+      ],
+      "images": [
+        {
+          "repoTag": "netis-task-1:new",
+          "id": "sha256:581686933"
+        },
+        {
+          "repoTag": "netis-task-1:aaa",
+          "id": "sha256:581674294"
+        },
+        {
+          "repoTag": "netis-task-2:new",
+          "id": "sha256:582610454"
+        },
+        {
+          "repoTag": "netis-task-2:aaa",
+          "id": "sha256:582597815"
+        },
+        {
+          "repoTag": "netis-task-3:new",
+          "id": "sha256:583533975"
+        },
+        {
+          "repoTag": "netis-task-3:aaa",
+          "id": "sha256:583521336"
+        },
+        {
+          "repoTag": "netis-task-5:new",
+          "id": "sha256:585381017"
+        },
+        {
+          "repoTag": "netis-task-5:aaa",
+          "id": "sha256:585368378"
+        }
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 1,
+      "protected": [
+        "netis-task-3"
+      ]
+    },
+    "out": {
+      "containersToRemove": [
+        "netis-task-5"
+      ],
+      "imagesToRemove": [
+        "netis-task-5:aaa"
+      ]
+    }
+  },
+  {
+    "name": "grace-boundary",
+    "in": {
+      "containers": [
+        {
+          "name": "netis-task-1",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T11:01:00Z",
+          "imageRef": "netis-task-1:a"
+        },
+        {
+          "name": "netis-task-2",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T11:00:00Z",
+          "imageRef": "netis-task-2:a"
+        },
+        {
+          "name": "netis-task-3",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T10:59:00Z",
+          "imageRef": "netis-task-3:a"
+        },
+        {
+          "name": "netis-task-4",
+          "state": "created",
+          "graceRefAt": null,
+          "imageRef": "netis-task-4:a"
+        },
+        {
+          "name": "netis-task-5",
+          "state": "dead",
+          "graceRefAt": "2026-12-01T12:05:00Z",
+          "imageRef": "netis-task-5:a"
+        }
+      ],
+      "images": [ ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 1,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [
+        "netis-task-3"
+      ],
+      "imagesToRemove": [ ]
+    }
+  },
+  {
+    "name": "not-owned-ignored",
+    "in": {
+      "containers": [
+        {
+          "name": "web",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": "netis-task-1:a"
+        },
+        {
+          "name": "netis-tasks-1",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": null
+        },
+        {
+          "name": "Netis-task-1",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": null
+        },
+        {
+          "name": null,
+          "state": "exited",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": null
+        },
+        {
+          "name": "netis-task-",
+          "state": "exited",
+          "graceRefAt": "2026-12-01T02:00:00Z",
+          "imageRef": null
+        }
+      ],
+      "images": [
+        {
+          "repoTag": "nginx:latest",
+          "id": "sha256:1989208217"
+        },
+        {
+          "repoTag": "Netis-task-1:a",
+          "id": "sha256:772911798"
+        },
+        {
+          "repoTag": "registry.example/netis-task-1:a",
+          "id": "sha256:489061036"
+        },
+        {
+          "repoTag": null,
+          "id": "sha256:3392903"
+        }
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 0,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [
+        "netis-task-"
+      ],
+      "imagesToRemove": [ ]
+    }
+  },
+  {
+    "name": "keep-one",
+    "in": {
+      "containers": [ ],
+      "images": [
+        {
+          "repoTag": "netis-task-1:c",
+          "id": "sha256:1774904984"
+        },
+        {
+          "repoTag": "netis-task-1:b",
+          "id": "sha256:1774904983"
+        },
+        {
+          "repoTag": "netis-task-1:a",
+          "id": "sha256:1774904982"
+        },
+        {
+          "repoTag": "netis-task-2:b",
+          "id": "sha256:1774905944"
+        },
+        {
+          "repoTag": "netis-task-2:a",
+          "id": "sha256:1774905943"
+        }
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 1,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [ ],
+      "imagesToRemove": [
+        "netis-task-1:b",
+        "netis-task-1:a",
+        "netis-task-2:a"
+      ]
+    }
+  },
+  {
+    "name": "keep-two",
+    "in": {
+      "containers": [ ],
+      "images": [
+        {
+          "repoTag": "netis-task-1:c",
+          "id": "sha256:1774904984"
+        },
+        {
+          "repoTag": "netis-task-1:b",
+          "id": "sha256:1774904983"
+        },
+        {
+          "repoTag": "netis-task-1:a",
+          "id": "sha256:1774904982"
+        },
+        {
+          "repoTag": "netis-task-2:b",
+          "id": "sha256:1774905944"
+        },
+        {
+          "repoTag": "netis-task-2:a",
+          "id": "sha256:1774905943"
+        }
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 2,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [ ],
+      "imagesToRemove": [
+        "netis-task-1:a"
+      ]
+    }
+  },
+  {
+    "name": "in-use-counts-toward-keep",
+    "in": {
+      "containers": [
+        {
+          "name": "netis-task-1",
+          "state": "running",
+          "graceRefAt": "2026-12-01T12:00:00Z",
+          "imageRef": "netis-task-1:a"
+        }
+      ],
+      "images": [
+        {
+          "repoTag": "netis-task-1:c",
+          "id": "sha256:1774904984"
+        },
+        {
+          "repoTag": "netis-task-1:b",
+          "id": "sha256:1774904983"
+        },
+        {
+          "repoTag": "netis-task-1:a",
+          "id": "sha256:1774904982"
+        },
+        {
+          "repoTag": "netis-task-2:b",
+          "id": "sha256:1774905944"
+        },
+        {
+          "repoTag": "netis-task-2:a",
+          "id": "sha256:1774905943"
+        }
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 2,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [ ],
+      "imagesToRemove": [ ]
+    }
+  },
+  {
+    "name": "in-use-newest-fills-keep-one",
+    "in": {
+      "containers": [
+        {
+          "name": "netis-task-1",
+          "state": "running",
+          "graceRefAt": "2026-12-01T12:00:00Z",
+          "imageRef": "netis-task-1:c"
+        }
+      ],
+      "images": [
+        {
+          "repoTag": "netis-task-1:c",
+          "id": "sha256:1774904984"
+        },
+        {
+          "repoTag": "netis-task-1:b",
+          "id": "sha256:1774904983"
+        },
+        {
+          "repoTag": "netis-task-1:a",
+          "id": "sha256:1774904982"
+        },
+        {
+          "repoTag": "netis-task-2:b",
+          "id": "sha256:1774905944"
+        },
+        {
+          "repoTag": "netis-task-2:a",
+          "id": "sha256:1774905943"
+        }
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 1,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [ ],
+      "imagesToRemove": [
+        "netis-task-1:b",
+        "netis-task-1:a",
+        "netis-task-2:a"
+      ]
+    }
+  },
+  {
+    "name": "untagged-image",
+    "in": {
+      "containers": [ ],
+      "images": [
+        {
+          "repoTag": "netis-task-1",
+          "id": "sha256:1342627567"
+        },
+        {
+          "repoTag": "netis-task-1",
+          "id": "sha256:1342627567"
+        },
+        {
+          "repoTag": "netis-task-2:<none>",
+          "id": "sha256:838083308"
+        },
+        {
+          "repoTag": "netis-task-2:x",
+          "id": "sha256:1774905966"
+        }
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 1,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [ ],
+      "imagesToRemove": [
+        "netis-task-1",
+        "netis-task-2:x"
+      ]
+    }
+  },
+  {
+    "name": "keep-zero",
+    "in": {
+      "containers": [ ],
+      "images": [
+        {
+          "repoTag": "netis-task-1:c",
+          "id": "sha256:1774904984"
+        },
+        {
+          "repoTag": "netis-task-1:b",
+          "id": "sha256:1774904983"
+        },
+        {
+          "repoTag": "netis-task-1:a",
+          "id": "sha256:1774904982"
+        },
+        {
+          "repoTag": "netis-task-2:b",
+          "id": "sha256:1774905944"
+        },
+        {
+          "repoTag": "netis-task-2:a",
+          "id": "sha256:1774905943"
+        }
+      ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 0,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [ ],
+      "imagesToRemove": [
+        "netis-task-1:c",
+        "netis-task-1:b",
+        "netis-task-1:a",
+        "netis-task-2:b",
+        "netis-task-2:a"
+      ]
+    }
+  },
+  {
+    "name": "empty",
+    "in": {
+      "containers": [ ],
+      "images": [ ],
+      "now": "2026-12-01T12:00:00Z",
+      "orphanGraceMinutes": 60,
+      "keepImagesPerTask": 1,
+      "protected": [ ]
+    },
+    "out": {
+      "containersToRemove": [ ],
+      "imagesToRemove": [ ]
+    }
+  }
+]

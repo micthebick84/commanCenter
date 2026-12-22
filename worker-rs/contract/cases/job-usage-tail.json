@@ -1,0 +1,226 @@
+[
+  {
+    "name": "crlf",
+    "in": {
+      "content": "a\r\nbb\r\n\r\nc\n",
+      "offset": 0,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [
+        "a",
+        "bb",
+        "",
+        "c"
+      ],
+      "nextOffset": 11
+    }
+  },
+  {
+    "name": "bare-cr-kept",
+    "in": {
+      "content": "a\rb\r\r\n",
+      "offset": 0,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [
+        "a\rb\r"
+      ],
+      "nextOffset": 6
+    }
+  },
+  {
+    "name": "partial-tail",
+    "in": {
+      "content": "a\nbb\nccc",
+      "offset": 0,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [
+        "a",
+        "bb"
+      ],
+      "nextOffset": 5
+    }
+  },
+  {
+    "name": "only-partial",
+    "in": {
+      "content": "abc",
+      "offset": 0,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [ ],
+      "nextOffset": 0
+    }
+  },
+  {
+    "name": "from-middle",
+    "in": {
+      "content": "aaa\nbbb\nccc\n",
+      "offset": 4,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [
+        "bbb",
+        "ccc"
+      ],
+      "nextOffset": 12
+    }
+  },
+  {
+    "name": "from-mid-line",
+    "in": {
+      "content": "aaa\nbbb\n",
+      "offset": 2,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [
+        "a",
+        "bbb"
+      ],
+      "nextOffset": 8
+    }
+  },
+  {
+    "name": "budget-on-boundary",
+    "in": {
+      "content": "aaa\nbbb\nccc\n",
+      "offset": 0,
+      "budget": 8
+    },
+    "out": {
+      "lines": [
+        "aaa",
+        "bbb"
+      ],
+      "nextOffset": 8
+    }
+  },
+  {
+    "name": "budget-inside-line",
+    "in": {
+      "content": "aaa\nbbb\nccc\n",
+      "offset": 0,
+      "budget": 5
+    },
+    "out": {
+      "lines": [
+        "aaa",
+        "bbb"
+      ],
+      "nextOffset": 8
+    }
+  },
+  {
+    "name": "budget-from-offset",
+    "in": {
+      "content": "aaa\nbbb\nccc\nddd\n",
+      "offset": 4,
+      "budget": 5
+    },
+    "out": {
+      "lines": [
+        "bbb",
+        "ccc"
+      ],
+      "nextOffset": 12
+    }
+  },
+  {
+    "name": "budget-zero",
+    "in": {
+      "content": "aaa\nbbb\n",
+      "offset": 0,
+      "budget": 0
+    },
+    "out": {
+      "lines": [
+        "aaa"
+      ],
+      "nextOffset": 4
+    }
+  },
+  {
+    "name": "line-over-budget",
+    "in": {
+      "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbb\n",
+      "offset": 0,
+      "budget": 4
+    },
+    "out": {
+      "lines": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "nextOffset": 41
+    }
+  },
+  {
+    "name": "partial-line-over-budget",
+    "in": {
+      "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "offset": 0,
+      "budget": 4
+    },
+    "out": {
+      "lines": [ ],
+      "nextOffset": 0
+    }
+  },
+  {
+    "name": "empty-file",
+    "in": {
+      "content": "",
+      "offset": 0,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [ ],
+      "nextOffset": 0
+    }
+  },
+  {
+    "name": "offset-at-end",
+    "in": {
+      "content": "aaa\n",
+      "offset": 4,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [ ],
+      "nextOffset": 4
+    }
+  },
+  {
+    "name": "offset-past-end",
+    "in": {
+      "content": "aaa\n",
+      "offset": 100,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [ ],
+      "nextOffset": 100
+    }
+  },
+  {
+    "name": "multibyte",
+    "in": {
+      "content": "한글\n😀\n",
+      "offset": 0,
+      "budget": 1000
+    },
+    "out": {
+      "lines": [
+        "한글",
+        "😀"
+      ],
+      "nextOffset": 12
+    }
+  }
+]

@@ -1,0 +1,1523 @@
+[
+  {
+    "name": "empty",
+    "in": {
+      "base64": ""
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "spaces",
+    "in": {
+      "base64": "ICAg"
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "tab-cr",
+    "in": {
+      "base64": "CQ0="
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "broken-json",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50Iiw="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "not-json",
+    "in": {
+      "base64": "aGVsbG8="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "top-array",
+    "in": {
+      "base64": "WzEsMl0="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "top-number",
+    "in": {
+      "base64": "NDI="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "top-string",
+    "in": {
+      "base64": "ImFzc2lzdGFudCI="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "top-null",
+    "in": {
+      "base64": "bnVsbA=="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "full",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDA5OjAwOjAwLjEyMyswOTowMCIsImN3ZCI6IkM6XFxmYWtlXFx3dCIsImVudHJ5cG9pbnQiOiJjbGkiLCJzZXNzaW9uSWQiOiJzLTEiLCJpc1NpZGVjaGFpbiI6dHJ1ZSwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwibW9kZWwiOiJjbGF1ZGUtb3B1cy01LTUiLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEwLCJvdXRwdXRfdG9rZW5zIjoyMCwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjMwLCJjYWNoZV9jcmVhdGlvbl9pbnB1dF90b2tlbnMiOjk5LCJjYWNoZV9jcmVhdGlvbiI6eyJlcGhlbWVyYWxfNW1faW5wdXRfdG9rZW5zIjo0MCwiZXBoZW1lcmFsXzFoX2lucHV0X3Rva2VucyI6NTB9LCJzcGVlZCI6ImZhc3QiLCJzZXJ2aWNlX3RpZXIiOiJzdGFuZGFyZCJ9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 123000000
+        },
+        "cwd": "C:\\fake\\wt",
+        "model": "claude-opus-5-5",
+        "speed": "fast",
+        "serviceTier": "standard",
+        "entrypoint": "cli",
+        "sessionId": "s-1",
+        "sidechain": true,
+        "input": 10,
+        "output": 20,
+        "cacheWrite5m": 40,
+        "cacheWrite1h": 50,
+        "cacheRead": 30
+      }
+    }
+  },
+  {
+    "name": "minimal",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "trailing-text",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19IHRhaWw="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "trailing-brace",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "trailing-second-object",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19eyJ0eXBlIjoidXNlciJ9"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "bom",
+    "in": {
+      "base64": "77u/eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "invalid-utf8-in-content",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImNvbnRlbnQiOiJh/2IiLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "type-user",
+    "in": {
+      "base64": "eyJ0eXBlIjoidXNlciIsInRpbWVzdGFtcCI6IjIwMjYtMTEtMDFUMDA6MDA6MDBaIiwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "type-number",
+    "in": {
+      "base64": "eyJ0eXBlIjoxLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "type-missing",
+    "in": {
+      "base64": "eyJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "no-message",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50In0="
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "message-string",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwibWVzc2FnZSI6IngifQ=="
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "no-usage",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "usage-string",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjoibG90cyIsInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "usage-null",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjpudWxsLCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "usage-empty-object",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7fSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "id-missing",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "id-blank",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiIgICAiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "id-number",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOjcsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "request-id-missing",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "request-id-blank",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoiICAiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "request-id-number",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjo1LCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "key-200-ascii",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "key-201-ascii",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "key-200-hangul",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoi7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWcIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한한",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "key-201-hangul",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoi7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWc7ZWcIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "key-200-emoji",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoi8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgCIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "key-201-emoji",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoi8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgGEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "key-200-with-request",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiIiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoi8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIAiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "key-201-with-request",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYiIsInRpbWVzdGFtcCI6IjIwMjYtMTEtMDFUMDA6MDA6MDBaIiwibWVzc2FnZSI6eyJpZCI6IvCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iA8J+YgPCfmIDwn5iAIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "timestamp-missing",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "timestamp-number",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoxNzk2MDAwNTIzLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "timestamp-bad",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoieWVzdGVyZGF5IiwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "UNREADABLE"
+    }
+  },
+  {
+    "name": "cache-creation-absent",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImNhY2hlX2NyZWF0aW9uX2lucHV0X3Rva2VucyI6N30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 7,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "cache-creation-present",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImNhY2hlX2NyZWF0aW9uX2lucHV0X3Rva2VucyI6OTksImNhY2hlX2NyZWF0aW9uIjp7ImVwaGVtZXJhbF81bV9pbnB1dF90b2tlbnMiOjEsImVwaGVtZXJhbF8xaF9pbnB1dF90b2tlbnMiOjJ9fSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 1,
+        "cacheWrite1h": 2,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "cache-creation-only-1h",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImNhY2hlX2NyZWF0aW9uX2lucHV0X3Rva2VucyI6OTksImNhY2hlX2NyZWF0aW9uIjp7ImVwaGVtZXJhbF8xaF9pbnB1dF90b2tlbnMiOjJ9fSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 2,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "cache-creation-zero-sum",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImNhY2hlX2NyZWF0aW9uX2lucHV0X3Rva2VucyI6NywiY2FjaGVfY3JlYXRpb24iOnsiZXBoZW1lcmFsXzVtX2lucHV0X3Rva2VucyI6MCwiZXBoZW1lcmFsXzFoX2lucHV0X3Rva2VucyI6MH19LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 7,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "cache-creation-number",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImNhY2hlX2NyZWF0aW9uX2lucHV0X3Rva2VucyI6NywiY2FjaGVfY3JlYXRpb24iOjV9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 7,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "tokens-text",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6IjUiLCJvdXRwdXRfdG9rZW5zIjp0cnVlLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6bnVsbH0sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "tokens-negative",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6LTUsIm91dHB1dF90b2tlbnMiOi0xLjV9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "tokens-fraction",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MS45LCJvdXRwdXRfdG9rZW5zIjoxZTMsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjowLjV9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 1000,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "tokens-long-max",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6OTIyMzM3MjAzNjg1NDc3NTgwN30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 9223372036854775807,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "tokens-over-long",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6OTIyMzM3MjAzNjg1NDc3NTgwOCwib3V0cHV0X3Rva2VucyI6MWUzMCwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjR9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 0,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 4
+      }
+    }
+  },
+  {
+    "name": "sidechain-true",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjp0cnVlLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": true,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-false",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjpmYWxzZSwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-text-true",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjoidHJ1ZSIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": true,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-text-true-spaced",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjoiIHRydWUgIiwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": true,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-text-upper",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjoiVFJVRSIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-one",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjoxLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": true,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-two",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjoyLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": true,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-zero",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjowLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-fraction",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjoxLjUsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-null",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjpudWxsLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "sidechain-object",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImlzU2lkZWNoYWluIjp7fSwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "duplicate-field-root",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInNlc3Npb25JZCI6ImZpcnN0Iiwic2Vzc2lvbklkIjoibGFzdCIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": "last",
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "duplicate-field-usage",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwiaW5wdXRfdG9rZW5zIjoyfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 2,
+        "output": 0,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 0
+      }
+    }
+  },
+  {
+    "name": "duplicate-type-user-then-assistant",
+    "in": {
+      "base64": "eyJ0eXBlIjoidXNlciIsInR5cGUiOiJhc3Npc3RhbnQiLCJyZXF1ZXN0SWQiOiJyZXFfMSIsInRpbWVzdGFtcCI6IjIwMjYtMTEtMDFUMDA6MDA6MDBaIiwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "duplicate-type-assistant-then-user",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In0sInR5cGUiOiJ1c2VyIn0="
+    },
+    "out": {
+      "kind": "SKIP"
+    }
+  },
+  {
+    "name": "deep-tool-input-200",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInRvb2xVc2VSZXN1bHQiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjp7ImEiOnsiYSI6eyJhIjoxfX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX0sIm1lc3NhZ2UiOnsiaWQiOiJtc2dfMSIsIm1vZGVsIjoibSIsInVzYWdlIjp7ImlucHV0X3Rva2VucyI6MSwib3V0cHV0X3Rva2VucyI6MiwiY2FjaGVfcmVhZF9pbnB1dF90b2tlbnMiOjN9LCJyb2xlIjoiYXNzaXN0YW50In19"
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "lone-surrogate-escape",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImNvbnRlbnQiOiJ4XHVkODNkIHkiLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "lone-surrogate-in-unused-root-field",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJub3RlIjoiXHVkYzAwIiwibWVzc2FnZSI6eyJpZCI6Im1zZ18xIiwibW9kZWwiOiJtIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "model-missing",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "unknown",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "model-blank",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6IiAgIiwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "unknown",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "model-number",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwidGltZXN0YW1wIjoiMjAyNi0xMS0wMVQwMDowMDowMFoiLCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6MywidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxLCJvdXRwdXRfdG9rZW5zIjoyLCJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6M30sInJvbGUiOiJhc3Npc3RhbnQifX0="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "unknown",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  },
+  {
+    "name": "cwd-number",
+    "in": {
+      "base64": "eyJ0eXBlIjoiYXNzaXN0YW50IiwicmVxdWVzdElkIjoicmVxXzEiLCJ0aW1lc3RhbXAiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsImN3ZCI6MTIsImVudHJ5cG9pbnQiOmZhbHNlLCJzZXNzaW9uSWQiOnt9LCJtZXNzYWdlIjp7ImlkIjoibXNnXzEiLCJtb2RlbCI6Im0iLCJ1c2FnZSI6eyJpbnB1dF90b2tlbnMiOjEsIm91dHB1dF90b2tlbnMiOjIsImNhY2hlX3JlYWRfaW5wdXRfdG9rZW5zIjozfSwicm9sZSI6ImFzc2lzdGFudCJ9fQ=="
+    },
+    "out": {
+      "kind": "EVENT",
+      "line": {
+        "eventKey": "msg_1:req_1",
+        "occurredAt": {
+          "epochSecond": 1793491200,
+          "nano": 0
+        },
+        "cwd": null,
+        "model": "m",
+        "speed": null,
+        "serviceTier": null,
+        "entrypoint": null,
+        "sessionId": null,
+        "sidechain": false,
+        "input": 1,
+        "output": 2,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0,
+        "cacheRead": 3
+      }
+    }
+  }
+]

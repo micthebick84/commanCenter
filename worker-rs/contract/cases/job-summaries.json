@@ -1,0 +1,231 @@
+[
+  {
+    "name": "usage-summary",
+    "in": {
+      "op": "usageSummary",
+      "files": 1,
+      "newLines": 2,
+      "symphony": 3,
+      "direct": 4,
+      "directDropped": 5,
+      "beforeCountFrom": 6,
+      "unreadable": 7,
+      "budgetHit": false,
+      "inserted": 8,
+      "updated": 9,
+      "rejected": 10,
+      "maxMbPerRun": 256
+    },
+    "out": "Claude 사용량 수집: 파일 1 · 새 줄 2 · Symphony 3 · 직접 4 · 직접 제외 5 · 시작일 이전 6 · 못 읽은 줄 7 · 새로 8 · 갱신 9 · 거절 10"
+  },
+  {
+    "name": "usage-summary-budget-hit",
+    "in": {
+      "op": "usageSummary",
+      "files": 1,
+      "newLines": 2,
+      "symphony": 3,
+      "direct": 4,
+      "directDropped": 5,
+      "beforeCountFrom": 6,
+      "unreadable": 7,
+      "budgetHit": true,
+      "inserted": 8,
+      "updated": 9,
+      "rejected": 10,
+      "maxMbPerRun": 64
+    },
+    "out": "Claude 사용량 수집: 파일 1 · 새 줄 2 · Symphony 3 · 직접 4 · 직접 제외 5 · 시작일 이전 6 · 못 읽은 줄 7 · 새로 8 · 갱신 9 · 거절 10 · 읽기 상한 64MB 도달 — 다음 회차에 이어 읽음"
+  },
+  {
+    "name": "human-bytes-0",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 0
+    },
+    "out": "0 B"
+  },
+  {
+    "name": "human-bytes-1",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1
+    },
+    "out": "1 B"
+  },
+  {
+    "name": "human-bytes-1023",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1023
+    },
+    "out": "1023 B"
+  },
+  {
+    "name": "human-bytes-1024",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1024
+    },
+    "out": "1.0 KB"
+  },
+  {
+    "name": "human-bytes-1536",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1536
+    },
+    "out": "1.5 KB"
+  },
+  {
+    "name": "human-bytes-1048575",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1048575
+    },
+    "out": "1024.0 KB"
+  },
+  {
+    "name": "human-bytes-1048576",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1048576
+    },
+    "out": "1.0 MB"
+  },
+  {
+    "name": "human-bytes-1610612736",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1610612736
+    },
+    "out": "1.5 GB"
+  },
+  {
+    "name": "human-bytes-1099511627776",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1099511627776
+    },
+    "out": "1.0 TB"
+  },
+  {
+    "name": "human-bytes-1125899906842624",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 1125899906842624
+    },
+    "out": "1024.0 TB"
+  },
+  {
+    "name": "human-bytes-2251799813685248",
+    "in": {
+      "op": "humanBytes",
+      "bytes": 2251799813685248
+    },
+    "out": "2048.0 TB"
+  },
+  {
+    "name": "abbreviate-0",
+    "in": {
+      "op": "abbreviate",
+      "items": [ ]
+    },
+    "out": ""
+  },
+  {
+    "name": "abbreviate-1",
+    "in": {
+      "op": "abbreviate",
+      "items": [
+        "wt-0"
+      ]
+    },
+    "out": "wt-0"
+  },
+  {
+    "name": "abbreviate-5",
+    "in": {
+      "op": "abbreviate",
+      "items": [
+        "wt-0",
+        "wt-1",
+        "wt-2",
+        "wt-3",
+        "wt-4"
+      ]
+    },
+    "out": "wt-0, wt-1, wt-2, wt-3, wt-4"
+  },
+  {
+    "name": "abbreviate-6",
+    "in": {
+      "op": "abbreviate",
+      "items": [
+        "wt-0",
+        "wt-1",
+        "wt-2",
+        "wt-3",
+        "wt-4",
+        "wt-5"
+      ]
+    },
+    "out": "wt-0, wt-1, wt-2, wt-3, wt-4 외 1개"
+  },
+  {
+    "name": "abbreviate-8",
+    "in": {
+      "op": "abbreviate",
+      "items": [
+        "wt-0",
+        "wt-1",
+        "wt-2",
+        "wt-3",
+        "wt-4",
+        "wt-5",
+        "wt-6",
+        "wt-7"
+      ]
+    },
+    "out": "wt-0, wt-1, wt-2, wt-3, wt-4 외 3개"
+  },
+  {
+    "name": "worktree-cleanup-line",
+    "in": {
+      "op": "worktreeCleanup",
+      "retentionDays": 7,
+      "removed": 7,
+      "active": 6,
+      "tooNew": 5,
+      "busy": 4,
+      "gitLocked": 3,
+      "unknown": 2,
+      "failed": 1
+    },
+    "out": "worktree 정리 완료 (7일 기준, {ms}ms) — 삭제 7 / 진행 중 6 / 기간 미달 5 / 사용 중(락) 4 / git lock 3 / 판단 불가 2 · 실패 1"
+  },
+  {
+    "name": "repo-cache-cleanup-lines",
+    "in": {
+      "op": "repoCacheCleanup",
+      "unusedDays": 30,
+      "deleted": 6,
+      "recent": 5,
+      "busy": 4,
+      "worktree": 3,
+      "unknown": 2,
+      "failed": 1,
+      "freedBytes": 1536,
+      "trashLeft": 0,
+      "holder": "{repos}/acme/<name>/.git/worktrees/wt1 (git worktree lock)"
+    },
+    "out": {
+      "summary": "레포 캐시 정리 완료 (30일 미사용 기준, {ms}ms): 검사 21 · 삭제 6 (해제 1.5 KB) · 건너뜀 — 최근 사용 5 / 사용 중(락) 4 / worktree 3 / 판단불가 2 · 실패 1 · 휴지통 잔여 0",
+      "holders": [
+        "레포 캐시 보존(worktree 1개가 사용 중): acme/worktree0 ← {repos}/acme/worktree0/.git/worktrees/wt1 (git worktree lock)",
+        "레포 캐시 보존(worktree 1개가 사용 중): acme/worktree1 ← {repos}/acme/worktree1/.git/worktrees/wt1 (git worktree lock)",
+        "레포 캐시 보존(worktree 1개가 사용 중): acme/worktree2 ← {repos}/acme/worktree2/.git/worktrees/wt1 (git worktree lock)"
+      ]
+    }
+  }
+]

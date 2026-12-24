@@ -69,7 +69,7 @@
 | `INTERVIEW_MIN_FREE_MB` | 가용 메모리가 이보다 적으면 claim하지 않음. 기본 `0` = 확인 안 함. macOS는 `vm_stat`의 free+inactive+speculative 페이지로 센다 | `2048` | `1536` |
 | `INTERVIEW_WORK_ROOT` | 절대 경로. **원격 PC에만 설정**하며 이것이 `remoteReady`를 켠다. 그 PC의 사용량 수집 경로 안에 둔다 | 필수 | 필수 |
 | `SUPERPOWERS_PLUGIN_PATH` | superpowers 플러그인 폴더. 질문만 받아도 넣는다(아래) | 필수 | 필수 |
-| `CLAUDE_CLI` | claude 실행 파일의 절대 경로(2.1.280 이상). 없으면 홈의 `.local/bin/claude`·`.claude/local/claude`, `/opt/homebrew/bin`·`/usr/local/bin`·`/usr/bin`을 본 뒤 PATH의 `claude`를 쓴다. Windows는 확장자 없는 이름만 보므로 사실상 PATH뿐이라, 서비스를 띄우는 계정의 PATH에 없으면 넣어야 한다. 원격 워커 env와 같은 값을 쓰면 된다 | 필요할 때 | 필요할 때 |
+| `CLAUDE_CLI` | claude 실행 파일의 절대 경로(2.1.280 이상, Opus 5.6·Sonnet 5.6을 고른 세션까지 받으려면 2.1.354 이상). 없으면 홈의 `.local/bin/claude`·`.claude/local/claude`, `/opt/homebrew/bin`·`/usr/local/bin`·`/usr/bin`을 본 뒤 PATH의 `claude`를 쓴다. Windows는 확장자 없는 이름만 보므로 사실상 PATH뿐이라, 서비스를 띄우는 계정의 PATH에 없으면 넣어야 한다. 원격 워커 env와 같은 값을 쓰면 된다 | 필요할 때 | 필요할 때 |
 
 - `INTERVIEW_WORK_ROOT`를 그 PC의 사용량 수집 경로(`USAGE_COLLECT_SYMPHONY_ROOTS`에 걸리는 곳) 안에 두는 이유는, 원격 세션의 claude 사용량이 Symphony 사용으로 집계되게 하기 위해서다.
 - 원격 경로는 루트 아래로 다시 쓴다: `{루트}/{localKey}/session-{id}`, `{루트}/_refs/{sid}/{카탈로그 id}`, 첨부 사본 `{루트}/_attachments/{sid}/{attId}/{part}{확장자}`(짧은 경로).

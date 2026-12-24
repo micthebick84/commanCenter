@@ -132,10 +132,30 @@ class UsagePricingTest {
     }
 
     @Test
-    void 본_yml_가격표는_정책의_다섯_모델을_모두_가진다() throws Exception {
+    void 본_yml_가격표는_정책의_일곱_모델을_모두_가진다() throws Exception {
         UsageProperties p = bind(new ClassPathResource("application.yml"));
-        assertThat(p.prices()).containsKeys("claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
-                "claude-sonnet-5", "claude-haiku-4-5");
+        assertThat(p.prices()).containsKeys("claude-opus-5-6", "claude-opus-5-5", "claude-opus-5",
+                "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-4-5");
+    }
+
+    /** 공식 가격표(2026-12-24 확인): Opus 5.6 = 4/5/8/0.20/20, fast $8/$40(배수 2) · Sonnet 5.6 = 2/2.50/4/0.10/10, fast 없음. */
+    @Test
+    void 본_yml_5_6_두_모델의_단가는_공식_가격과_같다() throws Exception {
+        UsageProperties p = bind(new ClassPathResource("application.yml"));
+        UsageProperties.ModelPrice opus = p.prices().get("claude-opus-5-6");
+        assertThat(opus.input()).isEqualByComparingTo("4");
+        assertThat(opus.output()).isEqualByComparingTo("20");
+        assertThat(opus.cacheWrite5m()).isEqualByComparingTo("5");
+        assertThat(opus.cacheWrite1h()).isEqualByComparingTo("8");
+        assertThat(opus.cacheRead()).isEqualByComparingTo("0.20");
+        assertThat(opus.fastMultiplier()).isEqualByComparingTo("2");
+        UsageProperties.ModelPrice sonnet = p.prices().get("claude-sonnet-5-6");
+        assertThat(sonnet.input()).isEqualByComparingTo("2");
+        assertThat(sonnet.output()).isEqualByComparingTo("10");
+        assertThat(sonnet.cacheWrite5m()).isEqualByComparingTo("2.50");
+        assertThat(sonnet.cacheWrite1h()).isEqualByComparingTo("4");
+        assertThat(sonnet.cacheRead()).isEqualByComparingTo("0.10");
+        assertThat(sonnet.fastMultiplier()).isNull();
     }
 
     @Test

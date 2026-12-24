@@ -30,7 +30,7 @@ public final class ModelEffortPolicy {
     private static final List<String> LIMITED = List.of("low", "medium", "high");
 
     /**
-     * 모델 → 허용 effort. Claude 5 제품군(Opus/Sonnet) + Haiku 4.5 (claude-api 레퍼런스 기준).
+     * 모델 → 허용 effort. Claude 5 제품군(Opus/Sonnet 5·5.5·5.6) + Haiku 4.5 (claude-api 레퍼런스 기준).
      * Haiku만 low/medium/high — 나머지는 xhigh/max까지.
      *
      * claude-fable-5는 2026-09-05 선택 목록에서 뺐다(스펙 2026-09-05-question-chat-ui-design §5.4).
@@ -45,9 +45,16 @@ public final class ModelEffortPolicy {
      * (모델·effort 없이 도는 배포 Dockerfile 생성은 CLI 기본값을 따르며 이 목록과 무관).
      *
      * claude-sonnet-5-5도 2026-09-29 추가(sonnet-5 병행 유지). CLI 2.1.284에서 low~max 다섯 단계 실측 통과.
+     *
+     * claude-opus-5-6·claude-sonnet-5-6은 2026-12-24 추가했다(5.5·5는 병행 유지, 기본값은 그대로).
+     * 공식 문서 기준 effort는 low~max 다섯 단계, API 기본 effort는 medium이다(작업·세션은 항상 명시적으로 넘긴다).
+     * claude CLI 2.1.354 변경 기록에 "Added Claude Opus 5.6 / Sonnet 5.6"이 있다 — 그 미만 CLI는
+     * 5.5 때처럼 "does not support this model"로 거부할 것으로 보이나 실측하지 않았다.
      */
     private static final Map<String, List<String>> ALLOWED = Map.of(
+            "claude-opus-5-6", FULL,
             "claude-opus-5-5", FULL,
+            "claude-sonnet-5-6", FULL,
             "claude-opus-5", FULL,
             "claude-sonnet-5-5", FULL,
             "claude-sonnet-5", FULL,

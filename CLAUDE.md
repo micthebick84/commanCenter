@@ -50,7 +50,7 @@ WORKER_ID=mac-worker-1 \
 ./gradlew bootRun --args='--spring.profiles.active=worker'
 ```
 `CLAUDE_CLI` 미지정 시 자동 탐색 (PATH → `~/.local/bin` → `~/.claude/local` → `/opt/homebrew/bin` → `/usr/local/bin` → `/usr/bin`).
-⚠️ **claude CLI 2.1.280 이상 필수** — 기본 모델 `claude-opus-5-5`(2026-09-29)를 그 미만 CLI는 `400 … does not support this model`로 거부한다. 워커(`claude -p`)와 인터뷰 서비스(Agent SDK가 `CLAUDE_CLI`를 실행) 둘 다 해당 — 모델 목록을 바꾸기 전에 `claude --version`부터 확인할 것.
+⚠️ **claude CLI 2.1.280 이상 필수** — 기본 모델 `claude-opus-5-5`(2026-09-29)를 그 미만 CLI는 `400 … does not support this model`로 거부한다. **`claude-opus-5-6`·`claude-sonnet-5-6`(2026-12-24 추가)은 2.1.354 이상** — CLI 변경 기록에서 두 모델이 처음 나온 버전이고, 그 미만이 같은 식으로 거부하는지는 실측하지 않았다. 질문 세션은 어느 PC든 가져가므로 원격 PC를 포함한 모든 워커·인터뷰 서비스 PC가 이 버전을 넘긴 뒤에 API·프론트를 반영한다. 워커(`claude -p`)와 인터뷰 서비스(Agent SDK가 `CLAUDE_CLI`를 실행) 둘 다 해당 — 모델 목록을 바꾸기 전에 `claude --version`부터 확인할 것.
 
 ## 핵심 설계 제약
 

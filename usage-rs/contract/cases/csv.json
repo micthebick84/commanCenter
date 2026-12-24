@@ -27,6 +27,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -40,6 +48,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [ ],
@@ -75,6 +90,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -88,6 +111,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [ ],
@@ -123,6 +153,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -136,6 +174,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -214,6 +259,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -227,6 +280,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -291,6 +351,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -304,6 +372,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -354,6 +429,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -367,6 +450,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -417,6 +507,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -430,6 +528,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -564,6 +669,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -577,6 +690,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -669,6 +789,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -682,6 +810,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -760,6 +895,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -773,6 +916,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -837,6 +987,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -850,6 +1008,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -914,6 +1079,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -927,6 +1100,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1005,6 +1185,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1018,6 +1206,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1068,6 +1263,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1081,6 +1284,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1131,6 +1341,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1144,6 +1362,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1194,6 +1419,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1207,6 +1440,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1271,6 +1511,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1284,6 +1532,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1418,6 +1673,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1431,6 +1694,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1481,6 +1751,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1494,6 +1772,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1544,6 +1829,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1557,6 +1850,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [
@@ -1836,6 +2136,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1849,6 +2157,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "countFrom": "2026-10-01",
@@ -1922,6 +2237,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -1935,6 +2258,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "countFrom": "2026-10-01",
@@ -2008,6 +2338,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -2021,6 +2359,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "countFrom": "2026-10-01",
@@ -2094,6 +2439,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -2107,6 +2460,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "countFrom": "2026-10-01",
@@ -2180,6 +2540,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -2193,6 +2561,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "countFrom": "2026-10-01",
@@ -2235,6 +2610,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -2248,6 +2631,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "countFrom": "2026-10-01",
@@ -2292,6 +2682,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -2305,6 +2703,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "countFrom": "2026-10-01",
@@ -2349,6 +2754,14 @@
           "cacheRead": "0.2",
           "fastMultiplier": "2"
         },
+        "claude-opus-5-6": {
+          "input": "4",
+          "output": "20",
+          "cacheWrite5m": "5",
+          "cacheWrite1h": "8",
+          "cacheRead": "0.2",
+          "fastMultiplier": "2"
+        },
         "claude-sonnet-5": {
           "input": "2",
           "output": "10",
@@ -2362,6 +2775,13 @@
           "cacheWrite5m": "2.5",
           "cacheWrite1h": "4",
           "cacheRead": "0.2"
+        },
+        "claude-sonnet-5-6": {
+          "input": "2",
+          "output": "10",
+          "cacheWrite5m": "2.5",
+          "cacheWrite1h": "4",
+          "cacheRead": "0.1"
         }
       },
       "rows": [

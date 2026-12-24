@@ -164,13 +164,26 @@ mod tests {
     #[test]
     fn values_load_with_the_real_price_book() {
         let v = values();
-        assert_eq!(v.prices.len(), 5);
+        assert_eq!(v.prices.len(), 7);
         let opus = &v.prices["claude-opus-5-5"];
         assert_eq!(opus.cache_read.to_plain_string(), "0.2");
         assert_eq!(
             opus.fast_multiplier.as_ref().map(Dec::to_plain_string),
             Some("2".into())
         );
+        let opus56 = &v.prices["claude-opus-5-6"];
+        assert_eq!(opus56.input.to_plain_string(), "4");
+        assert_eq!(opus56.output.to_plain_string(), "20");
+        assert_eq!(opus56.cache_read.to_plain_string(), "0.2");
+        assert_eq!(
+            opus56.fast_multiplier.as_ref().map(Dec::to_plain_string),
+            Some("2".into())
+        );
+        let sonnet56 = &v.prices["claude-sonnet-5-6"];
+        assert_eq!(sonnet56.input.to_plain_string(), "2");
+        assert_eq!(sonnet56.output.to_plain_string(), "10");
+        assert_eq!(sonnet56.cache_read.to_plain_string(), "0.1");
+        assert!(sonnet56.fast_multiplier.is_none());
         assert!(v.prices["claude-haiku-4-5"].fast_multiplier.is_none());
         assert_eq!(v.count_from_default, "2026-10-01");
         assert_eq!(v.limits.batch, 1000);

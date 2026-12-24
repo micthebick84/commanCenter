@@ -147,7 +147,7 @@ describe('TaskListMobile — 좁은 폭 필터·빈 목록 (2026-11-11 인터페
     const w = mount(TaskListMobile, { props: { tasks: [], isAdmin: true, mine: true } })
     expect(w.find('[data-test="empty-mine"]').exists()).toBe(true)
     expect(w.find('[data-test="empty-all"]').exists()).toBe(false)
-    expect(w.find('[data-test="empty-mine"]').text()).toContain('내가 등록한 작업이 없습니다')
+    expect(w.find('[data-test="empty-mine"]').text()).toContain('진행 중인 내 작업이 없습니다')
     await w.find('[data-test="empty-show-all"]').trigger('click')
     expect(w.emitted('update:mine')![0]).toEqual([false])
     w.unmount()

@@ -180,7 +180,7 @@ public record TaskResponse(
             TaskStatus.CLOSE_REVIEW, TaskStatus.CLOSE_PENDING, TaskStatus.CLOSING,
             TaskStatus.CLOSED, TaskStatus.CLOSE_FAILED);
 
-    private static CloseView closeViewOf(Task t) {
+    static CloseView closeViewOf(Task t) {
         boolean recorded = t.getCloseProgress() != null || t.getMergeCommitSha() != null || t.getCloseNotePath() != null
                 || t.getArtifactName() != null;
         if (!recorded && !CLOSE_PHASE.contains(t.getStatus())) return null;

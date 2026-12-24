@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.repository;
 
+import com.hamonsoft.netismaker.dto.ClosedRepoCount;
 import com.hamonsoft.netismaker.entity.Task;
 import com.hamonsoft.netismaker.entity.TaskStatus;
 import com.hamonsoft.netismaker.entity.TaskType;
@@ -41,6 +42,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
      * 본인 작업 목록 (deleted_at IS NULL).
      * 타입 조건(스펙 2026-11-03 §4.3): anyType=true면 거르지 않고, 아니면 type이 null일 때 "타입 없음"만,
      * 값이 있으면 그 타입만 — JPQL의 `= null`은 늘 거짓이라 "타입 없음"을 IS NULL로 따로 쓴다.
+     * excludeClosed=true면 작업종료를 뺀다(작업 화면).
      */
     @Query("""
         SELECT t FROM Task t
@@ -48,26 +50,62 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
           AND t.deletedAt IS NULL
           AND (:status IS NULL OR t.status = :status)
           AND (:anyType = true OR (:type IS NULL AND t.taskType IS NULL) OR t.taskType = :type)
+          AND (:excludeClosed = false OR t.status <> com.hamonsoft.netismaker.entity.TaskStatus.CLOSED)
     """)
     Page<Task> findByRequester(@Param("requesterId") String requesterId,
                                @Param("status") TaskStatus status,
                                @Param("anyType") boolean anyType,
                                @Param("type") TaskType type,
+                               @Param("excludeClosed") boolean excludeClosed,
                                Pageable pageable);
 
     /**
-     * 전체 작업 목록 (ADMIN용). 타입 조건은 {@link #findByRequester}와 같다.
+     * 전체 작업 목록 (ADMIN용). 타입·종료 제외 조건은 {@link #findByRequester}와 같다.
      */
     @Query("""
         SELECT t FROM Task t
         WHERE t.deletedAt IS NULL
           AND (:status IS NULL OR t.status = :status)
           AND (:anyType = true OR (:type IS NULL AND t.taskType IS NULL) OR t.taskType = :type)
+          AND (:excludeClosed = false OR t.status <> com.hamonsoft.netismaker.entity.TaskStatus.CLOSED)
     """)
     Page<Task> findAllActive(@Param("status") TaskStatus status,
                              @Param("anyType") boolean anyType,
                              @Param("type") TaskType type,
+                             @Param("excludeClosed") boolean excludeClosed,
                              Pageable pageable);
+
+    /**
+     * 종료 작업 메뉴의 목록 — 종료일 최신순. requesterId·repo가 null이면 그 조건을 걸지 않는다.
+     * repo는 화면에 보이는 이름(별칭, 없으면 레포 경로)과 비교하고, 날짜는 from 이상 until 미만이다(호출부가 늘 값을 채운다).
+     */
+    @Query("""
+        SELECT t FROM Task t
+        WHERE t.deletedAt IS NULL
+          AND t.status = com.hamonsoft.netismaker.entity.TaskStatus.CLOSED
+          AND (:requesterId IS NULL OR t.requesterId = :requesterId)
+          AND (:repo IS NULL OR COALESCE(t.repoAlias, t.githubRepo) = :repo)
+          AND t.closedAt >= :from
+          AND t.closedAt < :until
+        ORDER BY t.closedAt DESC, t.id DESC
+    """)
+    Page<Task> findClosed(@Param("requesterId") String requesterId,
+                          @Param("repo") String repo,
+                          @Param("from") OffsetDateTime from,
+                          @Param("until") OffsetDateTime until,
+                          Pageable pageable);
+
+    /** 종료 작업이 있는 레포의 표시 이름과 건수, 이름순. requesterId가 null이면 전체. */
+    @Query("""
+        SELECT new com.hamonsoft.netismaker.dto.ClosedRepoCount(COALESCE(t.repoAlias, t.githubRepo), COUNT(t))
+        FROM Task t
+        WHERE t.deletedAt IS NULL
+          AND t.status = com.hamonsoft.netismaker.entity.TaskStatus.CLOSED
+          AND (:requesterId IS NULL OR t.requesterId = :requesterId)
+        GROUP BY COALESCE(t.repoAlias, t.githubRepo)
+        ORDER BY COALESCE(t.repoAlias, t.githubRepo)
+    """)
+    List<ClosedRepoCount> countClosedByRepo(@Param("requesterId") String requesterId);
 
     /**
      * 단건 조회 (soft-deleted 제외).

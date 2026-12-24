@@ -99,8 +99,8 @@ export function neighborId(flat: { id: number }[], currentId: number | null, dir
 
 export const INBOX_PAGE_SIZE = 200
 
-export function inboxListParams(): { mine: string; size: number; sort: string } {
-  return { mine: 'false', size: INBOX_PAGE_SIZE, sort: 'updatedAt,desc' }
+export function inboxListParams(): { mine: string; excludeClosed: string; size: number; sort: string } {
+  return { mine: 'false', excludeClosed: 'true', size: INBOX_PAGE_SIZE, sort: 'updatedAt,desc' }
 }
 
 /** 한 쪽(200건)에 다 담기지 않았는가. */

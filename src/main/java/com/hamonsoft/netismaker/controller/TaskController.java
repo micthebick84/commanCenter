@@ -110,15 +110,18 @@ public class TaskController {
         return ResponseEntity.created(URI.create("/api/tasks/" + t.getId())).body(body);
     }
 
+    /** excludeClosed=true면 작업종료를 뺀다 — 작업 화면은 진행 중인 작업만 보고, 끝난 작업은 종료 작업 메뉴(ClosedTaskController)가 맡는다. */
     @GetMapping
     public Page<TaskResponse> list(@RequestParam(required = false) TaskStatus status,
                                    @RequestParam(required = false) String type,
                                    @RequestParam(defaultValue = "false") boolean mine,
+                                   @RequestParam(defaultValue = "false") boolean excludeClosed,
                                    @PageableDefault(size = 20) Pageable pageable,
                                    JwtAuthenticationToken auth) {
         String userId = AuthContext.requireUserId(auth);
         boolean isAdmin = AuthContext.isAdmin(auth);
-        Page<Task> page = taskService.list(userId, isAdmin, mine, status, TaskTypeFilter.parse(type), pageable);
+        Page<Task> page = taskService.list(userId, isAdmin, mine, status, TaskTypeFilter.parse(type),
+                excludeClosed, pageable);
         Map<Long, BigDecimal> totals = taskService.costTotals(
                 page.getContent().stream().map(Task::getId).toList());
         return page.map(t -> {

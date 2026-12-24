@@ -17,11 +17,7 @@ const emit = defineEmits<{
   (e: 'cancel', task: CardTask): void
   (e: 'remove', task: CardTask): void
   (e: 'request-close', task: CardTask): void
-  (e: 'patch', task: CardTask): void
 }>()
-// 부분 패치 내려받기는 등록자·관리자에게만(스펙 2026-11-10)
-const canDownloadPatch = (task: CardTask) =>
-  props.isAdmin || (props.viewerId !== undefined && task.requesterId === props.viewerId)
 
 const filter = ref<AttentionGroup | 'all'>('all')
 const closedOpen = ref(false)
@@ -225,7 +221,7 @@ function openSheet(task: CardTask) {
 
     <div v-if="tasks.length === 0 && mine" class="empty" data-test="empty-mine">
       <q-icon name="inbox" size="28px" color="grey-5" />
-      <div>내가 등록한 작업이 없습니다. 다른 사람의 작업은 "모든 작업 보기"로 확인하세요.</div>
+      <div>진행 중인 내 작업이 없습니다. 끝난 작업은 "종료 작업" 메뉴에, 다른 사람의 작업은 "모든 작업 보기"에 있습니다.</div>
       <q-btn
         flat
         no-caps
@@ -237,7 +233,7 @@ function openSheet(task: CardTask) {
     </div>
     <div v-else-if="tasks.length === 0" class="empty" data-test="empty-all">
       <q-icon name="inbox" size="28px" color="grey-5" />
-      <div>등록된 작업이 없습니다 — 우하단 + 로 첫 작업을 등록하세요</div>
+      <div>진행 중인 작업이 없습니다 — 우하단 + 로 새 작업을 등록하세요. 끝난 작업은 "종료 작업" 메뉴에 있습니다.</div>
     </div>
     <div v-else-if="visibleGroups.length === 0" class="empty" data-test="empty-filter">
       <q-icon name="inbox" size="28px" color="grey-5" />
@@ -273,10 +269,8 @@ function openSheet(task: CardTask) {
           :key="task.id"
           :task="task"
           :is-admin="isAdmin"
-          :can-download-patch="canDownloadPatch(task)"
           @open="emit('open', task)"
           @menu="openSheet(task)"
-          @patch="emit('patch', task)"
         />
       </div>
     </section>

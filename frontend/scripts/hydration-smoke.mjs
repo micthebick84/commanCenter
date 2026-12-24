@@ -29,7 +29,7 @@ const VIEWPORTS = [
   { name: '820', width: 820, height: 1180 },
   { name: '390', width: 390, height: 844 },
 ]
-const ANON_PATHS = ['/login', '/tasks', '/questions', '/requests']
+const ANON_PATHS = ['/login', '/tasks', '/closed', '/questions', '/requests']
 const QUESTION_PATHS = ['/questions', '/questions/3']
 const AUTH_PATHS = [
   '/',
@@ -40,8 +40,11 @@ const AUTH_PATHS = [
   '/tasks/1',
   // DB 작업 PR생성(스펙 2026-11-03 §6.9) — 관리자 상세가 주 행동 '확인 완료 — 종료 요청'과 보조 배포 버튼(deploy-secondary)을 그린다
   '/tasks/11',
-  // 작업종료 + 부분 패치(스펙 2026-11-10) — 상세(1280/390)의 종료 카드 패치 줄·내려받기 버튼, 보드·모바일 카드의 부분 패치 버튼
+  // 작업종료 + 부분 패치(스펙 2026-11-10) — 상세(1280/390)의 종료 카드 패치 줄·내려받기 버튼
   '/tasks/12',
+  // 종료 작업 — 표(1280)·카드(820/390), 조건이 걸린 주소로 바로 들어온 경우(서버도 쿼리를 읽어 필터 칸을 채운다)
+  '/closed',
+  '/closed?repo=Widgets&from=2026-12-01&to=2026-12-24&mine=1&page=2',
   '/questions',
   '/questions/3',
   '/requests',
@@ -180,9 +183,24 @@ const USAGE_SUMMARY = {
   coverage: { collectors: [{ machine: 'smoke-pc', lastReportedAt: NOW, lastEventAt: null, unreadableLines: 0 }], earliestEventAt: '2026-10-03T09:12:00+09:00', unpricedModels: [] },
 }
 
+// 종료 작업 목록 — 부분 패치·미병합 칩·타입 칩·비용이 있는 줄과 아무것도 없는 줄
+const CLOSED_TASKS = [
+  {
+    id: 12, title: '스모크 작업 12', repo: 'Widgets', requesterId: 'admin', taskType: 'BUG_FIX', createdAt: NOW, closedAt: NOW,
+    prUrl: 'https://github.com/acme/widgets/pull/12', prNumber: 12, totalCostUsd: 1.23, close: TASKS.find((t) => t.id === 12).close,
+  },
+  {
+    id: 13, title: '스모크 작업 13', repo: 'acme/legacy', requesterId: 'user1', taskType: null, createdAt: NOW, closedAt: NOW,
+    prUrl: null, prNumber: null, totalCostUsd: null,
+    close: { progress: [], mergeCommitSha: null, notePath: null, artifactMode: null, artifact: null, mail: null, patchMode: null, patch: null, keepBranch: true },
+  },
+]
+
 /** pathname → 응답 본문. 목록에 없는 /api/ 요청은 null(200)로 답하고 보고서에 남긴다. */
 function apiResponse(path) {
   if (path === '/api/me') return { user_id: 1, username: 'admin', email: 'admin@example.com', authorities: ['ROLE_USER', 'ROLE_ADMIN'] }
+  if (path === '/api/tasks/closed') return { content: CLOSED_TASKS, totalElements: 45, totalPages: 3, number: 0, size: 20 }
+  if (path === '/api/tasks/closed/repos') return [{ name: 'Widgets', count: 44 }, { name: 'acme/legacy', count: 1 }]
   if (path === '/api/tasks') return { content: TASKS, totalElements: TASKS.length, totalPages: 1, number: 0, size: 50 }
   const t = path.match(/^\/api\/tasks\/(\d+)$/)
   if (t) return TASKS.find((x) => x.id === Number(t[1])) ?? null

@@ -23,8 +23,7 @@ import { taskPrefillFromRequest, type RequestDetail } from '~/composables/reques
 import { taskPrefillFromTask, type FollowUpSource } from '~/composables/taskFix'
 import { TASK_TYPES, TASK_TYPE_FILTERS, taskTypeLabel } from '~/composables/taskType'
 import { fetchDeferredWarning } from '~/composables/taskDbChanges'
-import { patchButtonState, startPatchDownload, isKeepBranchClose, KEEP_BRANCH_CHIP, type CloseView } from '~/composables/taskClose'
-import { useOneTimeDownload, downloadErrorMessage } from '~/composables/useOneTimeDownload'
+import { isKeepBranchClose, KEEP_BRANCH_CHIP, type CloseView } from '~/composables/taskClose'
 
 definePageMeta({ layout: 'default' })
 
@@ -58,7 +57,7 @@ interface TaskResponse {
   envVars?: EnvVar[] | null
   /** 작업 타입(스펙 2026-11-03 §4) — null·없음은 타입 없음(기존 작업). 칩은 타입이 있을 때만 그린다. */
   taskType?: string | null
-  /** 종료 부분 패치(스펙 2026-11-10) — 작업종료 카드의 버튼·글자용 */
+  /** 종료 단계 표시 — 병합하지 않고 종료하는 카드의 칩·확인 문구용 */
   close?: CloseView | null
 }
 
@@ -82,13 +81,17 @@ const typeFilter = ref<string | null>(null)
 
 // statusFilter·typeFilter는 데스크톱 보드 전용 셀렉트 — 모바일 리스트는 그룹 칩·상세 필터로 받은 목록 안에서 따로 좁히므로,
 // 데스크톱에서 필터를 골라둔 채로 화면이 좁아져도 서버 조회까지 몰래 좁아지면 안 된다(리뷰 파인딩 11).
+// 작업종료는 종료 작업 메뉴(/closed)가 맡는다 — 끝난 작업이 쌓여 50건을 채우면 새 작업이 목록에서 밀려났다(2026-12-24).
+// 50건을 넘으면 최근에 바뀐 작업부터 남긴다.
 const { data: page, refresh } = useTaskPolling<PageResponse<TaskResponse>>(() =>
   useApi('/api/tasks', {
     params: {
       mine: String(mine.value),
       status: $q.screen.lt.md ? undefined : statusFilter.value || undefined,
       type: $q.screen.lt.md ? undefined : typeFilter.value || undefined,
+      excludeClosed: 'true',
       size: 50,
+      sort: 'updatedAt,desc',
     },
   }),
 )
@@ -210,23 +213,6 @@ async function applyMove(id: number, move: MoveDef) {
     $q.notify({ type: 'negative', message: e?.data?.message ?? `${move.label} 실패` })
   } finally {
     moving.value = false
-  }
-}
-
-// 종료 부분 패치(스펙 2026-11-10) — 작업종료 카드·모바일 카드. 등록자·관리자에게만, 카드 이동 없이 내려받는다.
-// 주소 토큰은 1회용이라 연타·쿨다운 잠금은 useOneTimeDownload가 맡는다(페이지 공용 한 칸).
-function canDownloadPatch(t: { requesterId?: string | null }) {
-  return isAdmin.value || (viewerId.value !== undefined && t.requesterId === viewerId.value)
-}
-function patchState(t: TaskResponse) {
-  return t.status === 'CLOSED' && canDownloadPatch(t) ? patchButtonState(t.close) : 'none'
-}
-const patchDownload = useOneTimeDownload((id) => startPatchDownload(id, (u, o) => useApi<{ url: string }>(u, o)))
-async function downloadPatch(t: { id: number }) {
-  try {
-    await patchDownload.run(t.id)
-  } catch (e: unknown) {
-    $q.notify({ type: 'negative', message: downloadErrorMessage(e) })
   }
 }
 
@@ -682,7 +668,6 @@ const fullscreen = useFullscreenDialog()
       @cancel="cancel"
       @remove="remove"
       @request-close="requestClose"
-      @patch="downloadPatch"
     />
     <template v-else>
     <QueueStatsBar />
@@ -713,7 +698,6 @@ const fullscreen = useFullscreenDialog()
           { label: '종료대기', value: 'CLOSE_PENDING' },
           { label: '종료중', value: 'CLOSING' },
           { label: '종료실패', value: 'CLOSE_FAILED' },
-          { label: '작업종료', value: 'CLOSED' },
           { label: '취소됨', value: 'CANCELLED' },
         ]"
         emit-value
@@ -896,20 +880,6 @@ const fullscreen = useFullscreenDialog()
                       {{ mrRef(c.task.implementation.prUrl, c.task.implementation.prNumber!) }}
                       <q-icon name="open_in_new" size="13px" />
                     </a>
-                    <q-btn
-                      v-if="patchState(c.task) === 'download'"
-                      dense
-                      flat
-                      no-caps
-                      size="sm"
-                      color="primary"
-                      icon="download"
-                      label="부분 패치"
-                      :disable="patchDownload.busy.value"
-                      data-test="card-patch-download"
-                      @click.stop="downloadPatch(c.task)"
-                    />
-                    <span v-else-if="patchState(c.task) === 'empty'" class="text-grey-7" data-test="card-patch-empty">변경 없음</span>
                   </div>
                 </div>
               </div>

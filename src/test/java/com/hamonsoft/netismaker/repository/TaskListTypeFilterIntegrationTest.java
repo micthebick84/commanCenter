@@ -55,11 +55,11 @@ class TaskListTypeFilterIntegrationTest {
     }
 
     private List<Long> admin(TaskStatus status, TaskTypeFilter f) {
-        return taskRepo.findAllActive(status, f.any(), f.type(), PAGE).map(Task::getId).getContent();
+        return taskRepo.findAllActive(status, f.any(), f.type(), false, PAGE).map(Task::getId).getContent();
     }
 
     private List<Long> requester(String user, TaskStatus status, TaskTypeFilter f) {
-        return taskRepo.findByRequester(user, status, f.any(), f.type(), PAGE).map(Task::getId).getContent();
+        return taskRepo.findByRequester(user, status, f.any(), f.type(), false, PAGE).map(Task::getId).getContent();
     }
 
     @Test

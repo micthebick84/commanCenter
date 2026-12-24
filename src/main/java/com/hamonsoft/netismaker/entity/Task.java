@@ -306,6 +306,11 @@ public class Task {
     @Setter
     private OffsetDateTime artifactUploadedAt;
 
+    /** 작업종료로 바뀐 시각 — 종료 작업 메뉴의 정렬·날짜 조회 기준. 종료 전에는 null. */
+    @Column(name = "closed_at")
+    @Setter
+    private OffsetDateTime closedAt;
+
     /** 종료 메일 결과 SENT | FAILED | NO_ADDRESS | DISABLED. 메일 대상이 아니면 null. */
     @Column(name = "close_mail_status", length = 20)
     @Setter

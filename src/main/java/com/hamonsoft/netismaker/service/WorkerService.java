@@ -1220,6 +1220,7 @@ public class WorkerService {
                                     + (t.getCloseProgress() == null ? "없음" : t.getCloseProgress()) + ")");
                 }
                 t.setStatus(TaskStatus.CLOSED);
+                t.setClosedAt(OffsetDateTime.now());
                 t.setFailureReason(null);
                 String sha = t.getMergeCommitSha();
                 reason = "작업 종료" + (sha == null || sha.isBlank() ? ""

@@ -18,11 +18,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -380,8 +383,10 @@ class WorkerServiceCloseTest {
         t.setCloseProgress("MERGED,UNDEPLOYED,NOTE_WRITTEN,BRANCH_DELETED");
         var usage = new WorkerResultRequest.UsageReport(new BigDecimal("0.12"), 100L, 50L, 0L, 0L);
         t.setMergeCommitSha("cafe1234567890");
+        assertThat(t.getClosedAt()).isNull(); // 거절된 보고는 종료일을 남기지 않는다
         service.recordResult(7L, WorkerResultRequest.closed("w1", usage));
         assertThat(t.getStatus()).isEqualTo(TaskStatus.CLOSED);
+        assertThat(t.getClosedAt()).isCloseTo(OffsetDateTime.now(), within(1, ChronoUnit.MINUTES));
         var captor = org.mockito.ArgumentCaptor.forClass(TaskStatusHistory.class);
         verify(historyRepo).save(captor.capture());
         assertThat(captor.getValue().getReason()).isEqualTo("작업 종료: 병합 cafe123");
@@ -395,6 +400,7 @@ class WorkerServiceCloseTest {
         when(taskRepo.findActiveByIdForUpdate(7L)).thenReturn(Optional.of(t));
         service.recordResult(7L, WorkerResultRequest.closeFailed("w1", "CI 대기 중: checks pending", null));
         assertThat(t.getStatus()).isEqualTo(TaskStatus.CLOSE_FAILED);
+        assertThat(t.getClosedAt()).isNull();
         assertThat(t.getFailureReason()).startsWith("CI 대기 중");
     }
 

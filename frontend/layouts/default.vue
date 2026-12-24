@@ -46,7 +46,7 @@ async function loadInboxCount() {
 onMounted(loadInboxCount)
 watch(() => route.path, loadInboxCount)
 
-// 하단 내비 "작업" 배지 — 일반 사용자의 모바일 목록 "확인 필요" 그룹 건수(attentionGroup, 목록과 같은 50건 기준), 내 작업만.
+// 하단 내비 "작업" 배지 — 일반 사용자의 모바일 목록 "확인 필요" 그룹 건수(attentionGroup, 목록과 같은 조건·50건 기준), 내 작업만.
 // 관리자는 위 처리함 배지가 대신하므로 조회하지 않는다. 하단 내비가 있는 lt.md에서만 조회.
 const tasksAttention = ref(0)
 async function loadTasksAttention() {
@@ -56,7 +56,7 @@ async function loadTasksAttention() {
   }
   try {
     const page = await useApi<{ content: { status: string }[] }>('/api/tasks', {
-      params: { mine: 'true', size: 50 },
+      params: { mine: 'true', excludeClosed: 'true', size: 50, sort: 'updatedAt,desc' },
     })
     tasksAttention.value = (page?.content ?? []).filter((t) => attentionGroup(t, false) === 'attention').length
   } catch {
@@ -99,6 +99,7 @@ function handleLogout() {
           <q-route-tab v-if="isAdmin" to="/inbox" label="처리함">
             <q-badge v-if="inboxCount > 0" color="warning" text-color="dark" floating data-test="inbox-badge">{{ inboxCount }}</q-badge>
           </q-route-tab>
+          <q-route-tab to="/closed" label="종료 작업" />
           <q-route-tab to="/questions" label="질문" />
           <q-route-tab to="/requests" label="요청">
             <q-badge v-if="isAdmin && requestsAttention > 0" color="red-9" floating data-test="requests-badge">{{ requestsAttention }}</q-badge>
@@ -131,6 +132,7 @@ function handleLogout() {
         <q-route-tab v-if="isAdmin" to="/inbox" icon="inbox" label="처리함">
           <q-badge v-if="inboxCount > 0" color="warning" text-color="dark" floating data-test="inbox-badge">{{ inboxCount }}</q-badge>
         </q-route-tab>
+        <q-route-tab to="/closed" icon="task_alt" label="종료 작업" />
         <q-route-tab to="/questions" icon="forum" label="질문" />
         <q-route-tab to="/requests" icon="campaign" label="요청">
           <q-badge v-if="isAdmin && requestsAttention > 0" color="red-9" floating data-test="requests-badge">{{ requestsAttention }}</q-badge>
@@ -167,7 +169,9 @@ function handleLogout() {
 .bottom-nav {
   padding-bottom: env(safe-area-inset-bottom);
 }
+/* 관리자는 6칸 — Quasar 기본 좌우 여백 16px로는 375px에서 "관리"가 화면 밖으로 밀린다. 4px이면 320px에도 다 들어간다. */
 .bottom-nav :deep(.q-tab) {
   min-height: 56px;
+  padding: 0 4px;
 }
 </style>

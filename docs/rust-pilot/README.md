@@ -107,7 +107,7 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN
 
 `WORKER_JAVA_ENABLED=false`를 넣으면 `-WithWorkers`여도 Java 워커를 띄우지 않는다. 떠 있는 것은 끄지 않는다(`stop-public.ps1 -Only worker`). 이때 다섯 작업 중 맡은 쪽이 없는 것이 있으면 `[FAIL] jobs without an owner: …`로 스크립트가 실패로 끝난다(다른 서비스는 뜬다). 스크립트는 주기 작업만 본다. 분석·배포·종료 같은 작업 종류는 보지 않는다.
 
-**켜는 순서** — 단계마다 사용자 승인을 받는다. 병합만으로 켜지는 단계는 없다. 이 PC에 진행 중인 작업(분석·구현·디자인·배포·종료)이 없을 때 `public.env`를 고치고 두 워커를 함께 재기동한다(`stop-public.ps1 -Only worker,worker-rs` → 작업 스케줄러).
+**켜는 순서** — 단계마다 사용자 승인을 받는다. 병합만으로 켜지는 단계는 없다. 이 PC에 진행 중인 작업(분석·구현·디자인·배포·종료)이 없을 때 `public.env`를 고치고 재기동한다. 1–3단계는 두 워커를 함께(`stop-public.ps1 -Only worker,worker-rs` → 작업 스케줄러), 4단계는 Java 워커만(`stop-public.ps1 -Only worker` → 작업 스케줄러) 재기동한다 — worker-rs는 `WORKER_JAVA_ENABLED`에 따라 받는 환경이 달라지지 않는다. 4단계에서 Java 워커를 멈출 때 구현 중이던 작업은 구현대기로 돌아가지 않고 몇 분 뒤 구현실패가 된다(그 워커의 기동 정합이 다시 돌지 않는다).
 
 | 단계 | `public.env` | 켜기 전 | 켠 뒤 확인 |
 |---|---|---|---|
@@ -203,9 +203,11 @@ PC는 Windows, 셸은 PowerShell이다. 아래 명령은 `worker-rs/`(Rust)와 �
 상주 메모리(켠 지 1시간 뒤 한 번, Java 워커와 나란히):
 
 ```powershell
-Get-Process netis-worker-rs | Select-Object Id, @{n='PrivateMB';e={[int]($_.PrivateMemorySize64/1MB)}}, @{n='WorkingSetMB';e={[int]($_.WorkingSet64/1MB)}}
-# Java 워커(JVM)는 같은 식으로 java 프로세스 중 워커 것을 골라 비교한다
-Get-Process java | Select-Object Id, @{n='PrivateMB';e={[int]($_.PrivateMemorySize64/1MB)}}, @{n='WorkingSetMB';e={[int]($_.WorkingSet64/1MB)}}
+# 저장소 루트에서. 실행 파일 이름에 커밋이 붙으므로(netis-worker-rs-<sha7>.exe) 프로세스 이름 대신
+# 시작 스크립트가 남긴 .run\<이름>.json의 appPid(래퍼가 아닌 실제 프로세스)로 찾는다
+$mem = { param($n) Get-Process -Id (Get-Content ".run\$n.json" -Raw | ConvertFrom-Json).appPid | Select-Object Id, ProcessName, @{n='PrivateMB';e={[int]($_.PrivateMemorySize64/1MB)}}, @{n='WorkingSetMB';e={[int]($_.WorkingSet64/1MB)}} }
+& $mem worker-rs
+& $mem worker   # Java 워커(JVM). 떠 있을 때만 .run\worker.json이 있다
 ```
 
 판단 기준의 "상주 메모리"는 확보 메모리(`PrivateMB`)로 본다.

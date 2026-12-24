@@ -5,14 +5,14 @@ import {
 } from './modelEffort'
 
 describe('modelEffort', () => {
-  it('defaults are opus-5-5 / medium', () => {
-    expect(DEFAULT_MODEL).toBe('claude-opus-5-5')
+  it('defaults are opus-5-6 / medium', () => {
+    expect(DEFAULT_MODEL).toBe('claude-opus-5-6')
     expect(DEFAULT_EFFORT).toBe('medium')
   })
 
   it('exposes the seven picker models, default first (Fable 제외 — 스펙 2026-09-05 §5.4)', () => {
     expect(MODEL_OPTIONS.map((m) => m.value)).toEqual([
-      'claude-opus-5-5', 'claude-opus-5-6', 'claude-opus-5',
+      'claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5',
       'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-4-5',
     ])
     expect(MODEL_OPTIONS[0]!.value).toBe(DEFAULT_MODEL)

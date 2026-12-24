@@ -150,7 +150,7 @@ describe('ApproveDialog (승인 팝업 UI/UX 개선 2026-09-06)', () => {
     await flushPromises()
     expect(approveCall()?.[1]).toEqual({
       method: 'POST',
-      body: { model: 'claude-opus-5-5', effort: 'medium', mcpCatalogIds: [] },
+      body: { model: 'claude-opus-5-6', effort: 'medium', mcpCatalogIds: [] },
     })
     expect(w.emitted('approved')).toBeTruthy()
     expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
@@ -180,7 +180,7 @@ describe('ApproveDialog (승인 팝업 UI/UX 개선 2026-09-06)', () => {
     await (w.vm as any).approve()
     expect(approveCall()?.[1]).toEqual({
       method: 'POST',
-      body: { model: 'claude-opus-5-5', effort: 'medium', mcpCatalogIds: [3] },
+      body: { model: 'claude-opus-5-6', effort: 'medium', mcpCatalogIds: [3] },
     })
     w.unmount()
   })
@@ -215,7 +215,7 @@ describe('ApproveDialog (승인 팝업 UI/UX 개선 2026-09-06)', () => {
     w.unmount()
   })
 
-  it('지난 인터뷰가 없으면 기본값(Opus 5.5 · medium)이고 안내는 없다', async () => {
+  it('지난 인터뷰가 없으면 기본값(Opus 5.6 · medium)이고 안내는 없다', async () => {
     routeApi({ interviews: [] })
     const w = mountDialog()
     await flushPromises()
@@ -224,7 +224,7 @@ describe('ApproveDialog (승인 팝업 UI/UX 개선 2026-09-06)', () => {
     ).toBeNull()
     expect(
       document.body
-        .querySelector('[data-test="model-row-claude-opus-5-5"]')
+        .querySelector('[data-test="model-row-claude-opus-5-6"]')
         ?.getAttribute('aria-checked'),
     ).toBe('true')
     w.unmount()
@@ -240,7 +240,7 @@ describe('ApproveDialog (승인 팝업 UI/UX 개선 2026-09-06)', () => {
     await (w.vm as any).approve()
     expect(approveCall()?.[1]).toEqual({
       method: 'POST',
-      body: { model: 'claude-opus-5-5', effort: 'medium', mcpCatalogIds: [] },
+      body: { model: 'claude-opus-5-6', effort: 'medium', mcpCatalogIds: [] },
     })
     w.unmount()
   })
@@ -258,14 +258,14 @@ describe('ApproveDialog (승인 팝업 UI/UX 개선 2026-09-06)', () => {
     ).toContain('#23')
     expect(
       document.body
-        .querySelector('[data-test="model-row-claude-opus-5-5"]')
+        .querySelector('[data-test="model-row-claude-opus-5-6"]')
         ?.getAttribute('aria-checked'),
     ).toBe('true')
     w.unmount()
   })
 
-  // Opus 5.5가 기본이 된 뒤(2026-09-29)에도 Opus 5는 목록에 남는다 — 박제 모델로 취급하지 않는다.
-  it('마지막 세션이 Opus 5면 기본값(Opus 5.5)이 아니라 Opus 5로 채운다', async () => {
+  // Opus 5.5(2026-09-29)·5.6(2026-12-24)이 기본이 된 뒤에도 Opus 5는 목록에 남는다 — 박제 모델로 취급하지 않는다.
+  it('마지막 세션이 Opus 5면 기본값(Opus 5.6)이 아니라 Opus 5로 채운다', async () => {
     routeApi({
       interviews: [session(25, 'CANCELLED', '취소됨', 'claude-opus-5', 'xhigh')],
     })
@@ -280,6 +280,26 @@ describe('ApproveDialog (승인 팝업 UI/UX 개선 2026-09-06)', () => {
     expect(approveCall()?.[1]).toEqual({
       method: 'POST',
       body: { model: 'claude-opus-5', effort: 'xhigh', mcpCatalogIds: [] },
+    })
+    w.unmount()
+  })
+
+  // 기본값이 Opus 5.6으로 바뀐(2026-12-24) 뒤에도 지난 세션의 Opus 5.5는 그대로 이어 쓴다.
+  it('마지막 세션이 Opus 5.5면 기본값(Opus 5.6)이 아니라 Opus 5.5로 채운다', async () => {
+    routeApi({
+      interviews: [session(26, 'CANCELLED', '취소됨', 'claude-opus-5-5', 'high')],
+    })
+    const w = mountDialog()
+    await flushPromises()
+    expect(
+      document.body
+        .querySelector('[data-test="model-row-claude-opus-5-5"]')
+        ?.getAttribute('aria-checked'),
+    ).toBe('true')
+    await (w.vm as any).approve()
+    expect(approveCall()?.[1]).toEqual({
+      method: 'POST',
+      body: { model: 'claude-opus-5-5', effort: 'high', mcpCatalogIds: [] },
     })
     w.unmount()
   })
@@ -392,7 +412,7 @@ describe('ApproveDialog (승인 팝업 UI/UX 개선 2026-09-06)', () => {
     expect(hint.endsWith('만료됨')).toBe(true)
     expect(
       document.body
-        .querySelector('[data-test="model-row-claude-opus-5-5"]')
+        .querySelector('[data-test="model-row-claude-opus-5-6"]')
         ?.getAttribute('aria-checked'),
     ).toBe('true')
     w.unmount()
@@ -578,7 +598,7 @@ describe('ApproveDialog 참조 repo (스펙 2026-10-24 §7.3)', () => {
       { id: 3, repoCatalogId: 1, scope: 'REPO', name: '운영', dbType: 'MYSQL', host: 'h', port: 3306, databaseName: 'app', username: 'ro', enabled: true, mine: false },
     ],
   }
-  const BODY_WITHOUT_REFS = { model: 'claude-opus-5-5', effort: 'medium', mcpCatalogIds: [] }
+  const BODY_WITHOUT_REFS = { model: 'claude-opus-5-6', effort: 'medium', mcpCatalogIds: [] }
 
   const refsBox = () => document.body.querySelector('[data-test="approve-refs"]')
   const refChips = () => Array.from(document.body.querySelectorAll('[data-test="approve-refs"] [data-test="ref-chip"]'))
@@ -794,7 +814,7 @@ describe('ApproveDialog 참조 repo (스펙 2026-10-24 §7.3)', () => {
 })
 
 describe('ApproveDialog 작업 타입 (스펙 2026-11-03 §4.2)', () => {
-  const BODY = { model: 'claude-opus-5-5', effort: 'medium', mcpCatalogIds: [] }
+  const BODY = { model: 'claude-opus-5-6', effort: 'medium', mcpCatalogIds: [] }
   const typeSelect = (w: ReturnType<typeof mountDialog>) =>
     w.findAllComponents(QSelect).find((c) => (c.vm.$attrs as Record<string, unknown>)['data-test'] === 'approve-task-type')!
 
@@ -1035,7 +1055,7 @@ describe('ApproveDialog DB 쓰기 표시 (스펙 2026-11-03 §6.5)', () => {
     await flushPromises()
     await (w.vm as any).approve()
     await flushPromises()
-    expect(approveCall()?.[1].body).toEqual({ model: 'claude-opus-5-5', effort: 'medium', mcpCatalogIds: [], dbConnectionIds: [3, 4] })
+    expect(approveCall()?.[1].body).toEqual({ model: 'claude-opus-5-6', effort: 'medium', mcpCatalogIds: [], dbConnectionIds: [3, 4] })
     w.unmount()
   })
 })
@@ -1045,7 +1065,7 @@ describe('ApproveDialog DB 쓰기 표시 (스펙 2026-11-03 §6.5)', () => {
 // 바디에는 끔일 때만 superpowersEnabled:false를 싣는다(켬 바디는 지금과 바이트까지 같다).
 describe('ApproveDialog superpowers 인터뷰 (스펙 2026-11-03 간단 인터뷰 §6)', () => {
   // '참조 repo' describe의 지역 상수와 같은 값 — 켬 바디가 지금과 같은지 보는 기준
-  const BODY_WITHOUT_REFS = { model: 'claude-opus-5-5', effort: 'medium', mcpCatalogIds: [] }
+  const BODY_WITHOUT_REFS = { model: 'claude-opus-5-6', effort: 'medium', mcpCatalogIds: [] }
   const SIMPLE_CAPTION = '간단 인터뷰 — 질문을 최대 한 번 모아서 묻고 바로 계획'
 
   type Wrapper = ReturnType<typeof mountDialog>

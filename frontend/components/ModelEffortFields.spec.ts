@@ -5,7 +5,7 @@ import ModelEffortFields from './ModelEffortFields.vue'
 
 // v-model 2개(model/effort)를 실제로 갱신하는 호스트 — ModelEffortPicker.spec 선례.
 function host(
-  initialModel = 'claude-opus-5-5',
+  initialModel = 'claude-opus-5-6',
   initialEffort = 'medium',
   disabled = false,
 ) {
@@ -29,16 +29,16 @@ describe('ModelEffortFields (승인 다이얼로그 — 모델 라디오 + 추�
     const { w } = host()
     const rows = w.findAll('[data-test^="model-row-"]')
     expect(rows.map((r) => r.attributes('data-test'))).toEqual([
-      'model-row-claude-opus-5-5',
       'model-row-claude-opus-5-6',
+      'model-row-claude-opus-5-5',
       'model-row-claude-opus-5',
       'model-row-claude-sonnet-5-6',
       'model-row-claude-sonnet-5-5',
       'model-row-claude-sonnet-5',
       'model-row-claude-haiku-4-5',
     ])
-    expect(rows[0]!.text()).toContain('Opus 5.5')
-    expect(rows[1]!.text()).toContain('Opus 5.6')
+    expect(rows[0]!.text()).toContain('Opus 5.6')
+    expect(rows[1]!.text()).toContain('Opus 5.5')
     expect(rows[2]!.text()).toContain('Opus 5')
     expect(rows[3]!.text()).toContain('Sonnet 5.6')
     expect(rows[4]!.text()).toContain('Sonnet 5.5')
@@ -84,12 +84,12 @@ describe('ModelEffortFields (승인 다이얼로그 — 모델 라디오 + 추�
     expect(rows[0]!.attributes('tabindex')).toBe('0')
     expect(rows[1]!.attributes('tabindex')).toBe('-1')
     await rows[0]!.trigger('keydown', { key: 'ArrowDown' })
-    expect(model.value).toBe('claude-opus-5-6')
-    await w.vm.$nextTick()
-    const opus56 = w.find('[data-test="model-row-claude-opus-5-6"]')
-    expect(opus56.attributes('tabindex')).toBe('0')
-    await opus56.trigger('keydown', { key: 'ArrowUp' })
     expect(model.value).toBe('claude-opus-5-5')
+    await w.vm.$nextTick()
+    const opus55 = w.find('[data-test="model-row-claude-opus-5-5"]')
+    expect(opus55.attributes('tabindex')).toBe('0')
+    await opus55.trigger('keydown', { key: 'ArrowUp' })
+    expect(model.value).toBe('claude-opus-5-6')
     expect(w.find('[data-test="effort-toggle"]').attributes('aria-label')).toBe(
       '추론 단계',
     )

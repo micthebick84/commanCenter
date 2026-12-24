@@ -68,7 +68,7 @@ describe('taskInbox', () => {
     expect(neighborId(f, 99, 1)).toBe(1) // 목록에 없는 현재 건 → 맨 위
   })
   it('목록_조회_파라미터', () => {
-    expect(inboxListParams()).toEqual({ mine: 'false', size: 200, sort: 'updatedAt,desc' })
+    expect(inboxListParams()).toEqual({ mine: 'false', excludeClosed: 'true', size: 200, sort: 'updatedAt,desc' })
   })
   it('200건_판정', () => {
     expect(isTruncated({ content: new Array(200), totalElements: 201 })).toBe(true)

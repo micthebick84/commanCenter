@@ -280,11 +280,11 @@ class TaskServiceTaskTypeTest {
         PageRequest page = PageRequest.of(0, 20);
         Page<Task> expected = new PageImpl<>(List.of(task));
         TaskTypeFilter bugFix = new TaskTypeFilter(false, TaskType.BUG_FIX);
-        when(taskRepo.findAllActive(TaskStatus.APPROVED, false, TaskType.BUG_FIX, page)).thenReturn(expected);
+        when(taskRepo.findAllActive(TaskStatus.APPROVED, false, TaskType.BUG_FIX, true, page)).thenReturn(expected);
 
-        assertThat(service.list("admin", true, false, TaskStatus.APPROVED, bugFix, page)).isSameAs(expected);
+        assertThat(service.list("admin", true, false, TaskStatus.APPROVED, bugFix, true, page)).isSameAs(expected);
 
-        verify(taskRepo, never()).findByRequester(any(), any(), anyBoolean(), any(), any());
+        verify(taskRepo, never()).findByRequester(any(), any(), anyBoolean(), any(), anyBoolean(), any());
     }
 
     @Test
@@ -292,12 +292,12 @@ class TaskServiceTaskTypeTest {
         PageRequest page = PageRequest.of(0, 20);
         Page<Task> expected = new PageImpl<>(List.of(task));
         // "타입 없음"만: any=false, type=null — 필터 없음(any=true)과 다른 호출이다
-        when(taskRepo.findByRequester("user1", null, false, null, page)).thenReturn(expected);
-        when(taskRepo.findByRequester("admin", null, true, null, page)).thenReturn(expected);
+        when(taskRepo.findByRequester("user1", null, false, null, true, page)).thenReturn(expected);
+        when(taskRepo.findByRequester("admin", null, true, null, false, page)).thenReturn(expected);
 
-        assertThat(service.list("user1", false, false, null, TaskTypeFilter.parse("NONE"), page)).isSameAs(expected);
-        assertThat(service.list("admin", true, true, null, TaskTypeFilter.ANY, page)).isSameAs(expected);
+        assertThat(service.list("user1", false, false, null, TaskTypeFilter.parse("NONE"), true, page)).isSameAs(expected);
+        assertThat(service.list("admin", true, true, null, TaskTypeFilter.ANY, false, page)).isSameAs(expected);
 
-        verify(taskRepo, never()).findAllActive(any(), anyBoolean(), any(), any());
+        verify(taskRepo, never()).findAllActive(any(), anyBoolean(), any(), anyBoolean(), any());
     }
 }

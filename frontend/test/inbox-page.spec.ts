@@ -155,7 +155,7 @@ describe('pages/inbox — 처리함', () => {
 
   it('묶음과_건수를_순서대로_그리고_쿼리가_없으면_맨_위를_고른다', async () => {
     const wr = await mountPage()
-    expect(useApiMock).toHaveBeenCalledWith('/api/tasks', { params: { mine: 'false', size: 200, sort: 'updatedAt,desc' } })
+    expect(useApiMock).toHaveBeenCalledWith('/api/tasks', { params: { mine: 'false', excludeClosed: 'true', size: 200, sort: 'updatedAt,desc' } })
     const groups = wr.findAll('[data-test="inbox-group"]')
     expect(groups.map((g) => g.find('[data-test="inbox-group-label"]').text())).toEqual(['답변 대기', '인터뷰 시작 승인'])
     expect(groups.map((g) => g.find('[data-test="inbox-group-count"]').text())).toEqual(['1', '1'])

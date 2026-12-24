@@ -414,7 +414,9 @@ function onAction(kind: NextActionKind) {
     </div>
     <template v-else>
       <q-breadcrumbs class="q-mb-md">
-        <q-breadcrumbs-el to="/tasks" label="작업 목록" />
+        <!-- 작업종료는 작업 목록에 없다 — 종료 작업 메뉴로 돌아간다 -->
+        <q-breadcrumbs-el v-if="task.status === 'CLOSED'" to="/closed" label="종료 작업" />
+        <q-breadcrumbs-el v-else to="/tasks" label="작업 목록" />
         <q-breadcrumbs-el :label="`#${task.id}`" />
       </q-breadcrumbs>
 

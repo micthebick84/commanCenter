@@ -125,6 +125,17 @@ describe('pages/tasks/[id] — 작업 종료 (스펙 2026-10-13 §6)', () => {
     w.unmount()
   })
 
+  it('작업종료 상세의 위쪽 길은 종료 작업 메뉴로, 그 밖에는 작업 목록으로 돌아간다', async () => {
+    const crumbs = (w: Awaited<ReturnType<typeof mountWith>>) => w.find('.q-breadcrumbs').text()
+    let w = await mountWith({ ...baseTask, status: 'CLOSED', statusLabel: '작업종료', deployment, close: emptyClose })
+    expect(crumbs(w)).toContain('종료 작업')
+    expect(crumbs(w)).not.toContain('작업 목록')
+    w.unmount()
+    w = await mountWith({ ...baseTask, status: 'DEPLOYED', statusLabel: '배포완료', deployment })
+    expect(crumbs(w)).toContain('작업 목록')
+    w.unmount()
+  })
+
   it('브랜치 유지 종료: 칩이 보이고, 배포 중지가 끝난 뒤에는 종료 취소 버튼이 없으며 진행이 비었으면 있다', async () => {
     authStub.isAdmin = true
     let w = await mountWith({

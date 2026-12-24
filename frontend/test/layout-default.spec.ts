@@ -115,7 +115,7 @@ describe('layouts/default — 하단 내비 (스펙 2026-09-06 §4.4, 결정 4)'
     Object.assign(authStub, { isAuthenticated: true, isAdmin: true, me: { username: 'admin', email: null } })
   })
 
-  it('lt.md: 헤더 탭은 사라지고 하단 내비에 관리자는 작업·처리함·질문·요청·관리 5탭', async () => {
+  it('lt.md: 헤더 탭은 사라지고 하단 내비에 관리자는 작업·처리함·종료 작업·질문·요청·관리 6탭', async () => {
     await setViewportWidth(390)
     try {
       const w = mountLayout()
@@ -123,7 +123,7 @@ describe('layouts/default — 하단 내비 (스펙 2026-09-06 §4.4, 결정 4)'
       expect(w.find('.q-header .q-tab-stub').exists()).toBe(false)
       const nav = w.find('[data-test="bottom-nav"]')
       expect(nav.exists()).toBe(true)
-      expect(nav.findAll('.q-tab-stub').map((t) => t.text())).toEqual(['작업', '처리함', '질문', '요청', '관리'])
+      expect(nav.findAll('.q-tab-stub').map((t) => t.text())).toEqual(['작업', '처리함', '종료 작업', '질문', '요청', '관리'])
       w.unmount()
     } finally {
       await setViewportWidth(1024)
@@ -136,17 +136,17 @@ describe('layouts/default — 하단 내비 (스펙 2026-09-06 §4.4, 결정 4)'
     try {
       const w = mountLayout()
       await flushPromises()
-      expect(w.find('[data-test="bottom-nav"]').findAll('.q-tab-stub').map((t) => t.text())).toEqual(['작업', '질문', '요청'])
+      expect(w.find('[data-test="bottom-nav"]').findAll('.q-tab-stub').map((t) => t.text())).toEqual(['작업', '종료 작업', '질문', '요청'])
       w.unmount()
     } finally {
       await setViewportWidth(1024)
     }
   })
 
-  it('데스크톱: 관리자 헤더 탭 7개(작업 다음에 처리함), 하단 내비 없음', async () => {
+  it('데스크톱: 관리자 헤더 탭 8개(작업 다음에 처리함·종료 작업), 하단 내비 없음', async () => {
     const w = mountLayout()
     await flushPromises()
-    expect(w.findAll('.q-header .q-tab-stub')).toHaveLength(7)
+    expect(w.findAll('.q-header .q-tab-stub')).toHaveLength(8)
     expect(w.findAll('.q-header .q-tab-stub')[1].text()).toBe('처리함')
     expect(w.find('[data-test="bottom-nav"]').exists()).toBe(false)
     w.unmount()
@@ -162,7 +162,7 @@ describe('layouts/default — 요청 탭·관리자 배지', () => {
     const w = mountLayout()
     await flushPromises()
     const labels = w.findAll('.q-header .q-tab-stub').map((t) => t.text())
-    expect(labels).toEqual(['작업', '질문', '요청'])
+    expect(labels).toEqual(['작업', '종료 작업', '질문', '요청'])
     expect(w.find('[data-test="requests-badge"]').exists()).toBe(false)
     expect(useApiMock).not.toHaveBeenCalledWith('/api/admin/requests/summary')
     w.unmount()
@@ -173,7 +173,7 @@ describe('layouts/default — 요청 탭·관리자 배지', () => {
     try {
       const w = mountLayout()
       await flushPromises()
-      expect(w.find('[data-test="bottom-nav"]').findAll('.q-tab-stub').map((t) => t.text())).toEqual(['작업', '질문', '요청'])
+      expect(w.find('[data-test="bottom-nav"]').findAll('.q-tab-stub').map((t) => t.text())).toEqual(['작업', '종료 작업', '질문', '요청'])
       w.unmount()
     } finally {
       await setViewportWidth(1024)
@@ -233,7 +233,9 @@ describe('layouts/default — 요청 탭·관리자 배지', () => {
       try {
         const w = mountLayout()
         await flushPromises()
-        expect(useApiMock).toHaveBeenCalledWith('/api/tasks', { params: { mine: 'true', size: 50 } })
+        expect(useApiMock).toHaveBeenCalledWith('/api/tasks', {
+          params: { mine: 'true', excludeClosed: 'true', size: 50, sort: 'updatedAt,desc' },
+        })
         expect(w.find('[data-test="tasks-badge"]').text()).toBe('1')
         w.unmount()
       } finally {
@@ -301,7 +303,7 @@ describe('layouts/default — 요청 탭·관리자 배지', () => {
       const w = mountLayout()
       await flushPromises()
       expect(useApiMock).toHaveBeenCalledWith('/api/tasks', {
-        params: { mine: 'false', size: 200, sort: 'updatedAt,desc' },
+        params: { mine: 'false', excludeClosed: 'true', size: 200, sort: 'updatedAt,desc' },
       })
       w.unmount()
     })

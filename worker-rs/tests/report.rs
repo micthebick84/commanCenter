@@ -396,6 +396,21 @@ fn java_written_line_with_nulls_and_crlf_is_readable() {
 }
 
 #[test]
+fn java_written_usage_with_its_extra_empty_key_is_readable() {
+    let env = Env::new();
+    std::fs::create_dir_all(&env.dir).unwrap();
+    let line = r#"{"ts":"t","taskId":6,"status":"작업종료","permanent":false,"reason":"x","attempts":0,"result":{"workerId":"w1","status":"CLOSED","usage":{"costUsd":0.12,"inputTokens":100,"outputTokens":50,"cacheCreationTokens":7,"cacheReadTokens":3,"empty":false}}}"#;
+    std::fs::write(env.main_path(), format!("{line}\r\n")).unwrap();
+    let dl = env.dl();
+    let sink = ScriptedSink::new(vec![]);
+    dl.replay(&sink, 3);
+    let calls = sink.calls.lock().unwrap();
+    let usage = calls[0].1.usage.as_ref().unwrap();
+    assert_eq!((usage.input_tokens, usage.cache_read_tokens), (100, 3));
+    assert_eq!(dl.dead_count(), 0);
+}
+
+#[test]
 fn unreadable_line_goes_to_dead_not_lost() {
     let env = Env::new();
     let dl = env.dl();

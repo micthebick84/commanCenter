@@ -241,7 +241,8 @@ Get-ChildItem src\main\java\com\hamonsoft\netismaker\workerdaemon -Filter *.java
 
 ## 후속으로 남긴 것 (이 단계에서 고치지 않음)
 
-- Java: 사용량이 든 유실 보고 줄을 다시 읽지 못할 가능성(확인 필요), `git rev-parse` 종료 코드 미검사, API의 분석 정체 회수 5분과 워커 분석 상한 10분의 불일치.
+- Java: `git rev-parse` 종료 코드 미검사, API의 분석 정체 회수 5분과 워커 분석 상한 10분의 불일치.
+- (고침, 2026-12-25) Java 워커가 사용량이 든 유실 보고 줄을 다시 읽지 못해 재전송 없이 바로 `<WORKER_ID>.dead.jsonl`로 옮기던 문제 — `SilentLossTracker`가 모르는 속성을 무시하고 읽는다. Java 워커마다 새 jar로 바꾸고 재기동해야 반영되고, 그 전에 dead 파일로 간 줄은 다시 보내지 않는다.
 - 유닉스에서의 Java·Rust 레포 잠금 호환(원격 macOS 워커로 넓힐 때). 호환 실측은 Windows에서만 했고, 유닉스에서는 두 쪽의 잠금 방식이 달라 캐시 공유가 보장되지 않는다.
 - 구현·디자인 이식(PC 단위 주기 작업의 담당은 위 "주기 작업"에서 정했다).
 - `Worker RS (cargo test)`·`Usage RS (cargo test)`를 main 브랜치 보호의 필수 체크로 넣는 저장소 설정은 병합 직후 사용자 확인을 받고 바꾼다(2026-12-03).

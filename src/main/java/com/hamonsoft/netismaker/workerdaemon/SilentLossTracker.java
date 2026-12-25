@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.workerdaemon;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -44,7 +45,12 @@ public class SilentLossTracker implements ResultReporter.LostReportListener {
     /** .dead.jsonl(포렌식 보존) 상한 — 초과 시 .dead.jsonl.1로 밀어 무한 성장을 막는다 (최대 2세대). */
     static final long MAX_DEAD_BYTES = 5L * 1024 * 1024;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    /**
+     * 모르는 속성은 무시한다. 사용량이 든 보고에는 UsageReport.isEmpty()가 "empty" 속성으로 함께 적히는데, 기본 설정으로는
+     * 그 줄을 다시 읽지 못해 재전송 없이 dead 파일로 보냈다. 다른 버전 워커가 남긴 줄도 같은 이유로 읽을 수 있어야 한다.
+     */
+    private final ObjectMapper mapper = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     private final AtomicInteger pendingCount = new AtomicInteger();
     private final Path deadLetterFile;
     private final Path deadFile;
@@ -201,6 +207,10 @@ public class SilentLossTracker implements ResultReporter.LostReportListener {
                     // 레거시 라인(attempts 없음)은 0으로 관용 파싱 — 운영 파일에 구형식 존재 가능
                     int attempts = node.has("attempts") ? node.get("attempts").asInt(0) : 0;
                     WorkerResultRequest req = mapper.treeToValue(resultNode, WorkerResultRequest.class);
+                    // 모르는 속성을 무시하므로 보고가 아닌 JSON도 빈 보고로 읽힌다. 필수 값으로 가려낸다.
+                    if (req.workerId() == null || req.status() == null) {
+                        throw new IOException("result의 workerId/status 누락");
+                    }
                     pending.add(new PendingEntry(taskIdNode.asLong(), req, attempts, line));
                 } catch (Exception parse) {
                     log.warn("dead-letter 파싱 불가 라인 → {} 이동: {}", deadFile.getFileName(), parse.getMessage());

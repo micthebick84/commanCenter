@@ -8,7 +8,7 @@
 //! Line format (same keys as Java): `{"ts","taskId","status","permanent","reason","attempts","result"}`
 //! where `status` is the Korean display value and `result.status` the enum constant name.
 //!
-//! Unlike Java, every line this program writes can be read back: `usage` round-trips.
+//! Unknown keys in a stored line are ignored, as in Java: Java writes an extra `usage.empty`.
 
 use crate::api::ApiError;
 use crate::contract::status_ko;

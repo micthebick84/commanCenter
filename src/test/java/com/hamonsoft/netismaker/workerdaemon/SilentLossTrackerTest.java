@@ -121,6 +121,42 @@ class SilentLossTrackerTest {
         assertThat(pending.get(0).result().headBranch()).isEqualTo("netismaker/task-9");
     }
 
+    /**
+     * 사용량이 든 보고는 저장될 때 UsageReport.isEmpty()가 "empty" 속성으로 함께 적힌다. 그 줄을 다시 읽지 못하면
+     * 한 번도 재전송하지 않고 dead 파일로 간다. 운영 파일에 이미 있을 수 있는 모양이라 줄을 글자 그대로 둔다.
+     */
+    @Test
+    void stored_report_with_usage_stays_pending(@TempDir Path dir) throws Exception {
+        String line = "{\"ts\":\"2026-12-25T00:00:00+09:00\",\"taskId\":9,\"status\":\"PR생성\",\"permanent\":false,"
+                + "\"reason\":\"재시도 소진(6회)\",\"attempts\":1,\"result\":{\"workerId\":\"mac-worker-1\",\"status\":\"PR_CREATED\","
+                + "\"prUrl\":\"https://x/pull/1\",\"headBranch\":\"netismaker/task-9\",\"usage\":{\"costUsd\":0.12,\"inputTokens\":100,"
+                + "\"outputTokens\":50,\"cacheCreationTokens\":7,\"cacheReadTokens\":3,\"empty\":false}}}";
+        Files.writeString(dir.resolve("mac-worker-1.jsonl"), line + System.lineSeparator());
+
+        SilentLossTracker t = tracker(dir);
+        assertThat(t.currentCount()).isEqualTo(1);
+
+        List<SilentLossTracker.PendingEntry> pending = t.snapshotPending();
+        assertThat(pending).hasSize(1);
+        assertThat(pending.get(0).attempts()).isEqualTo(1);
+        assertThat(pending.get(0).result().prUrl()).isEqualTo("https://x/pull/1");
+        assertThat(pending.get(0).result().usage()).isEqualTo(
+                new WorkerResultRequest.UsageReport(new java.math.BigDecimal("0.12"), 100L, 50L, 7L, 3L));
+        assertThat(t.deadCount()).isZero();
+    }
+
+    /** 모르는 속성은 넘기더라도, 보고의 모양이 아닌 result는 지금처럼 보내지 않고 바로 dead 파일에 보관한다. */
+    @Test
+    void result_that_is_not_a_report_is_moved_to_dead_file(@TempDir Path dir) throws Exception {
+        String line = "{\"taskId\":3,\"result\":{\"nope\":1}}";
+        Files.writeString(dir.resolve("mac-worker-1.jsonl"), line + System.lineSeparator());
+
+        SilentLossTracker t = tracker(dir);
+
+        assertThat(t.snapshotPending()).isEmpty();
+        assertThat(Files.readAllLines(dir.resolve("mac-worker-1.dead.jsonl"))).containsExactly(line);
+    }
+
     @Test
     void on_lost_snapshot_resolve_roundtrip_removes_line_and_decrements_count(@TempDir Path dir) throws Exception {
         SilentLossTracker t = tracker(dir);

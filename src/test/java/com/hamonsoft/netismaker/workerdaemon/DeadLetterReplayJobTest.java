@@ -4,11 +4,14 @@ import com.hamonsoft.netismaker.dto.WorkerResultRequest;
 import com.hamonsoft.netismaker.entity.TaskStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
+import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,6 +115,21 @@ class DeadLetterReplayJobTest {
                 .contains("https://***@gitlab.hamon.vip").doesNotContain("glpat-X");
         assertThat(sent.getValue().implementationLog()).doesNotContain("glpat-X");
         verify(tracker).resolve(e);
+    }
+
+    /** 기록 → 다시 읽기 → 전송을 진짜 tracker로 잇는다. 구현·디자인·분석·종료 보고는 모두 사용량을 싣는다. */
+    @Test
+    void lost_report_with_usage_is_replayed_with_its_usage(@TempDir Path dir) {
+        WorkerResultRequest req = WorkerResultRequest.closed("mac-worker-1",
+                new WorkerResultRequest.UsageReport(new BigDecimal("0.12"), 100L, 50L, 7L, 3L));
+        SilentLossTracker real = new SilentLossTracker(dir.toString(), "mac-worker-1");
+        real.onLost(9L, req, false, "재시도 소진(6회)");
+
+        new DeadLetterReplayJob(http, real, 3).replay();
+
+        verify(http).postResult(9L, req);
+        assertThat(real.currentCount()).isZero();
+        assertThat(real.deadCount()).isZero();
     }
 
     @Test

@@ -13,7 +13,11 @@ public interface CardStore {
     /** 그 사용자의 그 레포에서 열려 있는 직접 작업 카드, id 순. */
     List<Card> openCards(String userId, long catalogId);
 
-    /** 그 줄이 적힌 직접 작업 카드 가운데 id가 가장 큰 것. 끝난 것과 지운 것도 본다. */
+    /**
+     * 그 줄을 마지막으로 적은 직접 작업 카드. 끝난 것과 지운 것도 본다.
+     * id가 가장 큰 카드가 아니라 카드에 적힌 그 줄의 seq가 가장 큰 카드다(같으면 id가 큰 것).
+     * 먼저 만든 인터뷰 카드가 나중 카드의 자리를 이어받으면 둘이 다르다.
+     */
     Optional<Card> lastCardWithLine(String userId, long catalogId, LineKey k);
 
     /** 직접 작업 카드 한 장. 끝난 것과 지운 것도 준다. 보통 작업의 번호면 없다. */
@@ -37,10 +41,10 @@ public interface CardStore {
     /** 그 작업에 붙어 있는 세션. 다른 PC의 것도 준다. */
     List<SessionState> sessionsOf(long taskId);
 
-    /** 심포니가 맡은 보통 작업. 직접 작업 카드의 번호면 없다. */
+    /** 심포니가 맡은 보통 작업. 끝난 것과 지운 것도 준다. 직접 작업 카드의 번호면 없다. */
     Optional<LiveTask> symphonyTask(long taskId);
 
-    /** 보통 작업에 이어 둔 줄. */
+    /** 보통 작업에 이어 둔 줄. 그 작업이 끝나거나 지워진 뒤에도 준다. */
     Optional<CardLine> linkedLine(long taskId, LineKey k);
 
     void saveLinkedLine(long taskId, CardLine line);

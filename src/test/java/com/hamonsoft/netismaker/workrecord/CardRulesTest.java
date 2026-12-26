@@ -1,6 +1,7 @@
 package com.hamonsoft.netismaker.workrecord;
 
 import com.hamonsoft.netismaker.entity.RemovedReason;
+import com.hamonsoft.netismaker.entity.TaskStatus;
 import com.hamonsoft.netismaker.entity.TitleSource;
 import com.hamonsoft.netismaker.entity.WorkActivity;
 import com.hamonsoft.netismaker.workrecord.CardRules.Outcome;
@@ -150,10 +151,10 @@ class CardRulesTest {
             assertThat(line.sessionId).isEqualTo("S1");
         });
 
-        // 새 일을 시작한 뒤에 이미 아는 값이 또 와도 그 작업으로 되돌아가지 않는다
-        send(20, s1.interview(20), x);
+        // 다른 폴더에서 새 일을 하다가 이미 아는 값을 또 봐도 그 작업으로 되돌아가지 않는다
+        send(30, s1.interview(20), new Line("Y", "main").edited("S1", 30));
+        send(40, s1, x);
         assertThat(attached("S1")).isEqualTo(card(1).taskId);
-        assertThat(card(1).open()).isTrue();
     }
 
     @Test
@@ -173,21 +174,64 @@ class CardRulesTest {
         assertThat(attached("S2")).isEqualTo(SYMPHONY);
     }
 
+    /** 커밋한 턴에 이어서 새 인터뷰를 시작하면 커밋과 인터뷰가 한 건으로 온다. */
+    @Test
+    void 심포니_작업_브랜치에_커밋하고_시작한_새_인터뷰는_합치지_않는다() {
+        symphonyTask(true);
+        Session s1 = new Session("S1");
+        Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10);
+        send(10, s1, x);
+
+        send(21, s1.interview(21), x.committed(20, "fix: 로그인"));
+        assertThat(card(1).open()).isTrue();
+        assertThat(attached("S1")).isEqualTo(card(1).taskId);
+        assertThat(linked(x).ownAt).as("커밋은 그 작업에").isEqualTo(at(20));
+
+        // 인터뷰를 하고도 그 브랜치를 고치면 그 작업을 이어 하는 것이다
+        send(30, s1, x.edited("S1", 30));
+        assertMerged(card(1), SYMPHONY);
+        assertThat(attached("S1")).isEqualTo(SYMPHONY);
+    }
+
     @Test
     void 심포니_작업에_이어_둔_줄도_작은_순번은_버린다() {
         symphonyTask(true);
-        Session s1 = new Session("S1");
         Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10);
         LineSignal late = x.committed(20, "fix: 로그인").signal(5);
         // 커밋을 버려 근거 시각이 뒤로 갔다
         x.ownAt = null;
-        apply(new Item(9, s1.signal(30), List.of(x.signal(8))), 30);
-        apply(new Item(10, s1.interview(40).signal(40), List.of()), 40);
+        apply(new Item(9, new Session("S1").interview(15).signal(30), List.of(x.signal(8))), 30);
 
-        apply(new Item(11, s1.signal(41), List.of(late)), 41);
+        apply(new Item(6, new Session("S2").signal(25), List.of(late)), 31);
 
+        assertThat(linked(x).seq).isEqualTo(8);
         assertThat(card(1).open()).isTrue();
         assertThat(attached("S1")).isEqualTo(card(1).taskId);
+    }
+
+    @Test
+    void 심포니_작업에_이어_적은_일은_그_작업이_끝나도_새_카드가_안_된다() {
+        symphonyTask(true);
+        Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10).steps(3, 7, 15).committed(20, "fix: 로그인");
+        send(20, new Session("S1"), x);
+        symphonyTask(false);
+
+        Session s2 = new Session("S2");
+        send(30, s2, x);
+        assertThat(store.cards()).as("구경만").isEmpty();
+
+        // 새로 고치면 새 카드다. 앞서 한 커밋과 진행 수는 그 작업의 것이다
+        send(40, s2, x.edited("S2", 40));
+        assertThat(card(1).baseAt).isEqualTo(at(20));
+        assertThat(line(1, x).stepsBaseAt).isEqualTo(at(15));
+
+        // 그 카드까지 끝나면 카드에 적힌 것이 더 나중이다
+        send(50, s2, x.steps(5, 7, 45));
+        close(1, 100);
+        send(110, s2, x);
+        assertThat(store.cards()).hasSize(1).noneMatch(Card::open);
+        send(120, s2, x.edited("S2", 120));
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(45));
     }
 
     @Test
@@ -342,11 +386,7 @@ class CardRulesTest {
         Session s1 = new Session("S1");
         Line x = new Line("X", "main").edited("S1", 10);
         send(10, s1, x);
-        change(1, card -> {
-            card.status = INTERVIEWING;
-            card.stagePinned = true;
-            card.handAdjusted = true;
-        });
+        pin(1, INTERVIEWING);
 
         send(20, s1.design(20), x.edited("S1", 20));
         assertThat(card(1).status).isEqualTo(INTERVIEWING);
@@ -356,6 +396,59 @@ class CardRulesTest {
         send(21, s1, x);
         assertThat(card(1).stagePinned).isFalse();
         assertThat(card(1).status).isEqualTo(IMPLEMENTING);
+
+        // 그 뒤에 또 바로잡으면 이미 온 커밋으로는 안 풀린다
+        pin(1, DESIGNING);
+        send(30, s1, x.edited("S1", 30));
+        assertThat(card(1).stagePinned).isTrue();
+        assertThat(card(1).status).isEqualTo(DESIGNING);
+    }
+
+    /** PC가 끊겨 있던 동안 고치고 커밋하면 그 줄이 처음 올 때 커밋도 함께 온다. */
+    @Test
+    void 사람이_고정한_카드에_처음_온_줄의_커밋도_고정을_푼다() {
+        Session s1 = new Session("S1").interview(10);
+        send(10, s1);
+        pin(1, DESIGNING);
+
+        send(30, s1, new Line("X", "main").edited("S1", 20).committed(30, "fix: 로그인"));
+
+        assertThat(card(1).stagePinned).isFalse();
+        assertThat(card(1).status).isEqualTo(IMPLEMENTING);
+    }
+
+    @Test
+    void 사람이_고정한_단계는_앞_카드의_커밋으로는_안_풀린다() {
+        Line x = new Line("X", "main").edited("S1", 10).committed(20, "fix: 로그인");
+        send(20, new Session("S1"), x);
+        close(1, 90);
+        Session s2 = new Session("S2").interview(100);
+        send(100, s2);
+        pin(2, DESIGNING);
+
+        send(110, s2, x.edited("S2", 110));
+
+        assertThat(card(2).key).isEqualTo("c:1:X");
+        assertThat(card(2).stagePinned).isTrue();
+        assertThat(card(2).status).isEqualTo(DESIGNING);
+    }
+
+    @Test
+    void 바로잡을_때_이미_들어가_있던_커밋은_버렸다_되살려도_고정을_안_푼다() {
+        Session s1 = new Session("S1");
+        Line x = new Line("X", "main").edited("S1", 10).committed(20, "fix: 로그인");
+        send(20, s1, x);
+        pin(1, INTERVIEWING);
+        change(1, card -> card.lines.get(x.key()).baseAt = at(20));
+
+        x.ownAt = null;
+        send(30, s1, x);
+        x.ownAt = at(20);
+        send(40, s1, x);
+
+        assertThat(line(1, x).ownAt).isEqualTo(at(20));
+        assertThat(card(1).stagePinned).isTrue();
+        assertThat(card(1).status).isEqualTo(INTERVIEWING);
     }
 
     // ---- 제목과 설명 ----
@@ -564,20 +657,73 @@ class CardRulesTest {
         assertThat(card(1).key).isEqualTo("c:1:X");
     }
 
+    /** 인터뷰를 먼저 시작했으면, 번호가 작은 카드가 그 줄을 마지막으로 적은 카드일 수 있다. */
     @Test
-    void 열쇠를_놓은_카드의_줄은_더_안_고친다() {
-        Session s1 = new Session("S1");
-        Line x = new Line("X", "main").edited("S1", 10).committed(20, "fix: 로그인");
+    void 먼저_만든_카드가_나중_카드의_자리에서_일하고_끝나면_구경만으로_새_카드가_안_생긴다() {
+        Session s1 = new Session("S1").interview(10);
+        send(10, s1);
+        Line x = new Line("X", "main").edited("S2", 12).committed(20, "fix: 로그인");
+        send(20, new Session("S2"), x);
+        close(2, 90);
+        send(110, s1, x.edited("S1", 100).committed(110, "feat: 검색"));
+        assertThat(card(1).key).isEqualTo("c:1:X");
+        close(1, 180);
+
+        send(310, new Session("S3"), x);
+
+        assertThat(store.cards()).hasSize(2).noneMatch(Card::open);
+    }
+
+    @Test
+    void 먼저_만든_카드에_자리를_넘기고_끝난_카드는_구경만으로_다시_안_열린다() {
+        Session s1 = new Session("S1").interview(10);
+        send(10, s1);
+        Line x = new Line("X", "main").edited("S2", 12).committed(20, "fix: 로그인");
+        send(20, new Session("S2"), x);
+        send(75, s1, x.edited("S1", 70).committed(75, "feat: 검색"));
+        assertThat(card(2).released()).isTrue();
+        close(2, 80);
+        close(1, 140);
+
+        send(310, new Session("S3"), x);
+
+        assertThat(store.cards()).hasSize(2).noneMatch(Card::open);
+    }
+
+    @Test
+    void 자리를_옮긴_카드에는_그_자리에서_일한_다음_카드의_커밋이_안_적힌다() {
+        Session s1 = new Session("S1").interview(10);
+        Line x = new Line("X", "main").edited("S1", 20);
+        x.dirty = false;
         send(20, s1, x);
-        send(30, s1.interview(30));
-        send(50, s1, x.edited("S1", 40).committed(50, "feat: 검색"));
+        send(30, s1, new Line("Y", "main").edited("S1", 30));
+        send(50, new Session("S2"), x.edited("S2", 40).committed(50, "fix: 로그인"));
+        assertThat(store.cards()).extracting(c -> c.key).containsExactly("c:1:Y", "c:1:X");
+        close(2, 120);
+
+        send(130, new Session("S3"), x);
+
+        assertThat(line(1, x).ownAt).isNull();
+        assertThat(line(1, x).editedAt).isEqualTo(at(20));
+    }
+
+    @Test
+    void 열쇠를_놓았거나_끝난_카드의_줄은_더_안_고친다() {
+        Session s1 = new Session("S1");
+        Line x = new Line("X", "fix/a").edited("S1", 10).committed(20, "fix: 로그인");
+        send(20, s1, x);
+        // 다음 일이 같은 브랜치를 다른 폴더에서 이어 한다
+        send(40, new Session("S2").interview(30), new Line("Y", "fix/a").edited("S2", 40));
         assertThat(card(1).released()).isTrue();
-        close(2, 100);
 
-        send(110, new Session("S2"), x);
+        // 커밋을 버렸다. 적으면 셈한 커밋을 잊어, 되살렸을 때 새로 한 일로 보인다
+        x.ownAt = null;
+        send(50, s1, x);
+        assertThat(line(1, x).ownAt).isEqualTo(at(20));
 
-        assertThat(card(1).lines.values()).singleElement()
-                .satisfies(line -> assertThat(line.ownAt).isEqualTo(at(20)));
+        close(1, 100);
+        send(110, s1, x);
+        assertThat(line(1, x).ownAt).isEqualTo(at(20));
     }
 
     @Test
@@ -1043,10 +1189,17 @@ class CardRulesTest {
         private boolean dirty;
         private OffsetDateTime ownAt;
         private String ownTitle;
+        private Integer stepsDone;
+        private Integer stepsTotal;
+        private OffsetDateTime stepsAt;
 
         private Line(String checkout, String branch) {
             this.checkout = checkout;
             this.branch = branch;
+        }
+
+        private LineKey key() {
+            return new LineKey(PC, checkout, branch);
         }
 
         private Line in(String repo) {
@@ -1068,9 +1221,17 @@ class CardRulesTest {
             return this;
         }
 
+        private Line steps(int done, int total, int t) {
+            stepsDone = done;
+            stepsTotal = total;
+            stepsAt = at(t);
+            return this;
+        }
+
         private LineSignal signal(long seq) {
             return new LineSignal(seq, repo, checkout, branch, session, editedAt, dirty,
-                    ownAt == null ? null : "c" + ownAt.toEpochSecond(), ownAt, ownTitle, null, null, null);
+                    ownAt == null ? null : "c" + ownAt.toEpochSecond(), ownAt, ownTitle,
+                    stepsDone, stepsTotal, stepsAt);
         }
     }
 
@@ -1081,6 +1242,14 @@ class CardRulesTest {
         List<Card> cards = store.cards();
         assertThat(cards).as("카드").hasSizeGreaterThanOrEqualTo(n);
         return cards.get(n - 1);
+    }
+
+    private CardLine line(int n, Line line) {
+        return card(n).lines.get(line.key());
+    }
+
+    private CardLine linked(Line line) {
+        return store.linkedLine(SYMPHONY, line.key()).orElseThrow();
     }
 
     private SessionState session(String sessionId) {
@@ -1124,6 +1293,15 @@ class CardRulesTest {
         Card card = card(n);
         change.accept(card);
         store.save(card, null);
+    }
+
+    /** 사람이 단계를 바로잡는다. */
+    private void pin(int n, TaskStatus status) {
+        change(n, card -> {
+            card.status = status;
+            card.stagePinned = true;
+            card.handAdjusted = true;
+        });
     }
 
     private void close(int n, int t) {

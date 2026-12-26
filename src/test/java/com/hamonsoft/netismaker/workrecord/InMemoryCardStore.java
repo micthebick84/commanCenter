@@ -6,6 +6,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,7 +82,8 @@ class InMemoryCardStore implements CardStore {
     @Override
     public Optional<Card> lastCardWithLine(String userId, long catalogId, LineKey k) {
         return cardsOf(userId, catalogId).filter(c -> c.lines.containsKey(k))
-                .reduce((first, last) -> last).map(InMemoryCardStore::copyOf);
+                .max(Comparator.<Card>comparingLong(c -> c.lines.get(k).seq).thenComparing(c -> c.taskId))
+                .map(InMemoryCardStore::copyOf);
     }
 
     private Stream<Card> cardsOf(String userId, long catalogId) {

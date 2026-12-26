@@ -377,7 +377,7 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
    d 나가 열린 빈 카드, 나 != 자리, 근거 > signalAt(비었으면 참):
        자리가 있고 자리의 "어느 줄이든" 미커밋 수정이 있으면 → 나를 자리에 합치고 줄을 자리에 적는다(들어옴)
        아니면 자리는 열쇠를 놓고(기록 "다음 일로 넘어감") 나가 그 열쇠를 갖는다.
-         나.baseAt = 늦은 쪽(나.baseAt, 아는 근거), 줄.stepsBaseAt = 앞 줄의 stepsAt
+         나.baseAt = 늦은 쪽(나.baseAt, 아는 근거), 줄.stepsBaseAt = 늦은 쪽(줄.stepsBaseAt, 앞 줄의 stepsAt)
    e 자리가 있으면: 자리가 빈 카드이고 나가 아니면 → 지움이면 버린다(자리의 열쇠는 그대로). 지움이 아니면 자리는 열쇠를 놓고 새 카드(g)
      아니면 자리에 적는다(들어옴)
    f 앞이 작업종료이고 지우지 않았고 근거 < 앞.closedAt → 앞을 다시 연다(구현중, 열쇠 되돌림)

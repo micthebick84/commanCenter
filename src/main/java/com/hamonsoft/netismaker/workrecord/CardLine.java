@@ -3,6 +3,7 @@ package com.hamonsoft.netismaker.workrecord;
 import com.hamonsoft.netismaker.workrecord.wire.Snapshot;
 
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
 /** 카드에 적힌 줄 하나. 규칙이 고치고 저장소가 옮기는 값이라 칸을 그대로 연다. */
 public final class CardLine {
@@ -50,8 +51,11 @@ public final class CardLine {
     void keepCardValues(CardLine old) {
         baseAt = old.baseAt;
         stepsBaseAt = old.stepsBaseAt;
-        landedAt = old.landedAt;
-        landedBranch = old.landedBranch;
+        // 올라간 표시는 그 커밋의 것이라 새 커밋에는 옮기지 않는다
+        if (Objects.equals(ownSha, old.ownSha)) {
+            landedAt = old.landedAt;
+            landedBranch = old.landedBranch;
+        }
     }
 
     /** 새로 한 일 없이 다시 본 값에서 순번과 진행 수만 옮긴다. 수정과 커밋은 그대로 둬, 버린 커밋도 셈한 것으로 남는다. */

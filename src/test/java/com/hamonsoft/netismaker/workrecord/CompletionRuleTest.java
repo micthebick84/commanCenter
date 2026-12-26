@@ -10,6 +10,7 @@ import com.hamonsoft.netismaker.workrecord.LandingState.Kind;
 import com.hamonsoft.netismaker.workrecord.LandingState.Mr;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
@@ -75,7 +76,6 @@ class CompletionRuleTest {
         committed(card, X, 10);
         landing.put(X, LANDED);
         check(20);
-        committed(card, X, 30);
         landing.put(X, UNKNOWN);
 
         assertThat(check(1000)).isEqualTo(UNCHANGED);
@@ -87,6 +87,7 @@ class CompletionRuleTest {
     @Test
     void 하나도_모르면_단계도_그대로다() {
         committed(card, FIX_A, 10);
+        card.mrIid = 3;
         card.mrState = MrState.OPEN;
         landing.put(FIX_A, UNKNOWN);
 
@@ -375,6 +376,80 @@ class CompletionRuleTest {
         check(1010);
         assertThat(card.mrIid).as("둘 다 병합됐으면 번호가 큰 것").isEqualTo(5);
         assertThat(card.status).isEqualTo(CLOSED);
+    }
+
+    @Test
+    void 병합된_MR이_닫힌_MR보다_먼저다() {
+        committed(card, FIX_A, 10);
+        committed(card, FIX_B, 20);
+        landing.put(FIX_A, new LandingState(Kind.LANDED, "main", mr(3, MrState.MERGED, "main")));
+        landing.put(FIX_B, notLanded(mr(5, MrState.CLOSED, "main")));
+
+        check(100);
+        assertThat(card.mrIid).isEqualTo(3);
+        assertThat(card.mrState).isEqualTo(MrState.MERGED);
+    }
+
+    @Test
+    void 알던_MR이_닫히면_병합된_다른_MR이_있어도_구현중으로_돌아온다() {
+        committed(card, FIX_A, 10);
+        committed(card, FIX_B, 20);
+        landing.put(FIX_A, notLanded(mr(3, MrState.OPEN, "main")));
+        landing.put(FIX_B, new LandingState(Kind.LANDED, "main", mr(5, MrState.MERGED, "main")));
+        check(100);
+        landing.put(FIX_A, notLanded(mr(3, MrState.CLOSED, "main")));
+
+        assertThat(check(105)).isEqualTo(new Decision(true, "MR !3 닫힘(병합 안 됨)"));
+
+        assertThat(card.status).isEqualTo(IMPLEMENTING);
+        assertThat(card.mrIid).as("카드에는 병합된 것을 적는다").isEqualTo(5);
+    }
+
+    @Test
+    void 알던_MR이_닫혀도_다른_MR이_열려_있으면_PR생성이다() {
+        committed(card, FIX_A, 10);
+        committed(card, FIX_B, 20);
+        landing.putAll(Map.of(FIX_A, NOT_PUSHED, FIX_B, notLanded(mr(5, MrState.OPEN, "main"))));
+        check(100);
+        landing.put(FIX_A, notLanded(mr(3, MrState.OPEN, "main")));
+        landing.put(FIX_B, notLanded(mr(5, MrState.CLOSED, "main")));
+
+        assertThat(check(105)).isEqualTo(new Decision(true, null));
+
+        assertThat(card.status).isEqualTo(PR_CREATED);
+        assertThat(card.mrIid).isEqualTo(3);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MERGED, DESIGNING, true", "CLOSED, PR_CREATED, false"})
+    void 알던_MR을_묻지_못했으면_다른_줄의_MR로_바꾸지_않는다(MrState other, TaskStatus stage, boolean pinned) {
+        committed(card, FIX_A, 10);
+        committed(card, FIX_B, 20);
+        landing.putAll(Map.of(FIX_A, notLanded(mr(3, MrState.OPEN, "main")), FIX_B, NOT_PUSHED));
+        check(100);
+        card.status = stage;
+        card.stagePinned = pinned;
+        landing.putAll(Map.of(FIX_A, UNKNOWN, FIX_B, new LandingState(Kind.LANDED, "main", mr(5, other, "main"))));
+
+        Decision decision = check(1000);
+
+        assertThat(card.status).isEqualTo(stage);
+        assertThat(card.stagePinned).isEqualTo(pinned);
+        assertThat(card.mrIid).isEqualTo(3);
+        assertThat(card.mrState).isEqualTo(MrState.OPEN);
+        assertThat(card.lines.get(FIX_B).landedBranch).as("아는 줄은 적는다").isEqualTo("main");
+        assertThat(decision).isEqualTo(new Decision(true, null));
+    }
+
+    @Test
+    void 알던_MR의_답이_왔으면_모르는_줄이_있어도_따라간다() {
+        committed(card, FIX_A, 10);
+        committed(card, FIX_B, 20);
+        landing.putAll(Map.of(FIX_A, notLanded(mr(3, MrState.OPEN, "main")), FIX_B, UNKNOWN));
+        assertThat(check(100)).as("아직 적힌 MR이 없음").isEqualTo(new Decision(true, "MR !3 열림"));
+
+        landing.put(FIX_A, notLanded(mr(3, MrState.CLOSED, "main")));
+        assertThat(check(105)).isEqualTo(new Decision(true, "MR !3 닫힘(병합 안 됨)"));
     }
 
     @Test

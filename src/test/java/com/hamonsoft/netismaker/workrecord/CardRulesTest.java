@@ -1010,6 +1010,25 @@ class CardRulesTest {
     }
 
     @Test
+    void 반영됨_표시는_새_커밋이_오면_지워진다() {
+        Session s1 = new Session("S1");
+        Line x = new Line("X", "fix/a").edited("S1", 10).committed(20, "fix: 로그인");
+        send(20, s1, x);
+        change(1, card -> {
+            card.lines.get(x.key()).landedAt = at(30);
+            card.lines.get(x.key()).landedBranch = "main";
+        });
+
+        send(40, s1, x.edited("S1", 40));
+        assertThat(line(1, x).landedAt).as("같은 커밋").isEqualTo(at(30));
+        assertThat(line(1, x).landedBranch).as("같은 커밋").isEqualTo("main");
+
+        send(50, s1, x.committed(50, "fix: 오타"));
+        assertThat(line(1, x).landedAt).as("새 커밋").isNull();
+        assertThat(line(1, x).landedBranch).as("새 커밋").isNull();
+    }
+
+    @Test
     void 이_카드에_마지막으로_적은_줄이면_여기서_한_일을_계속_센다() {
         Session s1 = new Session("S1");
         Line x = new Line("X", "fix/a").edited("S1", 10).steps(3, 7, 15).committed(20, "fix: 로그인");

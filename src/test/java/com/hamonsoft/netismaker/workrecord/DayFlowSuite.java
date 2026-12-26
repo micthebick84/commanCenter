@@ -74,7 +74,7 @@ abstract class DayFlowSuite {
     @Test
     void 표의_줄을_모두_읽는다() {
         assertThat(flows("day-flows.txt")).hasSize(61);
-        assertThat(flows("day-flows-more.txt")).hasSize(36);
+        assertThat(flows("day-flows-more.txt")).hasSize(37);
     }
 
     @TestFactory
@@ -260,7 +260,7 @@ abstract class DayFlowSuite {
         private Map<LineKey, LandingState> landing(Card card) {
             Map<LineKey, LandingState> answers = new HashMap<>();
             card.lines.keySet().forEach(key ->
-                    card.ownLine(key).ifPresent(line -> answers.put(key, gitLab.landing(line))));
+                    card.ownLine(key).ifPresent(line -> answers.put(key, gitLab.landing(line, card.mrIid))));
             return answers;
         }
 

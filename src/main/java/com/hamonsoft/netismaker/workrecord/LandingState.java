@@ -6,7 +6,7 @@ import com.hamonsoft.netismaker.entity.MrState;
  * 줄 하나의 내 커밋이 올라갔는지 GitLab에 물은 답.
  *
  * @param branch 커밋이 들어간 브랜치. 들어가지 않았으면 null
- * @param mr     그 줄의 브랜치로 만든 MR. 없으면 null
+ * @param mr     카드에 적을 MR. 없으면 null
  */
 public record LandingState(Kind kind, String branch, Mr mr) {
 

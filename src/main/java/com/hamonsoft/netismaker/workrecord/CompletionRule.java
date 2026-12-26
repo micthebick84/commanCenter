@@ -48,14 +48,11 @@ public final class CompletionRule {
         if (!card.open()) return UNCHANGED;
         List<CardLine> own = card.lines.keySet().stream().map(card::ownLine).flatMap(Optional::stream).toList();
         List<CardLine> known = own.stream().filter(line -> kindOf(landing, line) != Kind.UNKNOWN).toList();
-        // 하나도 묻지 못했으면 앞에 알던 MR로 단계를 옮기지도 않는다
-        if (known.isEmpty() && !own.isEmpty()) return UNCHANGED;
 
         List<Object> before = written(card);
         known.forEach(line -> noteLanding(line, landing.get(line.key), now));
-        known.stream().map(line -> landing.get(line.key).mr()).filter(Objects::nonNull).max(MR_ORDER)
-                .ifPresent(mr -> noteMr(card, mr));
-        String reason = followMr(card);
+        List<Mr> mrs = known.stream().map(line -> landing.get(line.key).mr()).filter(Objects::nonNull).toList();
+        String reason = followMr(card, mrs, known.size() < own.size());
         // 저장된 값이 아니라 지금 받은 답으로만 끝낸다
         if (!own.isEmpty() && own.stream().allMatch(line -> kindOf(landing, line) == Kind.LANDED)
                 && settled(card, attached, now)) {
@@ -94,16 +91,30 @@ public final class CompletionRule {
         card.titleFrom(TitleSource.MR, mr.title());
     }
 
-    /** @return 단계를 옮긴 까닭. 그대로면 null */
-    private static String followMr(Card card) {
+    /**
+     * 답에 온 MR 가운데 하나를 카드에 적고, 단계를 거기에 맞춘다.
+     *
+     * @param unsure 묻지 못한 줄이 있다
+     * @return 단계를 옮긴 까닭. 그대로면 null
+     */
+    private static String followMr(Card card, List<Mr> mrs, boolean unsure) {
+        Integer recorded = card.mrIid;
+        List<MrState> answered = mrs.stream().filter(mr -> Objects.equals(mr.iid(), recorded))
+                .map(Mr::state).toList();
+        // 적혀 있던 MR은 묻지 못한 줄의 것일 수 있다. 다른 줄의 것으로 바꾸면 다음 답에서 되돌아온다
+        if (unsure && recorded != null && answered.isEmpty()) return null;
+
+        mrs.stream().max(MR_ORDER).ifPresent(mr -> noteMr(card, mr));
         if (card.stagePinned) return null;
         if (card.mrState == MrState.OPEN && card.status != TaskStatus.PR_CREATED) {
             card.status = TaskStatus.PR_CREATED;
             return "MR !" + card.mrIid + " 열림";
         }
-        if (card.mrState == MrState.CLOSED && card.status == TaskStatus.PR_CREATED) {
+        // 병합된 다른 MR을 적었더라도, 닫힌 MR의 일은 아직 남아 있다
+        if (card.mrState != MrState.OPEN && answered.contains(MrState.CLOSED)
+                && card.status == TaskStatus.PR_CREATED) {
             card.status = TaskStatus.IMPLEMENTING;
-            return "MR !" + card.mrIid + " 닫힘(병합 안 됨)";
+            return "MR !" + recorded + " 닫힘(병합 안 됨)";
         }
         return null;
     }

@@ -1,0 +1,31 @@
+# 직접 작업 기록 — 사전 시험 결과
+
+- 계획: [2026-12-26-direct-work-record.md](2026-12-26-direct-work-record.md) Task 1, 설계 §8
+- 이 문서에는 주소·프로젝트 이름·토큰을 적지 않는다.
+
+## 혼자 확인한 것 (2026-12-26)
+
+| # | 확인할 것 | 되는가 | 확인한 방법 | 안 되면 바뀌는 곳 |
+|---|---|---|---|---|
+| A1 | 공개 프론트 주소로 보낸 `POST /api/work-records/ingest/v1/snapshots`(가짜 Bearer)에 API가 준 401이 오는가 | **된다** | 화면이 실제로 쓰는 공개 주소로 보냈다. 401과 함께 `WWW-Authenticate: Bearer error="invalid_token"`이 왔고, 같은 요청을 API에 바로 보낸 답과 같다(중간 장비가 만든 401이 아니다). 본문 65,049바이트도 같은 답이었다. `curl`과 Node(`https.request`, User-Agent 있음·없음) 모두 같다 | 멈추고 전송 길을 다시 정한다 |
+| A2 | 병합되고 원격 브랜치가 지워진 MR의 마지막 커밋(`sha`)으로 `repository/merge_base`가 답하는가 | **된다** | GET만 썼다. 프로젝트 4개, 브랜치가 지워진 병합 MR 13건에서 모두 200으로 답했다: `merge_base(sha, sha)`는 자기 자신 13/13, MR 안의 다른 커밋은 조상으로 4/4(커밋이 둘 이상인 MR만), MR에 없는 기준 브랜치 최신 커밋은 조상이 아님으로 13/13. 없는 커밋은 400 `Could not find ref`로 답한다 | Task 9의 조회를 `merge_requests/{iid}/commits`에 그 커밋이 있는지로 바꾼다(이 조회도 13/13에서 `sha`를 담고 있었다) |
+| A3 | `claude plugin validate`가 Task 16의 매니페스트 모양을 받아들이는가 | **된다**(칸 둘 추가) | Claude Code 2.1.354에서 임시 폴더로 확인했다. 훅 10개(`command`+`args`+`async`), `userConfig`(`sensitive`), `.mcp.json`의 `alwaysLoad`와 `${user_config.*}`, 스킬 하나가 모두 통과한다. `--strict`는 `marketplace.json`의 `description`과 `plugin.json`의 `author`가 없으면 실패한다 | Task 16의 두 매니페스트에 `description`(마켓플레이스)과 `author.name`(플러그인)을 넣는다 |
+
+A3에서 함께 본 것: 모르는 훅 이름은 플러그인 전체를 거부하지 않고 `unknown hook event; entry ignored at runtime`으로 그 항목만 버린다(2.1.354의 검사 도구가 한 말이고, 옛 버전에서 실제로 설치해 본 것은 아니다). README나 LICENSE가 없다는 지적은 공개 목록에 올릴 때만 해당하고 검사 결과를 바꾸지 않는다.
+
+## 사용자와 함께 확인할 것
+
+시험용 플러그인 설치는 사용자 승인 뒤에 한다.
+
+| # | 확인할 것 | 되는가 | 확인한 방법 | 안 되면 바뀌는 곳 |
+|---|---|---|---|---|
+| B1 | Windows 데스크톱 앱에서 `"command":"node"`+`args`+`async` 훅이 도는가 | | | Task 16 `hooks.json`의 `command`를 설정값(node 절대 경로)으로, 그래도 안 되면 멈추고 사용자에게 알린다 |
+| B2 | Claude가 부른 스킬은 `PostToolUse(Skill)`, 사람이 친 `/superpowers:brainstorming`은 `UserPromptExpansion`으로 오는가 | | | 오지 않는 쪽은 `UserPromptSubmit`에서 첫 낱말이 `/superpowers:`인지만 본다(저장·전송 안 함) |
+| B3 | 이 레포에서 세션·워커를 열 때 루트 `.claude-plugin/marketplace.json` 때문에 플러그인이 저절로 붙지 않는가 | | | 파일을 `claude-plugin/` 안으로 옮기고 README의 등록 명령을 바꾼다 |
+| B4 | 비밀 설정값이 async 훅까지 오고, 데스크톱 앱이나 `claude plugin configure`로 넣을 수 있는가 | | | 플러그인 자료 폴더의 파일에서 읽는다(README에 만드는 법) |
+| B5 | 기록 도구의 권한 물음이 레포마다 한 번을 넘지 않는가 | | | 사용자에게 묻고, 원치 않으면 Task 16에서 `report_work`를 뺀다 |
+| B6 | 워커·인터뷰 서비스가 띄운 claude에서 신호가 0건인가(`CLAUDE_CODE_ENTRYPOINT`가 `sdk-`로 시작하는가) | | | 두 서비스의 claude 자식 env에 `SYMPHONY_RECORD_OFF=1`을 넣고 훅이 그것을 본다 |
+| B7 | 서브에이전트가 만든 임시 worktree를 `agent_id`와 폴더·브랜치 이름으로 알아볼 수 있는가 | | | 알려진 한계로 README에 적는다 |
+| B8 | `ExitPlanMode`를 matcher에 넣으면 `/plan`의 동작이 달라지는가 | | | matcher에서 뺀다 — 계획 모드 승인은 카드를 만들지 않고 첫 수정이 만든다 |
+| B9 | `Stop`이 끊김·오류 때 안 오고 `Interrupt`·`StopFailure`가 오는가. 다른 PC의 CLI 버전이 모르는 훅 이름 때문에 플러그인 전체를 거부하지 않는가 | | | 거부하면 README에 최소 CLI 버전을 적고 `check`가 알려 준다 |
+| B10 | 다른 PC에도 `.superpowers/sdd/<계획>/progress.md`가 생기는가 | | | 진행 수는 도구 보고만 쓴다 |

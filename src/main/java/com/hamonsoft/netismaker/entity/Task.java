@@ -72,6 +72,10 @@ public class Task {
     @Setter
     private OffsetDateTime deletedAt;
 
+    /** 직접 작업 기록 카드 — 워커가 실행하지 않는다. 상태·워커 칸은 ck_task_record_only가 묶는다. */
+    @Column(name = "record_only", nullable = false)
+    private boolean recordOnly;
+
     /** 작업 등록 시 선택된 추가 MCP 스펙 스냅샷. 워커가 claude -p에 주입. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "mcps_extra", nullable = false, columnDefinition = "jsonb")
@@ -391,6 +395,39 @@ public class Task {
         t.createdAt = now;
         t.updatedAt = now;
         return t;
+    }
+
+    /**
+     * 직접 작업 카드 — 저장하기 전에 상태까지 정한다. {@link #create}의 기본값(작업대기)으로 저장되면 워커가 가져간다.
+     */
+    public static Task createDirectWork(RepoCatalogEntry repo, String defaultBranch, String title,
+                                        String description, String requesterId, TaskStatus status,
+                                        OffsetDateTime now) {
+        Task t = new Task();
+        t.recordOnly = true;
+        t.githubRepo = repo.getOwnerRepo();
+        t.githubBranch = defaultBranch;
+        t.gitUrl = repo.getGitUrl();
+        t.repoAlias = repo.getAlias();
+        t.repoCatalogId = repo.getId();
+        t.title = title;
+        t.description = description;
+        t.requesterId = requesterId;
+        t.status = status;
+        t.maxRetry = 0;
+        t.createdAt = now;
+        t.updatedAt = now;
+        if (status == TaskStatus.CLOSED) t.closedAt = now;
+        return t;
+    }
+
+    /** 직접 작업의 제목·설명 바꾸기 — null은 그대로 둔다. updatedAt은 호출자가 정한다. */
+    public void editDirectWork(String title, String description) {
+        if (!recordOnly) {
+            throw new IllegalStateException("직접 작업이 아닙니다: " + id);
+        }
+        if (title != null) this.title = title;
+        if (description != null) this.description = description;
     }
 
     /**

@@ -128,6 +128,11 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     @Query("SELECT t FROM Task t WHERE t.id = :id AND t.deletedAt IS NULL")
     Optional<Task> findActiveByIdForUpdate(@Param("id") Long id);
 
+    /** {@link #findActiveByIdForUpdate}와 같은 잠금 조회인데 soft-delete된 행도 준다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Task t WHERE t.id = :id")
+    Optional<Task> findByIdForUpdate(@Param("id") Long id);
+
     /**
      * 같은 레포에서 이 브랜치를 기준(github_branch)으로 쓰는 다른 작업 — 종료된 작업 제외.
      * 종료가 head 브랜치를 지울 때 그 브랜치에 기대던 작업의 기준을 옮기는 데 쓴다. 호스트 비교는 호출부에서 한다.

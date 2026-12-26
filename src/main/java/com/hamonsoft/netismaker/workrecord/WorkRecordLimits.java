@@ -19,4 +19,14 @@ public final class WorkRecordLimits {
     public static final int MAX_ITEMS = 20;
     public static final int MAX_LINES = 20;
     public static final int MAX_PROBES = 10;
+
+    /** 올린 일을 끝내기 전에 조용해야 하는 시간과, 작업 중·답 기다림 신호를 낡았다고 보는 나이. */
+    public static final Duration QUIET = Duration.ofMinutes(60);
+    public static final Duration ACTIVITY_STALE = Duration.ofHours(12);
+
+    /** 활동을 화면에 보이는 동안. 마지막 신호가 이보다 오래되면 지금 무엇을 하는지 모른다. */
+    public static final Duration ACTIVITY_SHOWN = Duration.ofMinutes(30);
+
+    /** 아무것도 하지 않은 카드를 신호 없이 두는 시간. */
+    public static final Duration EMPTY_CARD_TTL = Duration.ofDays(14);
 }

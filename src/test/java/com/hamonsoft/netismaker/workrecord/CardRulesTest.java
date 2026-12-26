@@ -15,7 +15,6 @@ import com.hamonsoft.netismaker.workrecord.wire.Snapshot.SessionSignal;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +28,7 @@ import static com.hamonsoft.netismaker.entity.TaskStatus.DESIGNING;
 import static com.hamonsoft.netismaker.entity.TaskStatus.IMPLEMENTING;
 import static com.hamonsoft.netismaker.entity.TaskStatus.INTERVIEWING;
 import static com.hamonsoft.netismaker.entity.TaskStatus.PR_CREATED;
+import static com.hamonsoft.netismaker.workrecord.CardFixtures.at;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CardRulesTest {
@@ -44,7 +44,7 @@ class CardRulesTest {
     private static final String SYMPHONY_BRANCH = "netismaker/task-12-login";
 
     private final Map<String, CardRepo> catalog = new HashMap<>(Map.of(
-            ALPHA, new CardRepo(1, "알파", "group/alpha", "https://git.example.com/group/alpha.git", "main"),
+            ALPHA, CardFixtures.REPO,
             BETA, new CardRepo(2, "베타", "group/beta", "https://git.example.com/group/beta.git", "main")));
     private final InMemoryCardStore store = new InMemoryCardStore();
     private final CardRules rules = new CardRules(store, hash -> Optional.ofNullable(catalog.get(hash)), 30);
@@ -1862,10 +1862,6 @@ class CardRulesTest {
         Outcome outcome = rules.apply(user, device, item, at(t));
         if (outcome.code() == Code.CARD_LIMIT) store.restore(before);
         return outcome;
-    }
-
-    private static OffsetDateTime at(int minute) {
-        return OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).plusMinutes(minute);
     }
 
     /** 세션 하나. PC처럼 값이 쌓이고, 보낼 때마다 그때까지의 값이 모두 실린다. */

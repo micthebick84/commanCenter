@@ -56,7 +56,7 @@ J = `src/main/java/com/hamonsoft/netismaker`, T = `src/test/java/com/hamonsoft/n
 | `W/wire/*.java`, `W/RepoKeys.java`, `W/WorkRecordMasker.java` | 받은 글 → 검증된 값, 레포 찾기, 가리기 | 5 |
 | `W/Card.java`·`CardLine.java`·`LineKey.java`·`SessionState.java`·`CardRepo.java`·`CardStore.java`·`CardRules.java`·`BranchTasks.java` | 카드 규칙(설계 §5.3·§5.4), 저장 방식과 무관 | 6 |
 | `W/CompletionRule.java`·`LandingState.java`·`CardActions.java` | 끝남 판정(§5.5)과 사람의 동작, 저장 방식과 무관 | 7 |
-| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt` | 하루 흐름 61개 | 7 |
+| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 42개 | 7 |
 | `W/JpaCardStore.java`·`WorkRecordLocks.java`·`WorkRecordRemoval.java`·`DefaultBranches.java`·`SnapshotIngestService.java`, `J/controller/WorkRecordIngestController.java` | 저장·잠금·수신 | 8 |
 | `W/LandingChecker.java`·`WorkRecordCompletionService.java`·`WorkRecordCompletionJob.java`, `J/service/GitLabProjectClient.java` | GitLab 조회와 완료 처리 | 9 |
 | `W/WorkRecordActionService.java`·`WorkRecordViewLoader.java`, `J/dto/WorkRecordView.java`, `J/controller/WorkRecordTaskController.java` | 사람의 동작 4개, 화면용 묶음 | 10 |
@@ -170,6 +170,7 @@ CREATE TABLE com.work_record_session (
   seq BIGINT NOT NULL, activity VARCHAR(10), activity_at TIMESTAMPTZ,
   handled JSONB NOT NULL DEFAULT '{}',               -- 신호 종류 → 마지막으로 처리한 시각(epoch ms)
   removed_at TIMESTAMPTZ, removed_catalog_id BIGINT, removed_lifted_at TIMESTAMPTZ, -- 사람이 이 세션의 카드를 지운 시각·레포, 그 뒤 새 일 신호 시각
+  removed_task_id BIGINT REFERENCES com.task(id) ON DELETE SET NULL,                 -- 그 지운 카드. 그 뒤 카드로 만들지 않은 수정·커밋을 여기에 적어 둔다
   CONSTRAINT uq_work_record_session UNIQUE (device_id, session_id));
 ```
 
@@ -312,7 +313,7 @@ final class Card { Long taskId; String userId; CardRepo repo; String key; TaskSt
     Integer mrIid; String mrUrl, mrTarget; MrState mrState; Map<LineKey, CardLine> lines;
     boolean open(); boolean empty(); boolean released(); Optional<CardLine> ownLine(LineKey k); }
 final class SessionState { long deviceId; String sessionId; Long taskId; long seq; WorkActivity activity;
-    OffsetDateTime activityAt; Map<String, OffsetDateTime> handled; OffsetDateTime removedAt, removedLiftedAt; Long removedCatalogId; }
+    OffsetDateTime activityAt; Map<String, OffsetDateTime> handled; OffsetDateTime removedAt, removedLiftedAt; Long removedCatalogId, removedTaskId; }
 interface CardStore {
     List<Card> openCards(String userId, long catalogId);                      // 직접 작업만, id 순
     Optional<Card> lastCardWithLine(String userId, long catalogId, LineKey k); // 끝난 것·지운 것 포함, 그 줄의 seq가 가장 큰 카드(같으면 큰 id)
@@ -372,16 +373,18 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
    b 나 = 그 세션의 붙은 카드(같은 레포), 자리 = 열쇠가 같은 열린 카드
      머묾 = 나가 열린 빈 카드이고 signalAt이 있고 근거 <= signalAt   (세션은 나에 붙은 채로 둔다)
    c 지움 = 그 세션에 지운 기억이 있고(같은 레포) 근거 > removedLiftedAt 이 아님. 새 카드를 만드는 것만 막는다(e·g). d와 f는 지움이어도 한다
+     버림 = 카드를 만들지 않고 지운 기억에 적힌 카드(removedTaskId, 없으면 아무 데도)에 그 줄만 적어 둔다(들어옴과 같은 기준). 그 카드의 단계·제목·고정·
+       마지막 신호·열쇠와 세션이 붙은 곳은 그대로다. 안 적으면 그 줄로 생기는 다음 카드가 지운 일의 커밋·진행 수를 제 것으로 센다
      들어옴 = 이미 있는 카드에 줄을 적는 것(d의 합치기, e). 앞(5)이 그 카드가 아니면 그때까지는 앞 일의 것이다. 그 카드의 그 줄(없으면 빈 줄)에
        줄.baseAt = 늦은 쪽(줄.baseAt, 아는 근거), 줄.stepsBaseAt = 늦은 쪽(줄.stepsBaseAt, 앞 줄의 stepsAt)을 먼저 걸고 적는다
    d 나가 열린 빈 카드, 나 != 자리, 근거 > signalAt(비었으면 참):
        자리가 있고 자리의 "어느 줄이든" 미커밋 수정이 있으면 → 나를 자리에 합치고 줄을 자리에 적는다(들어옴)
        아니면 자리는 열쇠를 놓고(기록 "다음 일로 넘어감") 나가 그 열쇠를 갖는다.
          나.baseAt = 늦은 쪽(나.baseAt, 아는 근거), 줄.stepsBaseAt = 늦은 쪽(줄.stepsBaseAt, 앞 줄의 stepsAt)
-   e 자리가 있으면: 자리가 빈 카드이고 나가 아니면 → 지움이면 버린다(자리의 열쇠는 그대로). 지움이 아니면 자리는 열쇠를 놓고 새 카드(g)
+   e 자리가 있으면: 자리가 빈 카드이고 나가 아니면 → 지움이면 버림(자리의 열쇠는 그대로). 지움이 아니면 자리는 열쇠를 놓고 새 카드(g)
      아니면 자리에 적는다(들어옴)
    f 앞이 작업종료이고 지우지 않았고 근거 < 앞.closedAt → 앞을 다시 연다(구현중, 열쇠 되돌림)
-   g 지움이면 버린다. 아니면 새 카드(구현중, baseAt = 아는 근거, stepsBaseAt = 앞 줄의 stepsAt)
+   g 지움이면 버림. 아니면 새 카드(구현중, baseAt = 아는 근거, stepsBaseAt = 앞 줄의 stepsAt)
      e·f·g에서 머묾이면 세션을 카드에 붙이지 않는다
  7 줄을 적은 뒤: 먼저, 고정인데 이 신호로 내 커밋 시각이 더 늦어졌고 그 줄이 내 커밋이 있는 줄이면 고정을 푼다. 그다음 내 커밋이 있는 줄이나
      미커밋 수정이 있는 줄이 있고 단계가 구현중보다 앞이고 고정이 아니면 구현중. 커밋 제목으로 제목을 채운다(FALLBACK일 때)
@@ -414,7 +417,7 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
 **Files:**
 - Create: `W/LandingState.java`, `W/CompletionRule.java`, `W/CardActions.java`
 - Create(시험): `T/workrecord/DayFlowSuite.java`(추상), `T/workrecord/InMemoryDayFlowTest.java`, `T/workrecord/FakePc.java`, `T/workrecord/FakeGitLab.java`, `T/workrecord/FakePcTest.java`, `T/workrecord/CompletionRuleTest.java`, `T/workrecord/CardActionsTest.java`
-- Move: `docs/superpowers/plans/2026-12-26-direct-work-record-flows.txt` → `src/test/resources/workrecord/day-flows.txt`
+- Move: `docs/superpowers/plans/2026-12-26-direct-work-record-flows.txt` → `src/test/resources/workrecord/day-flows.txt`, `docs/superpowers/plans/2026-12-26-direct-work-record-flows-more.txt` → `src/test/resources/workrecord/day-flows-more.txt`
 
 **Interfaces:**
 - Consumes: Task 6의 `Card`·`CardStore`·`CardRules`
@@ -439,15 +442,15 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 
 `CompletionRule.apply`의 순서: ① 내 커밋이 있는 줄마다 `LANDED`면 `landedAt`·`landedBranch`를 적고 아니면 비운다(`UNKNOWN`은 그대로) ② MR 묶음을 적는다. `mrState`가 앞과 다르면 고정을 푼다 ③ 고정이 아니면 열린 MR → PR생성, PR생성인데 MR이 병합 안 되고 닫힘 → 구현중 ④ 설계 §5.5의 다섯 조건이 모두 맞으면 작업종료 + `closedAt` + 열쇠 비움. 조건 가운데 60분만 놓은 카드에서 건너뛰고, `UNKNOWN`이 하나라도 있으면 끝내지 않는다. 진행 수는 `stepsAt`이 카드 `baseAt`과 줄 `stepsBaseAt`보다 늦을 때만 본다.
 
-`CardActions`: `stage`는 인터뷰중·디자인중·구현중만(그 밖 400), `stage`·`finish`는 이미 작업종료인 카드면 409. `stage`는 `stagePinned = handAdjusted = true`, `LANDED`인 줄의 `baseAt = ownAt`. `reopen`은 작업종료만(그 밖 409). `stage`와 똑같이 고정·손댐 표시와 `LANDED`인 줄의 `baseAt = ownAt`을 적용하고, 구현중 + `closedAt` 비움 + 열쇠를 `keyOf`로 다시 만든다. 줄이 없는 카드(인터뷰만 하고 끝낸 것)는 열쇠 없이 연다. `holder`가 있으면 409 `같은 자리에 열린 작업 #N이 있습니다`. `remove`는 열쇠를 비우고 `removedReason = USER`, 붙어 있던 세션마다 `removedAt = now`·`removedCatalogId`·`removedLiftedAt = null`.
+`CardActions`: `stage`는 인터뷰중·디자인중·구현중만(그 밖 400), `stage`·`finish`는 이미 작업종료인 카드면 409. `stage`는 `stagePinned = handAdjusted = true`, `LANDED`인 줄의 `baseAt = ownAt`. `reopen`은 작업종료만(그 밖 409). `stage`와 똑같이 고정·손댐 표시와 `LANDED`인 줄의 `baseAt = ownAt`을 적용하고, 구현중 + `closedAt` 비움 + 열쇠를 `keyOf`로 다시 만든다. 줄이 없는 카드(인터뷰만 하고 끝낸 것)는 열쇠 없이 연다. `holder`가 있으면 409 `같은 자리에 열린 작업 #N이 있습니다`. `remove`는 열쇠를 비우고 `removedReason = USER`, 붙어 있던 세션마다 `removedAt = now`·`removedCatalogId`·`removedTaskId`(이 카드)·`removedLiftedAt = null`.
 
 **흐름 시험이 도는 방식** — 규칙을 직접 부르지 않고 실제 길을 지난다: `FakePc`가 표의 문장을 받아 Task 5의 토막 규칙대로 `Item`을 만들고(끊긴 동안 쌓고, 토막이 생긴 순서로 보냄) JSON으로 바꿔 `SnapshotParser` → `CardRules`로 넣는다. `check`는 `FakeGitLab`(push·MR 상태)이 답한 `LandingState`로 `CompletionRule`을 부른다. 시각은 `2026-01-01T00:00Z + t분`이다.
 표 문법: `;`로 나눈 문장. `<분> <세션|-> <동작> <자리…> [asking|working]` — 동작은 `edit commit look interview plan exec newjob report`(`report`는 기록 도구를 부른 것: `reportAt`만 적고 새 토막을 열지 않으며 git도 보지 않는다), `-`는 신호 없이 한 커밋(다음 신호 때 보인다), 자리는 `X`·`Y`(PC A의 폴더)·`B:Y`(PC B의 폴더). `push`·`undo`(수정 되돌림)·`drop`(마지막 커밋 버림)·`steps X 3/7`·`switch X <브랜치>`·`mr <브랜치> open|merged`·`offline`·`online`·`check a-b`(5분마다)·`<분> reopen|finish|delete n`·`<분> stage n <단계>`. 기대는 만들어진 순서대로 단계, 지워졌으면 `삭제(합침|사람|14일)`이다.
 문장의 뜻: `push X`는 그 폴더의 지금 브랜치에 있는 커밋이 모두 기본 브랜치에 들어갔다는 뜻이다(브랜치 이름과 상관없이 `FakeGitLab`이 LANDED로 답한다. 열린 MR이 있으면 NOT_LANDED가 먼저다). `mr <브랜치> merged`는 그때까지 모든 폴더의 그 브랜치 커밋이 병합됐다는 뜻이다. `switch`는 커밋 안 한 수정이 있을 때만 그 표시와 수정 시각을 새 브랜치 줄로 옮기고 앞 줄은 수정 없음으로 만든다. 없으면 아무것도 옮기지 않는다. 어느 쪽이든 앞 줄에 수정 시각이나 커밋이 있거나 그 줄을 보낸 적이 있으면, 다음에 그 폴더를 볼 때 지금 줄보다 먼저 함께 싣는다(PC가 거쳐 간 브랜치도 보는 것과 같다). 활동을 안 적으면 쉬는 중이다. 자리가 있는 신호는 동작이 무엇이든 그 폴더의 지금 줄을 함께 싣고, 자리가 없으면 PC A의 세션 신호만 싣는다(레포는 언제나 하나). 분이 없는 문장은 바로 앞 문장의 시각이고, `n`은 카드가 만들어진 순서다.
 
-- [ ] **Step 1:** 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 표의 줄 수가 61이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
+- [ ] **Step 1:** 두 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 줄 수가 61과 42라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
 - [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`, `줄이_없는_카드도_다시_열린다`, `손댄_카드는_14일이_지나도_안_지워진다`.
-- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개).
+- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 42개).
 - [ ] **Step 4:** 흐름이 규칙을 정말 지키는지 본다: `CardRules` 6-c의 `removedLiftedAt` 비교, 6-d의 "어느 줄이든", 6의 정렬, `CompletionRule`의 60분을 하나씩 망가뜨려 각각 36-2, 33-2, 58, 42번이 실패하는지 확인하고 되돌린다. 보고서에 적는다.
 - [ ] **Step 5:** 커밋 `feat: 직접 작업의 끝남 판정과 하루 흐름 시험`
 
@@ -762,7 +765,7 @@ clean(text, maxCodePoints) → string | null
 
 ## 부록 A. 하루 흐름 표
 
-표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
+표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 42개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
 
 | 번호 | 다루는 것 |
 |---|---|

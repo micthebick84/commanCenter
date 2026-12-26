@@ -430,7 +430,7 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 `CardActions`: `stage`는 인터뷰중·디자인중·구현중만(그 밖 400), `stage`·`finish`는 이미 작업종료인 카드면 409. `stage`는 `stagePinned = handAdjusted = true`, `LANDED`인 줄의 `baseAt = ownAt`. `reopen`은 작업종료만(그 밖 409). `stage`와 똑같이 고정·손댐 표시와 `LANDED`인 줄의 `baseAt = ownAt`을 적용하고, 구현중 + `closedAt` 비움 + 열쇠를 `keyOf`로 다시 만든다. 줄이 없는 카드(인터뷰만 하고 끝낸 것)는 열쇠 없이 연다. `holder`가 있으면 409 `같은 자리에 열린 작업 #N이 있습니다`. `remove`는 열쇠를 비우고 `removedReason = USER`, 붙어 있던 세션마다 `removedAt = now`·`removedCatalogId`·`removedLiftedAt = null`.
 
 **흐름 시험이 도는 방식** — 규칙을 직접 부르지 않고 실제 길을 지난다: `FakePc`가 표의 문장을 받아 Task 5의 토막 규칙대로 `Item`을 만들고(끊긴 동안 쌓고, 토막이 생긴 순서로 보냄) JSON으로 바꿔 `SnapshotParser` → `CardRules`로 넣는다. `check`는 `FakeGitLab`(push·MR 상태)이 답한 `LandingState`로 `CompletionRule`을 부른다. 시각은 `2026-01-01T00:00Z + t분`이다.
-표 문법: `;`로 나눈 문장. `<분> <세션|-> <동작> <자리…> [asking|working]` — 동작은 `edit commit look interview plan exec newjob`, `-`는 신호 없이 한 커밋(다음 신호 때 보인다), 자리는 `X`·`Y`(PC A의 폴더)·`B:Y`(PC B의 폴더). `push`·`undo`(수정 되돌림)·`drop`(마지막 커밋 버림)·`steps X 3/7`·`switch X <브랜치>`·`mr <브랜치> open|merged`·`offline`·`online`·`check a-b`(5분마다)·`<분> reopen|finish|delete n`·`<분> stage n <단계>`. 기대는 만들어진 순서대로 단계, 지워졌으면 `삭제(합침|사람|14일)`이다.
+표 문법: `;`로 나눈 문장. `<분> <세션|-> <동작> <자리…> [asking|working]` — 동작은 `edit commit look interview plan exec newjob report`(`report`는 기록 도구를 부른 것: `reportAt`만 적고 새 토막을 열지 않으며 git도 보지 않는다), `-`는 신호 없이 한 커밋(다음 신호 때 보인다), 자리는 `X`·`Y`(PC A의 폴더)·`B:Y`(PC B의 폴더). `push`·`undo`(수정 되돌림)·`drop`(마지막 커밋 버림)·`steps X 3/7`·`switch X <브랜치>`·`mr <브랜치> open|merged`·`offline`·`online`·`check a-b`(5분마다)·`<분> reopen|finish|delete n`·`<분> stage n <단계>`. 기대는 만들어진 순서대로 단계, 지워졌으면 `삭제(합침|사람|14일)`이다.
 문장의 뜻: `push X`는 그 폴더의 지금 브랜치에 있는 커밋이 모두 기본 브랜치에 들어갔다는 뜻이다(브랜치 이름과 상관없이 `FakeGitLab`이 LANDED로 답한다. 열린 MR이 있으면 NOT_LANDED가 먼저다). `mr <브랜치> merged`는 그때까지 모든 폴더의 그 브랜치 커밋이 병합됐다는 뜻이다. `switch`는 커밋 안 한 수정이 있을 때만 그 표시와 수정 시각을 새 브랜치 줄로 옮기고 앞 줄은 수정 없음으로 만든다. 없으면 아무것도 옮기지 않는다. 활동을 안 적으면 쉬는 중이다. 자리가 있는 신호는 동작이 무엇이든 그 폴더의 지금 줄을 함께 싣고, 자리가 없으면 PC A의 세션 신호만 싣는다(레포는 언제나 하나). 분이 없는 문장은 바로 앞 문장의 시각이고, `n`은 카드가 만들어진 순서다.
 
 - [ ] **Step 1:** 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 표의 줄 수가 61이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
@@ -759,4 +759,4 @@ clean(text, maxCodePoints) → string | null
 | 58, 33-2, 36-2 | 계획을 쓰며 찾은 구멍 셋(설계 §12) |
 | 59~66 | 대조 검토에서 찾은 구멍 — 늦게 온 보고, 사람이 손댄 카드, 지운 기억, 자기 일을 하던 세션의 계획 실행 |
 
-표는 이 계획만 보고 따로 만든 시험용 모형으로 확인했다: 61개 모두 기대와 같고, 규칙 20개를 하나씩 망가뜨리면 표나 `CardRulesTest`에 적은 사례 가운데 하나 이상이 실패한다. 문장을 무작위로 이은 순서 4만 8천 개에서도 열쇠가 겹치거나, 같은 신호를 두 번 받아 결과가 달라지거나, 수정이 남은 카드가 열쇠를 놓는 일이 없었다. 제품 코드로 확인한 것은 아니다.
+표는 시험용 모형으로 확인했다. 처음 53개는 따로 만든 모형 둘이, 나중에 더한 59~66번과 그때 바꾼 규칙은 그중 하나가 확인했다. 제품 코드로 확인한 것은 아직 없다. 61개 모두 기대와 같고, 규칙 20개를 하나씩 망가뜨리면 표나 `CardRulesTest`에 적은 사례 가운데 하나 이상이 실패한다. 문장을 무작위로 이은 순서 4만 8천 개에서도 열쇠가 겹치거나, 같은 신호를 두 번 받아 결과가 달라지거나, 수정이 남은 카드가 열쇠를 놓는 일이 없었다. 제품 코드로 확인한 것은 아니다.

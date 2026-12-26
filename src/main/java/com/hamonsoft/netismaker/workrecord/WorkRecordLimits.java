@@ -24,6 +24,9 @@ public final class WorkRecordLimits {
     public static final int MAX_LINES = 20;
     public static final int MAX_PROBES = 10;
 
+    /** 수신이 잠금 하나를 기다리는 시간. 넘으면 그 토막을 되돌리고, PC가 나중에 다시 보낸다. */
+    public static final Duration INGEST_LOCK_WAIT = Duration.ofSeconds(3);
+
     /** 한 사용자가 하루(지난 24시간)에 새로 만드는 카드의 수. */
     public static final int NEW_CARDS_PER_DAY = 30;
 
@@ -34,7 +37,7 @@ public final class WorkRecordLimits {
     /** 활동을 화면에 보이는 동안. 마지막 신호가 이보다 오래되면 지금 무엇을 하는지 모른다. */
     public static final Duration ACTIVITY_SHOWN = Duration.ofMinutes(30);
 
-    /** GitLab에 물어 안 기본 브랜치를 기억하는 시간과, 묻지 못했을 때 다시 묻기까지의 시간. */
+    /** GitLab에 물어 안 기본 브랜치를 기억하는 시간과, 없다고 하거나 묻지 못했을 때 다시 묻기까지의 시간. */
     public static final Duration DEFAULT_BRANCH_KEPT = Duration.ofHours(1);
     public static final Duration DEFAULT_BRANCH_RETRY = Duration.ofMinutes(1);
 

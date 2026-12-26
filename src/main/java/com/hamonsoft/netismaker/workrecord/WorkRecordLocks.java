@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.Optional;
 
 /**
@@ -31,6 +32,11 @@ public class WorkRecordLocks {
         this.records = records;
         this.tasks = tasks;
         this.store = store;
+    }
+
+    /** 이 트랜잭션은 이제부터 잠금 하나를 이만큼까지만 기다린다. 넘으면 예외다. */
+    public void waitAtMost(Duration limit) {
+        jdbc.execute("SET LOCAL lock_timeout = " + limit.toMillis());
     }
 
     /** 이 사용자의 직접 작업 카드·줄·세션을 이 트랜잭션만 바꾼다. */

@@ -27,9 +27,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -74,6 +77,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {"app.work-record.enabled=true", "app.gitlab.base-url=" + ConcurrentIngestIntegrationTest.GITLAB})
 @AutoConfigureMockMvc
 @ContextConfiguration(initializers = TestcontainersConfig.class)
+@ExtendWith(OutputCaptureExtension.class)
 class ConcurrentIngestIntegrationTest {
 
     static final String GITLAB = "https://git.example.com";
@@ -228,6 +232,21 @@ class ConcurrentIngestIntegrationTest {
                 .satisfies(line -> assertThat(line.editedAt).isAtSameInstantAs(at(20)));
     }
 
+    /** 끝없이 기다리면, 멈춘 트랜잭션 하나 뒤로 그 사람의 요청이 DB 연결을 하나씩 쥔 채 쌓인다. */
+    @Test
+    void 잠금을_오래_기다리면_RETRY로_끝내고_풀린_뒤에는_받는다() {
+        Parsed body = edited(a, "S1", "X", 10);
+        IngestReply reply = tx.execute(s -> {
+            locks.lockUser(user);
+            return await(startAside(() -> ingest.ingest(a.who(), body)));
+        });
+        assertThat(codes(reply)).containsExactly(Code.RETRY);
+        assertThat(openCards()).isEmpty();
+
+        assertThat(codes(ingest.ingest(a.who(), body))).containsExactly(Code.OK);
+        assertThat(openCards()).hasSize(1);
+    }
+
     @Test
     void 직접_작업이_아니거나_지운_것이면_잠글_카드가_없다() throws Exception {
         Task task = Task.create(repo.ownerRepo(), "main", "보통 작업", "d", user, 3, List.of(), "claude-opus-5-5", "high");
@@ -252,7 +271,7 @@ class ConcurrentIngestIntegrationTest {
     // ── 토막마다 따로 저장된다 ──────────────────────────────────
 
     @Test
-    void 세_번째_토막이_실패하면_앞_둘은_남고_뒤는_결과에_없다() {
+    void 세_번째_토막이_실패하면_앞_둘은_남고_뒤는_결과에_없다(CapturedOutput output) {
         List<Item> items = new ArrayList<>();
         for (int n = 1; n <= 4; n++) {
             FakePc.Folder folder = a.pc().folder("X" + n);
@@ -264,6 +283,8 @@ class ConcurrentIngestIntegrationTest {
         items.set(2, new Item(third.seq(), third.session(), List.of(withSha(third.lines().getFirst(), "f".repeat(50)))));
 
         assertThat(codes(ingest.ingest(a.who(), parsed(items)))).containsExactly(Code.OK, Code.OK, Code.RETRY);
+        assertThat(output.getOut()).as("프록시가 아니라 우리 코드의 줄")
+                .containsPattern("DataIntegrityViolationException \\((CardRules|JpaCardStore)[\\w$]*:\\d+\\)");
         assertThat(openCards()).hasSize(2);
         assertThat(sessions()).containsExactly("S1", "S2");
         long lines = historyLines();
@@ -413,6 +434,14 @@ class ConcurrentIngestIntegrationTest {
             Thread.onSpinWait();
         }
         return running;
+    }
+
+    private static <T> T await(Future<T> running) {
+        try {
+            return running.get(WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new AssertionError("답이 오지 않는다", e);
+        }
     }
 
     private boolean someoneWaits() {

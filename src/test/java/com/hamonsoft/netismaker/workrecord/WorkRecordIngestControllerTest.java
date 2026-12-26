@@ -13,6 +13,8 @@ import com.hamonsoft.netismaker.service.UserProvisioner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -73,6 +75,7 @@ class WorkRecordIngestControllerTest {
 
     private static final String REPO_URL = "https://git.example.com/acme/shop.git";
     private static final String REPO = hash("git.example.com/acme/shop");
+    private static final String PAY = hash("git.example.com/acme/pay");
     private static final String UNKNOWN = hash("git.example.com/acme/other");
     private static final long T = 1767225600000L;
 
@@ -103,13 +106,25 @@ class WorkRecordIngestControllerTest {
         when(properties.enabled()).thenReturn(true);
         when(devices.authenticate(TOKEN)).thenReturn(Optional.of(new DevicePrincipal(DEVICE, "dev1", "pc-1")));
         when(transactions.getTransaction(any())).thenAnswer(i -> new SimpleTransactionStatus());
-        catalogHas("main");
+        catalogHas(shop("main"));
     }
 
-    private void catalogHas(String defaultBranch) {
-        RepoCatalogEntry shop = RepoCatalogEntry.create("쇼핑", REPO_URL, "gitlab", "acme/shop", defaultBranch, null, "admin");
-        ReflectionTestUtils.setField(shop, "id", 3L);
-        when(catalog.findByEnabledTrueOrderByAlias()).thenReturn(List.of(shop));
+    private void catalogHas(RepoCatalogEntry... entries) {
+        when(catalog.findByEnabledTrueOrderByAlias()).thenReturn(List.of(entries));
+    }
+
+    private static RepoCatalogEntry shop(String defaultBranch) {
+        return entry(3, "쇼핑", REPO_URL, "acme/shop", defaultBranch);
+    }
+
+    private static RepoCatalogEntry pay(String defaultBranch) {
+        return entry(4, "결제", "https://git.example.com/acme/pay.git", "acme/pay", defaultBranch);
+    }
+
+    private static RepoCatalogEntry entry(long id, String alias, String url, String path, String defaultBranch) {
+        RepoCatalogEntry e = RepoCatalogEntry.create(alias, url, "gitlab", path, defaultBranch, null, "admin");
+        ReflectionTestUtils.setField(e, "id", id);
+        return e;
     }
 
     // ── 받는 모양 ──────────────────────────────────────────────
@@ -164,7 +179,7 @@ class WorkRecordIngestControllerTest {
     // ── 답 ────────────────────────────────────────────────────
 
     @Test
-    void 묻는_레포는_카탈로그에_없는_것만_알려_주고_아무것도_적지_않는다() throws Exception {
+    void 묻는_레포는_모르는_것만_알려_주고_아무것도_적지_않는다() throws Exception {
         Map<String, Object> body = body(List.of());
         body.put("probe", List.of(REPO, UNKNOWN));
         send(body).andExpect(status().isOk())
@@ -172,6 +187,20 @@ class WorkRecordIngestControllerTest {
         assertThat(store.cards()).isEmpty();
         assertThat(store.history()).isEmpty();
         verifyNoInteractions(locks, gitlab);
+    }
+
+    /** PC는 이 답을 보고 하루 멈춤을 푼다. 받을 때와 답이 갈리면 풀었다가 다음 신호에 다시 멈춘다. */
+    @Test
+    void 묻는_레포도_기본_브랜치가_없다는_것만_모르는_레포다() throws Exception {
+        catalogHas(shop(null), pay(null));
+        when(gitlab.findByPath("acme/shop")).thenReturn(Optional.empty());
+        when(gitlab.findByPath("acme/pay")).thenThrow(new TaskException(HttpStatus.BAD_GATEWAY, "GitLab 응답 없음"));
+        Map<String, Object> body = body(List.of());
+        body.put("probe", List.of(REPO, PAY));
+        send(body).andExpect(status().isOk())
+                .andExpect(content().json("{\"results\":[],\"unknownRepos\":[\"" + REPO + "\"]}", true));
+        assertThat(store.cards()).isEmpty();
+        verifyNoInteractions(locks);
     }
 
     @Test
@@ -207,11 +236,41 @@ class WorkRecordIngestControllerTest {
                 .andExpect(content().json("{\"results\":[{\"seq\":1,\"code\":\"OK\"}],\"unknownRepos\":[]}", true));
     }
 
+    /** 지워진 프로젝트이거나, 아직 아무것도 push하지 않아 기본 브랜치가 없는 프로젝트. */
+    @ParameterizedTest(name = "프로젝트가 있음 = {0}")
+    @ValueSource(booleans = {false, true})
+    void 기본_브랜치가_없다는_레포는_모르는_레포로_답하고_뒤_토막을_처리한다(boolean exists) throws Exception {
+        catalogHas(shop(null), pay("main"));
+        when(gitlab.findByPath("acme/shop")).thenReturn(exists ? Optional.of(
+                new GitLabProjectClient.GitLabProject(1, "shop", "acme/shop", null, null)) : Optional.empty());
+        send(body(List.of(edited(1, "feature/a"), edited(2, PAY, "feature/b"))))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"results\":[{\"seq\":1,\"code\":\"OK\"},{\"seq\":2,\"code\":\"OK\"}],"
+                        + "\"unknownRepos\":[\"" + REPO + "\"]}", true));
+        assertThat(store.cards()).singleElement().satisfies(c -> assertThat(c.repo.alias()).isEqualTo("결제"));
+    }
+
+    @Test
+    void 한_토막에_섞여_있으면_기본_브랜치가_없다는_레포의_줄만_건너뛴다() throws Exception {
+        catalogHas(shop(null), pay("main"));
+        when(gitlab.findByPath("acme/shop")).thenReturn(Optional.empty());
+        Map<String, Object> item = edited(1, "feature/a");
+        Map<String, Object> other = new LinkedHashMap<>(line(102, PAY, "feature/b"));
+        other.put("checkout", "co-2");
+        item.put("lines", List.of(line(101, REPO, "feature/a"), other));
+        send(body(List.of(item))).andExpect(status().isOk())
+                .andExpect(content().json("{\"results\":[{\"seq\":1,\"code\":\"OK\"}],\"unknownRepos\":[\"" + REPO + "\"]}", true));
+        assertThat(store.cards()).singleElement().satisfies(c -> {
+            assertThat(c.repo.alias()).isEqualTo("결제");
+            assertThat(c.key).isEqualTo("b:feature/b");
+        });
+    }
+
     // ── 멈춤 ──────────────────────────────────────────────────
 
     @Test
-    void 기본_브랜치를_알_수_없으면_RETRY를_적고_멈춘다() throws Exception {
-        catalogHas(null);
+    void 기본_브랜치를_묻지_못하면_RETRY를_적고_멈춘다(CapturedOutput output) throws Exception {
+        catalogHas(shop(null));
         when(gitlab.findByPath(anyString())).thenThrow(new TaskException(HttpStatus.BAD_GATEWAY, "GitLab 응답 없음"));
         send(body(List.of(session(1), edited(2, "feature/a"), session(3))))
                 .andExpect(status().isOk())
@@ -219,11 +278,13 @@ class WorkRecordIngestControllerTest {
                         + "\"unknownRepos\":[]}", true));
         assertThat(store.cards()).isEmpty();
         verify(gitlab).findByPath("acme/shop");
+        assertThat(output.getAll()).contains("기본 브랜치를 묻지 못했습니다: 카탈로그 3")
+                .as("까닭을 이미 적었으니, 받을 때마다 저장 오류로 또 적지 않는다").doesNotContain("저장하지 못했습니다");
     }
 
     @Test
     void 카탈로그에_기본_브랜치가_없으면_GitLab의_것을_쓴다() throws Exception {
-        catalogHas(" ");
+        catalogHas(shop(" "));
         when(gitlab.findByPath("acme/shop")).thenReturn(Optional.of(
                 new GitLabProjectClient.GitLabProject(1, "shop", "acme/shop", "develop", null)));
         send(body(List.of(edited(1, "develop")))).andExpect(status().isOk());
@@ -241,6 +302,7 @@ class WorkRecordIngestControllerTest {
                 .andExpect(jsonPath("$.results.length()").value(1))
                 .andExpect(jsonPath("$.results[0].code").value("RETRY"));
         assertThat(output.getAll()).contains("기기 7").contains("RETRY 1")
+                .containsPattern("IllegalStateException \\(WorkRecordLocks:\\d+\\)")
                 .doesNotContain("secret-name").doesNotContain("acme/shop").doesNotContain("쇼핑");
     }
 
@@ -284,9 +346,13 @@ class WorkRecordIngestControllerTest {
 
     /** 세션 하나가 브랜치 하나를 고쳤다. */
     private static Map<String, Object> edited(long seq, String branch) {
+        return edited(seq, REPO, branch);
+    }
+
+    private static Map<String, Object> edited(long seq, String repo, String branch) {
         Map<String, Object> item = session(seq);
-        item.put("session", Map.of("id", "S" + seq, "repo", REPO));
-        item.put("lines", List.of(line(100 + seq, REPO, branch)));
+        item.put("session", Map.of("id", "S" + seq, "repo", repo));
+        item.put("lines", List.of(line(100 + seq, repo, branch)));
         return item;
     }
 

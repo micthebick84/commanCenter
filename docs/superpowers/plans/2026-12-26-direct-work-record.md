@@ -348,9 +348,15 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
    약한 시작이 새 신호: 붙은 열린 카드도, 붙은 살아 있는 심포니 작업도, 같은 레포의 안 풀린 지운 기억도 없을 때만
       세션 열쇠의 빈 카드를 만든다. signalAt은 비운다(새 일이 아니라서 앞서 한 수정·커밋도 이 카드로 온다)
    세션 열쇠를 줄 때는(여기와 3) 같은 레포에서 그 열쇠를 가진 다른 열린 카드의 열쇠를 먼저 비운다(기록 "다음 일로 넘어감")
- 3 planExecAt이 새 신호이고 살아 있는 심포니 작업에 붙어 있지 않고 붙은 카드가 (열린 카드이면서 비었지 않거나 planWrittenAt이 있음)이 아니면:
+ 3 planExecAt이 새 신호면: 같은 건의 planWrittenAt도 새것이고 planExecAt보다 늦지 않을 때 4의 계획 부분(planWrittenAt, 문서 제목)을 붙은 열린 카드에
+      먼저 적는다(일어난 순서대로. 4에서 또 적지 않는다). 그다음 아래 가운데 하나라도 참이면 이어받지 않는다
+        살아 있는 심포니 작업에 붙어 있음 | 붙은 카드가 (열린 카드이면서 비었지 않거나 planWrittenAt이 있음)
+        같은 레포의 지운 기억이 있고 planExecAt <= removedAt
+        같은 레포의 안 풀린 지운 기억이 있고 제 계획이 있음 = 이 건의 planWrittenAt이 새것이면 planWrittenAt <= planExecAt,
+          새것이 아니면 removedAt < handled의 planWrittenAt <= planExecAt
       후보 = 나를 뺀 같은 레포의 열린 빈 카드, 세션 열쇠, planWrittenAt < planExecAt. 정확히 하나면
-      내 빈 카드를 후보에 합치고(MERGED) 후보의 열쇠를 내 세션 열쇠로 바꿔 붙는다
+      내 빈 카드를 후보에 합치고(MERGED) 후보의 열쇠를 내 세션 열쇠로 바꿔 붙는다. 후보.signalAt = 늦은 쪽(후보.signalAt, planExecAt).
+      지운 기억이 있고(어느 레포든) planExecAt > removedAt 이고 removedLiftedAt이 비었으면 removedLiftedAt = planExecAt
  4 붙은 열린 카드에 적는다: planWrittenAt, designAt이면 designed와 인터뷰중 → 디자인중(고정이 아니면),
       제목(함께 온 신호가 새것이고 TitleSource가 같거나 높을 때), 설명(새 보고의 reportSummary. 새 카드는 어느 길로 만들든 요약이 없으면 `직접 작업 기록입니다.`)
  세션 신호의 레포를 모르면(카탈로그에 없음) unknownRepos에 넣고 2~4를 건너뛰며 handled를 올리지 않는다
@@ -365,14 +371,17 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
        그 빈 카드가 머묾(b)이면 줄만 적고 끝낸다
    b 나 = 그 세션의 붙은 카드(같은 레포), 자리 = 열쇠가 같은 열린 카드
      머묾 = 나가 열린 빈 카드이고 signalAt이 있고 근거 <= signalAt   (세션은 나에 붙은 채로 둔다)
-   c 그 세션에 지운 기억이 있고(같은 레포) 자리가 없고 근거 > removedLiftedAt 이 아니면 버린다
+   c 지움 = 그 세션에 지운 기억이 있고(같은 레포) 근거 > removedLiftedAt 이 아님. 새 카드를 만드는 것만 막는다(e·g). d와 f는 지움이어도 한다
+     들어옴 = 이미 있는 카드에 줄을 적는 것(d의 합치기, e). 앞(5)이 그 카드가 아니면 그때까지는 앞 일의 것이다. 그 카드의 그 줄(없으면 빈 줄)에
+       줄.baseAt = 늦은 쪽(줄.baseAt, 아는 근거), 줄.stepsBaseAt = 늦은 쪽(줄.stepsBaseAt, 앞 줄의 stepsAt)을 먼저 걸고 적는다
    d 나가 열린 빈 카드, 나 != 자리, 근거 > signalAt(비었으면 참):
-       자리가 있고 자리의 "어느 줄이든" 미커밋 수정이 있으면 → 나를 자리에 합치고 줄을 자리에 적는다
+       자리가 있고 자리의 "어느 줄이든" 미커밋 수정이 있으면 → 나를 자리에 합치고 줄을 자리에 적는다(들어옴)
        아니면 자리는 열쇠를 놓고(기록 "다음 일로 넘어감") 나가 그 열쇠를 갖는다.
          나.baseAt = 늦은 쪽(나.baseAt, 아는 근거), 줄.stepsBaseAt = 앞 줄의 stepsAt
-   e 자리가 있으면: 자리가 빈 카드이고 나가 아니면 자리는 열쇠를 놓고 새 카드. 아니면 자리에 적는다
+   e 자리가 있으면: 자리가 빈 카드이고 나가 아니면 → 지움이면 버린다(자리의 열쇠는 그대로). 지움이 아니면 자리는 열쇠를 놓고 새 카드(g)
+     아니면 자리에 적는다(들어옴)
    f 앞이 작업종료이고 지우지 않았고 근거 < 앞.closedAt → 앞을 다시 연다(구현중, 열쇠 되돌림)
-   g 새 카드(구현중, baseAt = 아는 근거, stepsBaseAt = 앞 줄의 stepsAt)
+   g 지움이면 버린다. 아니면 새 카드(구현중, baseAt = 아는 근거, stepsBaseAt = 앞 줄의 stepsAt)
      e·f·g에서 머묾이면 세션을 카드에 붙이지 않는다
  7 줄을 적은 뒤: 먼저, 고정인데 이 신호로 내 커밋 시각이 더 늦어졌고 그 줄이 내 커밋이 있는 줄이면 고정을 푼다. 그다음 내 커밋이 있는 줄이나
      미커밋 수정이 있는 줄이 있고 단계가 구현중보다 앞이고 고정이 아니면 구현중. 커밋 제목으로 제목을 채운다(FALLBACK일 때)

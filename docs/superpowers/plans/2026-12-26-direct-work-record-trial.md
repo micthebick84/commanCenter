@@ -21,11 +21,11 @@ A3에서 함께 본 것: 모르는 훅 이름은 플러그인 전체를 거부�
 |---|---|---|---|---|
 | B1 | Windows 데스크톱 앱에서 `"command":"node"`+`args`+`async` 훅이 도는가 | | | Task 16 `hooks.json`의 `command`를 설정값(node 절대 경로)으로, 그래도 안 되면 멈추고 사용자에게 알린다 |
 | B2 | Claude가 부른 스킬은 `PostToolUse(Skill)`, 사람이 친 `/superpowers:brainstorming`은 `UserPromptExpansion`으로 오는가 | | | 오지 않는 쪽은 `UserPromptSubmit`에서 첫 낱말이 `/superpowers:`인지만 본다(저장·전송 안 함) |
-| B3 | 이 레포에서 세션·워커를 열 때 루트 `.claude-plugin/marketplace.json` 때문에 플러그인이 저절로 붙지 않는가 | | | 파일을 `claude-plugin/` 안으로 옮기고 README의 등록 명령을 바꾼다 |
+| B3 | 이 레포에서 세션·워커를 열 때 루트 `.claude-plugin/marketplace.json` 때문에 플러그인이 저절로 붙지 않는가 | 문서로는 된다(설치할 때 눈으로 확인) | 플러그인이 붙는 길은 넷이다(설치 + `enabledPlugins`, `--plugin-dir`류의 실행 인자, `.claude/skills/` 아래의 플러그인 폴더, claude.ai 계정). 레포 루트의 `.claude-plugin/marketplace.json`은 여기에 없다 — 목록을 등록하고 설치해야 붙는다. 대신 이 레포의 `.claude/settings.json`에 `extraKnownMarketplaces`·`enabledPlugins`를 넣지 않는다 | 파일을 `claude-plugin/` 안으로 옮기고 README의 등록 명령을 바꾼다 |
 | B4 | 비밀 설정값이 async 훅까지 오고, 데스크톱 앱이나 `claude plugin configure`로 넣을 수 있는가 | | | 플러그인 자료 폴더의 파일에서 읽는다(README에 만드는 법) |
 | B5 | 기록 도구의 권한 물음이 레포마다 한 번을 넘지 않는가 | | | 사용자에게 묻고, 원치 않으면 Task 16에서 `report_work`를 뺀다 |
-| B6 | 워커·인터뷰 서비스가 띄운 claude에서 신호가 0건인가(`CLAUDE_CODE_ENTRYPOINT`가 `sdk-`로 시작하는가) | | | 두 서비스의 claude 자식 env에 `SYMPHONY_RECORD_OFF=1`을 넣고 훅이 그것을 본다 |
-| B7 | 서브에이전트가 만든 임시 worktree를 `agent_id`와 폴더·브랜치 이름으로 알아볼 수 있는가(실제 이름을 적는다) | | | 알려진 한계로 README에 적는다 |
+| B6 | 워커·인터뷰 서비스가 띄운 claude에서 신호가 0건인가(`CLAUDE_CODE_ENTRYPOINT`가 `sdk-`로 시작하는가) | 된다 | 세션 기록 파일의 `entrypoint` 값만 셌다(1,899개, 2026-12-27): 워커 작업 폴더의 세션 `sdk-cli` 34개, 인터뷰 체크아웃 폴더의 세션 `sdk-ts` 41개, 데스크톱 앱의 세션 `claude-desktop`. 훅이 보는 `CLAUDE_CODE_ENTRYPOINT`가 기록의 값과 같음은 앱 세션에서 확인했다. 그 밖에 워커는 `--setting-sources project`, 인터뷰 서비스는 `settingSources: []`라 사용자 범위로 설치한 플러그인은 애초에 붙지 않는다 | 두 서비스의 claude 자식 env에 `SYMPHONY_RECORD_OFF=1`을 넣고 훅이 그것을 본다 |
+| B7 | 서브에이전트가 만든 임시 worktree를 `agent_id`와 폴더·브랜치 이름으로 알아볼 수 있는가(실제 이름을 적는다) | 이름으로는 된다 | 서브에이전트 하나를 임시 worktree로 띄워 보았다(2026-12-27): 폴더 `<본 저장소>/.claude/worktrees/agent-<16진수 17자>`, 브랜치 `worktree-agent-<같은 값>`. 바꾼 것이 없으면 끝나고 둘 다 저절로 사라진다. 훅 입력의 `agent_id`는 문서의 공통 칸에 있고 실제 값은 설치할 때 함께 본다 | 알려진 한계로 README에 적는다 |
 | B8 | `ExitPlanMode`를 matcher에 넣으면 `/plan`의 동작이 달라지는가 | | | matcher에서 뺀다 — 계획 모드 승인은 카드를 만들지 않고 첫 수정이 만든다 |
 | B9 | `Stop`이 끊김·오류 때 안 오고 `Interrupt`·`StopFailure`가 오는가. 다른 PC의 CLI 버전이 모르는 훅 이름 때문에 플러그인 전체를 거부하지 않는가 | | | 거부하면 README에 최소 CLI 버전을 적고 `check`가 알려 준다 |
 | B10 | 다른 PC에도 `.superpowers/sdd/<계획>/progress.md`가 생기는가 | | | 진행 수는 도구 보고만 쓴다 |

@@ -143,6 +143,16 @@ class DirectWorkRecordMigrationTest {
         assertThat(count("com.work_record", "repo_catalog_id", repo.getId())).isEqualTo(3);
     }
 
+    /** 신호를 한 토막 받을 때마다 도는 조회 — 그 사람의 레포별 카드, 그 줄이 적힌 카드, 카드에 붙은 세션. */
+    @Test
+    void 토막마다_도는_조회에는_색인이_있다() {
+        assertThat(jdbc.queryForList("SELECT indexdef FROM pg_indexes WHERE schemaname = 'com'"
+                + " AND tablename LIKE 'work_record%'", String.class))
+                .anyMatch(d -> d.endsWith(" ON com.work_record USING btree (user_id, repo_catalog_id)"))
+                .anyMatch(d -> d.endsWith(" ON com.work_record_line USING btree (device_id, checkout_id, branch)"))
+                .anyMatch(d -> d.endsWith(" ON com.work_record_session USING btree (task_id)"));
+    }
+
     @Test
     void 네_표의_행이_저장한_그대로_다시_읽힌다() {
         Task task = direct(TaskStatus.IMPLEMENTING);

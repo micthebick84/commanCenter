@@ -39,6 +39,8 @@ import com.hamonsoft.netismaker.repository.TaskStatusHistoryRepository;
 import com.hamonsoft.netismaker.service.render.AttachmentRenderRequested;
 import com.hamonsoft.netismaker.service.render.RenderTargetPolicy;
 import com.hamonsoft.netismaker.workrecord.DirectWork;
+import com.hamonsoft.netismaker.workrecord.WorkRecordLocks;
+import com.hamonsoft.netismaker.workrecord.WorkRecordRemoval;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
@@ -147,6 +149,20 @@ public class TaskService {
     @Autowired
     void setDbConnectionRepository(com.hamonsoft.netismaker.repository.DbConnectionRepository dbConnectionRepo) {
         this.dbConnectionRepo = dbConnectionRepo;
+    }
+
+    /** 직접 작업 카드를 지울 때의 잠금과 기록 정리. 생성자를 바꾸지 않으려고 setter 주입 — 직접 작업 없는 단위 테스트에서는 null. */
+    private WorkRecordLocks workRecordLocks;
+    private WorkRecordRemoval workRecordRemoval;
+
+    @Autowired
+    void setWorkRecordLocks(WorkRecordLocks workRecordLocks) {
+        this.workRecordLocks = workRecordLocks;
+    }
+
+    @Autowired
+    void setWorkRecordRemoval(WorkRecordRemoval workRecordRemoval) {
+        this.workRecordRemoval = workRecordRemoval;
     }
 
     public TaskService(TaskRepository taskRepo,
@@ -592,6 +608,8 @@ public class TaskService {
 
     @Transactional
     public void softDelete(Long taskId, String actorId, boolean isAdmin) {
+        // 직접 작업이면 기록 수신과 같은 차례(주인 → 작업 행)로 잠근다. 보통 작업에는 아무것도 잠그지 않는다.
+        if (workRecordLocks != null) workRecordLocks.lockOwnerOf(taskId);
         // 비관적 락(FOR UPDATE) — approve(세션 생성)와 직렬화해 '삭제된 task + 살아있는 세션' 고아 방지.
         // 락 획득이 첫 문장, 세션 정리는 그 뒤 — task-먼저 락 순서로 approve와 데드락 없음.
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
@@ -624,6 +642,7 @@ public class TaskService {
         t.setUpdatedAt(OffsetDateTime.now());
         historyRepo.save(TaskStatusHistory.log(t.getId(), t.getStatus(), t.getStatus(),
                 isAdmin ? "system" : "user", actorId, "삭제"));
+        if (t.isRecordOnly() && workRecordRemoval != null) workRecordRemoval.removeByUser(t, t.getDeletedAt());
     }
 
     /**

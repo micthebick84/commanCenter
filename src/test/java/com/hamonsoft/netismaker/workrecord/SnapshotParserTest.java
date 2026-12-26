@@ -1,7 +1,9 @@
 package com.hamonsoft.netismaker.workrecord;
 
+import com.fasterxml.jackson.core.json.JsonWriteFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hamonsoft.netismaker.entity.WorkActivity;
 import com.hamonsoft.netismaker.workrecord.wire.IngestReply;
@@ -30,6 +32,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SnapshotParserTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** 짝 없는 대리 문자는 UTF-8로 옮기면 물음표가 된다. 계약 파일에 적힌 대로 이스케이프로 보낸다. */
+    private static final ObjectMapper ASCII = JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
     private static final long T = 1767225600000L;
 
     @TestFactory
@@ -37,7 +41,7 @@ class SnapshotParserTest {
         JsonNode examples = contract("snapshot-v1.json").get("examples");
         assertThat(examples.size()).isGreaterThan(40);
         return stream(examples).map(c -> DynamicTest.dynamicTest(c.get("name").asText(), () -> {
-            SnapshotParser.Parsed parsed = parse(c.get("body").toString());
+            SnapshotParser.Parsed parsed = parse(ASCII.writeValueAsString(c.get("body")));
             assertThat(parsed.snapshot().format()).isEqualTo(1);
             assertThat(parsed.snapshot().items()).extracting(Snapshot.Item::seq)
                     .containsExactlyElementsOf(longs(c.get("items")));

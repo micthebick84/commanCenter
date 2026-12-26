@@ -32,7 +32,6 @@ public final class SnapshotParser {
     private static final int FORMAT = 1;
     private static final int MAX_BRANCH = 255;
     private static final int MAX_STEPS = 999;
-    private static final int MAX_PLUGIN = 40;
 
     /**
      * badItems의 토막은 snapshot.items에 없다.
@@ -88,7 +87,8 @@ public final class SnapshotParser {
         }
 
         JsonNode plugin = root.path("plugin");
-        String version = plugin.isTextual() ? WorkRecordMasker.clean(plugin.textValue(), MAX_PLUGIN) : null;
+        String version = plugin.isTextual()
+                ? WorkRecordMasker.clean(plugin.textValue(), WorkRecordLimits.PLUGIN_VERSION_MAX) : null;
         return new Parsed(new Snapshot(FORMAT, version, List.copyOf(items), probe(root.get("probe"))),
                 List.copyOf(bad), List.copyOf(seqs));
     }
@@ -163,8 +163,8 @@ public final class SnapshotParser {
         String branch = v.textValue();
         int length = branch.codePointCount(0, branch.length());
         check(length >= 1 && length <= MAX_BRANCH);
-        // git은 브랜치 이름에 제어 문자를 허용하지 않고, NUL은 DB에 못 넣는다
-        check(branch.chars().noneMatch(Character::isISOControl));
+        // git은 브랜치 이름에 제어 문자를 허용하지 않는다. NUL과 짝 없는 대리 문자는 DB에도 못 넣는다
+        check(branch.codePoints().noneMatch(c -> Character.isISOControl(c) || Character.getType(c) == Character.SURROGATE));
         return branch;
     }
 

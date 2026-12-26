@@ -31,6 +31,8 @@ CREATE TABLE com.work_record (
 -- 끝나거나 지워지거나 넘기면 card_key를 비운다
 CREATE UNIQUE INDEX uq_work_record_open_key ON com.work_record (user_id, repo_catalog_id, card_key)
   WHERE card_key IS NOT NULL;
+-- 신호 한 토막마다 그 사람의 카드를 찾는다. 열쇠를 비운 카드도 찾아야 해서 위 색인으로는 안 된다
+CREATE INDEX idx_work_record_owner ON com.work_record (user_id, repo_catalog_id);
 
 -- 줄·세션의 task_id는 평범한 작업일 수도 있다(심포니 작업 브랜치).
 CREATE TABLE com.work_record_line (
@@ -41,6 +43,7 @@ CREATE TABLE com.work_record_line (
   own_sha VARCHAR(40), own_at TIMESTAMPTZ, own_title VARCHAR(400),
   steps_done INT, steps_total INT, steps_at TIMESTAMPTZ, landed_at TIMESTAMPTZ, landed_branch VARCHAR(255),
   CONSTRAINT uq_work_record_line UNIQUE (task_id, device_id, checkout_id, branch));
+CREATE INDEX idx_work_record_line_place ON com.work_record_line (device_id, checkout_id, branch);
 
 CREATE TABLE com.work_record_session (
   id BIGSERIAL PRIMARY KEY, device_id BIGINT NOT NULL REFERENCES com.work_record_device(id),
@@ -50,6 +53,7 @@ CREATE TABLE com.work_record_session (
   removed_at TIMESTAMPTZ, removed_catalog_id BIGINT, removed_lifted_at TIMESTAMPTZ, -- 사람이 이 세션의 카드를 지운 시각·레포, 그 뒤 새 일 신호 시각
   removed_task_id BIGINT REFERENCES com.task(id) ON DELETE SET NULL,                 -- 그 지운 카드. 그 뒤 카드로 만들지 않은 수정·커밋을 여기에 적어 둔다
   CONSTRAINT uq_work_record_session UNIQUE (device_id, session_id));
+CREATE INDEX idx_work_record_session_task ON com.work_record_session (task_id);
 
 -- 큐 통계에서 직접 작업 제외 — V18의 뷰 그대로에 마지막 WHERE만 더한다(QueueStatsRepository가 칸 위치로 읽는다).
 DROP VIEW IF EXISTS com.task_queue_stats;

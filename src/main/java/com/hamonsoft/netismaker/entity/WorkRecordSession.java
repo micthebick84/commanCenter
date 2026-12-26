@@ -64,6 +64,10 @@ public class WorkRecordSession {
     @Setter
     private OffsetDateTime removedLiftedAt;
 
+    @Column(name = "removed_task_id")
+    @Setter
+    private Long removedTaskId;
+
     public static WorkRecordSession create(Long deviceId, String sessionId, long seq) {
         WorkRecordSession s = new WorkRecordSession();
         s.deviceId = deviceId;

@@ -332,6 +332,7 @@ public final class CardRules {
                 reason = "끝나기 전의 일이 늦게 도착해 다시 엶";
             } else if (continuesRemoved) {
                 // 새 카드는 만들지 않는다. 자리에 앉은 남의 빈 카드도 그대로 둔다
+                keepOnRemovedCard(session, line, previous);
                 return;
             } else {
                 if (seat != null) release(seat);
@@ -377,20 +378,36 @@ public final class CardRules {
             line.stepsBaseAt = latest(line.stepsBaseAt, previous.stepsAt());
         }
 
-        /** 이미 있는 카드에 줄을 적는다. 그 줄을 마지막으로 적은 곳이 이 카드가 아니면, 그때까지의 커밋·체크는 앞일의 것이다. */
+        /** 이미 있는 카드에 줄을 적는다. */
         private void enter(Card card, CardLine line, Previous previous) {
-            if (!same(previous.card(), card)) {
-                CardLine kept = card.lines.getOrDefault(line.key, line);
-                kept.baseAt = latest(kept.baseAt, previous.knownAt());
-                kept.stepsBaseAt = latest(kept.stepsBaseAt, previous.stepsAt());
-            }
+            raiseBase(card, line, previous);
             write(card, line);
+        }
+
+        /**
+         * 지운 일을 이어서 한 것은 지운 카드에 줄만 적어 둔다. 단계도 제목도 마지막 신호도 바꾸지 않는다.
+         * 안 적으면 그 줄로 생기는 다음 카드가 지운 일의 커밋과 체크를 제 것으로 센다.
+         */
+        private void keepOnRemovedCard(SessionState session, CardLine line, Previous previous) {
+            if (session.removedTaskId == null) return;
+            store.find(session.removedTaskId).ifPresent(card -> {
+                raiseBase(card, line, previous);
+                putLine(card, line);
+                store.save(card, null);
+            });
+        }
+
+        /** 그 줄을 마지막으로 적은 곳이 이 카드가 아니면, 그때까지의 커밋·체크는 앞일의 것이다. */
+        private void raiseBase(Card card, CardLine line, Previous previous) {
+            if (same(previous.card(), card)) return;
+            CardLine kept = card.lines.getOrDefault(line.key, line);
+            kept.baseAt = latest(kept.baseAt, previous.knownAt());
+            kept.stepsBaseAt = latest(kept.stepsBaseAt, previous.stepsAt());
         }
 
         /** 줄 값을 카드에 적고, 그 값이 알려 주는 단계와 제목을 맞춘다. */
         private void write(Card card, CardLine line) {
-            CardLine old = card.lines.put(line.key, line);
-            if (old != null) line.keepCardValues(old);
+            CardLine old = putLine(card, line);
             card.lastSignalAt = now;
 
             boolean ownCommit = card.ownLine(line.key).isPresent();
@@ -401,6 +418,13 @@ public final class CardRules {
             if (ownCommit && card.titleSource == TitleSource.FALLBACK) {
                 card.titleFrom(TitleSource.COMMIT, line.ownTitle);
             }
+        }
+
+        /** @return 그 줄에 적혀 있던 값. 처음 적는 줄이면 null */
+        private static CardLine putLine(Card card, CardLine line) {
+            CardLine old = card.lines.put(line.key, line);
+            if (old != null) line.keepCardValues(old);
+            return old;
         }
 
         // ---- 카드와 세션 ----

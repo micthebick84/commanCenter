@@ -48,6 +48,7 @@ CREATE TABLE com.work_record_session (
   seq BIGINT NOT NULL, activity VARCHAR(10), activity_at TIMESTAMPTZ,
   handled JSONB NOT NULL DEFAULT '{}',               -- 신호 종류 → 마지막으로 처리한 시각(epoch ms)
   removed_at TIMESTAMPTZ, removed_catalog_id BIGINT, removed_lifted_at TIMESTAMPTZ, -- 사람이 이 세션의 카드를 지운 시각·레포, 그 뒤 새 일 신호 시각
+  removed_task_id BIGINT REFERENCES com.task(id) ON DELETE SET NULL,                 -- 그 지운 카드. 그 뒤 카드로 만들지 않은 수정·커밋을 여기에 적어 둔다
   CONSTRAINT uq_work_record_session UNIQUE (device_id, session_id));
 
 -- 큐 통계에서 직접 작업 제외 — V18의 뷰 그대로에 마지막 WHERE만 더한다(QueueStatsRepository가 칸 위치로 읽는다).

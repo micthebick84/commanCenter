@@ -166,6 +166,7 @@ class DirectWorkRecordMigrationTest {
         session.setActivity(WorkActivity.ASKING);
         session.setHandled(Map.of("edit", 1_798_000_000_000L));
         session.setRemovedLiftedAt(now);
+        session.setRemovedTaskId(task.getId());
         sessionRepo.saveAndFlush(session);
 
         WorkRecord back = recordRepo.findById(task.getId()).orElseThrow();
@@ -188,6 +189,7 @@ class DirectWorkRecordMigrationTest {
         assertThat(sessionBack.getActivity()).isEqualTo(WorkActivity.ASKING);
         assertThat(sessionBack.getHandled()).containsExactly(Map.entry("edit", 1_798_000_000_000L));
         assertThat(sessionBack.getRemovedLiftedAt().toInstant()).isEqualTo(now.toInstant());
+        assertThat(sessionBack.getRemovedTaskId()).isEqualTo(task.getId());
         assertThat(jdbc.queryForObject("SELECT jsonb_typeof(handled) FROM com.work_record_session WHERE id = ?",
                 String.class, session.getId())).isEqualTo("object");
 
@@ -203,13 +205,16 @@ class DirectWorkRecordMigrationTest {
         lineRepo.saveAndFlush(WorkRecordLine.create(task.getId(), device.getId(), "c1", "feat/a", 1));
         WorkRecordSession session = WorkRecordSession.create(device.getId(), "s1", 1);
         session.setTaskId(task.getId());
+        session.setRemovedTaskId(task.getId());
         sessionRepo.saveAndFlush(session);
 
         jdbc.update("DELETE FROM com.task WHERE id = ?", task.getId());
 
         assertThat(count("com.work_record", "task_id", task.getId())).isZero();
         assertThat(count("com.work_record_line", "task_id", task.getId())).isZero();
-        assertThat(sessionRepo.findById(session.getId()).orElseThrow().getTaskId()).isNull();
+        WorkRecordSession sessionBack = sessionRepo.findById(session.getId()).orElseThrow();
+        assertThat(sessionBack.getTaskId()).isNull();
+        assertThat(sessionBack.getRemovedTaskId()).isNull();
     }
 
     @Test

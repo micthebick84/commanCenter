@@ -1322,11 +1322,9 @@ class CardRulesTest {
     void 지운_뒤_이어받기_전에_고친_것은_이어받은_카드로_안_간다() {
         Session s1 = editThenRemoved();
         send(22, new Session("S0").interview(20).plan(22, null));
-        Line x = new Line("X", "main").edited("S1", 25);
-        send(25, s1, x);
-        send(30, s1.exec(30));
 
-        send(35, s1, x);
+        // 고친 것이 실행 신호와 함께 왔다
+        send(35, s1.exec(30), new Line("X", "main").edited("S1", 25));
 
         assertThat(store.cards()).hasSize(2);
         assertThat(card(2).key).isEqualTo("s:1:S1");
@@ -1426,6 +1424,174 @@ class CardRulesTest {
         send(10, s1, new Line("X", "main").edited("S1", 10));
         removeByUser(1, 15);
         return s1;
+    }
+
+    // ---- 지운 뒤에도 이어서 한 일 ----
+
+    /** 카드로 만들지 않더라도 적어는 둔다. 잊으면 그 줄로 생기는 다음 카드가 지운 일의 커밋을 제 것으로 센다. */
+    @Test
+    void 지운_일의_커밋은_같은_세션의_다음_카드로_안_온다() {
+        Session s1 = editThenRemoved();
+        Line x = commitAfterRemoval(s1);
+
+        send(40, s1.interview(40));
+        send(50, s1, x.edited("S1", 50));
+
+        assertLeftoverNotCounted(card(2), x);
+    }
+
+    @Test
+    void 지운_일의_커밋은_같은_폴더를_고친_다른_세션의_카드로도_안_온다() {
+        Line x = commitAfterRemoval(editThenRemoved());
+
+        send(40, new Session("S2"), x.edited("S2", 40));
+
+        assertLeftoverNotCounted(card(2), x);
+    }
+
+    @Test
+    void 지운_일의_커밋은_이어받은_남의_계획_카드로도_안_온다() {
+        Session s1 = editThenRemoved();
+        Line x = commitAfterRemoval(s1);
+        send(24, new Session("S0").interview(22).plan(24, null));
+        send(30, s1.exec(30));
+
+        send(40, s1, x.edited("S1", 40));
+
+        assertLeftoverNotCounted(card(2), x);
+    }
+
+    @Test
+    void 지운_일의_커밋은_그_자리에_앉은_남의_빈_카드로도_안_온다() {
+        Session s1 = editThenRemoved();
+        Session s2 = new Session("S2");
+        Line x = new Line("X", "main").edited("S2", 20);
+        x.dirty = false;
+        send(25, s2, x);
+        send(35, s1, x.edited("S1", 30).committed(35, "fix: 로그인"));
+
+        send(50, s2, x.edited("S2", 50));
+
+        assertLeftoverNotCounted(card(2), x);
+    }
+
+    /** 세션이 붙은 카드는 남의 것이고 그 줄은 처음 본다. 지운 카드의 번호를 기억해야 적을 곳을 안다. */
+    @Test
+    void 남의_카드에_붙은_뒤에_이어_한_지운_일의_커밋도_다음_카드로_안_온다() {
+        Session s1 = editThenRemoved();
+        Line y = new Line("Y", "main");
+        send(20, new Session("S2"), y.edited("S2", 20));
+        send(25, s1, y.edited("S1", 25));
+
+        Line x = new Line("X", "fix/z").edited("S1", 28).committed(30, "fix: 로그인");
+        send(30, s1, x);
+        assertThat(store.cards()).hasSize(2);
+        assertThat(attached("S1")).isEqualTo(card(2).taskId);
+        assertThat(card(2).lines).doesNotContainKey(x.key());
+
+        send(40, new Session("S3"), x.edited("S3", 40));
+
+        assertLeftoverNotCounted(card(3), x);
+    }
+
+    @Test
+    void 지운_일의_진행_수는_다음_카드로_안_온다() {
+        Session s1 = editThenRemoved();
+        Line x = new Line("X", "main").edited("S1", 10).steps(3, 7, 18).committed(20, "fix: 로그인");
+        send(20, s1, x);
+
+        Session s2 = new Session("S2");
+        send(40, s2, x.edited("S2", 40));
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(18));
+
+        // 다음 카드에서 커밋한 것은 그 카드의 것이다
+        send(50, s2, x.committed(50, "feat: 검색"));
+        assertTitle(card(2), "feat: 검색", TitleSource.COMMIT);
+    }
+
+    @Test
+    void 지운_카드에는_그_줄만_적는다() {
+        send(10, new Session("S1").interview(10));
+        pin(1, INTERVIEWING);
+        removeByUser(1, 15);
+        assertOnlyLineWritten(1, new Line("X", "main").edited("S1", 20).committed(30, "fix: 로그인"));
+
+        // 끝난 뒤에 지운 카드
+        Line y = new Line("Y", "main").edited("S2", 40);
+        send(40, new Session("S2"), y);
+        close(2, 50);
+        removeByUser(2, 55);
+        assertOnlyLineWritten(2, y.edited("S2", 60).committed(70, "feat: 검색"));
+    }
+
+    @Test
+    void 지운_카드를_찾을_수_없으면_아무_데도_안_적는다() {
+        editThenRemoved();
+        List<Card> before = store.cards();
+        for (Long gone : Arrays.asList(null, 999L)) {
+            SessionState session = session("S1");
+            session.removedTaskId = gone;
+            store.save(session);
+
+            Outcome outcome = send(20, new Session("S2"), new Line("X", "main").edited("S1", 20));
+
+            assertThat(outcome.code()).isEqualTo(Code.OK);
+            assertThat(store.cards()).usingRecursiveComparison().isEqualTo(before);
+        }
+    }
+
+    @Test
+    void 두_번_지우면_나중에_지운_카드에_적고_그_전의_일은_앞일로_둔다() {
+        Session s1 = new Session("S1");
+        Line x = new Line("X", "main").edited("S1", 10).steps(1, 7, 8);
+        send(10, s1, x);
+        removeByUser(1, 15);
+        send(20, s1.interview(20));
+        removeByUser(2, 25);
+
+        send(30, s1, x.steps(3, 7, 28).committed(30, "fix: 로그인"));
+
+        assertThat(line(1, x).ownAt).isNull();
+        assertThat(card(2).lines).containsKey(x.key());
+        assertThat(line(2, x).ownAt).isEqualTo(at(30));
+        assertThat(line(2, x).baseAt).isEqualTo(at(10));
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(8));
+
+        // 또 커밋해도 앞일의 끝은 그대로다
+        send(40, s1, x.committed(40, "fix: 로그아웃"));
+        assertThat(line(2, x).ownAt).isEqualTo(at(40));
+        assertThat(line(2, x).baseAt).isEqualTo(at(10));
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(8));
+    }
+
+    /** 카드를 지운 뒤인 20분에 S1이 X에서 이어서 커밋했다. */
+    private Line commitAfterRemoval(Session s1) {
+        Line x = new Line("X", "main").edited("S1", 10).committed(20, "fix: 로그인");
+        send(20, s1, x);
+        assertThat(store.cards()).hasSize(1);
+        return x;
+    }
+
+    private static void assertLeftoverNotCounted(Card card, Line line) {
+        assertThat(card.lines).containsKey(line.key());
+        assertThat(card.ownLine(line.key())).isEmpty();
+        assertTitle(card, "알파 직접 작업", TitleSource.FALLBACK);
+    }
+
+    /** 지운 세션이 이어 한 일을 다른 세션이 보고 보낸다. 지운 세션이 보내면 그 신호가 붙어 있는 카드에 적힌다. */
+    private void assertOnlyLineWritten(int n, Line line) {
+        Card before = card(n);
+        SessionState session = session(line.session);
+        List<History> history = store.history();
+
+        send(90, new Session("S9"), line);
+
+        assertThat(card(n).lines).containsKey(line.key());
+        assertThat(line(n, line).ownAt).isEqualTo(line.ownAt);
+        assertThat(line(n, line).baseAt).isNull();
+        assertThat(card(n)).usingRecursiveComparison().ignoringFields("lines").isEqualTo(before);
+        assertThat(session(line.session)).usingRecursiveComparison().isEqualTo(session);
+        assertThat(store.history()).isEqualTo(history);
     }
 
     // ---- 계획을 이어받은 카드 ----
@@ -1924,6 +2090,7 @@ class CardRulesTest {
             session.removedAt = at(t);
             session.removedLiftedAt = null;
             session.removedCatalogId = card(n).repo.catalogId();
+            session.removedTaskId = card(n).taskId;
             store.save(session);
         }
     }

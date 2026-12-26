@@ -28,6 +28,8 @@ public final class SessionState {
     public OffsetDateTime removedAt;
     public OffsetDateTime removedLiftedAt;
     public Long removedCatalogId;
+    /** 그 지운 카드. 카드로 만들지 않은 수정·커밋도 여기에 적어 두어야 다음 카드가 제 것으로 세지 않는다. */
+    public Long removedTaskId;
 
     public SessionState(long deviceId, String sessionId) {
         this.deviceId = deviceId;

@@ -255,7 +255,7 @@ CREATE TABLE com.work_record_session (
 - Produces:
 
 ```java
-record Snapshot(int format, String plugin, List<Item> items, List<String> probe) {}   // probe = 카탈로그에 있는지만 묻는 레포 표시(10개까지)
+record Snapshot(int format, String plugin, List<Item> items, List<String> probe) {}   // probe = 기록하는 레포인지만 묻는 레포 표시(10개까지)
 record Item(long seq, SessionSignal session, List<LineSignal> lines) {}
 record SessionSignal(String id, String repo, WorkActivity activity, OffsetDateTime activityAt,
     OffsetDateTime interviewAt, OffsetDateTime planWrittenAt, OffsetDateTime planExecAt, OffsetDateTime designAt,
@@ -481,7 +481,7 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 - 카드가 가리키는 `repo_catalog_id`가 비면(카탈로그 행 삭제) 그 카드는 규칙이 찾지 않고 판정도 하지 않는다.
 - 본문은 컨트롤러가 `getInputStream()`에서 64KB+1바이트까지만 읽는다(넘으면 413). 로그는 `기기 id · 건수 · 결과`만. 예상 못 한 오류는 종류와 이 앱의 코드 자리(클래스:줄)만 적고, 기본 브랜치가 없는 레포는 카탈로그 id로 경고한다. 수신은 잠금을 3초까지만 기다린다(넘으면 `RETRY`) — 멈춘 트랜잭션 하나가 DB 연결을 다 붙잡지 않게.
 
-- [ ] **Step 1:** `WorkRecordIngestControllerTest`(`@WebMvcTest`): 빈 목록 200과 `noteSignal`, `probe`의 레포는 카탈로그에 없는 것만 `unknownRepos`로(카드·기록은 안 바뀜), 64KB+1 → 413(길이 머리글 없이 보내도), 21건 → 400과 `noteReject("TOO_MANY")`, 깨진 JSON 400, 응답 본문에 제목·레포·카드 번호가 없음. `틀린 토막이 섞이면 그 토막만 BAD_ITEM으로 답에 있고 나머지는 처리된다`, `기본 브랜치가 없다는 레포는 모르는 레포로 답하고 뒤 토막을 처리한다`, `기본 브랜치를 묻지 못하면 RETRY를 적고 멈춘다`.
+- [ ] **Step 1:** `WorkRecordIngestControllerTest`(`@WebMvcTest`): 빈 목록 200과 `noteSignal`, `probe`의 레포는 모르는 레포(카탈로그에 없거나 기본 브랜치가 없음)만 `unknownRepos`로(카드·기록은 안 바뀜), 64KB+1 → 413(길이 머리글 없이 보내도), 21건 → 400과 `noteReject("TOO_MANY")`, 깨진 JSON 400, 응답 본문에 제목·레포·카드 번호가 없음. `틀린 토막이 섞이면 그 토막만 BAD_ITEM으로 답에 있고 나머지는 처리된다`, `기본 브랜치가 없다는 레포는 모르는 레포로 답하고 뒤 토막을 처리한다`, `기본 브랜치를 묻지 못하면 RETRY를 적고 멈춘다`.
 - [ ] **Step 2:** `JpaDayFlowIntegrationTest extends DayFlowSuite`(흐름마다 새 사용자 id). `ConcurrentIngestIntegrationTest`:
   - `두_PC가_동시에_같은_브랜치를_보내도_카드가_한_장`(스레드 둘, 20회 반복, 예외 0)
   - `보내는_중에_사람이_지워도_500이_없고_카드가_되살아나지_않는다`
@@ -498,7 +498,7 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 ### Task 9: GitLab 조회와 끝내기
 
 **Files:**
-- Modify: `J/service/GitLabProjectClient.java`(메서드 하나 추가), `T/TestcontainersConfig.java:41-48`(새 잡 끄기)
+- Modify: `J/service/GitLabProjectClient.java`(메서드 하나 추가), `T/TestcontainersConfig.java:41-48`(새 잡 끄기), `W/CompletionRule.java`·`W/CardActions.java`(Step 0)와 그 시험, `src/test/resources/workrecord/day-flows-more.txt`(두 줄, 41개)
 - Create: `W/LandingChecker.java`, `W/WorkRecordCompletionService.java`, `W/WorkRecordCompletionJob.java`
 - Test: `T/service/GitLabProjectClientStatusTest.java`, `T/workrecord/LandingCheckerTest.java`, `T/workrecord/WorkRecordCompletionJobTest.java`, `T/workrecord/WorkRecordCompletionIntegrationTest.java`
 
@@ -519,6 +519,7 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 
 `merge_base` 400이고 메시지가 `Could not find ref`로 시작 → NOT_PUSHED, MR 200 빈 목록 → MR 없음, 그 밖의 상태 → UNKNOWN. `Could not find ref`가 MR의 `sha` 쪽 때문이면 그 MR만 건너뛴다. `LandingState`에 싣는 MR은 그 카드의 것뿐이다: 열린 것, `ownSha`가 든 병합된 것, `knownMr`. 그 가운데 여럿이면 열린 것 > 병합된 것 > 닫힌 것, 같으면 번호가 큰 것. 대상을 따라가며 본 다른 브랜치의 MR은 싣지 않는다. (Step 5에서) Task 1의 A2가 "안 됨"이면 병합 확인을 `merge_requests/{iid}/commits`에 `ownSha`가 있는지로 바꾼다.
 
+- [ ] **Step 0:** 규칙 두 곳을 먼저 고친다. PR생성으로는 이번 답에 열린 MR이 있을 때만 옮긴다(저장된 상태로는 옮기지 않는다). 사람이 단계를 바꾸거나 다시 열 때 그때 물은 답의 MR도 카드에 적는다(적은 뒤에 단계를 고정한다). 덤 표에 K42·K43을 더한다.
 - [ ] **Step 1:** `GitLabProjectClientStatusTest`(JDK `HttpServer`): 200·400(본문 유지)·404·500·429, `본문이_멈추면_시간_안에_돌아온다`(머리만 보내고 멈추는 서버 → 상한 안에 `status 0`), 토큰이 예외·로그에 없음. 상한은 생성자(package-private)로 줄여 시험한다.
 - [ ] **Step 2:** `LandingCheckerTest`(`GitLabMrCloserTest`의 `route` 방식): 표의 갈래 전부, `권한이_없으면_MR_없음이_아니라_알_수_없음`, `이름을_다시_쓴_브랜치의_옛_MR은_싣지_않는다`, `알던_MR이_닫히면_옛_병합_MR이_있어도_닫힌_것을_싣는다`, `쌓은_MR은_아래_브랜치의_MR이_열려_있는_동안_끝나지_않는다`, `아래_브랜치까지_기본_브랜치에_들어가면_끝난다`, `나가는_MR이_없는_브랜치는_최종_목적지다`, `두_브랜치가_서로_병합해도_맴돌지_않는다`, 보낸 요청이 모두 GET이고 주소가 카탈로그 프로젝트뿐.
 - [ ] **Step 3:** `WorkRecordCompletionJobTest`(`AttachmentRenderJobTest` 방식): 꺼짐·GitLab 미설정이면 스레드를 안 만들고 로그 한 줄(`직접 작업 완료 판정: 켜짐|꺼짐(설정 off)|꺼짐(GitLab 미설정)`), 한 장이 예외여도 다음 장을 본다, 종료 때 5초 안에 멈춘다, 끊긴 조회를 "알 수 없음"으로 적지 않는다.
@@ -760,14 +761,14 @@ clean(text, maxCodePoints) → string | null
 - [ ] **Step 4:** 공개 저장소 점검: `git diff origin/main --name-only`의 파일에서 사내 주소·사이트 이름·사용자 경로·토큰 모양을 찾는다 → 시험·계약 파일의 지어낸 예시(`FAKE`가 든 값) 말고 0건.
 - [ ] **Step 5:** 커밋 `docs: 직접 작업 기록 안내와 화면 점검 경로`
 - [ ] **Step 6:** 여기서 멈추고 사용자에게 push·PR을 묻는다. PR에서 `Claude plugin (node test)`는 필수 체크가 아니므로 초록을 눈으로 확인한 뒤 병합한다. 병합 직전에 `origin/main`의 가장 큰 마이그레이션 번호를 다시 본다.
-- [ ] **Step 7:** (승인마다 따로) 켜기: ① API(V56, 스위치 꺼진 채) → 기동 로그 `직접 작업 완료 판정: 꺼짐(설정 off)` ② 프론트 재빌드 ③ `public.env`에 `WORK_RECORD_ENABLED=true`, API만 재기동 ④ 이 PC 토큰 발급·설치·점검 ⑤ 실제 확인 세 가지: main에 바로 올리는 일 하나, 브랜치 + MR 하나, 자동 작업 하나(카드가 안 생김) ⑥ 다른 PC는 `node -v` 확인 뒤 같은 순서. 이때 B9의 다른 PC 부분과 B10을 확인해 Task 1의 결과 문서에 적고, 안 되면 그 줄의 "안 되면" 칸대로 한다.
+- [ ] **Step 7:** (승인마다 따로) 켜기: ① API(V56, 스위치 꺼진 채) → 기동 로그 `직접 작업 완료 판정: 꺼짐(설정 off)` ② 프론트 재빌드 ③ 카탈로그에서 기본 브랜치 칸이 빈 레포를 관리 화면에서 채우고(빈 채로 두면 GitLab이 답하지 않는 동안 그 레포의 기록이 그 PC의 전송을 붙잡는다), `public.env`에 `WORK_RECORD_ENABLED=true`, API만 재기동 ④ 이 PC 토큰 발급·설치·점검 ⑤ 실제 확인 세 가지: main에 바로 올리는 일 하나, 브랜치 + MR 하나, 자동 작업 하나(카드가 안 생김) ⑥ 다른 PC는 `node -v` 확인 뒤 같은 순서. 이때 B9의 다른 PC 부분과 B10을 확인해 Task 1의 결과 문서에 적고, 안 되면 그 줄의 "안 되면" 칸대로 한다.
 - [ ] **Step 8:** 되돌리기: 스위치를 끄고 API 재기동(카드는 보이고 신호는 404로 PC에 쌓인다). **API를 V56 이전으로 되돌리기 전에** 끝나지 않은 직접 작업을 먼저 지운다. 한 트랜잭션에서 이 순서로 한다(바꾸면 첫 문장의 조건에 걸리는 행이 없어 열쇠가 남는다): `UPDATE com.work_record SET card_key = NULL WHERE task_id IN (SELECT id FROM com.task WHERE record_only AND status <> '작업종료' AND deleted_at IS NULL);` → `UPDATE com.task SET deleted_at = now() WHERE record_only AND status <> '작업종료' AND deleted_at IS NULL;` — 옛 API는 이 카드를 보통 작업으로 본다.
 
 ---
 
 ## 부록 A. 하루 흐름 표
 
-표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 39개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
+표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 41개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
 
 | 번호 | 다루는 것 |
 |---|---|

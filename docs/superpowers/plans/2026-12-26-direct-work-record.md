@@ -471,22 +471,23 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
   - `WorkRecordLocks.lockCard(long taskId) → Optional<Card>` — `work_record.user_id`를 값으로만 읽음(이 트랜잭션에서 잠그기 전에 `Task`·`WorkRecord` 엔티티를 올리지 않는다 — 이미 올라온 엔티티는 잠금 조회가 새 값으로 바꿔 주지 않는다. 권한 확인도 잠근 뒤에 한다. 직접 작업이 아니면 아무것도 잠그지 않고 빈 값) → 사용자 잠금 → `findByIdForUpdate` → 다시 확인(직접 작업이고 안 지움)
   - `SnapshotIngestService.ingest(DevicePrincipal who, SnapshotParser.Parsed p) → IngestReply` — `badItems`도 보낸 순서 자리에 결과로 담는다(멈춘 뒤의 것은 담지 않는다)
   - `WorkRecordRemoval.removeByUser(Task t, OffsetDateTime now)` — 사용자와 작업 행이 이미 잠긴 상태에서만 부르고 스스로 잠그지 않는다
-  - `DefaultBranches.of(RepoCatalogEntry e) → Optional<String>` — 카탈로그 값, 비었으면 GitLab 프로젝트 값(1시간 기억, 실패도 1분 기억)
+  - `DefaultBranches.of(RepoCatalogEntry e) → Optional<String>` — 카탈로그 값, 비었으면 GitLab 프로젝트 값(1시간 기억). GitLab이 없다고 답하면(프로젝트 없음·기본 브랜치 없음) 빈 값, 묻지 못하면 앞서 안 값, 그것도 없으면 예외(둘 다 1분 뒤에 다시 묻는다)
 
 정한 것
 - **잠금 순서는 언제나 사용자 → 작업 행 → 딸린 줄이다.** 카드의 열쇠나 상태를 쓰는 곳(수신, 끝남 판정, 14일 정리, 사람의 동작 4개, 삭제)은 모두 `WorkRecordLocks`를 지난다. 다른 곳에서 `work_record`를 쓰지 않는다.
-- 토막 하나가 트랜잭션 하나다. 저장하지 못할 토막은 `BAD_ITEM`으로 받아 버리고, 예상 못 한 오류면 그 토막을 되돌리고 `RETRY`를 적은 뒤 멈춘다. `CARD_LIMIT`이면 역시 그 토막의 트랜잭션을 되돌리고 멈춘다. 기본 브랜치를 알 수 없어도 `RETRY`다. GitLab 조회는 트랜잭션 밖에서 먼저 한다.
+- 토막 하나가 트랜잭션 하나다. 저장하지 못할 토막은 `BAD_ITEM`으로 받아 버리고, 예상 못 한 오류면 그 토막을 되돌리고 `RETRY`를 적은 뒤 멈춘다. `CARD_LIMIT`이면 역시 그 토막의 트랜잭션을 되돌리고 멈춘다. 기본 브랜치를 GitLab에 묻지 못했으면 `RETRY`다. GitLab이 없다고 답한 레포는 카탈로그에 없는 레포와 똑같이 다룬다(그 레포의 것만 건너뛰고 `unknownRepos`로 답한다. `probe`도 같은 기준) — 그런 레포 하나가 그 PC의 다른 레포 기록까지 세우지 않게. GitLab 조회는 트랜잭션 밖에서 먼저 한다.
 - 열쇠를 넘길 때는 앞 카드의 열쇠를 비우고 flush한 다음 새 카드에 넣는다(부분 유니크 인덱스는 문장마다 검사된다).
 - 활동 신호는 `task.updated_at`을 바꾸지 않는다. 단계·제목·MR이 바뀔 때만 바꾼다 — 작업 탭이 `updated_at` 순이라 켜 둔 세션이 맨 위를 차지하지 않게.
 - 카드가 가리키는 `repo_catalog_id`가 비면(카탈로그 행 삭제) 그 카드는 규칙이 찾지 않고 판정도 하지 않는다.
-- 본문은 컨트롤러가 `getInputStream()`에서 64KB+1바이트까지만 읽는다(넘으면 413). 로그는 `기기 id · 건수 · 결과`만.
+- 본문은 컨트롤러가 `getInputStream()`에서 64KB+1바이트까지만 읽는다(넘으면 413). 로그는 `기기 id · 건수 · 결과`만. 예상 못 한 오류는 종류와 이 앱의 코드 자리(클래스:줄)만 적고, 기본 브랜치가 없는 레포는 카탈로그 id로 경고한다. 수신은 잠금을 3초까지만 기다린다(넘으면 `RETRY`) — 멈춘 트랜잭션 하나가 DB 연결을 다 붙잡지 않게.
 
-- [ ] **Step 1:** `WorkRecordIngestControllerTest`(`@WebMvcTest`): 빈 목록 200과 `noteSignal`, `probe`의 레포는 카탈로그에 없는 것만 `unknownRepos`로(카드·기록은 안 바뀜), 64KB+1 → 413(길이 머리글 없이 보내도), 21건 → 400과 `noteReject("TOO_MANY")`, 깨진 JSON 400, 응답 본문에 제목·레포·카드 번호가 없음. `틀린 토막이 섞이면 그 토막만 BAD_ITEM으로 답에 있고 나머지는 처리된다`.
+- [ ] **Step 1:** `WorkRecordIngestControllerTest`(`@WebMvcTest`): 빈 목록 200과 `noteSignal`, `probe`의 레포는 카탈로그에 없는 것만 `unknownRepos`로(카드·기록은 안 바뀜), 64KB+1 → 413(길이 머리글 없이 보내도), 21건 → 400과 `noteReject("TOO_MANY")`, 깨진 JSON 400, 응답 본문에 제목·레포·카드 번호가 없음. `틀린 토막이 섞이면 그 토막만 BAD_ITEM으로 답에 있고 나머지는 처리된다`, `기본 브랜치가 없다는 레포는 모르는 레포로 답하고 뒤 토막을 처리한다`, `기본 브랜치를 묻지 못하면 RETRY를 적고 멈춘다`.
 - [ ] **Step 2:** `JpaDayFlowIntegrationTest extends DayFlowSuite`(흐름마다 새 사용자 id). `ConcurrentIngestIntegrationTest`:
   - `두_PC가_동시에_같은_브랜치를_보내도_카드가_한_장`(스레드 둘, 20회 반복, 예외 0)
   - `보내는_중에_사람이_지워도_500이_없고_카드가_되살아나지_않는다`
   - `다시_열기와_새_카드가_겹치면_하나만_열쇠를_갖는다`
   - `세_번째_토막이_실패하면_앞_둘은_남고_뒤는_결과에_없다`
+  - `잠금을_오래_기다리면_RETRY로_끝내고_풀린_뒤에는_받는다`
   - `활동_신호는_updated_at을_안_바꾼다`, `보통_작업에_붙은_세션은_상태·이력·head_sha를_안_바꾼다`(종료 반려가 최근 이력 50줄에서 앞 상태를 찾는다)
   - `삭제하면_열쇠가_풀리고_같은_세션은_카드를_다시_안_만든다`(`DELETE /api/tasks/{id}`로)
 - [ ] **Step 3:** FAIL → 구현 → 컨트롤러 시험은 이 PC에서, 통합 시험은 DB 시험 방법으로 PASS.

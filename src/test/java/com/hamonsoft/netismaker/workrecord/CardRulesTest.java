@@ -207,6 +207,36 @@ class CardRulesTest {
         assertThat(linked(x).seq).isEqualTo(8);
         assertThat(card(1).open()).isTrue();
         assertThat(attached("S1")).isEqualTo(card(1).taskId);
+
+        // 새로 고친 것 없이 본 값에도 순번이 있다. 그보다 먼저 본 체크 수가 늦게 와도 되돌리지 않는다
+        apply(new Item(21, new Session("S2").signal(40), List.of(x.steps(3, 7, 39).signal(20))), 40);
+        apply(new Item(16, new Session("S3").signal(38), List.of(x.steps(2, 7, 37).signal(15))), 41);
+        assertThat(linked(x).stepsDone).isEqualTo(3);
+    }
+
+    @Test
+    void 끝난_심포니_작업에_이어_둔_줄도_작은_순번은_버린다() {
+        symphonyTask(true);
+        Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10);
+        LineSignal late = x.committed(20, "fix: 로그인").signal(10);
+        // 커밋을 버려 근거 시각이 뒤로 갔다
+        x.ownAt = null;
+        apply(new Item(21, new Session("S1").signal(30), List.of(x.signal(20))), 30);
+        symphonyTask(false);
+
+        CardLine before = linked(x);
+        apply(new Item(11, new Session("S2").signal(25), List.of(late)), 40);
+
+        assertThat(store.cards()).isEmpty();
+        assertThat(linked(x)).usingRecursiveComparison().isEqualTo(before);
+
+        // 그 뒤에 만든 카드에 더 나중 값이 있으면 그보다 작은 순번도 버린다
+        LineSignal dropped = x.edited("S2", 50).committed(60, "feat: 검색").signal(25);
+        x.ownAt = null;
+        x.dirty = true;
+        apply(new Item(31, new Session("S2").signal(70), List.of(x.signal(30))), 70);
+        apply(new Item(26, new Session("S3").signal(61), List.of(dropped)), 71);
+        assertThat(line(1, x).ownAt).isNull();
     }
 
     @Test
@@ -232,6 +262,73 @@ class CardRulesTest {
         assertThat(store.cards()).hasSize(1).noneMatch(Card::open);
         send(120, s2, x.edited("S2", 120));
         assertThat(line(2, x).stepsBaseAt).isEqualTo(at(45));
+    }
+
+    /** 커밋을 알린 뒤에 계획의 체크만 바뀌면 새로 고친 것도 커밋한 것도 없이 온다. */
+    @Test
+    void 심포니_작업에_이어_적은_뒤_바뀐_체크_수도_새_카드로_안_온다() {
+        symphonyTask(true);
+        Session s1 = new Session("S1");
+        Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10);
+        send(10, s1, x);
+        send(20, s1, x.committed(20, "fix: 로그인"));
+        send(25, s1, x.steps(3, 7, 22));
+        assertThat(linked(x).stepsDone).isEqualTo(3);
+        assertThat(linked(x).stepsTotal).isEqualTo(7);
+        symphonyTask(false);
+
+        send(40, new Session("S2"), x.edited("S2", 40));
+
+        assertThat(line(1, x).stepsAt).isEqualTo(at(22));
+        assertThat(line(1, x).stepsBaseAt).isEqualTo(at(22));
+    }
+
+    @Test
+    void 끝난_심포니_작업에_이어_둔_줄의_진행_수는_더_안_고친다() {
+        symphonyTask(true);
+        Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10).steps(3, 7, 15).committed(20, "fix: 로그인");
+        send(20, new Session("S1"), x);
+        symphonyTask(false);
+
+        CardLine before = linked(x);
+        Session s2 = new Session("S2");
+        send(30, s2, x.steps(4, 7, 28));
+        assertThat(linked(x)).usingRecursiveComparison().isEqualTo(before);
+
+        send(40, s2, x.edited("S2", 40));
+        assertThat(line(1, x).stepsBaseAt).isEqualTo(at(15));
+    }
+
+    @Test
+    void 진행_기록을_지우면_심포니_작업에_이어_둔_줄에서도_비운다() {
+        symphonyTask(true);
+        Session s1 = new Session("S1");
+        Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10).steps(3, 7, 15);
+        send(15, s1, x);
+
+        send(20, s1, x.noSteps());
+
+        assertThat(linked(x).stepsDone).isNull();
+        assertThat(linked(x).stepsTotal).isNull();
+        assertThat(linked(x).stepsAt).isNull();
+    }
+
+    /** 커밋을 버렸다 되살리면 이미 셈한 커밋이 다시 온다. */
+    @Test
+    void 심포니_작업에_이어_둔_줄은_버린_커밋도_셈한_것으로_기억한다() {
+        symphonyTask(true);
+        Session s1 = new Session("S1");
+        Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10).committed(20, "fix: 로그인");
+        send(20, s1, x);
+        x.ownAt = null;
+        send(30, s1, x.steps(3, 7, 25));
+        assertThat(linked(x).stepsAt).isEqualTo(at(25));
+        symphonyTask(false);
+
+        x.ownAt = at(20);
+        send(40, new Session("S2"), x);
+
+        assertThat(store.cards()).isEmpty();
     }
 
     @Test
@@ -1225,6 +1322,13 @@ class CardRulesTest {
             stepsDone = done;
             stepsTotal = total;
             stepsAt = at(t);
+            return this;
+        }
+
+        private Line noSteps() {
+            stepsDone = null;
+            stepsTotal = null;
+            stepsAt = null;
             return this;
         }
 

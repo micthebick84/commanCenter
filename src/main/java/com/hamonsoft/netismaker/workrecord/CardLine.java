@@ -54,6 +54,14 @@ public final class CardLine {
         landedBranch = old.landedBranch;
     }
 
+    /** 새로 한 일 없이 다시 본 값에서 순번과 진행 수만 옮긴다. 수정과 커밋은 그대로 둬, 버린 커밋도 셈한 것으로 남는다. */
+    void takeSteps(CardLine seen) {
+        seq = seen.seq;
+        stepsDone = seen.stepsDone;
+        stepsTotal = seen.stepsTotal;
+        stepsAt = seen.stepsAt;
+    }
+
     /** 이 줄에서 일한 마지막 때 — 수정과 내 커밋 가운데 늦은 쪽. 둘 다 없으면 null. */
     public OffsetDateTime evidenceAt() {
         return latest(editedAt, ownAt);

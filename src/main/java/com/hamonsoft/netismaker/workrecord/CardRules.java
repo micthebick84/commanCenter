@@ -44,14 +44,14 @@ public final class CardRules {
     private record RepoLine(CardRepo repo, CardLine line) {}
 
     /**
-     * 그 줄에 대해 이미 적어 둔 것. 처음 보는 줄이면 모두 비어 있다.
+     * 그 줄에 대해 이미 적어 둔 것. 처음 보는 줄이면 순번은 0이고 나머지는 비어 있다.
      *
      * @param card    그 줄을 마지막으로 적은 카드
-     * @param line    그 카드에 적힌 줄
+     * @param seq     이보다 작은 순번은 이미 지나간 값이다
      * @param knownAt 여기까지의 수정과 커밋은 이미 셈했다
      * @param stepsAt 여기까지의 진행 수는 앞일의 것이다
      */
-    private record Previous(Card card, CardLine line, OffsetDateTime knownAt, OffsetDateTime stepsAt) {
+    private record Previous(Card card, long seq, OffsetDateTime knownAt, OffsetDateTime stepsAt) {
 
         boolean closedAfter(OffsetDateTime at) {
             return card != null && !card.removed && card.status == TaskStatus.CLOSED && later(card.closedAt, at);
@@ -219,9 +219,9 @@ public final class CardRules {
                 repo(signal.repo()).ifPresent(repo -> {
                     CardLine line = CardLine.of(deviceId, signal);
                     Previous previous = previous(repo, line.key);
-                    if (previous.line() != null && line.seq < previous.line().seq) return;
+                    if (line.seq < previous.seq()) return;
                     if (later(line.evidenceAt(), previous.knownAt())) news.add(new RepoLine(repo, line));
-                    else refresh(previous.card(), line);
+                    else refresh(repo, previous.card(), line);
                 });
             }
             news.sort(Comparator.comparing(n -> n.line().evidenceAt()));
@@ -230,25 +230,36 @@ public final class CardRules {
 
         private Previous previous(CardRepo repo, LineKey key) {
             Card card = store.lastCardWithLine(userId, repo.catalogId(), key).orElse(null);
-            CardLine line = card == null ? null : card.lines.get(key);
-            OffsetDateTime knownAt = line == null ? null : line.evidenceAt();
-            OffsetDateTime stepsAt = line == null ? null : line.stepsAt;
-            if (card != null && card.open()) knownAt = latest(knownAt, card.baseAt);
+            List<CardLine> known = new ArrayList<>();
+            if (card != null) known.add(card.lines.get(key));
             // 심포니 작업에 이어 적은 것도 이미 셈했다. 그 작업이 끝난 뒤에 새 일로 보이면 안 된다
-            CardLine linked = symphonyTask(repo, key.branch())
-                    .flatMap(task -> store.linkedLine(task.id(), key)).orElse(null);
-            if (linked != null) {
-                knownAt = latest(knownAt, linked.evidenceAt());
-                stepsAt = latest(stepsAt, linked.stepsAt);
+            symphonyTask(repo, key.branch()).flatMap(task -> store.linkedLine(task.id(), key)).ifPresent(known::add);
+
+            long seq = 0;
+            OffsetDateTime knownAt = card != null && card.open() ? card.baseAt : null;
+            OffsetDateTime stepsAt = null;
+            for (CardLine line : known) {
+                seq = Math.max(seq, line.seq);
+                knownAt = latest(knownAt, line.evidenceAt());
+                stepsAt = latest(stepsAt, line.stepsAt);
             }
-            return new Previous(card, line, knownAt, stepsAt);
+            return new Previous(card, seq, knownAt, stepsAt);
         }
 
         /** 새로 고치거나 커밋한 것이 없다. 되돌림이나 체크 수만 달라졌을 수 있어, 아직 하고 있는 일이면 값만 맞춘다. */
-        private void refresh(Card card, CardLine line) {
+        private void refresh(CardRepo repo, Card card, CardLine line) {
+            symphonyTask(repo, line.key.branch()).filter(LiveTask::alive)
+                    .ifPresent(task -> refreshLinkedLine(task.id(), line));
             if (card == null || !card.open() || card.released()) return;
             write(card, line);
             store.save(card, null);
+        }
+
+        private void refreshLinkedLine(long taskId, CardLine line) {
+            store.linkedLine(taskId, line.key).ifPresent(linked -> {
+                linked.takeSteps(line);
+                store.saveLinkedLine(taskId, linked);
+            });
         }
 
         /** 새로 고치거나 커밋한 줄을 카드에 적는다. 여기서 세션은 보낸 세션이 아니라 그 줄을 고친 세션이다. */
@@ -324,8 +335,6 @@ public final class CardRules {
 
         /** 심포니가 맡고 있는 작업의 브랜치를 사람이 고쳤다. 카드를 만들지 않고 줄과 세션을 그 작업에 이어 둔다. */
         private void linkToTask(LiveTask task, CardLine line, SessionState session, Card mine, boolean beforeMine) {
-            CardLine old = store.linkedLine(task.id(), line.key).orElse(null);
-            if (old != null && line.seq < old.seq) return;
             store.saveLinkedLine(task.id(), line);
             if (beforeMine) return;
             if (mine != null) merge(mine, task.id());

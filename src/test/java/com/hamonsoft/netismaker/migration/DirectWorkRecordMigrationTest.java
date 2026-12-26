@@ -70,7 +70,8 @@ class DirectWorkRecordMigrationTest {
     }
 
     private Task direct(TaskStatus status) {
-        return save(Task.createDirectWork(repo, "main", "제목", "설명", "user1", status, now));
+        return save(Task.createDirectWork(repo.getId(), repo.getAlias(), repo.getOwnerRepo(), repo.getGitUrl(),
+                "main", "제목", "설명", "user1", status, now));
     }
 
     private WorkRecordDevice device() {

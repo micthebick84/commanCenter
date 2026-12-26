@@ -1,7 +1,6 @@
 package com.hamonsoft.netismaker.entity;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -13,15 +12,9 @@ class TaskDirectWorkTest {
 
     private final OffsetDateTime now = OffsetDateTime.parse("2026-12-26T10:00:00+09:00");
 
-    private static RepoCatalogEntry repo() {
-        RepoCatalogEntry repo = RepoCatalogEntry.create("예시", "https://git.example.com/acme/app.git",
-                "gitlab", "acme/app", "main", null, "admin1");
-        ReflectionTestUtils.setField(repo, "id", 7L);
-        return repo;
-    }
-
     private Task direct(TaskStatus status) {
-        return Task.createDirectWork(repo(), "develop", "제목", "설명", "user1", status, now);
+        return Task.createDirectWork(7L, "예시", "acme/app", "https://git.example.com/acme/app.git",
+                "develop", "제목", "설명", "user1", status, now);
     }
 
     @Test

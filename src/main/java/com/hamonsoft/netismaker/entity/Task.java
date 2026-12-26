@@ -399,17 +399,18 @@ public class Task {
 
     /**
      * 직접 작업 카드 — 저장하기 전에 상태까지 정한다. {@link #create}의 기본값(작업대기)으로 저장되면 워커가 가져간다.
+     * 레포 값은 카탈로그에 박제된 {@code repo_catalog.owner_repo}가 아니라 git_url을 다시 해석한 값을 받는다.
      */
-    public static Task createDirectWork(RepoCatalogEntry repo, String defaultBranch, String title,
-                                        String description, String requesterId, TaskStatus status,
-                                        OffsetDateTime now) {
+    public static Task createDirectWork(Long repoCatalogId, String repoAlias, String ownerRepo, String gitUrl,
+                                        String defaultBranch, String title, String description, String requesterId,
+                                        TaskStatus status, OffsetDateTime now) {
         Task t = new Task();
         t.recordOnly = true;
-        t.githubRepo = repo.getOwnerRepo();
+        t.githubRepo = ownerRepo;
         t.githubBranch = defaultBranch;
-        t.gitUrl = repo.getGitUrl();
-        t.repoAlias = repo.getAlias();
-        t.repoCatalogId = repo.getId();
+        t.gitUrl = gitUrl;
+        t.repoAlias = repoAlias;
+        t.repoCatalogId = repoCatalogId;
         t.title = title;
         t.description = description;
         t.requesterId = requesterId;

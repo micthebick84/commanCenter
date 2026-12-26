@@ -29,7 +29,7 @@ public final class Card {
     public Long continuedFrom;
     /** 이 카드가 세기 시작한 때. 여기까지의 수정과 커밋은 앞 카드의 것이다. */
     public OffsetDateTime baseAt;
-    /** 새 일이라고 알린 때. 그 전에 고친 것은 이 카드로 오지 않는다. */
+    /** 새 일이라고 알렸거나 다른 세션이 계획을 이어받은 때. 그 전에 고친 것은 이 카드로 오지 않는다. */
     public OffsetDateTime signalAt;
     public OffsetDateTime planWrittenAt;
     public OffsetDateTime closedAt;

@@ -864,6 +864,175 @@ class CardRulesTest {
         assertThat(store.cards()).extracting(c -> c.key).containsExactly("s:3:S1", "c:3:X");
     }
 
+    // ---- 이미 있는 카드로 들어온 줄 ----
+
+    /** 두 PC나 두 폴더가 한 브랜치를 쓰면, 앞 카드에 적혀 있던 줄이 다음 카드로 들어온다. */
+    @Test
+    void 다른_카드에서_온_줄의_커밋과_진행_수는_이_카드의_것이_아니다() {
+        Line x = nextCardElsewhere();
+        Session s1 = new Session("S1");
+
+        send(120, s1, x.edited("S1", 120));
+        assertTitle(card(2), "알파 직접 작업", TitleSource.FALLBACK);
+        assertThat(line(2, x).baseAt).isEqualTo(at(20));
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(15));
+
+        send(130, s1, x.committed(130, "feat: 검색"));
+        assertTitle(card(2), "feat: 검색", TitleSource.COMMIT);
+    }
+
+    @Test
+    void 사람이_고정한_단계는_다른_카드에서_온_커밋으로도_안_풀린다() {
+        Line x = nextCardElsewhere();
+        pin(2, DESIGNING);
+
+        send(120, new Session("S1"), x.edited("S1", 120));
+
+        assertThat(card(2).stagePinned).isTrue();
+        assertThat(card(2).status).isEqualTo(DESIGNING);
+    }
+
+    @Test
+    void 고쳤다가_되돌리기만_한_카드는_다른_카드에서_온_커밋이_있어도_비어_있다() {
+        Line x = nextCardElsewhere();
+        Session s1 = new Session("S1");
+        send(120, s1, x.edited("S1", 120));
+
+        Line y = new Line("Y", "fix/a").edited("S2", 100);
+        x.dirty = false;
+        y.dirty = false;
+        send(125, s1, x, y);
+
+        assertThat(card(2).ownLine(x.key())).isEmpty();
+        assertThat(card(2).empty()).isTrue();
+    }
+
+    /** 그 카드에 옛 줄이 남아 있어도, 그 뒤에 다른 카드에 적힌 일은 그 카드의 것이다. */
+    @Test
+    void 다른_카드에_갔다_돌아온_줄에서_그동안의_일은_안_센다() {
+        Line x = firstCardBackInSeat();
+
+        send(210, new Session("S3"), x.edited("S3", 210));
+
+        assertThat(line(1, x).baseAt).isEqualTo(at(110));
+        assertThat(line(1, x).stepsBaseAt).isEqualTo(at(105));
+        assertThat(card(1).ownLine(x.key())).isEmpty();
+    }
+
+    @Test
+    void 다른_카드에_갔다_돌아온_줄의_기준은_뒤로_안_간다() {
+        Line x = firstCardBackInSeat();
+        // 이 카드에서 세기 시작한 때가 그동안의 일보다 늦다
+        change(1, card -> {
+            card.lines.get(x.key()).baseAt = at(150);
+            card.lines.get(x.key()).stepsBaseAt = at(150);
+        });
+
+        send(210, new Session("S3"), x.edited("S3", 210));
+
+        assertThat(line(1, x).baseAt).isEqualTo(at(150));
+        assertThat(line(1, x).stepsBaseAt).isEqualTo(at(150));
+    }
+
+    @Test
+    void 앞_카드가_끝나지_않았어도_거기서_한_커밋은_이_카드의_것이_아니다() {
+        Session s1 = new Session("S1");
+        Line x = new Line("X", "fix/a").edited("S1", 10).committed(35, "fix: 로그인");
+        Line y = new Line("Y", "fix/a").edited("S2", 20).committed(40, "fix: 오타");
+        send(40, s1, x, y);
+        send(110, s1.newJob(100, null, null), x.edited("S1", 110));
+        assertThat(card(1).released()).isTrue();
+        assertThat(card(2).key).isEqualTo("b:fix/a");
+
+        send(120, new Session("S2"), y.edited("S2", 120));
+
+        assertThat(line(2, y).baseAt).isEqualTo(at(40));
+        assertThat(card(2).ownLine(y.key())).isEmpty();
+    }
+
+    @Test
+    void 끝난_심포니_작업에_이어_두었던_줄의_일도_이_카드의_것이_아니다() {
+        symphonyTask(true);
+        Session s1 = new Session("S1");
+        Line x = new Line("X", SYMPHONY_BRANCH).edited("S1", 10).steps(3, 7, 15).committed(20, "fix: 로그인");
+        send(20, s1, x);
+        symphonyTask(false);
+        send(100, new Session("S2"), new Line("Y", SYMPHONY_BRANCH).edited("S2", 100));
+
+        send(120, s1, x.edited("S1", 120));
+
+        assertThat(line(1, x).baseAt).isEqualTo(at(20));
+        assertThat(line(1, x).stepsBaseAt).isEqualTo(at(15));
+    }
+
+    @Test
+    void 섞인_자리에_합치며_적는_줄도_앞일의_커밋과_진행_수는_안_센다() {
+        Line x = nextCardElsewhere();
+        Session s1 = new Session("S1").interview(105);
+        send(105, s1);
+
+        send(120, s1, x.edited("S1", 120));
+
+        assertMerged(card(3), card(2).taskId);
+        assertThat(line(2, x).baseAt).isEqualTo(at(20));
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(15));
+    }
+
+    @Test
+    void 이_카드에_마지막으로_적은_줄이면_여기서_한_일을_계속_센다() {
+        Session s1 = new Session("S1");
+        Line x = new Line("X", "fix/a").edited("S1", 10).steps(3, 7, 15).committed(20, "fix: 로그인");
+        send(20, s1, x);
+
+        send(30, s1, x.edited("S1", 30));
+        assertCountsAll(card(1), x);
+
+        // 새로 시작한 일이 이 자리에 섞여 합쳐질 때도 같다
+        send(40, s1.interview(40));
+        send(50, s1, x.edited("S1", 50));
+        assertMerged(card(2), card(1).taskId);
+        assertCountsAll(card(1), x);
+    }
+
+    private static void assertCountsAll(Card card, Line line) {
+        assertThat(card.lines.get(line.key()).baseAt).isNull();
+        assertThat(card.lines.get(line.key()).stepsBaseAt).isNull();
+        assertThat(card.ownLine(line.key())).isPresent();
+    }
+
+    /**
+     * S1이 X에서 한 일(진행 수 15분, 커밋 20분)이 끝난 뒤, S2가 같은 브랜치를 Y에서 고쳐 둘째 카드가 생겼다.
+     *
+     * @return 앞일의 줄 X
+     */
+    private Line nextCardElsewhere() {
+        Line x = new Line("X", "fix/a").edited("S1", 10).steps(3, 7, 15).committed(20, "fix: 로그인");
+        send(20, new Session("S1"), x);
+        close(1, 30);
+        send(100, new Session("S2"), new Line("Y", "fix/a").edited("S2", 100));
+        return x;
+    }
+
+    /**
+     * S1과 S2가 고쳤다가 되돌린 첫 카드의 자리에서 S3이 X를 이어 해(진행 수 105분, 커밋 110분) 둘째 카드가 생겼고,
+     * S2가 Y를 다시 고쳐 첫 카드가 그 자리로 돌아왔다.
+     *
+     * @return 두 카드에 모두 적힌 줄 X
+     */
+    private Line firstCardBackInSeat() {
+        Session s2 = new Session("S2");
+        Line x = new Line("X", "fix/a").edited("S1", 10);
+        Line y = new Line("Y", "fix/a").edited("S2", 20);
+        send(20, s2, x, y);
+        x.dirty = false;
+        y.dirty = false;
+        send(30, s2, x, y);
+        send(110, new Session("S3"), x.edited("S3", 100).steps(3, 7, 105).committed(110, "fix: 로그인"));
+        send(200, s2, y.edited("S2", 200));
+        assertThat(store.cards()).extracting(c -> c.key).containsExactly("b:fix/a", null);
+        return x;
+    }
+
     // ---- 레포 ----
 
     @Test
@@ -947,7 +1116,7 @@ class CardRulesTest {
     }
 
     @Test
-    void 지운_기억은_같은_레포의_빈_자리만_막는다() {
+    void 지운_기억은_같은_레포의_새_카드만_막는다() {
         Session s1 = new Session("S1").interview(10);
         send(10, s1);
         removeByUser(1, 20);
@@ -1019,6 +1188,215 @@ class CardRulesTest {
         assertThat(attached("S1")).isEqualTo(card(3).taskId);
     }
 
+    @Test
+    void 지운_일을_이어_고친_것은_남의_빈_카드_자리에서도_버리고_그_자리는_그대로_둔다() {
+        Session s1 = editThenRemoved();
+        Session s2 = new Session("S2");
+        Line x = new Line("X", "main").edited("S2", 20);
+        x.dirty = false;
+        send(25, s2, x);
+
+        send(40, s1, x.edited("S1", 40));
+        assertThat(store.cards()).hasSize(2);
+        assertThat(card(2).key).isEqualTo("c:1:X");
+        assertThat(card(2).empty()).isTrue();
+
+        send(60, s2, x.edited("S2", 60));
+        assertThat(store.cards()).hasSize(2);
+        assertThat(card(2).empty()).isFalse();
+    }
+
+    @Test
+    void 지운_기억이_있어도_붙어_일하던_카드는_새_브랜치로_따라간다() {
+        Session s1 = editThenRemoved();
+        Line y = new Line("Y", "main");
+        send(20, new Session("S2"), y.edited("S2", 20));
+        send(30, s1, y.edited("S1", 30));
+        assertThat(attached("S1")).isEqualTo(card(2).taskId);
+
+        // 커밋하지 않은 수정을 들고 옮겨 앞 브랜치에는 남은 것이 없다
+        y.editedAt = null;
+        y.dirty = false;
+        send(40, s1, y, new Line("Y", "fix/n").edited("S1", 40));
+
+        assertThat(store.cards()).hasSize(2);
+        assertThat(card(2).key).isEqualTo("b:fix/n");
+    }
+
+    @Test
+    void 지운_기억이_있어도_끝나기_전의_일이_늦게_오면_그_카드를_다시_연다() {
+        Session s1 = new Session("S1");
+        Line x = new Line("X", "main").edited("S1", 10).committed(20, "fix: 로그인");
+        send(20, s1, x);
+        send(22, s1.interview(22));
+        removeByUser(2, 23);
+        close(1, 80);
+
+        send(105, s1, x.edited("S1", 30));
+
+        assertThat(card(1).open()).isTrue();
+        assertThat(store.cards()).hasSize(2);
+    }
+
+    @Test
+    void 지운_뒤에_이어받은_계획의_일은_이어받은_카드에_적힌다() {
+        Session s1 = editThenRemoved();
+        send(22, new Session("S0").interview(20).plan(22, null));
+        send(30, s1.exec(30));
+
+        Line x = new Line("X", "main").edited("S1", 40).committed(50, "fix: 로그인");
+        send(50, s1, x);
+
+        assertThat(store.cards()).hasSize(2);
+        assertThat(card(2).key).isEqualTo("c:1:X");
+        assertThat(card(2).ownLine(x.key())).isPresent();
+    }
+
+    @Test
+    void 남의_계획을_이어받으면_지운_기억이_풀린다() {
+        Session s1 = editThenRemoved();
+        send(22, new Session("S0").plan(22, null));
+        send(30, s1.exec(30));
+        send(50, s1, new Line("X", "main").edited("S1", 40).committed(50, "fix: 로그인"));
+
+        send(310, s1, new Line("X", "fix/b").edited("S1", 310));
+
+        assertThat(store.cards()).hasSize(3);
+        assertThat(attached("S1")).isEqualTo(card(3).taskId);
+    }
+
+    @Test
+    void 다른_레포의_지운_기억도_지운_뒤에_이어받으면_풀린다() {
+        Session s1 = new Session("S1").in(BETA).interview(10);
+        send(10, s1);
+        removeByUser(1, 15);
+        Line y = new Line("Y", "main").in(BETA);
+
+        // 지우기 전의 실행이 늦게 왔다. 이어받아도 지운 일은 그대로 지운 일이다
+        send(20, new Session("S0").plan(11, null));
+        send(21, s1.in(ALPHA).exec(12));
+        assertThat(attached("S1")).isEqualTo(card(2).taskId);
+        send(25, s1, y.edited("S1", 25));
+        assertThat(store.cards()).hasSize(2);
+
+        close(2, 26);
+        send(28, new Session("S2").plan(28, null));
+        send(30, s1.exec(30));
+        assertThat(attached("S1")).isEqualTo(card(3).taskId);
+        send(40, s1, y.edited("S1", 40));
+        assertThat(attached("S1")).isEqualTo(card(4).taskId);
+    }
+
+    @Test
+    void 지운_뒤_이어받기_전에_고친_것은_이어받은_카드로_안_간다() {
+        Session s1 = editThenRemoved();
+        send(22, new Session("S0").interview(20).plan(22, null));
+        Line x = new Line("X", "main").edited("S1", 25);
+        send(25, s1, x);
+        send(30, s1.exec(30));
+
+        send(35, s1, x);
+
+        assertThat(store.cards()).hasSize(2);
+        assertThat(card(2).key).isEqualTo("s:1:S1");
+        assertThat(card(2).lines).isEmpty();
+    }
+
+    @Test
+    void 지운_뒤에_쓴_내_계획을_실행하면_남의_계획을_안_이어받는다() {
+        Session s1 = editThenRemoved();
+        send(20, s1.plan(20, null));
+        assertThat(store.cards()).as("지운 일의 계획").singleElement()
+                .satisfies(card -> assertThat(card.planWrittenAt).isNull());
+        send(22, new Session("S0").plan(22, null));
+
+        send(30, s1.exec(30));
+
+        assertThat(card(2).key).isEqualTo("s:1:S0");
+        assertThat(attached("S1")).isEqualTo(card(1).taskId);
+    }
+
+    @Test
+    void 지운_뒤에_쓴_내_계획과_실행이_한_건에_와도_남의_계획을_안_이어받는다() {
+        Session s1 = editThenRemoved();
+        send(22, new Session("S0").plan(22, null));
+
+        send(30, s1.plan(20, null).exec(30));
+        assertThat(card(2).key).isEqualTo("s:1:S0");
+        assertThat(attached("S1")).isEqualTo(card(1).taskId);
+
+        send(40, s1.plan(40, null).exec(40));
+        assertThat(card(2).key).as("쓰자마자 실행").isEqualTo("s:1:S0");
+    }
+
+    /** 레포가 없는 폴더에서 쓴 계획은 늦게 온다. 지우기 전에 썼어도 지운 카드에 적힌 적이 없다. */
+    @Test
+    void 지우기_전에_쓴_내_계획이_실행과_함께_늦게_와도_남의_계획을_안_이어받는다() {
+        Session s1 = editThenRemoved();
+        send(22, new Session("S0").plan(22, null));
+
+        send(30, s1.plan(12, null).exec(30));
+
+        assertThat(card(2).key).isEqualTo("s:1:S0");
+    }
+
+    @Test
+    void 지운_뒤에_새_일을_시작했으면_지운_일의_계획은_이어받기를_안_막는다() {
+        Session s1 = editThenRemoved();
+        send(20, s1.plan(20, null));
+        send(25, s1.newJob(25, null, null));
+        send(27, new Session("S0").plan(27, null));
+
+        send(30, s1.exec(30));
+
+        assertMerged(card(2), card(3).taskId);
+        assertThat(attached("S1")).isEqualTo(card(3).taskId);
+    }
+
+    @Test
+    void 지운_카드에_적힌_계획과_실행한_뒤에_쓴_계획은_이어받기를_안_막는다() {
+        Session s1 = new Session("S1").plan(10, null);
+        send(10, s1);
+        removeByUser(1, 15);
+        send(22, new Session("S0").plan(22, null));
+        send(30, s1.exec(30));
+        assertThat(attached("S1")).as("지운 카드에 적힌 계획").isEqualTo(card(2).taskId);
+
+        Session s2 = new Session("S2").in(BETA).interview(40);
+        send(40, s2);
+        removeByUser(3, 45);
+        send(52, new Session("S3").in(BETA).plan(52, null));
+        send(70, s2.exec(60).plan(70, null));
+        assertThat(attached("S2")).as("실행한 뒤에 쓴 계획").isEqualTo(card(4).taskId);
+    }
+
+    @Test
+    void 지우기_전의_실행이_늦게_오면_남의_계획을_안_이어받는다() {
+        Session s1 = new Session("S1");
+        Session s2 = new Session("S2");
+        Line x = new Line("X", "main");
+        send(10, s1, x.edited("S1", 10));
+        send(11, s2, x.edited("S2", 11));
+        send(12, new Session("S0").plan(12, null));
+        removeByUser(1, 16);
+
+        send(20, s1.exec(14));
+        assertThat(card(2).key).isEqualTo("s:1:S0");
+
+        // 그 뒤에 시작한 새 일로 지운 기억이 풀렸어도, 지운 때까지의 실행은 지운 일의 것이다
+        send(21, s2.exec(16).newJob(18, null, null));
+        assertThat(card(2).key).isEqualTo("s:1:S0");
+        assertThat(attached("S2")).isEqualTo(card(3).taskId);
+    }
+
+    /** S1이 X를 고쳐 생긴 카드를 사람이 15분에 지웠다. */
+    private Session editThenRemoved() {
+        Session s1 = new Session("S1");
+        send(10, s1, new Line("X", "main").edited("S1", 10));
+        removeByUser(1, 15);
+        return s1;
+    }
+
     // ---- 계획을 이어받은 카드 ----
 
     @Test
@@ -1049,6 +1427,59 @@ class CardRulesTest {
         send(30, new Session("S4").in(BETA).plan(30, null));
         send(31, new Session("S5").in(BETA).exec(30));
         assertThat(attached("S5")).as("실행보다 먼저 쓴 계획이 아님").isNull();
+    }
+
+    /** 레포가 없는 폴더에서 쓴 계획은 카드가 안 되고, 나중에 다른 신호와 함께 온다. */
+    @Test
+    void 내_계획과_실행이_한_건에_와도_남의_계획을_안_이어받는다() {
+        send(12, new Session("S0").interview(10).plan(12, "검색 개선"));
+        Session s1 = new Session("S1").interview(20);
+        send(20, s1);
+
+        send(40, s1.plan(30, "로그인 개선").exec(40));
+        assertThat(store.cards()).extracting(c -> c.key).containsExactly("s:1:S0", "s:1:S1");
+        assertThat(attached("S0")).isEqualTo(card(1).taskId);
+        assertTitle(card(1), "검색 개선", TitleSource.DOC);
+        assertTitle(card(2), "로그인 개선", TitleSource.DOC);
+        assertThat(card(2).planWrittenAt).isEqualTo(at(30));
+
+        send(50, new Session("S2").in(BETA).plan(50, null));
+        send(60, new Session("S3").in(BETA).plan(60, null).exec(60));
+        assertThat(attached("S3")).as("쓰자마자 실행").isEqualTo(card(4).taskId);
+    }
+
+    @Test
+    void 이어받기_전에_고친_것은_이어받은_카드로_안_간다() {
+        send(10, new Session("S0").plan(10, null));
+        Session s1 = new Session("S1").exec(30);
+
+        send(35, s1, new Line("X", "main").edited("S1", 25));
+
+        assertThat(store.cards()).extracting(c -> c.key).containsExactly("s:1:S1", "c:1:X");
+        assertThat(card(1).lines).isEmpty();
+        assertThat(attached("S1")).isEqualTo(card(1).taskId);
+    }
+
+    @Test
+    void 이어받은_카드의_새_일_시각은_앞으로_안_당겨진다() {
+        send(36, new Session("S1").plan(10, null).interview(35));
+
+        send(40, new Session("S2").exec(30));
+
+        assertThat(attached("S2")).isEqualTo(card(1).taskId);
+        assertThat(card(1).signalAt).isEqualTo(at(35));
+    }
+
+    @Test
+    void 실행한_뒤에_쓴_계획은_한_건에_와도_이어받은_카드에_적힌다() {
+        send(10, new Session("S0").plan(10, "첫 문서"));
+
+        send(40, new Session("S1").exec(30).plan(40, "고친 문서"));
+
+        assertMerged(card(2), card(1).taskId);
+        assertThat(attached("S1")).isEqualTo(card(1).taskId);
+        assertThat(card(1).planWrittenAt).isEqualTo(at(40));
+        assertTitle(card(1), "고친 문서", TitleSource.DOC);
     }
 
     @Test
@@ -1113,6 +1544,41 @@ class CardRulesTest {
 
         assertThat(store.cards()).singleElement().satisfies(card -> assertThat(card.key).isEqualTo("s:1:S1"));
         assertThat(attached("S1")).isEqualTo(card(1).taskId);
+    }
+
+    @Test
+    void 계획을_넘긴_세션이_고쳐_쓴_계획과_실행이_한_건에_와도_되받는다() {
+        Session s1 = handOver(ALPHA, "S1", "S2", 10);
+
+        send(40, s1.plan(30, "고친 계획").exec(40));
+
+        assertThat(store.cards()).singleElement().satisfies(card -> assertThat(card.key).isEqualTo("s:1:S1"));
+        assertThat(card(1).planWrittenAt).isEqualTo(at(30));
+        assertTitle(card(1), "고친 계획", TitleSource.DOC);
+    }
+
+    @Test
+    void 다른_레포에_지운_기억이_있어도_되받는다() {
+        send(5, new Session("S1").in(BETA).interview(5));
+        removeByUser(1, 6);
+        Session s1 = handOver(ALPHA, "S1", "S2", 10);
+
+        send(20, s1.exec(20));
+
+        assertThat(card(2).key).isEqualTo("s:1:S1");
+    }
+
+    @Test
+    void 붙어_있던_카드에_적은_계획은_이어받은_카드에_또_안_적는다() {
+        Session s1 = handOver(BETA, "S1", "S2", 10);
+        send(20, new Session("S3").plan(20, "검색 개선"));
+
+        send(40, s1.in(ALPHA).plan(30, "고친 계획").exec(40));
+
+        assertThat(card(1).planWrittenAt).isEqualTo(at(30));
+        assertThat(attached("S1")).isEqualTo(card(2).taskId);
+        assertThat(card(2).planWrittenAt).isEqualTo(at(20));
+        assertTitle(card(2), "검색 개선", TitleSource.DOC);
     }
 
     @Test

@@ -112,7 +112,14 @@ public final class CardRules {
                     SessionSignal fresh = onlyNew(session, signal);
                     startJob(session, fresh, repo);
                     startFromPlanOrReport(session, fresh, repo);
-                    takeOverPlan(session, fresh, repo);
+                    // 계획을 쓴 것과 실행한 것이 함께 오면 일어난 차례대로 본다. 먼저 쓴 내 계획이 있으면 남의 것을 안 이어받는다
+                    if (later(fresh.planWrittenAt(), fresh.planExecAt())) {
+                        takeOverPlan(session, fresh, repo);
+                        writePlan(session, fresh);
+                    } else {
+                        writePlan(session, fresh);
+                        takeOverPlan(session, fresh, repo);
+                    }
                     describe(session, fresh);
                 });
             }
@@ -143,11 +150,8 @@ public final class CardRules {
         private void startJob(SessionState session, SessionSignal fresh, CardRepo repo) {
             OffsetDateTime at = latest(fresh.interviewAt(), fresh.newJobAt());
             if (at == null) return;
-            boolean afterRemoval = later(at, session.removedAt);
-            if (session.removedIn(repo) && !afterRemoval) return;
-            if (session.removedAt != null && afterRemoval && session.removedLiftedAt == null) {
-                session.removedLiftedAt = at;
-            }
+            if (session.removedIn(repo) && !later(at, session.removedAt)) return;
+            session.liftRemoval(at);
             if (emptyCard(session).isPresent()) return;
 
             Card card = newCard(repo, TaskStatus.INTERVIEWING);
@@ -174,31 +178,51 @@ public final class CardRules {
 
         /** 다른 세션이 써 둔 계획을 실행하면 그 카드를 이어받는다. */
         private void takeOverPlan(SessionState session, SessionSignal fresh, CardRepo repo) {
-            if (fresh.planExecAt() == null || inLiveTask(session)) return;
+            OffsetDateTime execAt = fresh.planExecAt();
+            if (execAt == null || inLiveTask(session)) return;
+            boolean beforeRemoval = session.removedIn(repo) && !later(execAt, session.removedAt);
+            if (beforeRemoval || hasPlanWithoutCard(session, fresh, repo)) return;
             Optional<Card> mine = attachedCard(session).filter(card -> card.open() && !card.takenOverFrom(session));
             if (mine.filter(card -> !card.empty() || card.planWrittenAt != null).isPresent()) return;
 
             List<Card> plans = store.openCards(userId, repo.catalogId()).stream()
                     .filter(card -> card.empty() && card.hasSessionKey()
-                            && card.planWrittenAt != null && card.planWrittenAt.isBefore(fresh.planExecAt()))
+                            && card.planWrittenAt != null && card.planWrittenAt.isBefore(execAt))
                     .toList();
             // 여럿이면 어느 계획인지 알 수 없다
             if (plans.size() != 1) return;
             Card plan = plans.get(0);
             mine.ifPresent(card -> merge(card, plan.taskId));
             giveSessionKey(session, plan);
+            // 이어받기 전에 고친 것은 앞일의 것이다
+            plan.signalAt = latest(plan.signalAt, execAt);
             plan.lastSignalAt = now;
             store.save(plan, "다른 세션이 계획을 이어받음");
             session.taskId = plan.taskId;
+            session.liftRemoval(execAt);
+        }
+
+        /** 실행하기 전에 쓴 내 계획이 있는데, 지운 기억 때문에 카드가 없어 카드로는 알 수 없는가. */
+        private static boolean hasPlanWithoutCard(SessionState session, SessionSignal fresh, CardRepo repo) {
+            if (!session.removedIn(repo) || session.removedLiftedAt != null) return false;
+            OffsetDateTime planAt = session.handled.get("planWrittenAt");
+            // 지우기 전에 처리한 계획은 지운 카드에 적혔다
+            boolean wasOnCard = fresh.planWrittenAt() == null && !later(planAt, session.removedAt);
+            return planAt != null && !wasOnCard && !later(planAt, fresh.planExecAt());
+        }
+
+        private void writePlan(SessionState session, SessionSignal fresh) {
+            if (fresh.planWrittenAt() == null) return;
+            attachedCard(session).filter(Card::open).ifPresent(card -> {
+                card.planWrittenAt = fresh.planWrittenAt();
+                card.titleFrom(TitleSource.DOC, fresh.docTitle());
+                store.save(card, null);
+            });
         }
 
         /** 제목과 요약은 PC가 계속 다시 보낸다. 함께 온 신호가 새것이 아니면 앞일의 것이거나 이미 적은 것이다. */
         private void describe(SessionState session, SessionSignal fresh) {
             attachedCard(session).filter(Card::open).ifPresent(card -> {
-                if (fresh.planWrittenAt() != null) {
-                    card.planWrittenAt = fresh.planWrittenAt();
-                    card.titleFrom(TitleSource.DOC, fresh.docTitle());
-                }
                 if (fresh.designAt() != null) {
                     card.designed = true;
                     if (card.status == TaskStatus.INTERVIEWING && !card.stagePinned) card.status = TaskStatus.DESIGNING;
@@ -281,7 +305,7 @@ public final class CardRules {
                     .filter(card -> key.equals(card.key)).findFirst().orElse(null);
             // 사람이 카드를 지운 뒤에도 그 일을 이어서 고쳤다
             boolean lifted = session.removedLiftedAt != null && later(at, session.removedLiftedAt);
-            if (seat == null && session.removedIn(repo) && !lifted) return;
+            boolean continuesRemoved = session.removedIn(repo) && !lifted;
 
             boolean startsMine = mine != null && !beforeMine && !same(mine, seat);
             Card card;
@@ -290,14 +314,14 @@ public final class CardRules {
                 // 커밋하지 않은 앞일과 한 폴더에 섞였다. 나중에 가를 수 없으니 한 카드로 둔다
                 merge(mine, seat.taskId);
                 card = seat;
-                write(card, line);
+                enter(card, line, previous);
             } else if (startsMine) {
                 if (seat != null) release(seat);
                 card = mine;
                 start(card, key, line, previous);
             } else if (seat != null && (!seat.empty() || same(mine, seat))) {
                 card = seat;
-                write(card, line);
+                enter(card, line, previous);
             } else if (seat == null && previous.closedAfter(at)) {
                 // PC가 끊겨 있던 동안의 신호가 끝난 뒤에 왔다
                 card = previous.card();
@@ -306,6 +330,9 @@ public final class CardRules {
                 card.key = key;
                 write(card, line);
                 reason = "끝나기 전의 일이 늦게 도착해 다시 엶";
+            } else if (continuesRemoved) {
+                // 새 카드는 만들지 않는다. 자리에 앉은 남의 빈 카드도 그대로 둔다
+                return;
             } else {
                 if (seat != null) release(seat);
                 card = newCard(repo, TaskStatus.IMPLEMENTING);
@@ -348,6 +375,16 @@ public final class CardRules {
             card.baseAt = latest(card.baseAt, previous.knownAt());
             write(card, line);
             line.stepsBaseAt = previous.stepsAt();
+        }
+
+        /** 이미 있는 카드에 줄을 적는다. 그 줄을 마지막으로 적은 곳이 이 카드가 아니면, 그때까지의 커밋·체크는 앞일의 것이다. */
+        private void enter(Card card, CardLine line, Previous previous) {
+            if (!same(previous.card(), card)) {
+                CardLine kept = card.lines.getOrDefault(line.key, line);
+                kept.baseAt = latest(kept.baseAt, previous.knownAt());
+                kept.stepsBaseAt = latest(kept.stepsBaseAt, previous.stepsAt());
+            }
+            write(card, line);
         }
 
         /** 줄 값을 카드에 적고, 그 값이 알려 주는 단계와 제목을 맞춘다. */

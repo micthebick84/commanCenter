@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import static com.hamonsoft.netismaker.workrecord.CardLine.later;
+
 /** Claude Code 세션 하나. 규칙이 고치고 저장소가 옮기는 값이라 칸을 그대로 연다. */
 public final class SessionState {
 
@@ -19,7 +21,10 @@ public final class SessionState {
     public OffsetDateTime activityAt;
     /** 신호 이름({@code SessionSignal}의 칸)마다 처리한 시각. PC는 지난 신호도 계속 보낸다. */
     public final Map<String, OffsetDateTime> handled = new HashMap<>();
-    /** 하던 카드를 사람이 지운 때와, 그 뒤 처음 새 일을 시작한 때. 그 사이에 고친 것은 지운 일이라 카드로 만들지 않는다. */
+    /**
+     * 하던 카드를 사람이 지운 때와, 그 뒤 처음 새 일을 시작하거나 남의 계획을 이어받은 때.
+     * 그 사이에 고친 것은 지운 일이라 새 카드로 만들지 않는다.
+     */
     public OffsetDateTime removedAt;
     public OffsetDateTime removedLiftedAt;
     public Long removedCatalogId;
@@ -31,5 +36,10 @@ public final class SessionState {
 
     boolean removedIn(CardRepo repo) {
         return removedAt != null && Objects.equals(removedCatalogId, repo.catalogId());
+    }
+
+    /** 이때부터는 지운 일이 아니다. 처음 푼 때를 남긴다. */
+    void liftRemoval(OffsetDateTime at) {
+        if (removedAt != null && removedLiftedAt == null && later(at, removedAt)) removedLiftedAt = at;
     }
 }

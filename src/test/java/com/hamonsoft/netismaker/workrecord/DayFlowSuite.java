@@ -74,7 +74,7 @@ abstract class DayFlowSuite {
     @Test
     void 표의_줄을_모두_읽는다() {
         assertThat(flows("day-flows.txt")).hasSize(61);
-        assertThat(flows("day-flows-more.txt")).hasSize(35);
+        assertThat(flows("day-flows-more.txt")).hasSize(36);
     }
 
     @TestFactory

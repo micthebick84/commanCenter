@@ -33,3 +33,4 @@ K34 카드를 지운 세션이 그사이 남의 카드에 붙었어도 같다 | 
 K35 지운 일의 진행 수는 다음 카드에 안 온다 | 10 S1 edit X; 15 delete 1; steps X 3/7; 20 S1 commit X; push X; 40 S2 edit X; 50 S2 commit X; push X; check 55-300 | 삭제(사람), 작업종료
 K36 지운 뒤 이어받기 전에 한 커밋이 실행 신호와 함께 와도 이어받은 카드를 끝내지 않는다 | 10 S1 edit X; 15 delete 1; 20 S0 interview Y; 22 S0 plan Y; 25 - commit X; push X; 30 S1 exec X; 35 S1 look X; check 40-300 | 삭제(사람), 인터뷰중
 K37 앞 카드가 끝난 뒤 다음 일이 진행 기록부터 새로 쓰면 그 0/5는 다음 카드의 것이다 | 10 S1 edit X; 12 S1 commit X; push X; 15 finish 1; 30 S2 look X; steps X 0/5; 31 S2 look X; 40 S2 edit X; 50 S2 commit X; push X; check 55-300 | 작업종료, 구현중
+K38 두 브랜치의 일이 한 카드에 있으면 열린 MR이 병합된 MR보다 먼저다 | switch X fix/a; 10 S1 edit X; undo X; 15 S1 look X; switch X fix/b; 20 S1 edit X; 30 S1 commit X; mr fix/b merged; offline; switch X fix/a; 40 S1 edit X; 50 S1 commit X; check 55-120; 125 S1 look X; online; mr fix/a open; check 196-201 | PR생성

@@ -56,7 +56,7 @@ J = `src/main/java/com/hamonsoft/netismaker`, T = `src/test/java/com/hamonsoft/n
 | `W/wire/*.java`, `W/RepoKeys.java`, `W/WorkRecordMasker.java` | 받은 글 → 검증된 값, 레포 찾기, 가리기 | 5 |
 | `W/Card.java`·`CardLine.java`·`LineKey.java`·`SessionState.java`·`CardRepo.java`·`CardStore.java`·`CardRules.java`·`BranchTasks.java` | 카드 규칙(설계 §5.3·§5.4), 저장 방식과 무관 | 6 |
 | `W/CompletionRule.java`·`LandingState.java`·`CardActions.java` | 끝남 판정(§5.5)과 사람의 동작, 저장 방식과 무관 | 7 |
-| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 35개 | 7 |
+| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 36개 | 7 |
 | `W/JpaCardStore.java`·`WorkRecordLocks.java`·`WorkRecordRemoval.java`·`DefaultBranches.java`·`SnapshotIngestService.java`, `J/controller/WorkRecordIngestController.java` | 저장·잠금·수신 | 8 |
 | `W/LandingChecker.java`·`WorkRecordCompletionService.java`·`WorkRecordCompletionJob.java`, `J/service/GitLabProjectClient.java` | GitLab 조회와 완료 처리 | 9 |
 | `W/WorkRecordActionService.java`·`WorkRecordViewLoader.java`, `J/dto/WorkRecordView.java`, `J/controller/WorkRecordTaskController.java` | 사람의 동작 4개, 화면용 묶음 | 10 |
@@ -450,7 +450,7 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 
 - [ ] **Step 1:** 두 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 줄 수가 61과 35이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
 - [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`, `줄이_없는_카드도_다시_열린다`, `손댄_카드는_14일이_지나도_안_지워진다`.
-- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 35개).
+- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 36개).
 - [ ] **Step 4:** 흐름이 규칙을 정말 지키는지 본다: `CardRules` 6-c의 `removedLiftedAt` 비교, 6-d의 "어느 줄이든", 6의 정렬, `CompletionRule`의 60분을 하나씩 망가뜨려 각각 36-2, 33-2, 58, 42번이 실패하는지 확인하고 되돌린다. 보고서에 적는다.
 - [ ] **Step 5:** 커밋 `feat: 직접 작업의 끝남 판정과 하루 흐름 시험`
 
@@ -504,7 +504,7 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 **Interfaces:**
 - Produces:
   - `GitLabProjectClient.getRaw(String path, String query) → Raw(int status, JsonNode body)` — 예외를 던지지 않는다. 전체 15초 상한(`sendAsync` + `get(timeout)`, `JevClient:107-109` 방식), 연결 실패·시간 초과·JSON 아님은 `status = 0`. 본문은 로그에 남기지 않는다. 기존 `get`은 그대로
-  - `LandingChecker.check(CardRepo repo, Collection<CardLine> lines) → Map<LineKey, LandingState>`
+  - `LandingChecker.check(CardRepo repo, Collection<CardLine> lines, Integer knownMr) → Map<LineKey, LandingState>`(`knownMr` = 카드에 이미 적힌 MR 번호, 없으면 null)
   - `WorkRecordCompletionService.dueCards(OffsetDateTime now) → List<Long>`(마지막 확인 5분 지남, 오래된 것부터 10장, 빈 카드는 만료 후보만), `checkOne(long taskId)`
   - 설정 `app.work-record.completion-job-enabled`(기본 true, 시험 설정에서 false)
 
@@ -515,10 +515,10 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 | 기본 브랜치 | `repository/merge_base?refs[]=<기본>&refs[]=<ownSha>` 결과 id == `ownSha` → LANDED(기본), 다르면 NOT_LANDED |
 | 그 밖 | `merge_requests?source_branch=…&state=all&scope=all&per_page=100` → 열린 것이 있으면 NOT_LANDED + MR. 병합된 것마다 `sha == ownSha`이거나 `merge_base(sha, ownSha) == ownSha`면 LANDED(그 대상). 아니면 기본 브랜치로 한 번 더 |
 
-`merge_base` 400이고 메시지가 `Could not find ref`로 시작 → NOT_PUSHED, MR 200 빈 목록 → MR 없음, 그 밖의 상태 → UNKNOWN. `Could not find ref`가 MR의 `sha` 쪽 때문이면 그 MR만 건너뛴다. MR이 여럿이면 열린 것 > 병합된 것 > 닫힌 것, 같으면 번호가 큰 것을 카드에 적는다. (Step 5에서) Task 1의 A2가 "안 됨"이면 병합 확인을 `merge_requests/{iid}/commits`에 `ownSha`가 있는지로 바꾼다.
+`merge_base` 400이고 메시지가 `Could not find ref`로 시작 → NOT_PUSHED, MR 200 빈 목록 → MR 없음, 그 밖의 상태 → UNKNOWN. `Could not find ref`가 MR의 `sha` 쪽 때문이면 그 MR만 건너뛴다. `LandingState`에 싣는 MR은 그 카드의 것뿐이다: 열린 것, `ownSha`가 든 병합된 것, `knownMr`. 그 가운데 여럿이면 열린 것 > 병합된 것 > 닫힌 것, 같으면 번호가 큰 것. (Step 5에서) Task 1의 A2가 "안 됨"이면 병합 확인을 `merge_requests/{iid}/commits`에 `ownSha`가 있는지로 바꾼다.
 
 - [ ] **Step 1:** `GitLabProjectClientStatusTest`(JDK `HttpServer`): 200·400(본문 유지)·404·500·429, `본문이_멈추면_시간_안에_돌아온다`(머리만 보내고 멈추는 서버 → 상한 안에 `status 0`), 토큰이 예외·로그에 없음. 상한은 생성자(package-private)로 줄여 시험한다.
-- [ ] **Step 2:** `LandingCheckerTest`(`GitLabMrCloserTest`의 `route` 방식): 표의 갈래 전부, `권한이_없으면_MR_없음이_아니라_알_수_없음`, 보낸 요청이 모두 GET이고 주소가 카탈로그 프로젝트뿐.
+- [ ] **Step 2:** `LandingCheckerTest`(`GitLabMrCloserTest`의 `route` 방식): 표의 갈래 전부, `권한이_없으면_MR_없음이_아니라_알_수_없음`, `이름을_다시_쓴_브랜치의_옛_MR은_싣지_않는다`, `알던_MR이_닫히면_옛_병합_MR이_있어도_닫힌_것을_싣는다`, 보낸 요청이 모두 GET이고 주소가 카탈로그 프로젝트뿐.
 - [ ] **Step 3:** `WorkRecordCompletionJobTest`(`AttachmentRenderJobTest` 방식): 꺼짐·GitLab 미설정이면 스레드를 안 만들고 로그 한 줄(`직접 작업 완료 판정: 켜짐|꺼짐(설정 off)|꺼짐(GitLab 미설정)`), 한 장이 예외여도 다음 장을 본다, 종료 때 5초 안에 멈춘다, 끊긴 조회를 "알 수 없음"으로 적지 않는다.
 - [ ] **Step 4:** `WorkRecordCompletionIntegrationTest`: `조회하는_사이_새_수정이_오면_끝내지_않는다`(조회 뒤 저장 전에 수신을 끼워 넣는 가짜 checker), `끝나면_종료_작업_목록에_closed_at과_함께_나온다`, `종료_메일과_CloseCompletedEvent가_없다`, `14일_빈_카드는_이력을_남기고_지워지며_세션_기억이_없다`, `카탈로그_행이_없어진_카드는_보지_않는다`.
 - [ ] **Step 5:** FAIL → 구현 → PASS. `checkOne`은 읽기(트랜잭션) → 조회(밖) → 잠그고 줄 값·`baseAt`·세션 seq가 읽을 때와 같은지 본 뒤 `CompletionRule.apply`(새로 알게 된 MR 제목은 제목 우선순위대로 반영) → `last_checked_at`·`check_error` 순서다. 다르면 `last_checked_at`도 올리지 않는다.
@@ -765,7 +765,7 @@ clean(text, maxCodePoints) → string | null
 
 ## 부록 A. 하루 흐름 표
 
-표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 35개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
+표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 36개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
 
 | 번호 | 다루는 것 |
 |---|---|

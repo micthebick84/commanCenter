@@ -56,7 +56,7 @@ J = `src/main/java/com/hamonsoft/netismaker`, T = `src/test/java/com/hamonsoft/n
 | `W/wire/*.java`, `W/RepoKeys.java`, `W/WorkRecordMasker.java` | 받은 글 → 검증된 값, 레포 찾기, 가리기 | 5 |
 | `W/Card.java`·`CardLine.java`·`LineKey.java`·`SessionState.java`·`CardRepo.java`·`CardStore.java`·`CardRules.java`·`BranchTasks.java` | 카드 규칙(설계 §5.3·§5.4), 저장 방식과 무관 | 6 |
 | `W/CompletionRule.java`·`LandingState.java`·`CardActions.java` | 끝남 판정(§5.5)과 사람의 동작, 저장 방식과 무관 | 7 |
-| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 36개 | 7 |
+| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 37개 | 7 |
 | `W/JpaCardStore.java`·`WorkRecordLocks.java`·`WorkRecordRemoval.java`·`DefaultBranches.java`·`SnapshotIngestService.java`, `J/controller/WorkRecordIngestController.java` | 저장·잠금·수신 | 8 |
 | `W/LandingChecker.java`·`WorkRecordCompletionService.java`·`WorkRecordCompletionJob.java`, `J/service/GitLabProjectClient.java` | GitLab 조회와 완료 처리 | 9 |
 | `W/WorkRecordActionService.java`·`WorkRecordViewLoader.java`, `J/dto/WorkRecordView.java`, `J/controller/WorkRecordTaskController.java` | 사람의 동작 4개, 화면용 묶음 | 10 |
@@ -440,7 +440,7 @@ record Env(CardStore store, String userId, CardRepo repo, Map<String, Long> devi
 abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream<DynamicTest> 하루_흐름(); }
 ```
 
-`CompletionRule.apply`의 순서: ① 내 커밋이 있는 줄마다 `LANDED`면 `landedAt`·`landedBranch`를 적고 아니면 비운다(`UNKNOWN`은 그대로) ② MR 묶음을 적는다. `mrState`가 앞과 다르면 고정을 푼다 ③ 고정이 아니면 열린 MR → PR생성, PR생성인데 MR이 병합 안 되고 닫힘 → 구현중 ④ 설계 §5.5의 다섯 조건이 모두 맞으면 작업종료 + `closedAt` + 열쇠 비움. 조건 가운데 60분만 놓은 카드에서 건너뛰고, `UNKNOWN`이 하나라도 있으면 끝내지 않는다. 진행 수는 `stepsAt`이 카드 `baseAt`과 줄 `stepsBaseAt`보다 늦을 때만 본다.
+`CompletionRule.apply`의 순서: ① 내 커밋이 있는 줄마다 `LANDED`면 `landedAt`·`landedBranch`를 적고 아니면 비운다(`UNKNOWN`은 그대로) ② 답에 온 MR 가운데 하나를 적는다(열린 것 > 병합된 것 > 닫힌 것, 같으면 번호가 큰 것). `mrState`가 앞과 다르면 고정을 푼다 ③ 고정이 아니면 열린 MR → PR생성. PR생성인데 카드에 적혀 있던 MR이 이번 답에서 병합 안 되고 닫혔고 열린 MR이 없으면 → 구현중(병합된 다른 MR이 있어도). 내 줄 가운데 묻지 못한 줄이 있고 카드에 적혀 있던 MR이 이번 답에 없으면 ②와 ③을 건너뛴다 ④ 설계 §5.5의 다섯 조건이 모두 맞으면 작업종료 + `closedAt` + 열쇠 비움. 조건 가운데 60분만 놓은 카드에서 건너뛰고, `UNKNOWN`이 하나라도 있으면 끝내지 않는다. 진행 수는 `stepsAt`이 카드 `baseAt`과 줄 `stepsBaseAt`보다 늦을 때만 본다.
 
 `CardActions`: `stage`는 인터뷰중·디자인중·구현중만(그 밖 400), `stage`·`finish`는 이미 작업종료인 카드면 409. `stage`는 `stagePinned = handAdjusted = true`, `LANDED`인 줄의 `baseAt = ownAt`. `reopen`은 작업종료만(그 밖 409). `stage`와 똑같이 고정·손댐 표시와 `LANDED`인 줄의 `baseAt = ownAt`을 적용하고, 구현중 + `closedAt` 비움 + 열쇠를 `keyOf`로 다시 만든다. 줄이 없는 카드(인터뷰만 하고 끝낸 것)는 열쇠 없이 연다. `holder`가 있으면 409 `같은 자리에 열린 작업 #N이 있습니다`. `remove`는 열쇠를 비우고 `removedReason = USER`, 붙어 있던 세션마다 `removedAt = now`·`removedCatalogId`·`removedTaskId`(이 카드)·`removedLiftedAt = null`.
 
@@ -448,9 +448,9 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 표 문법: `;`로 나눈 문장. `<분> <세션|-> <동작> <자리…> [asking|working]` — 동작은 `edit commit look interview plan exec newjob report`(`report`는 기록 도구를 부른 것: `reportAt`만 적고 새 토막을 열지 않으며 git도 보지 않는다), `-`는 신호 없이 한 커밋(다음 신호 때 보인다), 자리는 `X`·`Y`(PC A의 폴더)·`B:Y`(PC B의 폴더). `push`·`undo`(수정 되돌림)·`drop`(마지막 커밋 버림)·`steps X 3/7`·`switch X <브랜치>`·`mr <브랜치> open|merged`·`offline`·`online`·`check a-b`(5분마다)·`<분> reopen|finish|delete n`·`<분> stage n <단계>`. 기대는 만들어진 순서대로 단계, 지워졌으면 `삭제(합침|사람|14일)`이다.
 문장의 뜻: `push X`는 그 폴더의 지금 브랜치에 있는 커밋이 모두 기본 브랜치에 들어갔다는 뜻이다(브랜치 이름과 상관없이 `FakeGitLab`이 LANDED로 답한다. 열린 MR이 있으면 NOT_LANDED가 먼저다). `mr <브랜치> merged`는 그때까지 모든 폴더의 그 브랜치 커밋이 병합됐다는 뜻이다. `switch`는 커밋 안 한 수정이 있을 때만 그 표시와 수정 시각을 새 브랜치 줄로 옮기고 앞 줄은 수정 없음으로 만든다. 없으면 아무것도 옮기지 않는다. 어느 쪽이든 앞 줄에 수정 시각이나 커밋이 있거나 그 줄을 보낸 적이 있으면, 다음에 그 폴더를 볼 때 지금 줄보다 먼저 함께 싣는다(PC가 거쳐 간 브랜치도 보는 것과 같다). 활동을 안 적으면 쉬는 중이다. 자리가 있는 신호는 동작이 무엇이든 그 폴더의 지금 줄을 함께 싣고, 자리가 없으면 PC A의 세션 신호만 싣는다(레포는 언제나 하나). 분이 없는 문장은 바로 앞 문장의 시각이고, `n`은 카드가 만들어진 순서다.
 
-- [ ] **Step 1:** 두 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 줄 수가 61과 35이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
-- [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`, `줄이_없는_카드도_다시_열린다`, `손댄_카드는_14일이_지나도_안_지워진다`.
-- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 36개).
+- [ ] **Step 1:** 두 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 줄 수가 61과 37이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
+- [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `알던_MR이_닫히면_병합된_다른_MR이_있어도_구현중으로_돌아온다`, `알던_MR을_묻지_못했으면_다른_줄의_MR로_바꾸지_않는다`, `병합된_MR이_닫힌_MR보다_먼저다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`, `줄이_없는_카드도_다시_열린다`, `손댄_카드는_14일이_지나도_안_지워진다`.
+- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 37개).
 - [ ] **Step 4:** 흐름이 규칙을 정말 지키는지 본다: `CardRules` 6-c의 `removedLiftedAt` 비교, 6-d의 "어느 줄이든", 6의 정렬, `CompletionRule`의 60분을 하나씩 망가뜨려 각각 36-2, 33-2, 58, 42번이 실패하는지 확인하고 되돌린다. 보고서에 적는다.
 - [ ] **Step 5:** 커밋 `feat: 직접 작업의 끝남 판정과 하루 흐름 시험`
 
@@ -513,12 +513,13 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 | 줄 | 순서 |
 |---|---|
 | 기본 브랜치 | `repository/merge_base?refs[]=<기본>&refs[]=<ownSha>` 결과 id == `ownSha` → LANDED(기본), 다르면 NOT_LANDED |
-| 그 밖 | `merge_requests?source_branch=…&state=all&scope=all&per_page=100` → 열린 것이 있으면 NOT_LANDED + MR. 병합된 것마다 `sha == ownSha`이거나 `merge_base(sha, ownSha) == ownSha`면 LANDED(그 대상). 아니면 기본 브랜치로 한 번 더 |
+| 그 밖 | `merge_requests?source_branch=…&state=all&scope=all&per_page=100` → 열린 것이 있으면 NOT_LANDED + MR. 병합된 것마다 `sha == ownSha`이거나 `merge_base(sha, ownSha) == ownSha`면 그 대상을 따라간다(아래). 그런 것이 없으면 기본 브랜치로 한 번 더 |
+| 병합된 MR의 대상 | 기본 브랜치 → LANDED(기본). 다른 브랜치면 `merge_base(기본, ownSha) == ownSha` → LANDED(기본). 아니면 그 브랜치에서 나가는 MR을 같은 조회로 본다: 열린 것이 있으면 NOT_LANDED, `ownSha`가 든 병합된 것이 있으면 그 대상으로 넘어가 되풀이, 둘 다 없으면 LANDED(그 브랜치). 이미 본 브랜치로 가는 MR은 세지 않고, 다섯 번 넘게 이어지면 NOT_LANDED |
 
-`merge_base` 400이고 메시지가 `Could not find ref`로 시작 → NOT_PUSHED, MR 200 빈 목록 → MR 없음, 그 밖의 상태 → UNKNOWN. `Could not find ref`가 MR의 `sha` 쪽 때문이면 그 MR만 건너뛴다. `LandingState`에 싣는 MR은 그 카드의 것뿐이다: 열린 것, `ownSha`가 든 병합된 것, `knownMr`. 그 가운데 여럿이면 열린 것 > 병합된 것 > 닫힌 것, 같으면 번호가 큰 것. (Step 5에서) Task 1의 A2가 "안 됨"이면 병합 확인을 `merge_requests/{iid}/commits`에 `ownSha`가 있는지로 바꾼다.
+`merge_base` 400이고 메시지가 `Could not find ref`로 시작 → NOT_PUSHED, MR 200 빈 목록 → MR 없음, 그 밖의 상태 → UNKNOWN. `Could not find ref`가 MR의 `sha` 쪽 때문이면 그 MR만 건너뛴다. `LandingState`에 싣는 MR은 그 카드의 것뿐이다: 열린 것, `ownSha`가 든 병합된 것, `knownMr`. 그 가운데 여럿이면 열린 것 > 병합된 것 > 닫힌 것, 같으면 번호가 큰 것. 대상을 따라가며 본 다른 브랜치의 MR은 싣지 않는다. (Step 5에서) Task 1의 A2가 "안 됨"이면 병합 확인을 `merge_requests/{iid}/commits`에 `ownSha`가 있는지로 바꾼다.
 
 - [ ] **Step 1:** `GitLabProjectClientStatusTest`(JDK `HttpServer`): 200·400(본문 유지)·404·500·429, `본문이_멈추면_시간_안에_돌아온다`(머리만 보내고 멈추는 서버 → 상한 안에 `status 0`), 토큰이 예외·로그에 없음. 상한은 생성자(package-private)로 줄여 시험한다.
-- [ ] **Step 2:** `LandingCheckerTest`(`GitLabMrCloserTest`의 `route` 방식): 표의 갈래 전부, `권한이_없으면_MR_없음이_아니라_알_수_없음`, `이름을_다시_쓴_브랜치의_옛_MR은_싣지_않는다`, `알던_MR이_닫히면_옛_병합_MR이_있어도_닫힌_것을_싣는다`, 보낸 요청이 모두 GET이고 주소가 카탈로그 프로젝트뿐.
+- [ ] **Step 2:** `LandingCheckerTest`(`GitLabMrCloserTest`의 `route` 방식): 표의 갈래 전부, `권한이_없으면_MR_없음이_아니라_알_수_없음`, `이름을_다시_쓴_브랜치의_옛_MR은_싣지_않는다`, `알던_MR이_닫히면_옛_병합_MR이_있어도_닫힌_것을_싣는다`, `쌓은_MR은_아래_브랜치의_MR이_열려_있는_동안_끝나지_않는다`, `아래_브랜치까지_기본_브랜치에_들어가면_끝난다`, `나가는_MR이_없는_브랜치는_최종_목적지다`, `두_브랜치가_서로_병합해도_맴돌지_않는다`, 보낸 요청이 모두 GET이고 주소가 카탈로그 프로젝트뿐.
 - [ ] **Step 3:** `WorkRecordCompletionJobTest`(`AttachmentRenderJobTest` 방식): 꺼짐·GitLab 미설정이면 스레드를 안 만들고 로그 한 줄(`직접 작업 완료 판정: 켜짐|꺼짐(설정 off)|꺼짐(GitLab 미설정)`), 한 장이 예외여도 다음 장을 본다, 종료 때 5초 안에 멈춘다, 끊긴 조회를 "알 수 없음"으로 적지 않는다.
 - [ ] **Step 4:** `WorkRecordCompletionIntegrationTest`: `조회하는_사이_새_수정이_오면_끝내지_않는다`(조회 뒤 저장 전에 수신을 끼워 넣는 가짜 checker), `끝나면_종료_작업_목록에_closed_at과_함께_나온다`, `종료_메일과_CloseCompletedEvent가_없다`, `14일_빈_카드는_이력을_남기고_지워지며_세션_기억이_없다`, `카탈로그_행이_없어진_카드는_보지_않는다`.
 - [ ] **Step 5:** FAIL → 구현 → PASS. `checkOne`은 읽기(트랜잭션) → 조회(밖) → 잠그고 줄 값·`baseAt`·세션 seq가 읽을 때와 같은지 본 뒤 `CompletionRule.apply`(새로 알게 된 MR 제목은 제목 우선순위대로 반영) → `last_checked_at`·`check_error` 순서다. 다르면 `last_checked_at`도 올리지 않는다.
@@ -765,7 +766,7 @@ clean(text, maxCodePoints) → string | null
 
 ## 부록 A. 하루 흐름 표
 
-표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 36개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
+표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 37개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
 
 | 번호 | 다루는 것 |
 |---|---|

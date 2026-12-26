@@ -804,6 +804,37 @@ class CardRulesTest {
         assertThat(line(1, x).editedAt).isEqualTo(at(20));
     }
 
+    /** 진행 기록을 지웠다가 되살리면 예전 시각 그대로 다시 온다. */
+    @Test
+    void 떠났던_줄로_돌아온_빈_카드의_진행_수_기준은_뒤로_안_간다() {
+        Line x = new Line("X", "main").edited("S1", 10).committed(20, "fix: 로그인").steps(3, 7, 30);
+        send(30, new Session("S1"), x);
+        // S2는 앞일의 자리에서도 다른 브랜치에서도 고쳤다가 되돌리기만 했다
+        Session s2 = new Session("S2").interview(40);
+        x.edited("S2", 50);
+        x.dirty = false;
+        send(50, s2, x);
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(30));
+        Line away = new Line("X", "fix/a").edited("S2", 60);
+        away.dirty = false;
+        send(60, s2, x.noSteps(), away);
+        assertThat(card(2).key).isEqualTo("b:fix/a");
+        State left = store.state();
+
+        send(70, s2, x.edited("S2", 70));
+        send(80, s2, x.steps(3, 7, 30));
+        assertThat(card(2).key).isEqualTo("c:1:X");
+        assertThat(line(2, x).stepsAt).isEqualTo(at(30));
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(30));
+
+        // 떠난 사이에 다른 카드가 거기서 일했으면 그때까지가 앞일이다
+        store.restore(left);
+        send(110, new Session("S3"), x.edited("S3", 90).steps(5, 7, 100).committed(110, "feat: 검색"));
+        send(120, s2, x.edited("S2", 120));
+        assertThat(card(2).key).isEqualTo("c:1:X");
+        assertThat(line(2, x).stepsBaseAt).isEqualTo(at(100));
+    }
+
     @Test
     void 열쇠를_놓았거나_끝난_카드의_줄은_더_안_고친다() {
         Session s1 = new Session("S1");

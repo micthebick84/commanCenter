@@ -374,7 +374,7 @@ public final class CardRules {
             card.key = key;
             card.baseAt = latest(card.baseAt, previous.knownAt());
             write(card, line);
-            line.stepsBaseAt = previous.stepsAt();
+            line.stepsBaseAt = latest(line.stepsBaseAt, previous.stepsAt());
         }
 
         /** 이미 있는 카드에 줄을 적는다. 그 줄을 마지막으로 적은 곳이 이 카드가 아니면, 그때까지의 커밋·체크는 앞일의 것이다. */

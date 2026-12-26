@@ -56,7 +56,7 @@ J = `src/main/java/com/hamonsoft/netismaker`, T = `src/test/java/com/hamonsoft/n
 | `W/wire/*.java`, `W/RepoKeys.java`, `W/WorkRecordMasker.java` | 받은 글 → 검증된 값, 레포 찾기, 가리기 | 5 |
 | `W/Card.java`·`CardLine.java`·`LineKey.java`·`SessionState.java`·`CardRepo.java`·`CardStore.java`·`CardRules.java`·`BranchTasks.java` | 카드 규칙(설계 §5.3·§5.4), 저장 방식과 무관 | 6 |
 | `W/CompletionRule.java`·`LandingState.java`·`CardActions.java` | 끝남 판정(§5.5)과 사람의 동작, 저장 방식과 무관 | 7 |
-| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt` | 하루 흐름 53개 | 7 |
+| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt` | 하루 흐름 61개 | 7 |
 | `W/JpaCardStore.java`·`WorkRecordLocks.java`·`WorkRecordRemoval.java`·`DefaultBranches.java`·`SnapshotIngestService.java`, `J/controller/WorkRecordIngestController.java` | 저장·잠금·수신 | 8 |
 | `W/LandingChecker.java`·`WorkRecordCompletionService.java`·`WorkRecordCompletionJob.java`, `J/service/GitLabProjectClient.java` | GitLab 조회와 완료 처리 | 9 |
 | `W/WorkRecordActionService.java`·`WorkRecordViewLoader.java`, `J/dto/WorkRecordView.java`, `J/controller/WorkRecordTaskController.java` | 사람의 동작 4개, 화면용 묶음 | 10 |
@@ -68,7 +68,7 @@ J = `src/main/java/com/hamonsoft/netismaker`, T = `src/test/java/com/hamonsoft/n
 | `P/mcp/server.js`, `P/.mcp.json`, `P/skills/check/SKILL.md`, `P/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `P/README.md` | 도구 2개, 설치 | 16 |
 | `CLAUDE.md`, `README.md`, `F/scripts/hydration-smoke.mjs` | 문서·전체 확인 | 17 |
 
-순서: Task 1의 "혼자 할 수 있는 줄"은 먼저 한다. "사용자와 함께 할 줄"은 Task 14 전까지만 끝나면 된다 — Task 2~13은 그 결과에 기대지 않는다.
+순서: Task 1의 "혼자 할 수 있는 줄"은 먼저 한다. "사용자와 함께 할 줄"은 Task 14 전까지만 끝나면 된다 — Task 2~13은 그 결과에 기대지 않는다. 다만 B9의 다른 PC 부분과 B10은 그 PC에 설치할 때 확인한다(Task 17 Step 7 ⑥).
 
 ---
 
@@ -109,7 +109,7 @@ J = `src/main/java/com/hamonsoft/netismaker`, T = `src/test/java/com/hamonsoft/n
 - [ ] **Step 1:** 결과 문서를 두 표와 빈 결과 칸으로 만든다.
 - [ ] **Step 2:** A1~A3를 돌리고 결과를 적는다. A1이 실패하면 여기서 멈추고 사용자에게 알린다.
 - [ ] **Step 3:** 커밋 `docs: 직접 작업 기록 사전 시험 결과(혼자 확인한 것)`
-- [ ] **Step 4:** (Task 14 전) 사용자에게 시험용 플러그인 설치를 묻고, 승인을 받으면 B1~B10을 함께 확인해 적은 뒤 지운다.
+- [ ] **Step 4:** (Task 14 전) 사용자에게 시험용 플러그인 설치를 묻고, 승인을 받으면 B1~B8과 B9의 이 PC 부분을 함께 확인해 적은 뒤 지운다. B9의 다른 PC 부분과 B10 칸에는 `설치할 때 확인`이라고 적는다.
 - [ ] **Step 5:** 커밋 `docs: 직접 작업 기록 사전 시험 결과(앱에서 확인한 것)`
 
 ---
@@ -152,6 +152,7 @@ CREATE TABLE com.work_record (                       -- 카드 한 장(직접 �
   stage_pinned BOOLEAN NOT NULL DEFAULT false, hand_adjusted BOOLEAN NOT NULL DEFAULT false,
   mr_iid INT, mr_url VARCHAR(500), mr_state VARCHAR(10), mr_target VARCHAR(255),
   continued_from_task_id BIGINT, merged_into_task_id BIGINT, removed_reason VARCHAR(10),
+  last_signal_at TIMESTAMPTZ NOT NULL DEFAULT now(),   -- Card.lastSignalAt: 이 카드에 마지막으로 온 신호(서버 시각). 빈 카드 14일 판정과 화면의 나이
   last_checked_at TIMESTAMPTZ, check_error VARCHAR(40), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE UNIQUE INDEX uq_work_record_open_key ON com.work_record (user_id, repo_catalog_id, card_key)
   WHERE card_key IS NOT NULL;                        -- 끝나거나 지워지거나 넘기면 card_key를 비운다
@@ -262,7 +263,7 @@ record SessionSignal(String id, String repo, WorkActivity activity, OffsetDateTi
 record LineSignal(long seq, String repo, String checkout, String branch, String session, OffsetDateTime editedAt,
     boolean dirty, String ownSha, OffsetDateTime ownAt, String ownTitle, Integer stepsDone, Integer stepsTotal,
     OffsetDateTime stepsAt) {}
-// SnapshotParser.parse(byte[] body) → Parsed(Snapshot snapshot, List<Reply> badItems) | BadBody 예외(→ 400)
+// SnapshotParser.parse(byte[] body) → Parsed(Snapshot snapshot, List<IngestReply.Result> badItems) | BadBody(String reason) 예외(→ 400)
 record IngestReply(List<Result> results, List<String> unknownRepos) { record Result(long seq, Code code) {} }
 enum Code { OK, BAD_ITEM, CARD_LIMIT, RETRY }
 Optional<RepoCatalogEntry> RepoKeys.find(String hash)   // 켜진 GitLab 카탈로그만, 겹치면 가장 작은 id
@@ -272,15 +273,15 @@ static String WorkRecordMasker.clean(String text, int maxCodePoints)  // 가리�
 
 **받은 쪽·보낸 쪽 약속(계약 파일이 고정한다)**
 - 시각은 epoch 밀리초. 형식 번호 1이 아니면 400. 모르는 칸은 무시한다.
-- 한 `item` = 한 세션의 한 토막. **새 일 신호(`interviewAt`·`newJobAt`)가 오면 새 토막을 연다.** 그때 앞 토막에는 새 신호 직전의 줄 값을 먼저 적는다. 아직 못 보낸 토막 안에서는 줄마다 가장 새 값만 남긴다.
+- 한 `item` = 한 세션의 한 토막. **새 일 신호(`interviewAt`·`newJobAt`)나 계획 실행(`planExecAt`)이 오면 새 토막을 연다.** 그때 아직 못 보낸 앞 토막이 있으면 새 신호 직전의 줄 값을 거기에 먼저 적는다(없으면 앞 토막을 새로 만들지 않는다). 이때 본 줄 값은 어느 경우든 새 토막에도 싣는다 — 새 신호보다 이른 근거는 규칙 6-b가 앞 카드로 보낸다. 아직 못 보낸 토막 안에서는 줄마다 가장 새 값만 남긴다.
 - 토막은 **처음 만들어진 순서**로 보낸다. 줄마다 자기 `seq`가 있어, 다른 세션의 토막에 든 더 오래된 관찰은 API가 버린다(같은 PC의 순번은 모두 한 줄에서 나온다).
-- `OK`·`BAD_ITEM`이면 PC가 그 토막을 지운다(보낸 뒤 바뀌었으면 남긴다). `CARD_LIMIT`·`RETRY`면 API가 거기서 멈추고 뒤 토막은 결과에 넣지 않는다 — 순서가 뜻을 가지기 때문이다. PC는 다음 신호 때 다시 보내고, 같은 토막이 `RETRY`를 10번 받으면 버린다.
+- `OK`·`BAD_ITEM`이면 PC가 그 토막을 지운다(보낸 뒤 바뀌었으면 남긴다). `CARD_LIMIT`·`RETRY`면 API가 거기서 멈추고 뒤 토막은 결과에 넣지 않는다 — 순서가 뜻을 가지기 때문이다. PC는 다음 신호 때 다시 보내고, 같은 토막이 처음 `RETRY`를 받은 지 하루가 지나도 `RETRY`면 버린다(횟수로 세지 않는다 — 신호가 잦으면 몇 분 만에 버리게 된다). 예외: `unknownRepos`에 든 레포의 세션 신호는 `OK`를 받아도 지우지 않고 들고 있는다(Task 15).
 - 검증: 세션·기기 폴더 표시는 `[A-Za-z0-9._-]{1,64}`, 레포 표시는 16진수 64자, 커밋은 40자, 브랜치 1~255자, 줄은 토막당 20개까지, `0 ≤ stepsDone ≤ stepsTotal ≤ 999`. 어기면 그 토막만 `BAD_ITEM`.
 - PC가 해시하는 원격은 `origin`, 없으면 하나뿐인 원격, 여럿이면 세지 않는다.
 
 `repo-hash.json`은 `[{name, url, normalized, sha256}]`: https·`ssh://user@host:2222/…`·`user@host:group/repo.git`·대문자·끝 `/`·`.git` 없음·사용자와 비밀번호가 든 https가 모두 같은 `git.example.com/group/sub/repo`가 되고, 로컬 경로·`file://`·빈 글은 `normalized: null`.
 `secret-mask.json`은 `[{name, text, max, expected}]`: `password=…`·`비밀번호: …`·`api_key=…`, `https://토큰@host`, `glpat-…`·`ghp_…`·`sk-ant-…`, `swr_…`, 비밀이 자르는 위치에 걸친 글(가린 뒤 자른다), 이모지가 200번째에 걸친 글(반쪽 글자 없음), 비밀이 없는 글(그대로).
-`outbox.json`은 `[{name, events, expectedItems}]`: 부록 A의 51~57번 상황을 PC 쪽 사건으로 적고 나와야 할 토막의 순서·줄 값·`seq` 대소를 적는다. Task 7의 `FakePc`와 Task 15의 `store.test.js`가 같은 파일을 읽는다.
+`outbox.json`은 `[{name, events, expectedItems}]`: 부록 A의 51~57·59·65번 상황과 이어진 PC에서 온 새 일 신호(16-2번)를 PC 쪽 사건으로 적고 나와야 할 토막의 순서·줄 값·`seq` 대소를 적는다. Task 7의 `FakePc`와 Task 15의 `store.test.js`가 같은 파일을 읽는다.
 
 - [ ] **Step 1:** 계약 파일 네 개를 손으로 쓴다(해시 값은 `node -e`로 계산해 넣는다).
 - [ ] **Step 2:** 세 시험을 쓴다. `RepoKeysTest`에는 `깃허브_카탈로그는_찾지_않는다`(닫을 수 없는 카드가 생긴다), `꺼진_행은_찾지_않는다`, `겹치면_작은_id`가 있다. `SnapshotParserTest`는 계약 파일의 맞는 예·틀린 예 전부와 `21개째_토막은_400`.
@@ -331,23 +332,28 @@ CardRules.apply(String userId, long deviceId, Item item, OffsetDateTime now) →
 static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/task-<번호> 이거나 그 뒤가 '-'
 ```
 
-**말의 뜻(설계 §5.3)** — `근거(l)` = max(수정 시각, 내 커밋 시각). `내 커밋이 있는 줄` = `ownAt`이 카드 `baseAt`과 줄 `baseAt` 둘보다 늦은 줄. `빈 카드` = 내 커밋이 있는 줄도 미커밋 수정이 있는 줄도 없는 카드. `열림` = 지우지 않았고 작업종료가 아님. `놓은 카드` = 열려 있는데 열쇠가 비었음. 열쇠: 세션 `s:<기기>:<세션>`, 기본 브랜치 `c:<기기>:<폴더>`, 그 밖 `b:<브랜치>`.
+**말의 뜻(설계 §5.3)** — `근거(l)` = max(수정 시각, 내 커밋 시각). `내 커밋이 있는 줄` = `ownAt`이 카드 `baseAt`과 줄 `baseAt` 둘보다 늦은 줄. `빈 카드` = 내 커밋이 있는 줄도 미커밋 수정이 있는 줄도 없는 카드. 단 사람이 손댄 카드(`handAdjusted`)는 줄이 하나도 없을 때만 빈 카드다. 판정은 `Card.empty()` 한 곳에 둔다. `열림` = 지우지 않았고 작업종료가 아님. `놓은 카드` = 열려 있는데 열쇠가 비었음. 열쇠: 세션 `s:<기기>:<세션>`, 기본 브랜치 `c:<기기>:<폴더>`, 그 밖 `b:<브랜치>`.
 
-**순서와 판단** — 설계 §5.3을 53개 하루 흐름으로 돌려 보며 확정했다. 아래에서 벗어나면 부록 표의 흐름이 틀어진다.
+**순서와 판단** — 설계 §5.3을 61개 하루 흐름으로 돌려 보며 확정했다. 아래에서 벗어나면 부록 표의 흐름이 틀어진다.
 
 ```
 세션 신호 (item.session)
  1 세션 행의 seq보다 큰 것만: activity, activityAt을 적는다. 붙은 카드의 lastSignalAt = now
+   (카드를 만들 때, 세션을 붙일 때, 줄을 적을 때도 그 카드의 lastSignalAt = now)
  2 신호마다 handled에 적힌 시각보다 늦은 것만 새 신호다. 처리하면 handled를 올린다
    새 일 T = 늦은 쪽(interviewAt, newJobAt) / 약한 시작 = planWrittenAt, planApprovedAt, reportAt
-   T가 새 신호: 지운 기억이 있고 T <= removedAt 이면 무시. 아니면 붙은 카드가 (없음 | 안 열림 | 빈 카드 아님)일 때
-      세션 열쇠의 빈 카드를 만든다(signalAt = T). 지운 기억이 있으면 removedLiftedAt = T
-   약한 시작이 새 신호: 붙은 열린 카드가 없고 지운 기억도 없을 때만 같은 방식으로 만든다
- 3 planExecAt이 새 신호이고 붙은 카드가 (열린 카드이면서 비었지 않거나 planWrittenAt이 있음)이 아니면:
-      후보 = 같은 레포의 열린 빈 카드, 세션 열쇠, planWrittenAt < planExecAt. 정확히 하나면
+   T가 새 신호: 같은 레포의 지운 기억이 있고 T <= removedAt 이면 무시. 아니면
+      지운 기억이 있고(어느 레포든) T > removedAt 이고 removedLiftedAt이 비었으면 removedLiftedAt = T(처음 푼 때를 남긴다)
+      붙은 카드가 (없음 | 안 열림 | 빈 카드 아님)이면 세션 열쇠의 빈 카드를 만든다(signalAt = T)
+   약한 시작이 새 신호: 붙은 열린 카드도, 붙은 살아 있는 심포니 작업도, 같은 레포의 안 풀린 지운 기억도 없을 때만
+      세션 열쇠의 빈 카드를 만든다. signalAt은 비운다(새 일이 아니라서 앞서 한 수정·커밋도 이 카드로 온다)
+   세션 열쇠를 줄 때는(여기와 3) 같은 레포에서 그 열쇠를 가진 다른 열린 카드의 열쇠를 먼저 비운다(기록 "다음 일로 넘어감")
+ 3 planExecAt이 새 신호이고 살아 있는 심포니 작업에 붙어 있지 않고 붙은 카드가 (열린 카드이면서 비었지 않거나 planWrittenAt이 있음)이 아니면:
+      후보 = 나를 뺀 같은 레포의 열린 빈 카드, 세션 열쇠, planWrittenAt < planExecAt. 정확히 하나면
       내 빈 카드를 후보에 합치고(MERGED) 후보의 열쇠를 내 세션 열쇠로 바꿔 붙는다
  4 붙은 열린 카드에 적는다: planWrittenAt, designAt이면 designed와 인터뷰중 → 디자인중(고정이 아니면),
-      제목(TitleSource가 같거나 높을 때), 설명(reportSummary)
+      제목(TitleSource가 같거나 높을 때), 설명(reportSummary. 새 카드는 어느 길로 만들든 요약이 없으면 `직접 작업 기록입니다.`)
+ 세션 신호의 레포를 모르면(카탈로그에 없음) unknownRepos에 넣고 2~4를 건너뛰며 handled를 올리지 않는다
 줄 (item.lines) — 모르는 레포의 줄은 unknownRepos에 넣고 건너뛴다. 저장된 같은 줄의 seq보다 작은 seq는 버린다
  5 앞 = lastCardWithLine. 아는 근거 = 앞의 그 줄 근거(없으면 처음). 앞이 열려 있으면 앞.baseAt과 비교해 늦은 쪽
    새 근거가 없는 줄을 먼저 모두: 그 줄을 가진 열린(놓지 않은) 카드 중 가장 나중 것의 줄 값만 고친다
@@ -357,17 +363,18 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
    b 나 = 그 세션의 붙은 카드(같은 레포), 자리 = 열쇠가 같은 열린 카드
      머묾 = 나가 열린 빈 카드이고 signalAt이 있고 근거 <= signalAt   (세션은 나에 붙은 채로 둔다)
    c 그 세션에 지운 기억이 있고(같은 레포) 자리가 없고 근거 > removedLiftedAt 이 아니면 버린다
-   d 나가 열린 빈 카드, handAdjusted 아님, 나 != 자리, 근거 > signalAt:
+   d 나가 열린 빈 카드, 나 != 자리, 근거 > signalAt(비었으면 참):
        자리가 있고 자리의 "어느 줄이든" 미커밋 수정이 있으면 → 나를 자리에 합치고 줄을 자리에 적는다
        아니면 자리는 열쇠를 놓고(기록 "다음 일로 넘어감") 나가 그 열쇠를 갖는다.
          나.baseAt = 늦은 쪽(나.baseAt, 아는 근거), 줄.stepsBaseAt = 앞 줄의 stepsAt
-   e 자리가 있으면: 자리가 빈 카드이고 handAdjusted가 아니고 나가 아니면 자리는 열쇠를 놓고 새 카드. 아니면 자리에 적는다
+   e 자리가 있으면: 자리가 빈 카드이고 나가 아니면 자리는 열쇠를 놓고 새 카드. 아니면 자리에 적는다
    f 앞이 작업종료이고 지우지 않았고 근거 < 앞.closedAt → 앞을 다시 연다(구현중, 열쇠 되돌림)
    g 새 카드(구현중, baseAt = 아는 근거, stepsBaseAt = 앞 줄의 stepsAt)
      e·f·g에서 머묾이면 세션을 카드에 붙이지 않는다
- 7 줄을 적은 뒤: 카드가 비지 않았고 단계가 구현중보다 앞이고 고정이 아니면 구현중.
-     고정인데 이 신호로 내 커밋 시각이 더 늦어졌으면 고정을 푼다. 커밋 제목으로 제목을 채운다(FALLBACK일 때)
- 새 카드를 만들 때마다 createdSince(하루)가 한도면 그 건 전체를 CARD_LIMIT으로 되돌린다(아무것도 안 바뀜)
+ 7 줄을 적은 뒤: 먼저, 고정인데 이 신호로 내 커밋 시각이 더 늦어졌으면 고정을 푼다. 그다음 내 커밋이 있는 줄이나
+     미커밋 수정이 있는 줄이 있고 단계가 구현중보다 앞이고 고정이 아니면 구현중. 커밋 제목으로 제목을 채운다(FALLBACK일 때)
+ 새 카드를 만들 때마다 createdSince(하루)가 한도면 그 건 전체를 CARD_LIMIT으로 되돌린다(아무것도 안 바뀜).
+   되돌리는 것은 부른 쪽이다: Task 8은 그 토막의 트랜잭션, 시험은 InMemoryCardStore의 되돌리기
 ```
 
 - [ ] **Step 1:** `InMemoryCardStore`(모든 저장·조회에 깊은 복사 — 저장을 잊은 코드가 통과하지 않게)와 `BranchTasksTest`를 쓴다: `netismaker/task-12`·`x/netismaker/task-12`·`netismaker/task-12-foo` → 12, `netismaker/task-12foo`·`task-12`·`netismaker/task-`·`netismaker/task-99999999999999999999` → 없음.
@@ -381,6 +388,10 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
   - `모르는_레포는_알려_주고_나머지_줄은_처리한다`
   - `하루_30장을_넘으면_CARD_LIMIT이고_그_건은_아무것도_안_바꾼다`
   - `다른_사용자의_같은_브랜치에는_붙지_않는다`
+  - `심포니_작업에_붙은_세션이_보고해도_카드가_안_생긴다`, `심포니_작업에_붙은_세션은_남의_계획_카드를_안_가져간다`
+  - `다른_레포를_고친_세션이_처음_레포에서_새_인터뷰를_해도_열쇠가_겹치지_않는다`(앞 빈 카드는 열쇠를 놓고 새 카드)
+  - `다른_레포의_지운_기억은_약한_시작을_안_막는다`, `지운_뒤_다른_레포에서_시작한_새_일도_기억을_푼다`
+  - `요약이_없으면_기본_설명`, `모르는_레포의_세션_신호는_나중에_다시_처리된다`
 - [ ] **Step 3:** FAIL 확인 → `CardRules` 구현 → `./gradlew test --tests '*CardRulesTest' --tests '*BranchTasksTest' --no-daemon` PASS.
 - [ ] **Step 4:** 커밋 `feat: 직접 작업을 어느 카드에 붙일지 정하는 규칙`
 
@@ -390,7 +401,7 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
 
 **Files:**
 - Create: `W/LandingState.java`, `W/CompletionRule.java`, `W/CardActions.java`
-- Create(시험): `T/workrecord/DayFlowSuite.java`(추상), `T/workrecord/InMemoryDayFlowTest.java`, `T/workrecord/FakePc.java`, `T/workrecord/FakeGitLab.java`
+- Create(시험): `T/workrecord/DayFlowSuite.java`(추상), `T/workrecord/InMemoryDayFlowTest.java`, `T/workrecord/FakePc.java`, `T/workrecord/FakeGitLab.java`, `T/workrecord/FakePcTest.java`, `T/workrecord/CompletionRuleTest.java`, `T/workrecord/CardActionsTest.java`
 - Move: `docs/superpowers/plans/2026-12-26-direct-work-record-flows.txt` → `src/test/resources/workrecord/day-flows.txt`
 
 **Interfaces:**
@@ -403,25 +414,28 @@ record LandingState(Kind kind, String branch, Mr mr) { enum Kind { NOT_PUSHED, N
 record Decision(boolean changed, String reason) {}
 static Decision CompletionRule.apply(Card card, Map<LineKey, LandingState> landing,
     List<SessionState> attached, OffsetDateTime now)          // 카드를 고친다(단계·MR·landed·작업종료)
-static Decision CompletionRule.expire(Card card, OffsetDateTime now)   // 빈 카드 14일
+static Decision CompletionRule.expire(Card card, OffsetDateTime now)   // 빈 카드 14일. handAdjusted면 지우지 않는다
 final class CardActions { static void rename(Card c, String title);
     static void stage(Card c, TaskStatus to, Map<LineKey, LandingState> landing, OffsetDateTime now);
     static void finish(Card c, OffsetDateTime now);
+    static Optional<String> keyOf(Card c);   // 가장 최근 줄의 열쇠, 줄이 없으면 빈 값. 부르는 쪽이 holder를 찾을 때 쓴다
     static void reopen(Card c, Optional<Card> holder, Map<LineKey, LandingState> landing, OffsetDateTime now);
     static List<SessionState> remove(Card c, List<SessionState> attached, OffsetDateTime now); }
-abstract class DayFlowSuite { abstract CardStore store(); @TestFactory Stream<DynamicTest> 하루_흐름(); }
+record Env(CardStore store, String userId, CardRepo repo, Map<String, Long> devices) {}   // devices: "A"·"B" → 기기 id
+abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream<DynamicTest> 하루_흐름(); }
 ```
 
 `CompletionRule.apply`의 순서: ① 내 커밋이 있는 줄마다 `LANDED`면 `landedAt`·`landedBranch`를 적고 아니면 비운다(`UNKNOWN`은 그대로) ② MR 묶음을 적는다. `mrState`가 앞과 다르면 고정을 푼다 ③ 고정이 아니면 열린 MR → PR생성, PR생성인데 MR이 병합 안 되고 닫힘 → 구현중 ④ 설계 §5.5의 다섯 조건이 모두 맞으면 작업종료 + `closedAt` + 열쇠 비움. 조건 가운데 60분만 놓은 카드에서 건너뛰고, `UNKNOWN`이 하나라도 있으면 끝내지 않는다. 진행 수는 `stepsAt`이 카드 `baseAt`과 줄 `stepsBaseAt`보다 늦을 때만 본다.
 
-`CardActions`: `stage`는 인터뷰중·디자인중·구현중만(그 밖 400), `stagePinned = handAdjusted = true`, `LANDED`인 줄의 `baseAt = ownAt`. `reopen`은 작업종료만(그 밖 409), 구현중 + `closedAt` 비움 + 열쇠를 가장 최근 줄에서 다시 만들고, `holder`가 있으면 409 `같은 자리에 열린 작업 #N이 있습니다`. `remove`는 열쇠를 비우고 `removedReason = USER`, 붙어 있던 세션마다 `removedAt = now`·`removedCatalogId`·`removedLiftedAt = null`.
+`CardActions`: `stage`는 인터뷰중·디자인중·구현중만(그 밖 400), `stage`·`finish`는 이미 작업종료인 카드면 409. `stage`는 `stagePinned = handAdjusted = true`, `LANDED`인 줄의 `baseAt = ownAt`. `reopen`은 작업종료만(그 밖 409). `stage`와 똑같이 고정·손댐 표시와 `LANDED`인 줄의 `baseAt = ownAt`을 적용하고, 구현중 + `closedAt` 비움 + 열쇠를 `keyOf`로 다시 만든다. 줄이 없는 카드(인터뷰만 하고 끝낸 것)는 열쇠 없이 연다. `holder`가 있으면 409 `같은 자리에 열린 작업 #N이 있습니다`. `remove`는 열쇠를 비우고 `removedReason = USER`, 붙어 있던 세션마다 `removedAt = now`·`removedCatalogId`·`removedLiftedAt = null`.
 
 **흐름 시험이 도는 방식** — 규칙을 직접 부르지 않고 실제 길을 지난다: `FakePc`가 표의 문장을 받아 Task 5의 토막 규칙대로 `Item`을 만들고(끊긴 동안 쌓고, 토막이 생긴 순서로 보냄) JSON으로 바꿔 `SnapshotParser` → `CardRules`로 넣는다. `check`는 `FakeGitLab`(push·MR 상태)이 답한 `LandingState`로 `CompletionRule`을 부른다. 시각은 `2026-01-01T00:00Z + t분`이다.
 표 문법: `;`로 나눈 문장. `<분> <세션|-> <동작> <자리…> [asking|working]` — 동작은 `edit commit look interview plan exec newjob`, `-`는 신호 없이 한 커밋(다음 신호 때 보인다), 자리는 `X`·`Y`(PC A의 폴더)·`B:Y`(PC B의 폴더). `push`·`undo`(수정 되돌림)·`drop`(마지막 커밋 버림)·`steps X 3/7`·`switch X <브랜치>`·`mr <브랜치> open|merged`·`offline`·`online`·`check a-b`(5분마다)·`<분> reopen|finish|delete n`·`<분> stage n <단계>`. 기대는 만들어진 순서대로 단계, 지워졌으면 `삭제(합침|사람|14일)`이다.
+문장의 뜻: `push X`는 그 폴더의 지금 브랜치에 있는 커밋이 모두 기본 브랜치에 들어갔다는 뜻이다(브랜치 이름과 상관없이 `FakeGitLab`이 LANDED로 답한다. 열린 MR이 있으면 NOT_LANDED가 먼저다). `mr <브랜치> merged`는 그때까지 모든 폴더의 그 브랜치 커밋이 병합됐다는 뜻이다. `switch`는 커밋 안 한 수정이 있을 때만 그 표시와 수정 시각을 새 브랜치 줄로 옮기고 앞 줄은 수정 없음으로 만든다. 없으면 아무것도 옮기지 않는다. 활동을 안 적으면 쉬는 중이다. 자리가 있는 신호는 동작이 무엇이든 그 폴더의 지금 줄을 함께 싣고, 자리가 없으면 PC A의 세션 신호만 싣는다(레포는 언제나 하나). 분이 없는 문장은 바로 앞 문장의 시각이고, `n`은 카드가 만들어진 순서다.
 
-- [ ] **Step 1:** 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 표의 줄 수가 53이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게).
-- [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`.
-- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --no-daemon` PASS(하루 흐름 53개).
+- [ ] **Step 1:** 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 표의 줄 수가 61이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
+- [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`, `줄이_없는_카드도_다시_열린다`, `손댄_카드는_14일이_지나도_안_지워진다`.
+- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개).
 - [ ] **Step 4:** 흐름이 규칙을 정말 지키는지 본다: `CardRules` 6-c의 `removedLiftedAt` 비교, 6-d의 "어느 줄이든", 6의 정렬, `CompletionRule`의 60분을 하나씩 망가뜨려 각각 36-2, 33-2, 58, 42번이 실패하는지 확인하고 되돌린다. 보고서에 적는다.
 - [ ] **Step 5:** 커밋 `feat: 직접 작업의 끝남 판정과 하루 흐름 시험`
 
@@ -431,7 +445,7 @@ abstract class DayFlowSuite { abstract CardStore store(); @TestFactory Stream<Dy
 
 **Files:**
 - Create: `W/JpaCardStore.java`, `W/WorkRecordLocks.java`, `W/DefaultBranches.java`, `W/SnapshotIngestService.java`, `J/controller/WorkRecordIngestController.java`
-- Modify: `J/repository/WorkRecord*Repository.java`(조회 추가), `J/service/TaskService.java:593-626`(`softDelete`에서 직접 작업이면 `WorkRecordRemoval`을 부름 — `@Autowired` setter)
+- Modify: `J/repository/WorkRecord*Repository.java`(조회 추가), `J/service/TaskService.java:593-626`(`softDelete`의 첫 문장으로 `work_record.user_id`를 작업 id로 값만 읽는다 — `Task` 엔티티는 올리지 않는다. 값이 있으면 그 주인으로 `WorkRecordLocks.lockUser`를 먼저 잡고, 없으면(보통 작업) 아무것도 하지 않는다. 그다음 기존 `findActiveByIdForUpdate`부터는 그대로 두고, 삭제 표시를 할 때 직접 작업이면 `WorkRecordRemoval`을 부른다 — `@Autowired` setter, 주입되지 않은 기존 시험에서는 건너뛴다)
 - Create: `W/WorkRecordRemoval.java`
 - Test: `T/workrecord/JpaDayFlowIntegrationTest.java`, `T/workrecord/ConcurrentIngestIntegrationTest.java`, `T/workrecord/WorkRecordIngestControllerTest.java`
 
@@ -439,20 +453,20 @@ abstract class DayFlowSuite { abstract CardStore store(); @TestFactory Stream<Dy
 - Consumes: Task 4 `DevicePrincipal`·`WorkRecordDeviceService.noteSignal/noteReject`, Task 5 `SnapshotParser`·`RepoKeys`·`IngestReply`, Task 6·7
 - Produces:
   - `WorkRecordLocks.lockUser(String userId)` — `pg_advisory_xact_lock(hashtextextended('work-record:' || :userId, 0))`, 트랜잭션 안에서만
-  - `WorkRecordLocks.lockCard(long taskId) → Optional<Card>` — 잠그지 않고 주인을 읽음 → 사용자 잠금 → `findByIdForUpdate` → 다시 확인(직접 작업이고 안 지움)
-  - `SnapshotIngestService.ingest(DevicePrincipal who, Snapshot s) → IngestReply`
-  - `WorkRecordRemoval.removeByUser(Task t, OffsetDateTime now)`
+  - `WorkRecordLocks.lockCard(long taskId) → Optional<Card>` — `work_record.user_id`를 값으로만 읽음(이 트랜잭션에서 잠그기 전에 `Task`·`WorkRecord` 엔티티를 올리지 않는다 — 이미 올라온 엔티티는 잠금 조회가 새 값으로 바꿔 주지 않는다. 권한 확인도 잠근 뒤에 한다. 직접 작업이 아니면 아무것도 잠그지 않고 빈 값) → 사용자 잠금 → `findByIdForUpdate` → 다시 확인(직접 작업이고 안 지움)
+  - `SnapshotIngestService.ingest(DevicePrincipal who, SnapshotParser.Parsed p) → IngestReply` — `badItems`도 보낸 순서 자리에 결과로 담는다(멈춘 뒤의 것은 담지 않는다)
+  - `WorkRecordRemoval.removeByUser(Task t, OffsetDateTime now)` — 사용자와 작업 행이 이미 잠긴 상태에서만 부르고 스스로 잠그지 않는다
   - `DefaultBranches.of(RepoCatalogEntry e) → Optional<String>` — 카탈로그 값, 비었으면 GitLab 프로젝트 값(1시간 기억, 실패도 1분 기억)
 
 정한 것
 - **잠금 순서는 언제나 사용자 → 작업 행 → 딸린 줄이다.** 카드의 열쇠나 상태를 쓰는 곳(수신, 끝남 판정, 14일 정리, 사람의 동작 4개, 삭제)은 모두 `WorkRecordLocks`를 지난다. 다른 곳에서 `work_record`를 쓰지 않는다.
-- 토막 하나가 트랜잭션 하나다. 저장하지 못할 토막은 `BAD_ITEM`으로 받아 버리고, 예상 못 한 오류면 그 토막을 되돌리고 `RETRY`를 적은 뒤 멈춘다. 기본 브랜치를 알 수 없어도 `RETRY`다. GitLab 조회는 트랜잭션 밖에서 먼저 한다.
+- 토막 하나가 트랜잭션 하나다. 저장하지 못할 토막은 `BAD_ITEM`으로 받아 버리고, 예상 못 한 오류면 그 토막을 되돌리고 `RETRY`를 적은 뒤 멈춘다. `CARD_LIMIT`이면 역시 그 토막의 트랜잭션을 되돌리고 멈춘다. 기본 브랜치를 알 수 없어도 `RETRY`다. GitLab 조회는 트랜잭션 밖에서 먼저 한다.
 - 열쇠를 넘길 때는 앞 카드의 열쇠를 비우고 flush한 다음 새 카드에 넣는다(부분 유니크 인덱스는 문장마다 검사된다).
 - 활동 신호는 `task.updated_at`을 바꾸지 않는다. 단계·제목·MR이 바뀔 때만 바꾼다 — 작업 탭이 `updated_at` 순이라 켜 둔 세션이 맨 위를 차지하지 않게.
 - 카드가 가리키는 `repo_catalog_id`가 비면(카탈로그 행 삭제) 그 카드는 규칙이 찾지 않고 판정도 하지 않는다.
 - 본문은 컨트롤러가 `getInputStream()`에서 64KB+1바이트까지만 읽는다(넘으면 413). 로그는 `기기 id · 건수 · 결과`만.
 
-- [ ] **Step 1:** `WorkRecordIngestControllerTest`(`@WebMvcTest`): 빈 목록 200과 `noteSignal`, `probe`의 레포는 카탈로그에 없는 것만 `unknownRepos`로(카드·기록은 안 바뀜), 64KB+1 → 413(길이 머리글 없이 보내도), 21건 → 400과 `noteReject("TOO_MANY")`, 깨진 JSON 400, 응답 본문에 제목·레포·카드 번호가 없음.
+- [ ] **Step 1:** `WorkRecordIngestControllerTest`(`@WebMvcTest`): 빈 목록 200과 `noteSignal`, `probe`의 레포는 카탈로그에 없는 것만 `unknownRepos`로(카드·기록은 안 바뀜), 64KB+1 → 413(길이 머리글 없이 보내도), 21건 → 400과 `noteReject("TOO_MANY")`, 깨진 JSON 400, 응답 본문에 제목·레포·카드 번호가 없음. `틀린 토막이 섞이면 그 토막만 BAD_ITEM으로 답에 있고 나머지는 처리된다`.
 - [ ] **Step 2:** `JpaDayFlowIntegrationTest extends DayFlowSuite`(흐름마다 새 사용자 id). `ConcurrentIngestIntegrationTest`:
   - `두_PC가_동시에_같은_브랜치를_보내도_카드가_한_장`(스레드 둘, 20회 반복, 예외 0)
   - `보내는_중에_사람이_지워도_500이_없고_카드가_되살아나지_않는다`
@@ -519,10 +533,10 @@ record WorkRecordView(boolean recordOnly, String activity, OffsetDateTime lastSi
   record Session(String pcName, String activity, OffsetDateTime lastSignalAt) {} }
 ```
 
-`activity`는 `WORKING|ASKING|IDLE|null`이고 서버가 30분 규칙과 `작업 중 > 답 기다림 > 쉼` 순서를 적용한다. `branch`·커밋은 가장 최근 근거의 줄이다. 보통 작업에 세션이 붙었으면 `recordOnly=false`이고 활동·PC·마지막 신호만 채운다. 목록은 한 쪽의 id를 모아 세 표를 각각 한 번씩만 읽는다(`TaskController.list`의 기존 방식).
+`activity`는 `WORKING|ASKING|IDLE|null`이고 서버가 30분 규칙과 `작업 중 > 답 기다림 > 쉼` 순서를 적용한다. `branch`·커밋은 가장 최근 근거의 줄이다. 보통 작업에 세션이 붙었으면 `recordOnly=false`이고 활동·PC·마지막 신호만 채운다. 목록은 한 쪽의 id를 모아 세 표를 각각 한 번씩만 읽는다(`TaskController.list`의 기존 방식). 진행 수는 `stepsAt`이 카드 `baseAt`과 줄 `stepsBaseAt`보다 늦을 때만 채운다(`CompletionRule`과 함수 하나를 함께 쓴다).
 
 - [ ] **Step 1:** `WorkRecordActionServiceTest`: `인터뷰중으로_되돌리면_올라간_커밋은_지난_일이_된다`, `GitLab에_물을_수_없으면_503이고_아무것도_안_바뀐다`(`stage`·`reopen`은 잠그기 전에 `LandingChecker`로 지금 올라갔는지 본다 — 방금 push하고 판정이 돌기 전에 되돌리면 저장된 값으로는 알 수 없다. 하루 흐름 10-2), `GitLab이_설정되지_않았으면_올라간_것이_없다고_본다`, `다시_열_자리가_찼으면_409와_번호`, `빈_제목은_400·501자는_400`, `남의_카드는_일반_사용자가_못_바꾼다`, 동작마다 이력 한 줄(actor `user`).
-- [ ] **Step 2:** `WorkRecordViewIntegrationTest`: `목록_20건에_묶음_조회가_3번`(쿼리 수), `31분_전_작업_중은_활동이_null`, `보통_작업에는_키가_null이고_예전_칸은_그대로`, `일반_사용자_응답에도_비밀이_없다`(기기 토큰 해시·체크아웃 id·세션 id가 응답에 없음), `종료_목록에_MR이나_반영_커밋이_나온다`.
+- [ ] **Step 2:** `WorkRecordViewIntegrationTest`: `목록_20건에_묶음_조회가_3번`(쿼리 수), `31분_전_작업_중은_활동이_null`, `보통_작업에는_키가_null이고_예전_칸은_그대로`, `일반_사용자_응답에도_비밀이_없다`(기기 토큰 해시·체크아웃 id·세션 id가 응답에 없음), `종료_목록에_MR이나_반영_커밋이_나온다`, `앞_일의_진행_수는_보이지_않는다`.
 - [ ] **Step 3:** FAIL → 구현 → PASS(`ClosedTaskControllerTest`는 새 칸에 맞춰 고친다). 기존 `TaskController*Test` PASS.
 - [ ] **Step 4:** 커밋 `feat: 직접 작업의 제목·단계·끝냄·다시 열기와 화면용 묶음`
 
@@ -532,7 +546,7 @@ record WorkRecordView(boolean recordOnly, String activity, OffsetDateTime lastSi
 
 **Files:**
 - Create: `F/composables/workRecord.ts`, `F/composables/workRecord.spec.ts`, `F/components/tasks/WorkRecordLine.vue`
-- Modify: `F/composables/taskStages.ts`(`moveFor`:159, `StageCardTask`:191, `buildStages`:235, `attentionGroup`:374, `sortForMobile`:391, `stageSteps`:432, `nextAction`:476), `F/pages/tasks/index.vue`(행 타입 37-62, 카드 773-884), `F/components/tasks/TaskCardCompact.vue`(18-38, 148-180), `F/components/tasks/TaskActionSheet.vue`(130-149), `F/composables/useTaskActions.ts:13`, `F/composables/taskDetailTypes.ts:69-121`
+- Modify: `F/composables/taskStages.ts`(`moveFor`:159, `StageCardTask`:191, `buildStages`:235, `attentionGroup`:374, `sortForMobile`:391, `stageSteps`:432, `nextAction`:476), `F/pages/tasks/index.vue`(행 타입 37-62, 카드 773-884), `F/components/tasks/TaskCardCompact.vue`(18-38, 148-180), `F/components/tasks/TaskActionSheet.vue`(72-74, 130-149), `F/composables/useTaskActions.ts:13`, `F/composables/taskDetailTypes.ts:69-121`
 - Test: `F/composables/taskStages.spec.ts`(기존에 더함), `F/test/work-record-cards.spec.ts`
 
 **Interfaces:**
@@ -557,11 +571,11 @@ export const DIRECT_CHIP = '직접 작업'
 
 화면에서 정한 것
 - **숨기는 기준은 언제나 `isRecordOnly(task)`다.** 보통 작업도 `workRecord`를 가질 수 있다.
-- 단계 막대: 배포는 끝난 뒤에도 `skipped`, 디자인은 `designed`일 때만 `done`이고 아니면 `skipped`(현재 디자인중이면 `current`). `attentionGroup`은 직접 작업의 PR생성을 `active`로 돌려준다.
-- `moveFor`는 직접 작업에 null(끌기·승인 버튼 없음). `nextAction`은 null을 주지 않는다(null이면 모바일 아래 막대와 ⋮까지 사라진다) — `primary` 없이 글만: 작업종료 밖은 `PC에서 진행 중입니다 — 기준 브랜치에 들어가면 저절로 끝납니다`, 작업종료는 `작업 종료 — {landedText}`(MR이 있으면 `작업 종료 — !{iid} 병합`, 둘 다 없으면 `작업 종료 — 사람이 끝냄`).
-- 카드: 상태 칩 옆에 `직접 작업` 칩, 브랜치 자리에 `workRecord.branch`, 나이는 `lastSignalAt`. 재시도·배포·종료·수정 요청 단추와 모바일 시트의 배포 항목은 없고 삭제와 ⋮는 그대로다.
+- 단계 막대: 배포는 끝난 뒤에도 `skipped`, 디자인은 `designed`일 때만 `done`이고 아니면 `skipped`(현재 디자인중이면 `current`). `attentionGroup`은 직접 작업의 PR생성을 `active`로 돌려준다. 데스크톱 카드의 작은 막대(`buildStages`의 `steps`)도 직접 작업이면 `stageSteps` 결과로 색을 정한다(`skipped`는 초록이 아니라 회색).
+- `moveFor`는 직접 작업에 null(끌기·승인 버튼 없음). `nextAction`은 null을 주지 않는다(null이면 모바일 아래 막대와 ⋮까지 사라진다) — `primary` 없이 글만: 작업종료 밖은 `PC에서 진행 중입니다 — 기준 브랜치에 들어가면 저절로 끝납니다`, 작업종료는 `작업 종료 — {landedText}`(`mr.state`가 `MERGED`면 `작업 종료 — !{iid} 병합`, 아니고 `landedText`도 없으면 `작업 종료 — 사람이 끝냄`).
+- 카드: 상태 칩 옆에 `직접 작업` 칩, 카드와 모바일 시트 머리글의 브랜치 자리에 `workRecord.branch`(없으면 `githubBranch`). 모바일 카드의 나이(`ageOf(updatedAt)` 자리)는 `lastSignalAt`(없으면 `updatedAt`), 데스크톱의 `등록 후`와 경과 막대는 지금처럼 `createdAt`. 재시도·배포·종료·수정 요청 단추와 모바일 시트의 배포 항목은 없고 삭제와 ⋮는 그대로다.
 
-- [ ] **Step 1:** `workRecord.spec.ts`: 위 글 모양마다 한 줄(조각이 하나씩 빠진 경우, PC 둘, 활동 null, 보통 작업). `taskStages.spec.ts`에 직접 작업 다섯 상태 × `stageSteps`·`attentionGroup`·`moveFor`·`nextAction`, 그리고 `workRecord`가 붙은 보통 작업은 결과가 예전과 같다는 시험.
+- [ ] **Step 1:** `workRecord.spec.ts`: 위 글 모양마다 한 줄(조각이 하나씩 빠진 경우, PC 둘, 활동 null, 보통 작업). `taskStages.spec.ts`에 직접 작업 다섯 상태 × `stageSteps`·`attentionGroup`·`moveFor`·`nextAction`, 그리고 `workRecord`가 붙은 보통 작업은 결과가 예전과 같다는 시험. MR이 `OPEN`·`CLOSED`인 작업종료는 `병합`이라고 하지 않는다. 직접 작업의 `buildStages`에서 건너뛴 단계는 회색이다.
 - [ ] **Step 2:** `work-record-cards.spec.ts`(`setViewportWidth`로 1280·390): 칩·브랜치·마지막 줄이 보이고, `draggable`이 false이고, 재시도·배포·종료가 없고, `board-delete`(데스크톱)·`sheet-remove`(모바일)가 있다. 보통 작업 + 연결된 세션은 단추가 그대로이고 마지막 줄만 늘어난다. 제목은 평문으로만 그린다(`<img onerror>`가 글자로 보인다).
 - [ ] **Step 3:** `npx vitest run composables/workRecord.spec.ts composables/taskStages.spec.ts test/work-record-cards.spec.ts` FAIL → 구현 → PASS, `npx vitest run` 전체 PASS.
 - [ ] **Step 4:** 커밋 `feat: 작업 탭에 직접 작업 카드 표시`
@@ -581,11 +595,11 @@ export const DIRECT_CHIP = '직접 작업'
 
 상세에서 직접 작업일 때 — 보인다: PC, 작업 브랜치, 마지막 커밋(앞 8자리 + 제목), MR 링크(`!{iid}`), 올라간 브랜치, 진행 수, 연결된 세션(PC · 활동 · 마지막 신호), `작업 #N에서 이어짐` 링크, `단계 고정됨`, 판정 오류(`GitLab을 확인하지 못했습니다`), 이력(기존 카드 633·1328). 없앤다: 모델·노력·구현 방식 칩(436-439), 워커 안내 띠(466), `새 작업으로 등록`(471·730), 종료 카드(486-617), 배포 카드(1073-1236), 수정 요청 이력(653·1238), DB 변경(661·1070), 지난 인터뷰(973). 이 카드들이 부르는 조회도 하지 않는다.
 
-동작과 글: `제목 바꾸기`(prompt, 200자), `단계 바로잡기`(라디오 `인터뷰중·디자인중·구현중`, 아래 `고정됩니다 — 새 커밋이나 MR 변화가 생기면 다시 저절로 움직입니다`), `끝났다고 표시`(확인창 `GitLab을 확인하지 않고 끝난 것으로 옮깁니다. 계속할까요?`), `다시 열기`(작업종료일 때만, 확인창 `구현중으로 되돌립니다. 이미 올라간 커밋은 지난 일로 봅니다.`). 409·503은 창을 닫지 않고 글을 보여 준다.
+동작과 글: `제목 바꾸기`(prompt, 200자), `단계 바로잡기`(라디오 `인터뷰중·디자인중·구현중`, 아래 `고정됩니다 — 새 커밋이나 MR 변화가 생기면 다시 저절로 움직입니다`), `끝났다고 표시`(확인창 `GitLab을 확인하지 않고 끝난 것으로 옮깁니다. 계속할까요?`), `다시 열기`(작업종료일 때만, 확인창 `구현중으로 되돌립니다. 이미 올라간 커밋은 지난 일로 봅니다.`). 409·503은 서버의 글을 그대로 알림으로 보이고 상세를 다시 읽는다(창은 확인을 누를 때 닫힌다).
 
 종료 화면: 직접 작업이면 PR 자리에 MR 링크, 없으면 `landedText`, 둘 다 없으면 `사람이 끝냄`. 납품 파일·부분 패치 단추는 없다. `다시 열기`는 상세에만 둔다.
 
-- [ ] **Step 1:** `work-record-detail.spec.ts`(1280·390): 보이는 것·없어진 것 목록 그대로, 없어진 카드의 API가 안 불림, 동작 4개의 주소와 바디, 409 글이 보이고 창이 남음, 등록자도 관리자도 아니면 동작이 없음, 보통 작업 상세는 그대로. `closed-page.spec.ts`에 세 가지 결과물 표시.
+- [ ] **Step 1:** `work-record-detail.spec.ts`(1280·390): 보이는 것·없어진 것 목록 그대로, 없어진 카드의 API가 안 불림, 동작 4개의 주소와 바디, 409·503 글이 알림으로 보이고 성공 알림은 없음, 등록자도 관리자도 아니면 동작이 없음, 보통 작업 상세는 그대로. `closed-page.spec.ts`에 세 가지 결과물 표시.
 - [ ] **Step 2:** FAIL → 구현 → PASS, `npx vitest run` 전체와 `npm run typecheck` PASS(이 PC에서 `.nuxt`가 없으면 `npx nuxi prepare` 먼저).
 - [ ] **Step 3:** 커밋 `feat: 직접 작업 상세와 종료 작업 화면`
 
@@ -610,10 +624,10 @@ export const DIRECT_CHIP = '직접 작업'
 
 ### Task 14: 플러그인의 git 읽기
 
-Task 1의 B 줄이 모두 채워진 뒤 시작한다. "안 되면" 칸에 걸린 줄은 이 작업과 다음 두 작업에 먼저 반영한다.
+Task 1의 B1~B8과 B9의 이 PC 부분이 채워진 뒤 시작한다(B9의 다른 PC 부분과 B10은 Task 17에서 채운다). "안 되면" 칸에 걸린 줄은 이 작업과 다음 두 작업에 먼저 반영한다.
 
 **Files:**
-- Create: `P/package.json`(`private`, `type: commonjs`, `engines.node >=18`, `scripts.test = "node --test"`, 의존성 없음), `P/lib/limits.js`, `P/lib/git.js`, `P/lib/repo.js`, `P/lib/commits.js`, `P/lib/mask.js`
+- Create: `P/package.json`(`version: 0.1.0`, `private`, `type: commonjs`, `engines.node >=18`, `scripts.test = "node --test"`, 의존성 없음), `P/lib/limits.js`, `P/lib/git.js`, `P/lib/repo.js`, `P/lib/commits.js`, `P/lib/mask.js`
 - Create(시험): `P/test/helpers/tempRepo.js`, `P/test/git.test.js`·`commits.test.js`·`repo.test.js`·`mask.test.js`
 - Modify: `.github/workflows/ci.yml`(잡 `claude-plugin`, 이름 `Claude plugin (node test)`, `windows-latest`+Node 24와 `ubuntu-latest`+Node 18, `npm ci`·캐시 없음)
 
@@ -626,17 +640,17 @@ repoOf(anyPath) → Promise<{ root, branch, remoteUrl } | null>   // branch는 H
 isProductFile(relPath) → boolean                     // '/' 구분, docs/ 아래와 *.md(대소문자 무시) 제외
 isIgnored(root, relPath) → Promise<boolean>
 dirtyOf(root, relPaths) → Promise<string[] | null>   // 아직 커밋 안 된 것만
-ownCommits({ root, branch, prev, sessionStartedAt, hadDirtyFiles }) → Promise<{ counted, own: { sha, at, title } | null } | null>
+ownCommits({ root, branch, prev, sessionStartedAt, hadDirtyFiles, dirtyCheckedAt }) → Promise<{ counted, own: { sha, at, title } | null } | null>
 normalize(url) → string | null;  repoHash(url) → string | null
 clean(text, maxCodePoints) → string | null
 ```
 
-- git은 `execFile('git', ['-c','core.longpaths=true','-c','core.quotePath=false','-c','core.fsmonitor=false', …])`, env에 `GIT_OPTIONAL_LOCKS=0`·`GIT_TERMINAL_PROMPT=0`·`LC_ALL=C`. 허용하는 하위 명령은 `rev-parse symbolic-ref remote config reflog show status merge-base check-ignore` 여덟과 `for-each-ref`뿐이고 그 밖의 이름은 던진다. `remote`는 `remote`·`remote get-url`, `config`는 `--get`, `reflog`는 `show`만.
-- 브랜치 기록은 `git reflog show --date=unix --format=%H%x00%gd%x00%gs%x00%s -n 200 refs/heads/<브랜치> --`. 시각은 `%gd`의 `@{…}` 안 숫자(기록된 시각), 종류는 `%gs`의 첫 `:` 앞. 세는 종류·rebase·"센 것은 계속 센다"는 설계 §5.2 그대로다. `prev`(앞 결과의 `counted`)와 합치고 `merge-base --is-ancestor`가 1인 것만 뺀다(실행 실패면 그대로 둔다). `counted`는 최근 50개.
-- `hadDirtyFiles`가 있으면 세션 시작 전이라도 그 파일을 담은 커밋을 센다. 파일이 없는 커밋(제품 파일 0개)은 `git show --name-only --format= -z <sha>`로 가른다.
+- git은 `execFile('git', ['-c','core.longpaths=true','-c','core.quotePath=false','-c','core.fsmonitor=false', …])`, env에 `GIT_OPTIONAL_LOCKS=0`·`GIT_TERMINAL_PROMPT=0`·`LC_ALL=C`. 허용하는 하위 명령은 `rev-parse symbolic-ref remote config reflog show status merge-base check-ignore` 아홉과 `for-each-ref`뿐이고 그 밖의 이름은 던진다. `remote`는 `remote`·`remote get-url`, `config`는 `--get`, `reflog`는 `show`만. 3초 제한은 `execFile`의 `timeout`이 아니라 직접 건 타이머로 한다. Windows는 자식이 살아 있을 때 `taskkill /PID <pid> /T /F`로 트리째 끝내고(런처가 먼저 죽으면 진짜 git이 남고 taskkill도 못 찾는다, 전례 `repoPrepare.ts`의 `execFileWithTreeKill`) null을 준다.
+- 브랜치 기록은 `git reflog show --date=unix --format=%H%x00%gd%x00%gs%x00%s -n 200 refs/heads/<브랜치> --`. 시각은 `%gd`의 `@{…}` 안 숫자(기록된 시각), 종류는 `%gs`의 첫 `:` 앞. 단, rebase 마침은 첫 `:`로 자르기 전에 본다 — `%gs`가 `rebase` 또는 `pull`로 시작하고 ` (finish): `를 담은 줄이다(git은 pull에 준 인자를 그대로 적는다). 세는 종류(충돌을 풀고 이어 간 cherry-pick은 `commit (cherry-pick)`으로 남는다)·rebase·"센 것은 계속 센다"는 설계 §5.2 그대로다. `prev`(앞 결과의 `counted`)와 합치고 최근 것부터 `merge-base --is-ancestor`를 본다. 1이면 rebase 규칙을 먼저 적용하고 아니면 뺀다(실행 실패면 그대로 둔다). 닿는 것을 하나 찾으면 멈추고, 그보다 오래된 것은 확인하지 않고 남긴다. `counted`는 최근 50개.
+- `hadDirtyFiles`(앞 확인 때 커밋 안 돼 있던 파일)가 있으면, 세션 시작 전이라도 그 앞 확인 시각(`dirtyCheckedAt`) 뒤에 기록된 커밋 가운데 그 파일을 담은 것만 센다. 그보다 오래된 커밋은 같은 파일을 담아도 세지 않는다. 파일이 없는 커밋(제품 파일 0개)은 `git show --name-only --format= -z <sha>`로 가른다.
 
-- [ ] **Step 1:** `commits.test.js` — 실제 git을 임시 폴더에서(`GIT_CONFIG_GLOBAL`=빈 파일, `GIT_CONFIG_NOSYSTEM=1`, `-b main`, 고정한 날짜): 새 커밋·amend·revert·cherry-pick은 세고 merge·fast-forward pull은 안 센다; 문서만 든 커밋은 건너뛴다; 세션 전 커밋은 안 세고 `hadDirtyFiles`를 담은 커밋은 센다; reset으로 버리면 앞의 것으로 돌아간다; rebase하면 번호는 새것·시각은 원래 것; rebase만 있고 센 것이 없으면 null; 브랜치를 지우면 `prev` 그대로; `모르는 reflog 줄`(지어낸 `%gs`)은 무시; `커밋 없는 레포`·`detached HEAD`·git 아닌 폴더는 null이고 던지지 않는다; `한글과 공백이 든 폴더`와 한글 파일 이름; Windows에서는 260자 가까운 경로.
-- [ ] **Step 2:** `git.test.js`: 허용 밖 명령은 던진다, 3초를 넘으면 null이고 자식이 남지 않는다(느린 가짜 git을 PATH 앞에), 실행 뒤 `.git/index`의 mtime이 그대로다. `repo.test.js`·`mask.test.js`는 Task 5의 계약 파일을 그대로 돈다(`origin` 우선, 여럿이면 null).
+- [ ] **Step 1:** `commits.test.js` — 실제 git을 임시 폴더에서(`GIT_CONFIG_GLOBAL`=빈 파일, `GIT_CONFIG_NOSYSTEM=1`, `-b main`, 고정한 날짜): 새 커밋·amend·revert·cherry-pick(충돌을 풀고 이어 간 것도)은 세고 merge·fast-forward pull은 안 센다; 문서만 든 커밋은 건너뛴다; 세션 전 커밋은 안 세고 `hadDirtyFiles`를 담은 커밋은 센다(앞 확인보다 오래된, 같은 파일을 담은 커밋은 안 센다); 새 브랜치만 만들면 null; reset으로 버리면 앞의 것으로 돌아간다; rebase하면(`git rebase`, `pull --rebase origin main`, `pull.rebase=true`의 `pull`) 번호는 새것·시각은 원래 것; rebase만 있고 센 것이 없으면 null; 브랜치를 지우면 `prev` 그대로; `모르는 reflog 줄`(지어낸 `%gs`)은 무시; `커밋 없는 레포`·`detached HEAD`·git 아닌 폴더는 null이고 던지지 않는다; `한글과 공백이 든 폴더`와 한글 파일 이름; Windows에서는 260자 가까운 경로.
+- [ ] **Step 2:** `git.test.js`: 허용 밖 명령은 던진다, 3초를 넘으면 null이고 자식이 남지 않는다(실행 파일과 앞 인자를 시험에서 바꿀 수 있게 해 `process.execPath` + 손자를 띄우는 느린 스크립트로 — Windows의 `execFile('git')`은 PATH의 `.cmd`·셸 스크립트를 쓰지 않는다 — 손자까지 남지 않는지 본다), 실행 뒤 `.git/index`의 mtime이 그대로다. `repo.test.js`·`mask.test.js`는 Task 5의 계약 파일을 그대로 돈다(`origin` 우선, 여럿이면 null).
 - [ ] **Step 3:** `cd claude-plugin/symphony-record && node --test` FAIL → 구현 → PASS. `ci.yml`에 잡을 더한다.
 - [ ] **Step 4:** 커밋 `feat: 기록 플러그인의 git 읽기와 커밋 세기`
 
@@ -650,28 +664,29 @@ clean(text, maxCodePoints) → string | null
 
 **Interfaces:**
 - Consumes: Task 14 전부, Task 5의 `outbox.json`·`snapshot-v1.json`
-- Produces: `openStore(dir)`(`{ secret, nextSeq(now), line(key), saveLine, session(id), saveSession, outbox, pause(repo, until) }`), `applyEvent(store, event, now)`(훅 입력 → 보관함 변화, `{ send: boolean }`), `flush(store, { serverUrl, token, pluginVersion, now })` → `{ status }`
+- Produces: `openStore(dir)`(`{ secret, nextSeq(now), line(key), saveLine, session(id), saveSession, outbox, pause(repo, until) }`), `applyEvent(store, event, now)`(훅 입력 → 보관함 변화, `{ send: boolean }`), `flush(store, { serverUrl, token, pluginVersion, now })` → `{ status }`, `post(body, { serverUrl, token })` → `{ status, reply }`(`flush`도 이것으로만 보낸다 — 주소·넘겨주기·5초 규칙은 여기 한 곳). store에는 `paused()`·`unpause(repo)`·`outbox.summary()` → `{ count, oldestAt }`도 있다
 
 보관 자리는 `~/.symphony-record/`(시험은 env `SYMPHONY_RECORD_HOME`). 파일: `id`(임의값, 한 번만 쓴다) · `state.json`(순번·멈춘 레포·거절된 토큰의 해시) · `lines/*.json`(줄마다 센 커밋·고친 파일·마지막으로 보낸 때) · `sessions/*.json`(시작 시각·고친 폴더·토막 번호, 30일 뒤 지움) · `outbox/*.json`(토막 하나에 한 파일).
-- 쓰기는 잠금 파일(`wx`, 10초 지나면 낡은 것으로 보고 빼앗음, 5초 기다려도 못 잡으면 이번 신호를 버린다) → 임시 파일 → rename. 읽다 깨진 파일은 `.bad`로 옮기고 빈 것에서 시작한다. `id`는 따로 두어 상태가 깨져도 같은 폴더가 같은 카드로 이어진다.
+- 쓰기는 잠금 파일(`wx`, 10초 지나면 낡은 것으로 보고 빼앗음, 5초 기다려도 못 잡으면 이번 신호를 버린다) → 임시 파일 → rename. 읽다 깨진 파일은 `.bad`로 옮기고 빈 것에서 시작한다. git은 잠금을 잡기 전에 돌리고, 잠금 안에서는 파일을 다시 읽어 합쳐 쓰기만 한다. git 결과는 그 git을 시작한 시각이 저장된 확인 시각보다 늦을 때만 줄에 적는다. `id`는 따로 두어 상태가 깨져도 같은 폴더가 같은 카드로 이어진다.
 - 보내기는 별도 잠금(`send.lock`)으로 한 프로세스만 한다. 못 잡으면 보내지 않고 끝난다(잡은 쪽이 끝내기 전에 보관함을 한 번 더 본다).
 
 | 훅 | 바꾸는 것 | git | 보냄 |
 |---|---|---|---|
 | SessionStart | 처음 보는 세션이면 시작 시각. 카드 신호 없음(`compact`·`clear`·`resume`·`fork`도) | 최근 14일 안에 보낸 줄 10개까지 | 언제나(빈 목록이라도 = 연결 확인) |
 | UserPromptSubmit | 작업 중. `prompt`는 읽지 않는다 | 안 봄 | 예 |
-| UserPromptExpansion `^superpowers:` · PostToolUse `Skill` | `brainstorming` → 인터뷰(새 토막), `writing-plans` → 계획 작성, `executing-plans`·`subagent-driven-development` → 계획 실행 | 안 봄 | 예 |
+| UserPromptExpansion `^superpowers:` · PostToolUse `Skill` | `brainstorming` → 인터뷰(새 토막), `writing-plans` → 계획 작성, `executing-plans`·`subagent-driven-development` → 계획 실행(새 토막) | 새 토막을 여는 신호면 토막을 열기 직전에 현재 폴더 + 이 세션이 고친 폴더(60초 제한 없음). 그 밖은 안 봄 | 예 |
 | PreToolUse 선택 질문·계획 승인 | 답 기다리는 중 | 안 봄 | 예 |
 | PostToolUse 선택 질문·계획 승인 | 작업 중, 계획 승인이면 승인 시각 | 안 봄 | 예 |
 | PostToolUse 수정 | 제품 파일이면 줄의 수정 시각·고친 파일, `docs/superpowers/{specs,plans}/*.md`면 문서 제목과 — 이 세션에 인터뷰나 계획 작성 신호가 있을 때만 — 계획 작성 시각 | 줄마다 60초에 한 번 | git을 본 때만 |
-| PostToolUse `report_work` | 제목·설명·디자인·진행 수, `new_job`이면 새 토막 | 안 봄 | 예 |
+| PostToolUse `report_work` | 제목·설명·디자인·진행 수, `new_job`이면 새 토막 | `new_job`이면 토막을 열기 직전에 현재 폴더 + 이 세션이 고친 폴더(60초 제한 없음). 그 밖은 안 봄 | 예 |
 | Stop · StopFailure | 쉬는 중. `background_tasks`에 도는 것이 있으면 작업 중 그대로 | 현재 폴더 + 이 세션이 고친 폴더, 진행 수 | 예 |
 | Interrupt | 쉬는 중(보관함에만, 1초 안) | 안 봄 | 아니오 |
 
-- 레포는 고친 파일이 속한 저장소다. 신호만 있고 레포를 모르면(현재 폴더가 저장소가 아니거나 원격을 셀 수 없음) 토막을 들고 있다가 첫 수정 때 채운다.
+- 줄의 `session`은 보낸 세션이 아니라 그 줄을 마지막으로 고친 세션이다(없으면 확인한 세션).
+- 줄의 레포는 고친 파일이 속한 저장소다. 세션 신호의 레포는 스펙·계획 문서를 쓴 저장소, 없으면 현재 폴더의 저장소다. 둘 다 없거나, 원격을 셀 수 없거나, 멈춘 레포거나, `unknownRepos`로 답이 온 레포면 그 세션 신호는 `OK`를 받아도 지우지 않고 들고 있다가 첫 수정 때 그 레포로 바꿔 보낸다. 들고 있는 동안 뒤 토막은 막지 않는다.
 - `agent_id`가 있고 폴더나 브랜치가 B7에서 적은 임시 이름이면 그 세션의 폴더 줄에 수정 시각만 올린다.
 - 활동은 훅이 **시작한** 시각이 더 늦을 때만 덮는다.
-- 진행 수: `.superpowers/sdd/*/progress.md` 중 가장 최근 것, 서로 다른 `^Task (\d+): complete` ÷ 첫 줄 `plan: <경로>` 문서의 `^### Task \d+` 수, 시각은 파일의 mtime. 계획 문서를 못 찾거나 0이면 없음.
+- 진행 수: `.superpowers/sdd/*/progress.md` 중 가장 최근 것, 서로 다른 `^Task (\d+): complete` ÷ 첫 줄 `plan: <경로>` 문서의 `^### Task \d+` 수, 시각은 파일의 mtime. 계획 문서를 못 찾거나 0이면 없음. `report_work`가 보고한 수는 그 세션이 마지막으로 고친 줄에 싣고, 고친 줄이 없으면 싣지 않는다.
 - 문서 제목은 첫 `# ` 줄에서 끝의 `Implementation Plan`·`설계`·`구현 계획`을 뗀 것.
 - 전송: `POST {server_url}/api/work-records/ingest/v1/snapshots`, 주소는 `https:`만(`localhost`·`127.0.0.1`은 `http:` 허용), `redirect: 'error'`, 5초, 20건·60KB씩 순서대로. `401` → 그 토큰의 해시를 적고 토큰이 바뀔 때까지 안 보냄. `404`·`429`·`5xx`·끊김 → 그대로 두고 끝. `400`·`413` → 한 건씩 다시 보내 걸린 건만 버림. `unknownRepos` → 하루 멈춤.
 - `hook.js`는 `CLAUDE_CODE_ENTRYPOINT`가 `sdk-`로 시작하거나 `SYMPHONY_RECORD_OFF=1`이거나 주소·토큰이 비면 아무 파일도 만들지 않고 끝난다. 시작하자마자 20초(Interrupt 1초) 감시 타이머를 걸고, 어떤 오류에서도 표준 출력·표준 오류 없이 종료 코드 0이다.
@@ -679,7 +694,7 @@ clean(text, maxCodePoints) → string | null
 `hooks.json`은 `{"type":"command","command":"node","args":["${CLAUDE_PLUGIN_ROOT}/scripts/hook.js"],"async":true}` 하나를 위 표의 사건에 건다. matcher: `UserPromptExpansion` `^superpowers:`, `PreToolUse` `AskUserQuestion|ExitPlanMode`, `PostToolUse` `Edit|Write|NotebookEdit|Skill|AskUserQuestion|ExitPlanMode|mcp__plugin_symphony-record_record__report_work`. `Interrupt`는 `async`를 붙이지 않는다.
 
 - [ ] **Step 1:** `store.test.js`: `outbox.json`의 사례 전부, `깨진 상태 파일`(줄·상태·토막 각각 반쯤 잘린 JSON → 던지지 않고 순번은 앞보다 큼, `id`가 그대로라 폴더 표시가 같음), `동시에 쓰는 훅 20개`(자식 프로세스 20개 → 줄의 고친 파일 20개가 모두 남고 순번이 겹치지 않음), 낡은 잠금을 빼앗음, 30일 지난 토막을 버림.
-- [ ] **Step 2:** `track.test.js`: 위 표의 줄마다 입력 하나 → 나온 신호. 여기에 `문서만 고치면 신호가 없다`, `저장소 밖 파일은 무시`, `브랜치를 바꾸면 고친 파일과 시각이 새 줄로 가고 앞 줄은 수정 없음`, `폴더가 없어지면 수정 없음`, `늦게 끝난 앞 훅이 활동을 되돌리지 않는다`, `배경 작업이 돌면 쉬는 중이 아니다`.
+- [ ] **Step 2:** `track.test.js`: 위 표의 줄마다 입력 하나 → 나온 신호. 여기에 `문서만 고치면 신호가 없다`, `저장소 밖 파일은 무시`, `고친 파일이 남은 채 브랜치를 바꾸면 그 파일과 시각이 새 줄로 가고 앞 줄은 수정 없음`, `남은 파일이 없으면 시각도 옮기지 않는다`, `폴더가 없어지면 수정 없음`, `늦게 끝난 앞 훅이 활동을 되돌리지 않는다`, `배경 작업이 돌면 쉬는 중이 아니다`, `같은 턴에 커밋한 뒤 new_job·brainstorming이면 그 커밋이 새 신호 전의 줄 값으로 실린다`, `옆 세션이 확인한 줄도 session은 고친 세션`, `보고한 진행 수는 마지막으로 고친 줄에`, `카탈로그에 없는 폴더에서 한 인터뷰는 첫 수정 때 그 레포로 간다`, `하위 에이전트의 임시 worktree 수정은 새 줄을 만들지 않고 세션 폴더 줄의 수정 시각만 올린다`(B7이 "안 됨"이면 뺀다).
 - [ ] **Step 3:** `send.test.js`(node `http` 서버): 순서·20건·60KB 나눔, 보내는 사이 바뀐 토막은 안 지움, 응답 코드별 동작, 넘겨주기(302)를 따라가지 않음, 본문에 멈춘 서버에서 5초 안에 끝남, 보낸 본문의 칸이 설계 §5.6 표의 이름뿐이고 파일 이름·경로·원격 주소·프롬프트에 심어 둔 표식이 없음.
 - [ ] **Step 4:** `hook.test.js`(자식 프로세스): 빈 입력·깨진 JSON·모르는 사건·쓸 수 없는 보관 폴더·git 없음에서 모두 종료 코드 0·출력 없음, `sdk-ts`면 보관 폴더도 안 생김, 멈춘 서버에서 20초 안에 끝남, `Interrupt`는 1초 안이고 전송이 없음.
 - [ ] **Step 5:** `node --test` FAIL → 구현 → PASS(Windows와 — CI에서 — Ubuntu).
@@ -694,18 +709,18 @@ clean(text, maxCodePoints) → string | null
 - Test: `P/test/mcp.test.js`, `P/test/manifest.test.js`
 
 **Interfaces:**
-- Consumes: Task 15의 `openStore`·`flush`, Task 5의 `Snapshot.probe`
+- Consumes: Task 15의 `openStore`·`post`, Task 14의 `repoOf`·`repoHash`, Task 5의 `Snapshot.probe`
 - Produces: 도구 `report_work`(입력은 설계 §5.6의 여섯, 모두 선택)와 `check`(입력 `folder?`)
 
 - MCP는 줄마다 JSON-RPC 하나. `initialize`(클라이언트의 `protocolVersion`이 `2025-11-25`·`2025-06-18`·`2024-11-05`면 그대로, 아니면 `2025-11-25`)·`tools/list`·`tools/call`·`ping` `{}`, 모르는 요청은 바로 `-32601`, 알림에는 답하지 않는다. 표준 입력이 닫히면 끝난다.
 - `report_work`는 입력을 저장하지 않고 `기록했습니다`만 답한다(훅이 보낸다). `steps_done > steps_total`이면 `isError`. 도구 설명은 설계 §5.6의 "Claude에게 주는 안내"를 그대로 옮긴다.
 - `check`가 돌려주는 줄: 플러그인·Node 버전(18 미만이면 표시) · 서버 연결 · 토큰(맞음/거절/비어 있음) · 이 폴더의 레포(카탈로그에 있음/없음/원격을 셀 수 없음) · 못 보낸 토막 수와 가장 오래된 때 · 멈춘 레포. 레포 확인은 `items: []`, `probe: [해시]`로 묻고, 있으면 하루 멈춤을 푼다. 토큰·주소의 비밀 부분은 찍지 않는다.
-- `plugin.json`: `name: symphony-record`, `version: 0.1.0`, `userConfig.server_url`·`userConfig.token`(`sensitive: true`) 각각 `type`·`title`·`description`. 토큰은 훅에 `CLAUDE_PLUGIN_OPTION_TOKEN`, MCP에는 `.mcp.json`의 `env`로만 간다. `marketplace.json`: `name: symphony`, `owner.name: Symphony`, 플러그인 하나(`source: ./claude-plugin/symphony-record`).
+- `plugin.json`: `name: symphony-record`, `version: 0.1.0`, `userConfig.server_url`·`userConfig.token`(`sensitive: true`) 각각 `type`·`title`·`description`. 훅에는 `CLAUDE_PLUGIN_OPTION_SERVER_URL`·`CLAUDE_PLUGIN_OPTION_TOKEN`으로 간다. MCP 서버는 이 둘을 받지 못하므로 `.mcp.json`의 `env`로 주소와 토큰을 모두 넘긴다(`${user_config.server_url}`, `${user_config.token}`). 같은 서버 항목에 `"alwaysLoad": true`를 둔다(없으면 도구가 지연 로드되어 Claude가 `report_work`를 스스로 부르지 않는다). `marketplace.json`: `name: symphony`, `owner.name: Symphony`, 플러그인 하나(`source: ./claude-plugin/symphony-record`).
 - `SKILL.md`: `disable-model-invocation: true`, `allowed-tools: mcp__plugin_symphony-record_record__check`, 결과를 그대로 보여 주고 안 되는 줄마다 고치는 법을 한 줄로 말하라는 지시.
 - `README.md`: 설치(등록 → 설치 `--scope user` → 주소·토큰 → `/symphony-record:check` → 관리 화면), 갱신, 끄기, 지우기, 보내는 값 표와 보내지 않는 것, **하지 말 것**(프로젝트 범위 설치, `claude mcp add`, 라이브 체크아웃을 마켓플레이스로 등록), 알아 둘 것: Windows에서는 토큰이 `~/.claude/.credentials.json`에 글 그대로 저장된다 — 새면 관리 화면에서 폐기한다 · 도구 권한 물음은 레포마다 한 번 나올 수 있고 사용자 설정의 허용 규칙으로 없앨 수 있다 · 예약 작업·다른 세션이 보낸 글도 "작업 중"으로 보인다 · 데스크톱 앱에서 `/reload-plugins`만으로는 도구가 붙지 않으니 새 세션을 연다.
 
 - [ ] **Step 1:** `mcp.test.js`(자식 프로세스): 위 요청마다 답 모양, 모르는 요청(`server/discover`)에 바로 `-32601`, 한 덩어리에 두 줄·반 줄로 나뉜 입력, 입력이 닫히면 종료, `check`의 상태별 글(가짜 서버: 200·401·404·끊김), 답 어디에도 토큰이 없음.
-- [ ] **Step 2:** `manifest.test.js`: 두 매니페스트·`hooks.json`·`.mcp.json`이 가리키는 파일이 실제로 있고, 훅 matcher의 도구 이름이 `mcp__plugin_{플러그인}_{서버}__{도구}`로 만든 이름과 같고, `version`이 `package.json`과 같고, `P/`와 `.claude-plugin/` 전체에 사설 IP·`http://`(localhost 제외)·`swr_`로 시작하는 실제 모양의 토큰이 없다.
+- [ ] **Step 2:** `manifest.test.js`: 두 매니페스트·`hooks.json`·`.mcp.json`이 가리키는 파일이 실제로 있고, 훅 matcher의 도구 이름이 `mcp__plugin_{플러그인}_{서버}__{도구}`로 만든 이름과 같고, `version`이 `package.json`과 같고, `.mcp.json`에 `alwaysLoad: true`와 두 `env` 값이 있고, `P/`와 `.claude-plugin/` 전체에 사설 IP가 없고, `P/contract/`와 `P/test/`를 뺀 나머지에 `http://`(localhost·127.0.0.1 제외)와 `swr_`로 시작하는 실제 모양의 토큰이 없다(두 폴더의 토큰은 `FAKE`가 든 지어낸 값만 쓴다).
 - [ ] **Step 3:** FAIL → 구현 → PASS. `claude plugin validate . --strict`와 `claude plugin validate claude-plugin/symphony-record --strict` 통과.
 - [ ] **Step 4:** 커밋 `feat: 기록 도구와 점검 명령, 플러그인 설치 정보`
 
@@ -722,17 +737,17 @@ clean(text, maxCodePoints) → string | null
 - [ ] **Step 1:** 문서와 스모크 목을 고치고 `npm run build && npm run test:hydration` → 하이드레이션 경고 0건, `목 응답이 없어 null로 답한 API` 줄에 새 주소가 없음.
 - [ ] **Step 2:** 전체 시험: `./gradlew test --no-daemon`, `npx vitest run` + `npm run typecheck`, `node --test`(플러그인). DB 시험은 이 PC에서 임시 PostgreSQL로 한 번 돌리고 결과 수를 적는다(건너뜀 0).
 - [ ] **Step 3:** **V56을 실제 백업에:** 최근 백업의 `postgres.dump`를 임시 PostgreSQL(포트 55432, 라이브 서버가 아님)에 복원하고 이 브랜치의 API를 `WORK_RECORD_ENABLED=true`·다른 포트로 띄운다. 기동 성공, 기존 작업 수·상태별 수·`task_queue_stats`가 V56 전후로 같음, 꾸며 낸 신호로 카드가 생기고 지워짐을 본다. 끝나면 서버를 내리고 폴더째 지운다(고객 자료가 든 사본이다).
-- [ ] **Step 4:** 공개 저장소 점검: `git diff origin/main --name-only`의 파일에서 사내 주소·사이트 이름·사용자 경로·토큰 모양을 찾는다 → 0건.
+- [ ] **Step 4:** 공개 저장소 점검: `git diff origin/main --name-only`의 파일에서 사내 주소·사이트 이름·사용자 경로·토큰 모양을 찾는다 → 시험·계약 파일의 지어낸 예시(`FAKE`가 든 값) 말고 0건.
 - [ ] **Step 5:** 커밋 `docs: 직접 작업 기록 안내와 화면 점검 경로`
 - [ ] **Step 6:** 여기서 멈추고 사용자에게 push·PR을 묻는다. PR에서 `Claude plugin (node test)`는 필수 체크가 아니므로 초록을 눈으로 확인한 뒤 병합한다. 병합 직전에 `origin/main`의 가장 큰 마이그레이션 번호를 다시 본다.
-- [ ] **Step 7:** (승인마다 따로) 켜기: ① API(V56, 스위치 꺼진 채) → 기동 로그 `직접 작업 완료 판정: 꺼짐(설정 off)` ② 프론트 재빌드 ③ `public.env`에 `WORK_RECORD_ENABLED=true`, API만 재기동 ④ 이 PC 토큰 발급·설치·점검 ⑤ 실제 확인 세 가지: main에 바로 올리는 일 하나, 브랜치 + MR 하나, 자동 작업 하나(카드가 안 생김) ⑥ 다른 PC는 `node -v` 확인 뒤 같은 순서.
-- [ ] **Step 8:** 되돌리기: 스위치를 끄고 API 재기동(카드는 보이고 신호는 404로 PC에 쌓인다). **API를 V56 이전으로 되돌리기 전에** 끝나지 않은 직접 작업을 먼저 지운다: `UPDATE com.task SET deleted_at = now() WHERE record_only AND status <> '작업종료' AND deleted_at IS NULL;` — 옛 API는 이 카드를 보통 작업으로 본다.
+- [ ] **Step 7:** (승인마다 따로) 켜기: ① API(V56, 스위치 꺼진 채) → 기동 로그 `직접 작업 완료 판정: 꺼짐(설정 off)` ② 프론트 재빌드 ③ `public.env`에 `WORK_RECORD_ENABLED=true`, API만 재기동 ④ 이 PC 토큰 발급·설치·점검 ⑤ 실제 확인 세 가지: main에 바로 올리는 일 하나, 브랜치 + MR 하나, 자동 작업 하나(카드가 안 생김) ⑥ 다른 PC는 `node -v` 확인 뒤 같은 순서. 이때 B9의 다른 PC 부분과 B10을 확인해 Task 1의 결과 문서에 적고, 안 되면 그 줄의 "안 되면" 칸대로 한다.
+- [ ] **Step 8:** 되돌리기: 스위치를 끄고 API 재기동(카드는 보이고 신호는 404로 PC에 쌓인다). **API를 V56 이전으로 되돌리기 전에** 끝나지 않은 직접 작업을 먼저 지운다. 한 트랜잭션에서 이 순서로 한다(바꾸면 첫 문장의 조건에 걸리는 행이 없어 열쇠가 남는다): `UPDATE com.work_record SET card_key = NULL WHERE task_id IN (SELECT id FROM com.task WHERE record_only AND status <> '작업종료' AND deleted_at IS NULL);` → `UPDATE com.task SET deleted_at = now() WHERE record_only AND status <> '작업종료' AND deleted_at IS NULL;` — 옛 API는 이 카드를 보통 작업으로 본다.
 
 ---
 
 ## 부록 A. 하루 흐름 표
 
-표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(53줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
+표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
 
 | 번호 | 다루는 것 |
 |---|---|
@@ -742,5 +757,6 @@ clean(text, maxCodePoints) → string | null
 | 42~44 | 60분 조건, 기준 시각 올리기, 놓은 카드 |
 | 51~57 | 끊겼다 다시 이어진 PC — 토막의 순서와 줄마다의 순번 |
 | 58, 33-2, 36-2 | 계획을 쓰며 찾은 구멍 셋(설계 §12) |
+| 59~66 | 대조 검토에서 찾은 구멍 — 늦게 온 보고, 사람이 손댄 카드, 지운 기억, 자기 일을 하던 세션의 계획 실행 |
 
-표는 규칙을 적은 시험용 모델로 확인했다: 53개 모두 기대와 같고, 규칙 22개를 하나씩 망가뜨리면 모두 하나 이상의 흐름이 실패한다. 제품 코드로 확인한 것은 아니다.
+표는 이 계획만 보고 따로 만든 시험용 모형으로 확인했다: 61개 모두 기대와 같고, 규칙 20개를 하나씩 망가뜨리면 표나 `CardRulesTest`에 적은 사례 가운데 하나 이상이 실패한다. 문장을 무작위로 이은 순서 4만 8천 개에서도 열쇠가 겹치거나, 같은 신호를 두 번 받아 결과가 달라지거나, 수정이 남은 카드가 열쇠를 놓는 일이 없었다. 제품 코드로 확인한 것은 아니다.

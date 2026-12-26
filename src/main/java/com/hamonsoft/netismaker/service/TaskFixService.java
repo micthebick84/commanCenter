@@ -12,6 +12,7 @@ import com.hamonsoft.netismaker.entity.TaskStatusHistory;
 import com.hamonsoft.netismaker.repository.TaskFixRequestRepository;
 import com.hamonsoft.netismaker.repository.TaskRepository;
 import com.hamonsoft.netismaker.repository.TaskStatusHistoryRepository;
+import com.hamonsoft.netismaker.workrecord.DirectWork;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -108,6 +109,7 @@ public class TaskFixService {
     public Task approve(Long taskId, String adminId, String rawMode) {
         ImplementationMode mode = parseFixMode(rawMode);
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         requireReview(t, "승인");
         TaskFixRequest r = pendingOf(taskId);
         long approved = fixRepo.countByTaskIdAndStatusAndKind(taskId, FixRequestStatus.APPROVED, FixRequestKind.FIX);
@@ -122,6 +124,7 @@ public class TaskFixService {
     public Task reject(Long taskId, String adminId, String reason) {
         if (isBlank(reason)) throw new TaskException(HttpStatus.BAD_REQUEST, "반려 사유는 필수입니다");
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         requireReview(t, "반려");
         TaskFixRequest r = pendingOrNull(taskId);
         String why = reason.trim();
@@ -157,6 +160,7 @@ public class TaskFixService {
     @Transactional
     public Task abort(Long taskId, String adminId) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.IMPLEMENTATION_FAILED) {
             throw TaskException.conflict("수정 회차의 구현실패 상태에서만 수정을 중단할 수 있습니다 (현재: "
                     + t.getStatus().dbValue() + ")");
@@ -286,6 +290,7 @@ public class TaskFixService {
     private Task lockOwned(Long taskId, String actorId, boolean isAdmin) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
         if (!t.isOwnedBy(actorId) && !isAdmin) throw TaskException.forbidden();
+        DirectWork.reject(t);
         return t;
     }
 

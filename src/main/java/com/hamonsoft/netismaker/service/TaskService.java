@@ -38,6 +38,7 @@ import com.hamonsoft.netismaker.repository.TaskStageUsageRepository;
 import com.hamonsoft.netismaker.repository.TaskStatusHistoryRepository;
 import com.hamonsoft.netismaker.service.render.AttachmentRenderRequested;
 import com.hamonsoft.netismaker.service.render.RenderTargetPolicy;
+import com.hamonsoft.netismaker.workrecord.DirectWork;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
@@ -636,6 +637,7 @@ public class TaskService {
         // 비관적 락(FOR UPDATE, SKIP LOCKED 없음) — 동시 승인 더블클릭 시 두 번째 호출이
         // 첫 번째 커밋을 기다렸다가 갱신된 상태를 재판정하도록 한다 (세션 중복 생성 방지).
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         switch (t.getStatus()) {
             case AWAITING_APPROVAL -> startInterview(t, adminId, req);
             case COMPLETED -> approveAnalysis(t, adminId);
@@ -734,6 +736,7 @@ public class TaskService {
         // 비관적 락(FOR UPDATE) — 동시 승인/반려 더블클릭과 스윕(DESIGNING stale 재큐잉)이
         // 같은 행을 두고 경합 시 갱신된 상태를 재판정해 이중 전이를 막는다.
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.DESIGN_REVIEW) {
             throw TaskException.conflict("디자인승인대기 상태에서만 승인할 수 있습니다 (현재: "
                     + t.getStatus().dbValue() + ")");
@@ -756,6 +759,7 @@ public class TaskService {
     public Task rejectDesign(Long taskId, String adminId, String feedback) {
         // 비관적 락(FOR UPDATE) — 동시 승인/반려 경합 시 재판정 (approveDesign과 동일 정책).
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.DESIGN_REVIEW) {
             throw TaskException.conflict("디자인승인대기 상태에서만 반려할 수 있습니다 (현재: "
                     + t.getStatus().dbValue() + ")");
@@ -801,6 +805,7 @@ public class TaskService {
         if (!t.isOwnedBy(actorId) && !isAdmin) {
             throw TaskException.forbidden();
         }
+        DirectWork.reject(t);
         if (t.getStatus() == TaskStatus.DESIGN_FAILED) {
             // 디자인 재시도: admin 수동 조작이므로 retryCount 소비 없음
             TaskStatus from = t.getStatus();
@@ -856,6 +861,7 @@ public class TaskService {
         ImplementationMode requested = ImplementationModePolicy.parse(rawMode, null);
         // 비관적 락(FOR UPDATE) — 연타 재시도의 시도 번호 이중 증가와 claim 경합 방지.
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.IMPLEMENTATION_FAILED) {
             throw TaskException.conflict("구현실패 상태에서만 구현을 재시도할 수 있습니다 (현재: "
                     + t.getStatus().dbValue() + ")");
@@ -938,6 +944,7 @@ public class TaskService {
     public Task deploy(Long taskId, String adminId, List<EnvVar> envVars, List<DeployDbChoice> dbSelection) {
         // 비관적 락(FOR UPDATE) — 더블클릭 이중 배포 큐 진입 방지 + env_vars 덮어쓰기 직렬화.
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.PR_CREATED) {
             throw TaskException.conflict("PR생성 상태에서만 배포할 수 있습니다 (현재: "
                     + t.getStatus().dbValue() + ")");
@@ -956,6 +963,7 @@ public class TaskService {
     public Task redeploy(Long taskId, String adminId, List<EnvVar> envVars, List<DeployDbChoice> dbSelection) {
         // 비관적 락(FOR UPDATE) — 재배포 vs 중지/reconcile 경합 시 갱신된 상태를 재판정.
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.DEPLOYED && t.getStatus() != TaskStatus.DEPLOY_FAILED
                 && t.getStatus() != TaskStatus.DEPLOY_LOST) {
             throw TaskException.conflict("배포완료/배포실패/배포중단됨 상태에서만 재배포할 수 있습니다 (현재: "
@@ -1093,6 +1101,7 @@ public class TaskService {
     public Task undeploy(Long taskId, String adminId) {
         // 비관적 락(FOR UPDATE) — 중지 vs 재배포/reconcile 경합 시 갱신된 상태를 재판정.
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.DEPLOYED && t.getStatus() != TaskStatus.DEPLOY_FAILED
                 && t.getStatus() != TaskStatus.DEPLOY_LOST) {
             throw TaskException.conflict("배포완료/배포실패/배포중단됨 상태에서만 중지할 수 있습니다 (현재: "

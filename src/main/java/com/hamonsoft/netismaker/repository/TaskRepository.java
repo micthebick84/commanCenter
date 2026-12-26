@@ -35,6 +35,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                            com.hamonsoft.netismaker.entity.TaskStatus.IN_PROGRESS,
                            com.hamonsoft.netismaker.entity.TaskStatus.COMPLETED,
                            com.hamonsoft.netismaker.entity.TaskStatus.FAILED)
+          AND t.recordOnly = false
     """)
     long countActiveByRequester(@Param("requesterId") String requesterId);
 
@@ -144,6 +145,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
           AND t.githubRepo = :githubRepo
           AND t.githubBranch = :branch
           AND t.status <> com.hamonsoft.netismaker.entity.TaskStatus.CLOSED
+          AND t.recordOnly = false
         ORDER BY t.id
         """)
     List<Task> findActiveByBaseBranch(@Param("githubRepo") String githubRepo, @Param("branch") String branch,
@@ -161,6 +163,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
           AND (:excludeId IS NULL OR t.id <> :excludeId)
           AND t.status NOT IN (com.hamonsoft.netismaker.entity.TaskStatus.CLOSED,
                                com.hamonsoft.netismaker.entity.TaskStatus.CANCELLED)
+          AND t.recordOnly = false
         ORDER BY t.id
         """)
     List<Task> findOpenByRepo(@Param("githubRepo") String githubRepo, @Param("excludeId") Long excludeId);
@@ -450,6 +453,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                            com.hamonsoft.netismaker.entity.TaskStatus.DEPLOYING,
                            com.hamonsoft.netismaker.entity.TaskStatus.UNDEPLOYING)
           AND t.deletedAt IS NULL
+          AND t.recordOnly = false
     """)
     List<Task> findWorktreeActive();
 

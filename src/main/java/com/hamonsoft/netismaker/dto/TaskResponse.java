@@ -181,6 +181,8 @@ public record TaskResponse(
             TaskStatus.CLOSED, TaskStatus.CLOSE_FAILED);
 
     static CloseView closeViewOf(Task t) {
+        // 직접 작업은 작업종료여도 종료 절차를 거친 적이 없다
+        if (t.isRecordOnly()) return null;
         boolean recorded = t.getCloseProgress() != null || t.getMergeCommitSha() != null || t.getCloseNotePath() != null
                 || t.getArtifactName() != null;
         if (!recorded && !CLOSE_PHASE.contains(t.getStatus())) return null;

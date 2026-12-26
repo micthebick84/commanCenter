@@ -8,7 +8,7 @@ import lombok.Setter;
 
 import java.time.OffsetDateTime;
 
-/** 직접 작업 카드의 기록 — com.task 행 하나에 하나(PK = task_id). */
+/** 직접 작업 카드의 기록 — task 표의 행 하나에 하나(PK = task_id). */
 @Entity
 @Table(name = "work_record", schema = "com")
 @Getter

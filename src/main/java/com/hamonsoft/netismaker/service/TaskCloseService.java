@@ -12,6 +12,7 @@ import com.hamonsoft.netismaker.repository.RepoCatalogRepository;
 import com.hamonsoft.netismaker.repository.TaskFixRequestRepository;
 import com.hamonsoft.netismaker.repository.TaskRepository;
 import com.hamonsoft.netismaker.repository.TaskStatusHistoryRepository;
+import com.hamonsoft.netismaker.workrecord.DirectWork;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Limit;
@@ -126,6 +127,7 @@ public class TaskCloseService {
     @Transactional
     public Task approve(Long taskId, String adminId, boolean keepBranch) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         requireReview(t, "승인");
         t.setFailureReason(null);
         // 산출물 모드는 승인 때 한 번 정한다 — 재시도·stale 재큐는 바꾸지 않는다 (스펙 2026-10-14 §3)
@@ -163,6 +165,7 @@ public class TaskCloseService {
     public Task reject(Long taskId, String adminId, String reason) {
         if (isBlank(reason)) throw new TaskException(HttpStatus.BAD_REQUEST, "반려 사유는 필수입니다");
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         requireReview(t, "반려");
         return move(t, statusBeforeReview(t), "user", adminId, "종료 반려: " + reason.trim());
     }
@@ -170,6 +173,7 @@ public class TaskCloseService {
     @Transactional
     public Task retry(Long taskId, String adminId) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.CLOSE_FAILED) {
             throw TaskException.conflict("종료실패 상태에서만 재시도할 수 있습니다 (현재: " + t.getStatus().dbValue() + ")");
         }
@@ -185,6 +189,7 @@ public class TaskCloseService {
     @Transactional
     public Task cancel(Long taskId, String adminId) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.CLOSE_FAILED) {
             throw TaskException.conflict("종료실패 상태에서만 종료를 취소할 수 있습니다 (현재: " + t.getStatus().dbValue() + ")");
         }
@@ -211,6 +216,7 @@ public class TaskCloseService {
     @Transactional
     public Task syncBase(Long taskId, String adminId) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.CLOSE_FAILED) {
             throw TaskException.conflict("종료실패 상태에서만 기준 브랜치를 반영할 수 있습니다 (현재: " + t.getStatus().dbValue() + ")");
         }
@@ -254,6 +260,7 @@ public class TaskCloseService {
     @Transactional
     public Task skipArtifact(Long taskId, String adminId, String reason) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.CLOSE_FAILED) {
             throw TaskException.conflict("종료실패 상태에서만 산출물 없이 마무리할 수 있습니다 (현재: "
                     + t.getStatus().dbValue() + ")");
@@ -276,6 +283,7 @@ public class TaskCloseService {
     @Transactional
     public Task skipPatch(Long taskId, String adminId, String reason) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
         if (t.getStatus() != TaskStatus.CLOSE_FAILED) {
             throw TaskException.conflict("종료실패 상태에서만 패치 없이 마무리할 수 있습니다 (현재: "
                     + t.getStatus().dbValue() + ")");
@@ -320,6 +328,7 @@ public class TaskCloseService {
     private Task lockOwned(Long taskId, String actorId, boolean isAdmin) {
         Task t = taskRepo.findActiveByIdForUpdate(taskId).orElseThrow(TaskException::notFound);
         if (!t.isOwnedBy(actorId) && !isAdmin) throw TaskException.forbidden();
+        DirectWork.reject(t);
         return t;
     }
 

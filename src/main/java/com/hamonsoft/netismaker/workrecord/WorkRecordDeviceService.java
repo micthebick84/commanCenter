@@ -28,7 +28,7 @@ import java.util.Optional;
 @Profile("api")
 public class WorkRecordDeviceService {
 
-    /** 로그나 글에 섞여도 PC 토큰인 줄 알 수 있게 붙이는 앞머리. */
+    /** 로그나 글에 섞여도 PC 토큰인 줄 알 수 있게 붙이는 앞머리. 가리기 규칙({@link WorkRecordMasker})이 이 앞머리로 토큰을 알아본다. */
     private static final String TOKEN_PREFIX = "swr_";
     private static final int TOKEN_BYTES = 32;
     // 아래 셋은 com.work_record_device 칸 길이

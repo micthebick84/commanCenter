@@ -79,9 +79,8 @@
     ],
     "expectedItems": [
       { "seq": 2, "session": { "id": "S1" }, "lines": [
-        { "seq": 2, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
-      { "seq": 1, "session": { "id": "S2", "interviewAt": 12 }, "lines": [
-        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] }
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 1, "session": { "id": "S2", "interviewAt": 12 }, "lines": [] }
     ]
   },
   {
@@ -150,9 +149,8 @@
     ],
     "expectedItems": [
       { "seq": 1, "session": { "id": "S1" }, "lines": [
-        { "seq": 2, "checkout": "X", "branch": "main", "session": "S2", "editedAt": 20, "dirty": false, "ownSha": "c1", "ownAt": 30 } ] },
-      { "seq": 2, "session": { "id": "S2" }, "lines": [
-        { "seq": 1, "checkout": "X", "branch": "main", "session": "S2", "editedAt": 20, "dirty": true } ] }
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S2", "editedAt": 20, "dirty": false, "ownSha": "c1", "ownAt": 30 } ] },
+      { "seq": 2, "session": { "id": "S2" }, "lines": [] }
     ]
   },
   {

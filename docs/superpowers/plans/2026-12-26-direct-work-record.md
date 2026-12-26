@@ -16,7 +16,7 @@
 - 워커가 직접 작업 카드를 가져가지 않는다. 기존 작업의 상태·브랜치·커밋 칸·이력을 바꾸지 않는다. 사용자의 브랜치를 올리거나 지우지 않는다. 끝나지 않은 일을 끝났다고 보이지 않는다.
 - PC 밖으로 나가는 값은 설계 §5.6 표의 것뿐이다. 질문·답변·파일 내용·파일 이름·경로·명령·도구 결과·원격 주소·환경변수는 보내지 않는다.
 - 훅은 Claude Code를 느리게 하거나 막지 않는다: 종료 코드는 언제나 0, 표준 출력은 언제나 빈 글, `Interrupt` 말고는 모두 `async`.
-- 시간·개수(코드에서는 상수 한 곳, API `WorkRecordLimits` / 플러그인 `lib/limits.js`): 조용한 시간 60분 · 빈 카드 14일 · 판정 주기 1분 · 같은 카드 재확인 5분 · 한 번에 10장 · 낡은 활동 12시간 · "작업 중" 표시 30분 · 본문 64KB · 한 번에 20건 · 토큰당 분당 60번 · 하루 새 카드 30장 · 제목 200자 · 설명 300자(코드포인트) · git 명령 3초 · 연속 수정 때 git 확인 60초에 한 번 · 전송 5초 · 미전송 30일 뒤 버림 · 다시 볼 줄 14일 안 10개 · 모르는 레포 하루 멈춤 · 훅 전체 20초 · `Interrupt` 훅 1초.
+- 시간·개수(코드에서는 상수 한 곳, API `WorkRecordLimits` / 플러그인 `lib/limits.js`): 조용한 시간 60분 · 빈 카드 14일 · 판정 주기 1분 · 같은 카드 재확인 5분 · 한 번에 10장 · 낡은 활동 12시간 · "작업 중" 표시 30분 · 본문 64KB · 한 번에 20건 · 토큰당 분당 60번 · 하루 새 카드 30장 · 제목 200자 · 설명 300자(코드포인트) · git 명령 3초 · 연속 수정 때 git 확인 60초에 한 번 · 전송 5초 · 미전송 30일 뒤 버림 · 다시 볼 줄 14일 안 10개 · 함께 볼 거쳐 간 브랜치 10개 · 모르는 레포 하루 멈춤 · 훅 전체 20초 · `Interrupt` 훅 1초.
 - "늦은"은 언제나 "보다 뒤"(같은 시각은 늦지 않음)다.
 - 새 빈·설정·컨트롤러는 모두 `@Profile("api")`. `SecurityConfig` 생성자는 바꾸지 않는다(그 클래스를 쓰는 `@WebMvcTest` 여섯 개가 깨진다). `TaskService`·`WorkerService` 생성자도 바꾸지 않는다(시험 수십 곳) — 새 협력 객체는 `@Autowired` setter로 넣는다.
 - 마이그레이션은 `V56__direct_work_record.sql`. 병합 직전에 `origin/main`의 가장 큰 번호를 다시 본다. `ddl-auto: validate`라 엔티티와 칸 타입이 같아야 한다.
@@ -273,7 +273,7 @@ static String WorkRecordMasker.clean(String text, int maxCodePoints)  // 가리�
 
 **받은 쪽·보낸 쪽 약속(계약 파일이 고정한다)**
 - 시각은 epoch 밀리초. 형식 번호 1이 아니면 400. 모르는 칸은 무시한다.
-- 한 `item` = 한 세션의 한 토막. **새 일 신호(`interviewAt`·`newJobAt`)나 계획 실행(`planExecAt`)이 오면 새 토막을 연다.** 그때 아직 못 보낸 앞 토막이 있으면 새 신호 직전의 줄 값을 거기에 먼저 적는다(없으면 앞 토막을 새로 만들지 않는다). 이때 본 줄 값은 어느 경우든 새 토막에도 싣는다 — 새 신호보다 이른 근거는 규칙 6-b가 앞 카드로 보낸다. 아직 못 보낸 토막 안에서는 줄마다 가장 새 값만 남긴다.
+- 한 `item` = 한 세션의 한 토막. **새 일 신호(`interviewAt`·`newJobAt`)나 계획 실행(`planExecAt`)이 오면 새 토막을 연다.** 그때 아직 못 보낸 앞 토막이 있으면 새 신호 직전의 줄 값을 거기에 먼저 적는다(없으면 앞 토막을 새로 만들지 않는다). 이때 본 줄 값은 어느 경우든 새 토막에도 싣는다 — 새 신호보다 이른 근거는 규칙 6-b가 앞 카드로 보낸다. 아직 못 보낸 토막 안에서는 줄마다 가장 새 값만 남긴다. 어떤 줄을 새로 보아 토막에 적으면, 그보다 뒤에 나갈 토막에 남은 같은 줄의 옛 값(작은 `seq`)은 지운다 — 보내는 순서로 늘어놓았을 때 한 줄의 `seq`는 작아지지 않는다.
 - 토막은 **처음 만들어진 순서**로 보낸다. 줄마다 자기 `seq`가 있어, 다른 세션의 토막에 든 더 오래된 관찰은 API가 버린다(같은 PC의 순번은 모두 한 줄에서 나온다).
 - `OK`·`BAD_ITEM`이면 PC가 그 토막을 지운다(보낸 뒤 바뀌었으면 남긴다). `CARD_LIMIT`·`RETRY`면 API가 거기서 멈추고 뒤 토막은 결과에 넣지 않는다 — 순서가 뜻을 가지기 때문이다. PC는 다음 신호 때 다시 보내고, 같은 토막이 처음 `RETRY`를 받은 지 하루가 지나도 `RETRY`면 버린다(횟수로 세지 않는다 — 신호가 잦으면 몇 분 만에 버리게 된다). 예외: `unknownRepos`에 든 레포의 세션 신호는 `OK`를 받아도 지우지 않고 들고 있는다(Task 15).
 - 검증: 세션·기기 폴더 표시는 `[A-Za-z0-9._-]{1,64}`, 레포 표시는 16진수 64자, 커밋은 40자, 브랜치 1~255자, 줄은 토막당 20개까지, `0 ≤ stepsDone ≤ stepsTotal ≤ 999`. 어기면 그 토막만 `BAD_ITEM`.
@@ -354,10 +354,11 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
  4 붙은 열린 카드에 적는다: planWrittenAt, designAt이면 designed와 인터뷰중 → 디자인중(고정이 아니면),
       제목(함께 온 신호가 새것이고 TitleSource가 같거나 높을 때), 설명(새 보고의 reportSummary. 새 카드는 어느 길로 만들든 요약이 없으면 `직접 작업 기록입니다.`)
  세션 신호의 레포를 모르면(카탈로그에 없음) unknownRepos에 넣고 2~4를 건너뛰며 handled를 올리지 않는다
-줄 (item.lines) — 모르는 레포의 줄은 unknownRepos에 넣고 건너뛴다. 저장된 같은 줄의 seq보다 작은 seq는 버린다
+줄 (item.lines) — 모르는 레포의 줄은 unknownRepos에 넣고 건너뛴다. 저장된 같은 줄(작업에 이어 둔 줄 포함, 그 작업이 끝났어도)의 seq보다 작은 seq는 버린다
  5 앞 = lastCardWithLine. 아는 근거 = 앞의 그 줄 근거(없으면 처음). 앞이 열려 있으면 앞.baseAt과 비교해 늦은 쪽.
    BranchTasks.taskIdOf가 있으면 그 작업의 linkedLine 근거와도 비교해 늦은 쪽(작업이 끝났어도). 앞 줄의 stepsAt도 같다
-   새 근거가 없는 줄을 먼저 모두: 앞이 열려 있고 놓지 않았으면 앞의 줄 값만 고친다
+   새 근거가 없는 줄을 먼저 모두: 앞이 열려 있고 놓지 않았으면 앞의 줄 값만 고친다.
+   살아 있는 작업에 이어 둔 줄이 있으면 그 줄의 진행 수와 seq만 고친다(수정·커밋 시각은 그대로. 작업이 끝났으면 고치지 않는다)
  6 새 근거가 있는 줄을 근거가 오래된 것부터 하나씩. "그 세션" = 줄에 적힌 세션
    a BranchTasks.taskIdOf가 있고 레포가 맞는 작업이 살아 있으면: linkedLine과 견줘 새 근거일 때만
        줄을 작업에 적고, 세션을 그 작업에 붙이고, 그 세션의 같은 레포 빈 카드를 합침 처리. 끝. 죽은 작업이면 continuedFrom만 적고 b로.
@@ -433,7 +434,7 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 
 **흐름 시험이 도는 방식** — 규칙을 직접 부르지 않고 실제 길을 지난다: `FakePc`가 표의 문장을 받아 Task 5의 토막 규칙대로 `Item`을 만들고(끊긴 동안 쌓고, 토막이 생긴 순서로 보냄) JSON으로 바꿔 `SnapshotParser` → `CardRules`로 넣는다. `check`는 `FakeGitLab`(push·MR 상태)이 답한 `LandingState`로 `CompletionRule`을 부른다. 시각은 `2026-01-01T00:00Z + t분`이다.
 표 문법: `;`로 나눈 문장. `<분> <세션|-> <동작> <자리…> [asking|working]` — 동작은 `edit commit look interview plan exec newjob report`(`report`는 기록 도구를 부른 것: `reportAt`만 적고 새 토막을 열지 않으며 git도 보지 않는다), `-`는 신호 없이 한 커밋(다음 신호 때 보인다), 자리는 `X`·`Y`(PC A의 폴더)·`B:Y`(PC B의 폴더). `push`·`undo`(수정 되돌림)·`drop`(마지막 커밋 버림)·`steps X 3/7`·`switch X <브랜치>`·`mr <브랜치> open|merged`·`offline`·`online`·`check a-b`(5분마다)·`<분> reopen|finish|delete n`·`<분> stage n <단계>`. 기대는 만들어진 순서대로 단계, 지워졌으면 `삭제(합침|사람|14일)`이다.
-문장의 뜻: `push X`는 그 폴더의 지금 브랜치에 있는 커밋이 모두 기본 브랜치에 들어갔다는 뜻이다(브랜치 이름과 상관없이 `FakeGitLab`이 LANDED로 답한다. 열린 MR이 있으면 NOT_LANDED가 먼저다). `mr <브랜치> merged`는 그때까지 모든 폴더의 그 브랜치 커밋이 병합됐다는 뜻이다. `switch`는 커밋 안 한 수정이 있을 때만 그 표시와 수정 시각을 새 브랜치 줄로 옮기고 앞 줄은 수정 없음으로 만든다. 없으면 아무것도 옮기지 않는다. 활동을 안 적으면 쉬는 중이다. 자리가 있는 신호는 동작이 무엇이든 그 폴더의 지금 줄을 함께 싣고, 자리가 없으면 PC A의 세션 신호만 싣는다(레포는 언제나 하나). 분이 없는 문장은 바로 앞 문장의 시각이고, `n`은 카드가 만들어진 순서다.
+문장의 뜻: `push X`는 그 폴더의 지금 브랜치에 있는 커밋이 모두 기본 브랜치에 들어갔다는 뜻이다(브랜치 이름과 상관없이 `FakeGitLab`이 LANDED로 답한다. 열린 MR이 있으면 NOT_LANDED가 먼저다). `mr <브랜치> merged`는 그때까지 모든 폴더의 그 브랜치 커밋이 병합됐다는 뜻이다. `switch`는 커밋 안 한 수정이 있을 때만 그 표시와 수정 시각을 새 브랜치 줄로 옮기고 앞 줄은 수정 없음으로 만든다. 없으면 아무것도 옮기지 않는다. 어느 쪽이든 앞 줄에 수정 시각이나 커밋이 있거나 그 줄을 보낸 적이 있으면, 다음에 그 폴더를 볼 때 지금 줄보다 먼저 함께 싣는다(PC가 거쳐 간 브랜치도 보는 것과 같다). 활동을 안 적으면 쉬는 중이다. 자리가 있는 신호는 동작이 무엇이든 그 폴더의 지금 줄을 함께 싣고, 자리가 없으면 PC A의 세션 신호만 싣는다(레포는 언제나 하나). 분이 없는 문장은 바로 앞 문장의 시각이고, `n`은 카드가 만들어진 순서다.
 
 - [ ] **Step 1:** 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 표의 줄 수가 61이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
 - [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`, `줄이_없는_카드도_다시_열린다`, `손댄_카드는_14일이_지나도_안_지워진다`.
@@ -639,6 +640,7 @@ Task 1의 B1~B8과 B9의 이 PC 부분이 채워진 뒤 시작한다(B9의 다�
 ```js
 git(root, args) → Promise<{ code, out } | null>      // null = 3초 초과·실행 실패
 repoOf(anyPath) → Promise<{ root, branch, remoteUrl } | null>   // branch는 HEAD가 브랜치에 없으면 null
+visitedBranches(root, sinceMs, current) → Promise<string[]>     // 거쳐 간 로컬 브랜치. 최근 것부터 10개, current는 뺀다
 isProductFile(relPath) → boolean                     // '/' 구분, docs/ 아래와 *.md(대소문자 무시) 제외
 isIgnored(root, relPath) → Promise<boolean>
 dirtyOf(root, relPaths) → Promise<string[] | null>   // 아직 커밋 안 된 것만
@@ -649,9 +651,10 @@ clean(text, maxCodePoints) → string | null
 
 - git은 `execFile('git', ['-c','core.longpaths=true','-c','core.quotePath=false','-c','core.fsmonitor=false', …])`, env에 `GIT_OPTIONAL_LOCKS=0`·`GIT_TERMINAL_PROMPT=0`·`LC_ALL=C`. 허용하는 하위 명령은 `rev-parse symbolic-ref remote config reflog show status merge-base check-ignore` 아홉과 `for-each-ref`뿐이고 그 밖의 이름은 던진다. `remote`는 `remote`·`remote get-url`, `config`는 `--get`, `reflog`는 `show`만. 3초 제한은 `execFile`의 `timeout`이 아니라 직접 건 타이머로 한다. Windows는 자식이 살아 있을 때 `taskkill /PID <pid> /T /F`로 트리째 끝내고(런처가 먼저 죽으면 진짜 git이 남고 taskkill도 못 찾는다, 전례 `repoPrepare.ts`의 `execFileWithTreeKill`) null을 준다.
 - 브랜치 기록은 `git reflog show --date=unix --format=%H%x00%gd%x00%gs%x00%s -n 200 refs/heads/<브랜치> --`. 시각은 `%gd`의 `@{…}` 안 숫자(기록된 시각), 종류는 `%gs`의 첫 `:` 앞. 단, rebase 마침은 첫 `:`로 자르기 전에 본다 — `%gs`가 `rebase` 또는 `pull`로 시작하고 ` (finish): `를 담은 줄이다(git은 pull에 준 인자를 그대로 적는다). 세는 종류(충돌을 풀고 이어 간 cherry-pick은 `commit (cherry-pick)`으로 남는다)·rebase·"센 것은 계속 센다"는 설계 §5.2 그대로다. `prev`(앞 결과의 `counted`)와 합치고 최근 것부터 `merge-base --is-ancestor`를 본다. 1이면 rebase 규칙을 먼저 적용하고 아니면 뺀다(실행 실패면 그대로 둔다). 닿는 것을 하나 찾으면 멈추고, 그보다 오래된 것은 확인하지 않고 남긴다. `counted`는 최근 50개.
+- 거쳐 간 브랜치는 `git reflog show --date=unix --format=%gd%x00%gs -n 200 HEAD --`에서 `sinceMs`(초 단위로 내림) 뒤의 `checkout: moving from <A> to <B>` 줄의 A와 B다(git이 `@{-1}`을 푸는 데 쓰는 고정된 글이라 언어 설정과 무관하다). 로컬 브랜치가 아닌 이름(커밋 번호, 지운 브랜치)은 `for-each-ref`로 걸러 낸다.
 - `hadDirtyFiles`(앞 확인 때 커밋 안 돼 있던 파일)가 있으면, 세션 시작 전이라도 그 앞 확인 시각(`dirtyCheckedAt`) 뒤에 기록된 커밋 가운데 그 파일을 담은 것만 센다. 그보다 오래된 커밋은 같은 파일을 담아도 세지 않는다. 파일이 없는 커밋(제품 파일 0개)은 `git show --name-only --format= -z <sha>`로 가른다.
 
-- [ ] **Step 1:** `commits.test.js` — 실제 git을 임시 폴더에서(`GIT_CONFIG_GLOBAL`=빈 파일, `GIT_CONFIG_NOSYSTEM=1`, `-b main`, 고정한 날짜): 새 커밋·amend·revert·cherry-pick(충돌을 풀고 이어 간 것도)은 세고 merge·fast-forward pull은 안 센다; 문서만 든 커밋은 건너뛴다; 세션 전 커밋은 안 세고 `hadDirtyFiles`를 담은 커밋은 센다(앞 확인보다 오래된, 같은 파일을 담은 커밋은 안 센다); 새 브랜치만 만들면 null; reset으로 버리면 앞의 것으로 돌아간다; rebase하면(`git rebase`, `pull --rebase origin main`, `pull.rebase=true`의 `pull`) 번호는 새것·시각은 원래 것; rebase만 있고 센 것이 없으면 null; 브랜치를 지우면 `prev` 그대로; `모르는 reflog 줄`(지어낸 `%gs`)은 무시; `커밋 없는 레포`·`detached HEAD`·git 아닌 폴더는 null이고 던지지 않는다; `한글과 공백이 든 폴더`와 한글 파일 이름; Windows에서는 260자 가까운 경로.
+- [ ] **Step 1:** `commits.test.js` — 실제 git을 임시 폴더에서(`GIT_CONFIG_GLOBAL`=빈 파일, `GIT_CONFIG_NOSYSTEM=1`, `-b main`, 고정한 날짜): 새 커밋·amend·revert·cherry-pick(충돌을 풀고 이어 간 것도)은 세고 merge·fast-forward pull은 안 센다; 문서만 든 커밋은 건너뛴다; 세션 전 커밋은 안 세고 `hadDirtyFiles`를 담은 커밋은 센다(앞 확인보다 오래된, 같은 파일을 담은 커밋은 안 센다); 새 브랜치만 만들면 null; reset으로 버리면 앞의 것으로 돌아간다; rebase하면(`git rebase`, `pull --rebase origin main`, `pull.rebase=true`의 `pull`) 번호는 새것·시각은 원래 것; rebase만 있고 센 것이 없으면 null; 브랜치를 지우면 `prev` 그대로; `모르는 reflog 줄`(지어낸 `%gs`)은 무시; `visitedBranches`는 브랜치를 만들어 커밋하고 돌아오면 그 브랜치 하나, `sinceMs`보다 앞선 이동·커밋 번호로의 이동·지운 브랜치·지금 브랜치는 빼고, 11개를 거치면 최근 10개, worktree에서는 그 worktree의 이동만; `커밋 없는 레포`·`detached HEAD`·git 아닌 폴더는 null이고 던지지 않는다; `한글과 공백이 든 폴더`와 한글 파일 이름; Windows에서는 260자 가까운 경로.
 - [ ] **Step 2:** `git.test.js`: 허용 밖 명령은 던진다, 3초를 넘으면 null이고 자식이 남지 않는다(실행 파일과 앞 인자를 시험에서 바꿀 수 있게 해 `process.execPath` + 손자를 띄우는 느린 스크립트로 — Windows의 `execFile('git')`은 PATH의 `.cmd`·셸 스크립트를 쓰지 않는다 — 손자까지 남지 않는지 본다), 실행 뒤 `.git/index`의 mtime이 그대로다. `repo.test.js`·`mask.test.js`는 Task 5의 계약 파일을 그대로 돈다(`origin` 우선, 여럿이면 null).
 - [ ] **Step 3:** `cd claude-plugin/symphony-record && node --test` FAIL → 구현 → PASS. `ci.yml`에 잡을 더한다.
 - [ ] **Step 4:** 커밋 `feat: 기록 플러그인의 git 읽기와 커밋 세기`
@@ -684,6 +687,7 @@ clean(text, maxCodePoints) → string | null
 | Stop · StopFailure | 쉬는 중. `background_tasks`에 도는 것이 있으면 작업 중 그대로 | 현재 폴더 + 이 세션이 고친 폴더, 진행 수 | 예 |
 | Interrupt | 쉬는 중(보관함에만, 1초 안) | 안 봄 | 아니오 |
 
+- **폴더를 볼 때는** 지금 브랜치의 줄에 더해, 앞 확인 뒤에 거쳐 간 브랜치(`visitedBranches`)의 줄도 본다. 앞 확인 시각은 그 폴더 줄들에 저장된 확인 시각 가운데 가장 늦은 것이고, 처음 보는 폴더면 세션 시작 시각이다. 거쳐 간 줄은 `dirty: false`다. 앞 확인 때 그 폴더에 커밋 안 된 파일이 있었으면 그 목록과 시각을 거쳐 간 브랜치의 `ownCommits`에도 준다. 수정 시각도 내 커밋도 없고 보낸 적도 없는 줄은 싣지 않는다. 거쳐 간 줄을 지금 줄보다 먼저 싣는다.
 - 줄의 `session`은 보낸 세션이 아니라 그 줄을 마지막으로 고친 세션이다(없으면 확인한 세션).
 - 줄의 레포는 고친 파일이 속한 저장소다. 세션 신호의 레포는 스펙·계획 문서를 쓴 저장소, 없으면 현재 폴더의 저장소다. 둘 다 없거나, 원격을 셀 수 없거나, 멈춘 레포거나, `unknownRepos`로 답이 온 레포면 그 세션 신호는 `OK`를 받아도 지우지 않고 들고 있다가 첫 수정 때 그 레포로 바꿔 보낸다. 들고 있는 동안 뒤 토막은 막지 않는다.
 - `agent_id`가 있고 폴더나 브랜치가 B7에서 적은 임시 이름이면 그 세션의 폴더 줄에 수정 시각만 올린다.
@@ -696,7 +700,7 @@ clean(text, maxCodePoints) → string | null
 `hooks.json`은 `{"type":"command","command":"node","args":["${CLAUDE_PLUGIN_ROOT}/scripts/hook.js"],"async":true}` 하나를 위 표의 사건에 건다. matcher: `UserPromptExpansion` `^superpowers:`, `PreToolUse` `AskUserQuestion|ExitPlanMode`, `PostToolUse` `Edit|Write|NotebookEdit|Skill|AskUserQuestion|ExitPlanMode|mcp__plugin_symphony-record_record__report_work`. `Interrupt`는 `async`를 붙이지 않는다.
 
 - [ ] **Step 1:** `store.test.js`: `outbox.json`의 사례 전부, `깨진 상태 파일`(줄·상태·토막 각각 반쯤 잘린 JSON → 던지지 않고 순번은 앞보다 큼, `id`가 그대로라 폴더 표시가 같음), `동시에 쓰는 훅 20개`(자식 프로세스 20개 → 줄의 고친 파일 20개가 모두 남고 순번이 겹치지 않음), 낡은 잠금을 빼앗음, 30일 지난 토막을 버림.
-- [ ] **Step 2:** `track.test.js`: 위 표의 줄마다 입력 하나 → 나온 신호. 여기에 `문서만 고치면 신호가 없다`, `저장소 밖 파일은 무시`, `고친 파일이 남은 채 브랜치를 바꾸면 그 파일과 시각이 새 줄로 가고 앞 줄은 수정 없음`, `남은 파일이 없으면 시각도 옮기지 않는다`, `폴더가 없어지면 수정 없음`, `늦게 끝난 앞 훅이 활동을 되돌리지 않는다`, `배경 작업이 돌면 쉬는 중이 아니다`, `같은 턴에 커밋한 뒤 new_job·brainstorming이면 그 커밋이 새 신호 전의 줄 값으로 실린다`, `옆 세션이 확인한 줄도 session은 고친 세션`, `보고한 진행 수는 마지막으로 고친 줄에`, `카탈로그에 없는 폴더에서 한 인터뷰는 첫 수정 때 그 레포로 간다`, `하위 에이전트의 임시 worktree 수정은 새 줄을 만들지 않고 세션 폴더 줄의 수정 시각만 올린다`(B7이 "안 됨"이면 뺀다).
+- [ ] **Step 2:** `track.test.js`: 위 표의 줄마다 입력 하나 → 나온 신호. 여기에 `문서만 고치면 신호가 없다`, `저장소 밖 파일은 무시`, `고친 파일이 남은 채 브랜치를 바꾸면 그 파일과 시각이 새 줄로 가고 앞 줄은 수정 없음`, `남은 파일이 없으면 시각도 옮기지 않는다`, `한 턴에 브랜치를 만들어 커밋하고 돌아오면 그 브랜치의 줄이 내 커밋과 함께 실리고 지금 줄은 수정 없음`(진짜 git으로, 보낸 적 없는 브랜치로), `세션 사이에 손으로 다른 브랜치에 커밋하고 돌아온 것도 다음 확인 때 실린다`, `구경만 한 브랜치는 싣지 않는다`, `폴더가 없어지면 수정 없음`, `늦게 끝난 앞 훅이 활동을 되돌리지 않는다`, `배경 작업이 돌면 쉬는 중이 아니다`, `같은 턴에 커밋한 뒤 new_job·brainstorming이면 그 커밋이 새 신호 전의 줄 값으로 실린다`, `옆 세션이 확인한 줄도 session은 고친 세션`, `보고한 진행 수는 마지막으로 고친 줄에`, `카탈로그에 없는 폴더에서 한 인터뷰는 첫 수정 때 그 레포로 간다`, `하위 에이전트의 임시 worktree 수정은 새 줄을 만들지 않고 세션 폴더 줄의 수정 시각만 올린다`(B7이 "안 됨"이면 뺀다).
 - [ ] **Step 3:** `send.test.js`(node `http` 서버): 순서·20건·60KB 나눔, 보내는 사이 바뀐 토막은 안 지움, 응답 코드별 동작, 넘겨주기(302)를 따라가지 않음, 본문에 멈춘 서버에서 5초 안에 끝남, 보낸 본문의 칸이 설계 §5.6 표의 이름뿐이고 파일 이름·경로·원격 주소·프롬프트에 심어 둔 표식이 없음.
 - [ ] **Step 4:** `hook.test.js`(자식 프로세스): 빈 입력·깨진 JSON·모르는 사건·쓸 수 없는 보관 폴더·git 없음에서 모두 종료 코드 0·출력 없음, `sdk-ts`면 보관 폴더도 안 생김, 멈춘 서버에서 20초 안에 끝남, `Interrupt`는 1초 안이고 전송이 없음.
 - [ ] **Step 5:** `node --test` FAIL → 구현 → PASS(Windows와 — CI에서 — Ubuntu).

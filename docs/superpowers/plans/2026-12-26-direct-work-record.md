@@ -315,7 +315,7 @@ final class SessionState { long deviceId; String sessionId; Long taskId; long se
     OffsetDateTime activityAt; Map<String, OffsetDateTime> handled; OffsetDateTime removedAt, removedLiftedAt; Long removedCatalogId; }
 interface CardStore {
     List<Card> openCards(String userId, long catalogId);                      // 직접 작업만, id 순
-    Optional<Card> lastCardWithLine(String userId, long catalogId, LineKey k); // 끝난 것·지운 것 포함, 가장 큰 id
+    Optional<Card> lastCardWithLine(String userId, long catalogId, LineKey k); // 끝난 것·지운 것 포함, 그 줄의 seq가 가장 큰 카드(같으면 큰 id)
     Optional<Card> find(long taskId);
     Card create(Card c, String reason);                                        // 이력 첫 줄까지
     void save(Card c, String reasonOrNull);                                    // 상태가 바뀌었거나 이유가 있으면 이력 한 줄
@@ -352,14 +352,16 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
       후보 = 나를 뺀 같은 레포의 열린 빈 카드, 세션 열쇠, planWrittenAt < planExecAt. 정확히 하나면
       내 빈 카드를 후보에 합치고(MERGED) 후보의 열쇠를 내 세션 열쇠로 바꿔 붙는다
  4 붙은 열린 카드에 적는다: planWrittenAt, designAt이면 designed와 인터뷰중 → 디자인중(고정이 아니면),
-      제목(TitleSource가 같거나 높을 때), 설명(reportSummary. 새 카드는 어느 길로 만들든 요약이 없으면 `직접 작업 기록입니다.`)
+      제목(함께 온 신호가 새것이고 TitleSource가 같거나 높을 때), 설명(새 보고의 reportSummary. 새 카드는 어느 길로 만들든 요약이 없으면 `직접 작업 기록입니다.`)
  세션 신호의 레포를 모르면(카탈로그에 없음) unknownRepos에 넣고 2~4를 건너뛰며 handled를 올리지 않는다
 줄 (item.lines) — 모르는 레포의 줄은 unknownRepos에 넣고 건너뛴다. 저장된 같은 줄의 seq보다 작은 seq는 버린다
- 5 앞 = lastCardWithLine. 아는 근거 = 앞의 그 줄 근거(없으면 처음). 앞이 열려 있으면 앞.baseAt과 비교해 늦은 쪽
-   새 근거가 없는 줄을 먼저 모두: 그 줄을 가진 열린(놓지 않은) 카드 중 가장 나중 것의 줄 값만 고친다
+ 5 앞 = lastCardWithLine. 아는 근거 = 앞의 그 줄 근거(없으면 처음). 앞이 열려 있으면 앞.baseAt과 비교해 늦은 쪽.
+   BranchTasks.taskIdOf가 있으면 그 작업의 linkedLine 근거와도 비교해 늦은 쪽(작업이 끝났어도). 앞 줄의 stepsAt도 같다
+   새 근거가 없는 줄을 먼저 모두: 앞이 열려 있고 놓지 않았으면 앞의 줄 값만 고친다
  6 새 근거가 있는 줄을 근거가 오래된 것부터 하나씩. "그 세션" = 줄에 적힌 세션
    a BranchTasks.taskIdOf가 있고 레포가 맞는 작업이 살아 있으면: linkedLine과 견줘 새 근거일 때만
-       세션을 그 작업에 붙이고, 그 세션의 같은 레포 빈 카드를 합침 처리. 끝. 죽은 작업이면 continuedFrom만 적고 b로
+       줄을 작업에 적고, 세션을 그 작업에 붙이고, 그 세션의 같은 레포 빈 카드를 합침 처리. 끝. 죽은 작업이면 continuedFrom만 적고 b로.
+       그 빈 카드가 머묾(b)이면 줄만 적고 끝낸다
    b 나 = 그 세션의 붙은 카드(같은 레포), 자리 = 열쇠가 같은 열린 카드
      머묾 = 나가 열린 빈 카드이고 signalAt이 있고 근거 <= signalAt   (세션은 나에 붙은 채로 둔다)
    c 그 세션에 지운 기억이 있고(같은 레포) 자리가 없고 근거 > removedLiftedAt 이 아니면 버린다
@@ -371,7 +373,7 @@ static OptionalLong BranchTasks.taskIdOf(String branch)   // 끝이 netismaker/t
    f 앞이 작업종료이고 지우지 않았고 근거 < 앞.closedAt → 앞을 다시 연다(구현중, 열쇠 되돌림)
    g 새 카드(구현중, baseAt = 아는 근거, stepsBaseAt = 앞 줄의 stepsAt)
      e·f·g에서 머묾이면 세션을 카드에 붙이지 않는다
- 7 줄을 적은 뒤: 먼저, 고정인데 이 신호로 내 커밋 시각이 더 늦어졌으면 고정을 푼다. 그다음 내 커밋이 있는 줄이나
+ 7 줄을 적은 뒤: 먼저, 고정인데 이 신호로 내 커밋 시각이 더 늦어졌고 그 줄이 내 커밋이 있는 줄이면 고정을 푼다. 그다음 내 커밋이 있는 줄이나
      미커밋 수정이 있는 줄이 있고 단계가 구현중보다 앞이고 고정이 아니면 구현중. 커밋 제목으로 제목을 채운다(FALLBACK일 때)
  새 카드를 만들 때마다 createdSince(하루)가 한도면 그 건 전체를 CARD_LIMIT으로 되돌린다(아무것도 안 바뀜).
    되돌리는 것은 부른 쪽이다: Task 8은 그 토막의 트랜잭션, 시험은 InMemoryCardStore의 되돌리기

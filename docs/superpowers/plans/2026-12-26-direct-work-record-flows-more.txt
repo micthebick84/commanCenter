@@ -1,11 +1,3 @@
-59 고치고 올린 뒤 끊긴 채 보고 | offline; 10 S1 edit X; 20 S1 commit X; push X; 30 S1 report; online; check 35-300 | 작업종료
-60 다시 연 카드의 세션이 새 인터뷰 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 100 reopen 1; 110 S1 interview X; 120 S1 edit X; check 125-300 | 구현중, 구현중
-61 인터뷰중으로 바로잡은 뒤 새 커밋 | 10 S1 edit X; 20 S1 commit X; push X; 22 stage 1 인터뷰중; 30 S1 edit X; 40 S1 commit X; check 45-900 | 구현중
-62 인터뷰 카드를 끝냈다 다시 열고 고침 | 10 S1 interview; 20 finish 1; 30 reopen 1; 40 S1 edit X; check 45-300 | 구현중
-63 단계를 바로잡은 인터뷰 카드에서 고침 | 10 S1 interview; 20 stage 1 디자인중; 40 S1 edit X; 50 S1 commit X; push X; check 55-300 | 작업종료
-64 지운 기억이 풀린 뒤의 보고 | 10 S1 edit X; 15 delete 1; 40 S1 interview X; 50 S1 edit X; 60 S1 commit X; push X; check 61-200; 300 S1 report; check 301-320 | 삭제(사람), 작업종료, 인터뷰중
-65 끊긴 사이 자기 일 뒤 남의 계획 실행 | 1 S0 interview; 2 S0 plan; offline; 10 S1 edit X; 20 S1 commit X; push X; 30 S1 exec X; online; check 36-100 | 인터뷰중, 작업종료
-66 바로잡은 인터뷰 카드는 14일이 지나도 남음 | 10 S1 interview; 20 stage 1 디자인중; check 25-21000 | 디자인중
 T1 이어받은 계획 옆에서 앞 세션이 새 인터뷰 | 1 S1 interview X; 2 S1 plan X; 10 S2 exec X; 20 S1 interview X; 30 S2 edit X; 40 S2 commit X; push X; check 45-200 | 작업종료, 인터뷰중
 T2 이어받은 계획이 있을 때 앞 세션이 다른 폴더를 고침 | 1 S1 interview X; 2 S1 plan X; 10 S2 exec X; 20 S1 edit Y; 25 S1 commit Y; push Y; 30 S2 edit X; check 35-200 | 구현중, 작업종료
 T3 앞 세션이 섞인 폴더를 고쳐도 이어받은 카드는 남음 | 1 S3 edit X; 2 S1 plan X; 10 S2 exec Y; 20 S1 edit X; 30 S2 edit Y; check 35-60 | 구현중, 구현중

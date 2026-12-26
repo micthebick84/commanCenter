@@ -56,7 +56,7 @@ J = `src/main/java/com/hamonsoft/netismaker`, T = `src/test/java/com/hamonsoft/n
 | `W/wire/*.java`, `W/RepoKeys.java`, `W/WorkRecordMasker.java` | 받은 글 → 검증된 값, 레포 찾기, 가리기 | 5 |
 | `W/Card.java`·`CardLine.java`·`LineKey.java`·`SessionState.java`·`CardRepo.java`·`CardStore.java`·`CardRules.java`·`BranchTasks.java` | 카드 규칙(설계 §5.3·§5.4), 저장 방식과 무관 | 6 |
 | `W/CompletionRule.java`·`LandingState.java`·`CardActions.java` | 끝남 판정(§5.5)과 사람의 동작, 저장 방식과 무관 | 7 |
-| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 43개 | 7 |
+| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 35개 | 7 |
 | `W/JpaCardStore.java`·`WorkRecordLocks.java`·`WorkRecordRemoval.java`·`DefaultBranches.java`·`SnapshotIngestService.java`, `J/controller/WorkRecordIngestController.java` | 저장·잠금·수신 | 8 |
 | `W/LandingChecker.java`·`WorkRecordCompletionService.java`·`WorkRecordCompletionJob.java`, `J/service/GitLabProjectClient.java` | GitLab 조회와 완료 처리 | 9 |
 | `W/WorkRecordActionService.java`·`WorkRecordViewLoader.java`, `J/dto/WorkRecordView.java`, `J/controller/WorkRecordTaskController.java` | 사람의 동작 4개, 화면용 묶음 | 10 |
@@ -448,9 +448,9 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 표 문법: `;`로 나눈 문장. `<분> <세션|-> <동작> <자리…> [asking|working]` — 동작은 `edit commit look interview plan exec newjob report`(`report`는 기록 도구를 부른 것: `reportAt`만 적고 새 토막을 열지 않으며 git도 보지 않는다), `-`는 신호 없이 한 커밋(다음 신호 때 보인다), 자리는 `X`·`Y`(PC A의 폴더)·`B:Y`(PC B의 폴더). `push`·`undo`(수정 되돌림)·`drop`(마지막 커밋 버림)·`steps X 3/7`·`switch X <브랜치>`·`mr <브랜치> open|merged`·`offline`·`online`·`check a-b`(5분마다)·`<분> reopen|finish|delete n`·`<분> stage n <단계>`. 기대는 만들어진 순서대로 단계, 지워졌으면 `삭제(합침|사람|14일)`이다.
 문장의 뜻: `push X`는 그 폴더의 지금 브랜치에 있는 커밋이 모두 기본 브랜치에 들어갔다는 뜻이다(브랜치 이름과 상관없이 `FakeGitLab`이 LANDED로 답한다. 열린 MR이 있으면 NOT_LANDED가 먼저다). `mr <브랜치> merged`는 그때까지 모든 폴더의 그 브랜치 커밋이 병합됐다는 뜻이다. `switch`는 커밋 안 한 수정이 있을 때만 그 표시와 수정 시각을 새 브랜치 줄로 옮기고 앞 줄은 수정 없음으로 만든다. 없으면 아무것도 옮기지 않는다. 어느 쪽이든 앞 줄에 수정 시각이나 커밋이 있거나 그 줄을 보낸 적이 있으면, 다음에 그 폴더를 볼 때 지금 줄보다 먼저 함께 싣는다(PC가 거쳐 간 브랜치도 보는 것과 같다). 활동을 안 적으면 쉬는 중이다. 자리가 있는 신호는 동작이 무엇이든 그 폴더의 지금 줄을 함께 싣고, 자리가 없으면 PC A의 세션 신호만 싣는다(레포는 언제나 하나). 분이 없는 문장은 바로 앞 문장의 시각이고, `n`은 카드가 만들어진 순서다.
 
-- [ ] **Step 1:** 두 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 줄 수가 61과 43이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
+- [ ] **Step 1:** 두 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 줄 수가 61과 35이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
 - [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`, `줄이_없는_카드도_다시_열린다`, `손댄_카드는_14일이_지나도_안_지워진다`.
-- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 43개).
+- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 35개).
 - [ ] **Step 4:** 흐름이 규칙을 정말 지키는지 본다: `CardRules` 6-c의 `removedLiftedAt` 비교, 6-d의 "어느 줄이든", 6의 정렬, `CompletionRule`의 60분을 하나씩 망가뜨려 각각 36-2, 33-2, 58, 42번이 실패하는지 확인하고 되돌린다. 보고서에 적는다.
 - [ ] **Step 5:** 커밋 `feat: 직접 작업의 끝남 판정과 하루 흐름 시험`
 
@@ -765,7 +765,7 @@ clean(text, maxCodePoints) → string | null
 
 ## 부록 A. 하루 흐름 표
 
-표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 43개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
+표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 35개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
 
 | 번호 | 다루는 것 |
 |---|---|

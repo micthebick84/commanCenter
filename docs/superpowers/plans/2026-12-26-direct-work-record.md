@@ -56,7 +56,7 @@ J = `src/main/java/com/hamonsoft/netismaker`, T = `src/test/java/com/hamonsoft/n
 | `W/wire/*.java`, `W/RepoKeys.java`, `W/WorkRecordMasker.java` | 받은 글 → 검증된 값, 레포 찾기, 가리기 | 5 |
 | `W/Card.java`·`CardLine.java`·`LineKey.java`·`SessionState.java`·`CardRepo.java`·`CardStore.java`·`CardRules.java`·`BranchTasks.java` | 카드 규칙(설계 §5.3·§5.4), 저장 방식과 무관 | 6 |
 | `W/CompletionRule.java`·`LandingState.java`·`CardActions.java` | 끝남 판정(§5.5)과 사람의 동작, 저장 방식과 무관 | 7 |
-| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 37개 | 7 |
+| `T/workrecord/DayFlowSuite.java`·`InMemoryCardStore.java`·`FakePc.java`, `src/test/resources/workrecord/day-flows.txt`·`day-flows-more.txt` | 하루 흐름 61개와 덤 39개 | 7 |
 | `W/JpaCardStore.java`·`WorkRecordLocks.java`·`WorkRecordRemoval.java`·`DefaultBranches.java`·`SnapshotIngestService.java`, `J/controller/WorkRecordIngestController.java` | 저장·잠금·수신 | 8 |
 | `W/LandingChecker.java`·`WorkRecordCompletionService.java`·`WorkRecordCompletionJob.java`, `J/service/GitLabProjectClient.java` | GitLab 조회와 완료 처리 | 9 |
 | `W/WorkRecordActionService.java`·`WorkRecordViewLoader.java`, `J/dto/WorkRecordView.java`, `J/controller/WorkRecordTaskController.java` | 사람의 동작 4개, 화면용 묶음 | 10 |
@@ -448,9 +448,9 @@ abstract class DayFlowSuite { abstract Env env(String flow); @TestFactory Stream
 표 문법: `;`로 나눈 문장. `<분> <세션|-> <동작> <자리…> [asking|working]` — 동작은 `edit commit look interview plan exec newjob report`(`report`는 기록 도구를 부른 것: `reportAt`만 적고 새 토막을 열지 않으며 git도 보지 않는다), `-`는 신호 없이 한 커밋(다음 신호 때 보인다), 자리는 `X`·`Y`(PC A의 폴더)·`B:Y`(PC B의 폴더). `push`·`undo`(수정 되돌림)·`drop`(마지막 커밋 버림)·`steps X 3/7`·`switch X <브랜치>`·`mr <브랜치> open|merged`·`offline`·`online`·`check a-b`(5분마다)·`<분> reopen|finish|delete n`·`<분> stage n <단계>`. 기대는 만들어진 순서대로 단계, 지워졌으면 `삭제(합침|사람|14일)`이다.
 문장의 뜻: `push X`는 그 폴더의 지금 브랜치에 있는 커밋이 모두 기본 브랜치에 들어갔다는 뜻이다(브랜치 이름과 상관없이 `FakeGitLab`이 LANDED로 답한다. 열린 MR이 있으면 NOT_LANDED가 먼저다). `mr <브랜치> merged`는 그때까지 모든 폴더의 그 브랜치 커밋이 병합됐다는 뜻이다. `switch`는 커밋 안 한 수정이 있을 때만 그 표시와 수정 시각을 새 브랜치 줄로 옮기고 앞 줄은 수정 없음으로 만든다. 없으면 아무것도 옮기지 않는다. 어느 쪽이든 앞 줄에 수정 시각이나 커밋이 있거나 그 줄을 보낸 적이 있으면, 다음에 그 폴더를 볼 때 지금 줄보다 먼저 함께 싣는다(PC가 거쳐 간 브랜치도 보는 것과 같다). 활동을 안 적으면 쉬는 중이다. 자리가 있는 신호는 동작이 무엇이든 그 폴더의 지금 줄을 함께 싣고, 자리가 없으면 PC A의 세션 신호만 싣는다(레포는 언제나 하나). 분이 없는 문장은 바로 앞 문장의 시각이고, `n`은 카드가 만들어진 순서다.
 
-- [ ] **Step 1:** 두 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 줄 수가 61과 37이라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
+- [ ] **Step 1:** 두 표를 옮기고 `DayFlowSuite`·`InMemoryDayFlowTest`를 쓴다. 줄 수가 61과 39라는 단언을 넣는다(읽다 만 표가 초록이 되지 않게). `FakePcTest`: 계약 파일 `outbox.json`의 사례 전부.
 - [ ] **Step 2:** `CompletionRuleTest`: `알_수_없는_줄이_있으면_안_끝난다`, `아직_안_올린_줄이_있으면_안_끝난다`, `59분은_안_끝나고_60분은_끝난다`, `12시간_넘은_작업_중은_무시한다`, `고정한_단계는_열린_MR이_그대로면_안_바뀐다`, `MR_상태가_바뀌면_고정이_풀린다`, `고정이어도_끝난다`, `MR이_닫히면_구현중으로_돌아온다`, `알던_MR이_닫히면_병합된_다른_MR이_있어도_구현중으로_돌아온다`, `알던_MR을_묻지_못했으면_다른_줄의_MR로_바꾸지_않는다`, `병합된_MR이_닫힌_MR보다_먼저다`, `병합된_MR의_대상이_기본_브랜치가_아니어도_끝난다`, `끝나면_closedAt과_빈_열쇠`. `CardActionsTest`: 위 400·409, `지운_뒤_세션마다_기억이_남는다`, `줄이_없는_카드도_다시_열린다`, `손댄_카드는_14일이_지나도_안_지워진다`.
-- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 37개).
+- [ ] **Step 3:** FAIL → 구현 → `./gradlew test --tests '*InMemoryDayFlowTest' --tests '*CompletionRuleTest' --tests '*CardActionsTest' --tests '*FakePcTest' --no-daemon` PASS(하루 흐름 61개와 덤 39개).
 - [ ] **Step 4:** 흐름이 규칙을 정말 지키는지 본다: `CardRules` 6-c의 `removedLiftedAt` 비교, 6-d의 "어느 줄이든", 6의 정렬, `CompletionRule`의 60분을 하나씩 망가뜨려 각각 36-2, 33-2, 58, 42번이 실패하는지 확인하고 되돌린다. 보고서에 적는다.
 - [ ] **Step 5:** 커밋 `feat: 직접 작업의 끝남 판정과 하루 흐름 시험`
 
@@ -602,20 +602,20 @@ export const DIRECT_CHIP = '직접 작업'
 
 **Files:**
 - Create: `F/components/tasks/WorkRecordCard.vue`(상세의 직접 작업 묶음 + 동작 4개, 데스크톱·모바일 공용), `F/composables/useWorkRecordActions.ts`
-- Modify: `F/pages/tasks/[id].vue`, `F/components/tasks/TaskDetailMobile.vue`(16-51, 151, 203-246, 280-305), `F/composables/closedTasks.ts:6-19`, `F/pages/closed.vue`(277-321, 357-378)
+- Modify: `F/composables/workRecord.ts`(`mrText`), `F/pages/tasks/[id].vue`, `F/components/tasks/TaskDetailMobile.vue`(16-51, 151, 203-246, 280-305), `F/composables/closedTasks.ts:6-19`, `F/pages/closed.vue`(277-321, 357-378)
 - Test: `F/test/work-record-detail.spec.ts`, `F/test/closed-page.spec.ts`(더함)
 
 **Interfaces:**
 - Consumes: Task 10의 주소 4개, Task 11의 `workRecord.ts`
-- Produces: `useWorkRecordActions(task, reload)` → `{ rename, fixStage, finish, reopen }`(`busy`를 함께 돌려주고, 오류 글은 서버의 `message`를 그대로 알림으로)
+- Produces: `useWorkRecordActions(task, reload)` → `{ rename, fixStage, finish, reopen }`(`busy`를 함께 돌려주고, 오류 글은 서버의 `message`를 그대로 알림으로); `mrText(mr: NonNullable<WorkRecordView['mr']>): string` → `!12 열림`·`!12 병합됨 → fix/a`·`!12 닫힘`(병합됐는데 대상 브랜치가 아직 안 올라가 끝나지 않은 카드에서 까닭이 보이게)
 
-상세에서 직접 작업일 때 — 보인다: PC, 작업 브랜치, 마지막 커밋(앞 8자리 + 제목), MR 링크(`!{iid}`), 올라간 브랜치, 진행 수, 연결된 세션(PC · 활동 · 마지막 신호), `작업 #N에서 이어짐` 링크, `단계 고정됨`, 판정 오류(`GitLab을 확인하지 못했습니다`), 이력(기존 카드 633·1328). 없앤다: 모델·노력·구현 방식 칩(436-439), 워커 안내 띠(466), `새 작업으로 등록`(471·730), 종료 카드(486-617), 배포 카드(1073-1236), 수정 요청 이력(653·1238), DB 변경(661·1070), 지난 인터뷰(973). 이 카드들이 부르는 조회도 하지 않는다.
+상세에서 직접 작업일 때 — 보인다: PC, 작업 브랜치, 마지막 커밋(앞 8자리 + 제목), MR 링크(글은 `mrText`), 올라간 브랜치, 진행 수, 연결된 세션(PC · 활동 · 마지막 신호), `작업 #N에서 이어짐` 링크, `단계 고정됨`, 판정 오류(`GitLab을 확인하지 못했습니다`), 이력(기존 카드 633·1328). 없앤다: 모델·노력·구현 방식 칩(436-439), 워커 안내 띠(466), `새 작업으로 등록`(471·730), 종료 카드(486-617), 배포 카드(1073-1236), 수정 요청 이력(653·1238), DB 변경(661·1070), 지난 인터뷰(973). 이 카드들이 부르는 조회도 하지 않는다.
 
 동작과 글: `제목 바꾸기`(prompt, 200자), `단계 바로잡기`(라디오 `인터뷰중·디자인중·구현중`, 아래 `고정됩니다 — 새 커밋이나 MR 변화가 생기면 다시 저절로 움직입니다`), `끝났다고 표시`(확인창 `GitLab을 확인하지 않고 끝난 것으로 옮깁니다. 계속할까요?`), `다시 열기`(작업종료일 때만, 확인창 `구현중으로 되돌립니다. 이미 올라간 커밋은 지난 일로 봅니다.`). 409·503은 서버의 글을 그대로 알림으로 보이고 상세를 다시 읽는다(창은 확인을 누를 때 닫힌다).
 
 종료 화면: 직접 작업이면 PR 자리에 MR 링크, 없으면 `landedText`, 둘 다 없으면 `사람이 끝냄`. 납품 파일·부분 패치 단추는 없다. `다시 열기`는 상세에만 둔다.
 
-- [ ] **Step 1:** `work-record-detail.spec.ts`(1280·390): 보이는 것·없어진 것 목록 그대로, 없어진 카드의 API가 안 불림, 동작 4개의 주소와 바디, 409·503 글이 알림으로 보이고 성공 알림은 없음, 등록자도 관리자도 아니면 동작이 없음, 보통 작업 상세는 그대로. `closed-page.spec.ts`에 세 가지 결과물 표시.
+- [ ] **Step 1:** `work-record-detail.spec.ts`(1280·390): 보이는 것·없어진 것 목록 그대로, MR 글 세 가지(병합됨은 끝나지 않은 카드에서도), 없어진 카드의 API가 안 불림, 동작 4개의 주소와 바디, 409·503 글이 알림으로 보이고 성공 알림은 없음, 등록자도 관리자도 아니면 동작이 없음, 보통 작업 상세는 그대로. `closed-page.spec.ts`에 세 가지 결과물 표시.
 - [ ] **Step 2:** FAIL → 구현 → PASS, `npx vitest run` 전체와 `npm run typecheck` PASS(이 PC에서 `.nuxt`가 없으면 `npx nuxi prepare` 먼저).
 - [ ] **Step 3:** 커밋 `feat: 직접 작업 상세와 종료 작업 화면`
 
@@ -766,7 +766,7 @@ clean(text, maxCodePoints) → string | null
 
 ## 부록 A. 하루 흐름 표
 
-표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 37개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
+표는 이 계획 옆의 `2026-12-26-direct-work-record-flows.txt`(61줄)다. Task 7이 `src/test/resources/workrecord/day-flows.txt`로 옮긴다. 구현하며 찾은 빈틈을 지키는 흐름 39개는 덤 표 `2026-12-26-direct-work-record-flows-more.txt`에 있고 함께 옮긴다. 한 줄은 `번호 이름 | 문장들 | 기대`이고 문법은 Task 7에 있다.
 
 | 번호 | 다루는 것 |
 |---|---|

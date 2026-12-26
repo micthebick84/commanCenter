@@ -92,6 +92,12 @@ class WorkRecordIngestSecurityTest {
         return mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
+    /** 수신 문지기가 거절했다는 확인 — JWT 체인도 401을 주므로 본문과 JWT 해석이 없었는지까지 본다. */
+    private void refused(ResultActions result) throws Exception {
+        result.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.message").value("Unauthorized"));
+        verifyNoInteractions(jwtDecoder);
+    }
+
     private static RequestPostProcessor as(String username, String role) {
         return jwt().jwt(b -> b.claim("username", username).claim("authorities", List.of(role)))
                 .authorities(new SimpleGrantedAuthority(role));
@@ -99,25 +105,25 @@ class WorkRecordIngestSecurityTest {
 
     @Test
     void 토큰이_없으면_401() throws Exception {
-        mvc.perform(post(URL)).andExpect(status().isUnauthorized());
+        refused(mvc.perform(post(URL)));
     }
 
     @Test
     void 틀린_토큰은_401() throws Exception {
         registered(1, TOKEN);
-        send("swr_" + "b".repeat(43)).andExpect(status().isUnauthorized());
+        refused(send("swr_" + "b".repeat(43)));
     }
 
     @Test
     void 폐기한_토큰은_401() throws Exception {
         registered(2, TOKEN).setRevokedAt(OffsetDateTime.parse("2026-12-26T11:00:00+09:00"));
-        send(TOKEN).andExpect(status().isUnauthorized());
+        refused(send(TOKEN));
     }
 
     @Test
     void 주소_쿼리의_토큰은_받지_않는다() throws Exception {
         registered(3, TOKEN);
-        mvc.perform(post(URL).queryParam("access_token", TOKEN)).andExpect(status().isUnauthorized());
+        refused(mvc.perform(post(URL).queryParam("access_token", TOKEN)));
     }
 
     @Test
@@ -141,7 +147,7 @@ class WorkRecordIngestSecurityTest {
 
     @Test
     void JWT로_수신_주소는_401() throws Exception {
-        send("header.payload.signature").andExpect(status().isUnauthorized());
+        refused(send("header.payload.signature"));
         verifyNoInteractions(jwtDecoder, userProvisioner);
     }
 
@@ -150,7 +156,8 @@ class WorkRecordIngestSecurityTest {
         // 한도 기록은 컨텍스트에 남으므로 다른 시험과 겹치지 않는 기기 번호를 쓴다
         registered(61, TOKEN);
         for (int i = 0; i < 60; i++) send(TOKEN).andExpect(status().isOk());
-        send(TOKEN).andExpect(status().isTooManyRequests());
+        send(TOKEN).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value("Too Many Requests"));
     }
 
     @Test
@@ -201,7 +208,7 @@ class WorkRecordIngestSecurityTest {
         when(properties.enabled()).thenReturn(false);
         registered(1, TOKEN);
 
-        send(TOKEN).andExpect(status().isNotFound());
+        send(TOKEN).andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("Not Found"));
         mvc.perform(post(URL)).andExpect(status().isNotFound());
         verifyNoInteractions(devices);
     }

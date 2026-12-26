@@ -5,12 +5,15 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.OffsetDateTime;
 
 /** 직접 작업을 보내는 PC와 그 토큰 — 토큰은 해시만 저장. */
 @Entity
 @Table(name = "work_record_device", schema = "com")
+// 신호 기록이 그 사이의 폐기·재발급을 옛 값으로 되돌리지 않게 바뀐 칸만 쓴다
+@DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WorkRecordDevice {

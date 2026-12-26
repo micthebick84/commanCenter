@@ -131,6 +131,22 @@ class SnapshotParserTest {
                 e -> assertThat(e.reason()).isEqualTo("TOO_MANY"));
     }
 
+    @Test
+    void 보낸_순서를_틀린_토막까지_그대로_알려_준다() {
+        SnapshotParser.Parsed parsed = parse("""
+                {"format":1,"items":[{"seq":7,"session":{"id":"S1"}},{"seq":3},{"seq":5,"session":{"id":"S1"}}]}""");
+
+        assertThat(parsed.order()).containsExactly(7L, 3L, 5L);
+        assertThat(parsed.snapshot().items()).extracting(Snapshot.Item::seq).containsExactly(7L, 5L);
+        assertThat(parsed.badItems()).containsExactly(new IngestReply.Result(3, IngestReply.Code.BAD_ITEM));
+        assertThatThrownBy(() -> parsed.order().add(1L)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void 토막이_없으면_순서도_비어_있다() {
+        assertThat(parse("{\"format\":1,\"items\":[]}").order()).isEmpty();
+    }
+
     /** 이 파일을 실제로 읽는 시험은 PC 쪽 토막을 만드는 곳에 둔다 — 여기서는 읽히는지와 사례 이름만 고정한다. */
     @Test
     void 보관함_계약은_열_사례() throws IOException {

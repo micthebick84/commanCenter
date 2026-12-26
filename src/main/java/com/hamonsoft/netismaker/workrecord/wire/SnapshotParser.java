@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -34,8 +34,12 @@ public final class SnapshotParser {
     private static final int MAX_STEPS = 999;
     private static final int MAX_PLUGIN = 40;
 
-    /** badItems의 토막은 snapshot.items에 없다. */
-    public record Parsed(Snapshot snapshot, List<IngestReply.Result> badItems) {}
+    /**
+     * badItems의 토막은 snapshot.items에 없다.
+     *
+     * @param order 본문의 모든 토막(틀린 것 포함)의 seq, 온 순서대로. seq 크기는 보낸 순서가 아니다
+     */
+    public record Parsed(Snapshot snapshot, List<IngestReply.Result> badItems, List<Long> order) {}
 
     /** 본문 전체를 받지 않는다(400). reason은 기기의 마지막 거절 이유로 남는 값이다. */
     public static final class BadBody extends RuntimeException {
@@ -70,7 +74,8 @@ public final class SnapshotParser {
 
         List<Snapshot.Item> items = new ArrayList<>();
         List<IngestReply.Result> bad = new ArrayList<>();
-        Set<Long> seqs = new HashSet<>();
+        // 넣은 순서를 지킨다 — 겹침 검사와 보낸 순서를 함께 맡는다
+        Set<Long> seqs = new LinkedHashSet<>();
         for (JsonNode raw : rawItems) {
             // 답은 seq로 토막을 가리키므로, 읽을 수 없거나 겹치면 답할 수 없다
             Long seq = whole(raw.get("seq"));
@@ -85,7 +90,7 @@ public final class SnapshotParser {
         JsonNode plugin = root.path("plugin");
         String version = plugin.isTextual() ? WorkRecordMasker.clean(plugin.textValue(), MAX_PLUGIN) : null;
         return new Parsed(new Snapshot(FORMAT, version, List.copyOf(items), probe(root.get("probe"))),
-                List.copyOf(bad));
+                List.copyOf(bad), List.copyOf(seqs));
     }
 
     private static JsonNode tree(byte[] body) {

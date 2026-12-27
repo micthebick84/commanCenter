@@ -7,6 +7,7 @@
 //    STATUS_STAGE_COVERAGE 테스트가 이 불변식을 지킨다.
 
 import { mrNoun } from './mergeRequestLabel'
+import { isRecordOnly, landedText, type HasWorkRecord } from './workRecord'
 
 export interface StageDef {
   key: string
@@ -156,7 +157,8 @@ export const MOVES: Record<string, MoveDef> = {
 }
 
 /** 디자인 구간을 요청한 작업의 분석완료 승인은 구현대기가 아니라 디자인대기로 간다. */
-export function moveFor(task: { status: string; designRequested?: boolean }): MoveDef | null {
+export function moveFor(task: { status: string; designRequested?: boolean } & HasWorkRecord): MoveDef | null {
+  if (isRecordOnly(task)) return null // 직접 작업은 워커가 가져가지 않는다 — 승인·배포 동작이 없다
   const m = MOVES[task.status]
   if (!m) return null
   if (task.status === 'COMPLETED' && task.designRequested) {
@@ -188,7 +190,7 @@ export function ageColor(iso: string, now = Date.now()): string {
   return '#43a047'
 }
 
-export interface StageCardTask {
+export interface StageCardTask extends HasWorkRecord {
   id: number
   status: string
   statusLabel: string
@@ -261,6 +263,8 @@ export function buildStages<T extends StageCardTask>(
       const stageIdx = t.status === 'CLOSED'
         ? pipelineStages.length
         : pipelineStages.findIndex((x) => x.statuses.includes(t.status))
+      // 직접 작업은 지나간 순서가 아니라 실제로 거친 단계만 완료로 칠한다(stageSteps와 같은 판정, 건너뜀은 회색)
+      const direct = isRecordOnly(t) ? stageSteps(t) : null
       return {
         task: t,
         bg: chip[0],
@@ -268,12 +272,16 @@ export function buildStages<T extends StageCardTask>(
         age: ageOf(t.createdAt, now),
         agePct: agePct(t.createdAt, now),
         ageColor: ageColor(t.createdAt, now),
-        steps: pipelineStages.map((x, i) => ({
-          label: x.name,
-          bg: i < stageIdx ? '#a5d6a7' : i === stageIdx ? x.color : '#eeeeee',
-          fg: i === stageIdx ? x.color : '#757575',
-          weight: i === stageIdx ? '700' : '400',
-        })),
+        steps: pipelineStages.map((x, i) => {
+          const state = direct ? direct[i].state : i < stageIdx ? 'done' : i === stageIdx ? 'current' : 'future'
+          const current = state === 'current'
+          return {
+            label: x.name,
+            bg: state === 'done' ? '#a5d6a7' : current ? x.color : '#eeeeee',
+            fg: current ? x.color : '#757575',
+            weight: current ? '700' : '400',
+          }
+        }),
         move: opts.isAdmin ? moveFor(t) : null,
       }
     }
@@ -371,8 +379,9 @@ export function isDbWorkPrCreated(task: { status: string; taskType?: string | nu
 export const DB_WORK_CLOSE_REQUEST_CONFIRM =
   '개발 DB 반영 결과를 확인했나요? 승인되면 PR을 병합하고 노트 작성·브랜치 정리를 진행합니다.'
 
-export function attentionGroup(task: { status: string }, isAdmin: boolean): AttentionGroup {
+export function attentionGroup(task: { status: string } & HasWorkRecord, isAdmin: boolean): AttentionGroup {
   const s = task.status
+  if (s === 'PR_CREATED' && isRecordOnly(task)) return 'active' // MR이 들어갈 때까지 하는 중인 일이다
   if (s === 'CANCELLED') return 'closed'
   if (FAILED_STATUSES.includes(s) || HUMAN_INPUT_STATUSES.includes(s)) return 'attention'
   if (isAdmin && ADMIN_GATE_STATUSES.includes(s)) return 'attention'
@@ -388,7 +397,7 @@ export interface MobileGroup<T> {
 }
 
 /** 확인 필요 → 진행 중 → 완료 → 취소됨. 그룹 안은 updatedAt 내림차순. 빈 그룹은 제외. */
-export function sortForMobile<T extends { status: string; updatedAt: string }>(
+export function sortForMobile<T extends { status: string; updatedAt: string } & HasWorkRecord>(
   tasks: T[],
   isAdmin: boolean,
 ): MobileGroup<T>[] {
@@ -435,7 +444,7 @@ export function stageSteps(task: {
   taskType?: string | null
   /** 배포한 적 없으면 null(서버 TaskResponse — deployUrl·deployLog가 없고 배포 진행 상태도 아님). 키가 없어도 "없음"이다. */
   deployment?: unknown
-}): StageStep[] {
+} & HasWorkRecord): StageStep[] {
   const pipeline = STAGES.filter((s) => !s.terminal)
   const closed = task.status === 'CLOSED'
   const idx = closed ? pipeline.length : pipeline.findIndex((s) => s.statuses.includes(task.status))
@@ -443,6 +452,14 @@ export function stageSteps(task: {
   const inDesign = DESIGN_STATUSES.includes(task.status)
   return pipeline.map((s, i) => {
     let state: StepState = 'future'
+    // 직접 작업(설계 2026-12-26 §5.10): 배포는 늘 건너뜀, 디자인은 거친 적이 있을 때만 완료
+    if (isRecordOnly(task) && (closed || idx >= 0)) {
+      if (s.key === 'deploy') state = 'skipped'
+      else if (s.key === 'design') state = inDesign ? 'current' : task.workRecord!.designed ? 'done' : 'skipped'
+      else if (i < idx) state = 'done'
+      else if (i === idx) state = 'current'
+      return { key: s.key, label: s.name, color: s.color, state }
+    }
     if (closed) state = 'done'
     else if (idx >= 0) {
       if (i < idx) state = 'done'
@@ -481,11 +498,18 @@ export function nextAction(
     taskType?: string | null
     fix?: { activeRound: number | null; activeKind?: string | null } | null
     close?: { keepBranch?: boolean } | null
-  },
+  } & HasWorkRecord,
   isAdmin: boolean,
   isOwner = false,
 ): NextAction | null {
   const s = task.status
+  // 직접 작업은 할 단추가 없다. null을 주면 모바일 아래 막대와 ⋮까지 사라지므로 글은 늘 준다.
+  if (isRecordOnly(task)) {
+    if (s !== 'CLOSED') return { text: 'PC에서 진행 중입니다 — 기준 브랜치에 들어가면 저절로 끝납니다' }
+    const v = task.workRecord!
+    const how = v.mr?.state === 'MERGED' ? `!${v.mr.iid} 병합` : (landedText(v) ?? '사람이 끝냄')
+    return { text: `작업 종료 — ${how}` }
+  }
   // 기준 브랜치 반영 회차 — 구현대기·구현중이어도 사용자에게는 "반영 중"이다 (상태 칩 문구는 그대로)
   if ((s === 'APPROVED' || s === 'IMPLEMENTING') && task.fix?.activeRound != null && task.fix.activeKind === 'BASE_SYNC') {
     return { text: '기준 브랜치 반영 중 — 끝나면 자동으로 다시 배포됩니다' }

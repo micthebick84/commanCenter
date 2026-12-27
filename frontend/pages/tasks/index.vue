@@ -4,6 +4,8 @@ import { useQuasar } from 'quasar'
 import { confirmDialog } from '~/composables/confirmDialog'
 import { chooseCloseMode, closeApproveBody } from '~/composables/closeApprove'
 import TaskListMobile from '~/components/tasks/TaskListMobile.vue'
+import WorkRecordLine from '~/components/tasks/WorkRecordLine.vue'
+import { DIRECT_CHIP, cardBranch, isRecordOnly, type WorkRecordView } from '~/composables/workRecord'
 import type { CardTask } from '~/components/tasks/TaskCardCompact.vue'
 import { buildStages, stageAccepts, cancelable, DB_WORK_CLOSE_REQUEST_CONFIRM, DEPLOY_ACTIVE_STATUSES, type MoveDef, type StageCard } from '~/composables/taskStages'
 import { mrRef } from '~/composables/mergeRequestLabel'
@@ -59,6 +61,8 @@ interface TaskResponse {
   taskType?: string | null
   /** 종료 단계 표시 — 병합하지 않고 종료하는 카드의 칩·확인 문구용 */
   close?: CloseView | null
+  /** 직접 작업 기록(설계 2026-12-26 §5.10) — 보통 작업도 세션이 붙으면 값이 있다. */
+  workRecord?: WorkRecordView | null
 }
 
 interface PageResponse<T> {
@@ -785,6 +789,7 @@ const fullscreen = useFullscreenDialog()
                     <span class="card-status" :style="{ background: c.bg, color: c.fg }">
                       {{ c.task.statusLabel }}
                     </span>
+                    <span v-if="isRecordOnly(c.task)" class="card-type" data-test="direct-chip">{{ DIRECT_CHIP }}</span>
                     <!-- 타입 없음(기존 작업 전부)이면 칩을 그리지 않는다 — 같은 '타입 없음' 칩이 카드를 덮지 않게 -->
                     <span v-if="c.task.taskType" class="card-type" data-test="task-type-chip">{{ taskTypeLabel(c.task.taskType) }}</span>
                     <span v-if="isKeepBranchClose(c.task.close)" class="card-type" data-test="board-keep-chip">{{ KEEP_BRANCH_CHIP }}</span>
@@ -842,7 +847,7 @@ const fullscreen = useFullscreenDialog()
                     <span class="ellipsis">{{ repoLabel(c.task) }}</span>
                     <span class="text-grey-7">·</span>
                     <q-icon name="call_split" size="13px" color="grey-6" />
-                    <span class="ellipsis">{{ c.task.githubBranch }}</span>
+                    <span class="ellipsis">{{ cardBranch(c.task) }}</span>
                   </div>
 
                   <div class="row no-wrap q-gutter-x-xs">
@@ -868,8 +873,11 @@ const fullscreen = useFullscreenDialog()
                   <div class="card-foot">
                     <span class="card-avatar">{{ initialOf(c.task) }}</span>
                     <span>{{ c.task.requesterId }}</span>
-                    <span class="text-grey-7">·</span>
-                    <span>재시도 {{ c.task.retryCount }}/{{ c.task.maxRetry }}</span>
+                    <!-- 직접 작업은 워커 재시도가 없다 -->
+                    <template v-if="!isRecordOnly(c.task)">
+                      <span class="text-grey-7">·</span>
+                      <span>재시도 {{ c.task.retryCount }}/{{ c.task.maxRetry }}</span>
+                    </template>
                     <a
                       v-if="c.task.implementation?.prUrl"
                       :href="c.task.implementation.prUrl"
@@ -881,6 +889,8 @@ const fullscreen = useFullscreenDialog()
                       <q-icon name="open_in_new" size="13px" />
                     </a>
                   </div>
+
+                  <WorkRecordLine v-if="c.task.workRecord" :view="c.task.workRecord" />
                 </div>
               </div>
             </div>

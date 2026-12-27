@@ -14,6 +14,8 @@ import { elapsedLabel } from '~/composables/implementationMode'
 import { useNowTick } from '~/composables/useNowTick'
 import { taskTypeLabel } from '~/composables/taskType'
 import { isKeepBranchClose, KEEP_BRANCH_CHIP } from '~/composables/taskClose'
+import WorkRecordLine from '~/components/tasks/WorkRecordLine.vue'
+import { DIRECT_CHIP, cardBranch, isRecordOnly, type WorkRecordView } from '~/composables/workRecord'
 
 export interface CardTask {
   id: number
@@ -35,11 +37,17 @@ export interface CardTask {
   taskType?: string | null
   /** 병합하지 않고 종료(스펙 2026-11-23) 칩용 */
   close?: { keepBranch?: boolean } | null
+  /** 직접 작업 기록(설계 2026-12-26 §5.10) — 보통 작업도 세션이 붙으면 값이 있다. */
+  workRecord?: WorkRecordView | null
 }
 
 const props = defineProps<{ task: CardTask; isAdmin: boolean }>()
 const emit = defineEmits<{ (e: 'open'): void; (e: 'menu'): void }>()
 
+// 직접 작업은 갱신 시각이 아니라 마지막 신호의 나이를 보인다
+const ageFrom = computed(
+  () => (isRecordOnly(props.task) ? props.task.workRecord!.lastSignalAt : null) ?? props.task.updatedAt,
+)
 const chip = computed(() => CHIP[props.task.status] ?? ['#f5f5f5', '#616161'])
 const steps = computed(() => stageSteps(props.task))
 const current = computed(() =>
@@ -101,6 +109,7 @@ function segStyle(state: string, color: string) {
         :style="{ background: chip[0], color: chip[1] }"
         >{{ task.statusLabel }}</span
       >
+      <span v-if="isRecordOnly(task)" class="card-type" data-test="direct-chip">{{ DIRECT_CHIP }}</span>
       <!-- 타입 없음(기존 작업 전부)이면 칩을 그리지 않는다 — 같은 '타입 없음' 칩이 카드를 덮지 않게 -->
       <span v-if="task.taskType" class="card-type" data-test="task-type-chip">{{ taskTypeLabel(task.taskType) }}</span>
       <!-- 병합하지 않고 종료(스펙 2026-11-23) — 승인 뒤에만 keepBranch가 켜지므로 종료 단계 상태에서만 나온다 -->
@@ -149,9 +158,9 @@ function segStyle(state: string, color: string) {
       <q-icon name="folder" size="14px" color="grey-6" />
       <span class="ellipsis">{{ task.repoAlias ?? task.githubRepo }}</span>
       <span class="dot">·</span>
-      <span class="ellipsis">{{ task.githubBranch }}</span>
+      <span class="ellipsis">{{ cardBranch(task) }}</span>
       <span class="dot">·</span>
-      <span>{{ ageOf(task.updatedAt) }} 전</span>
+      <span>{{ ageOf(ageFrom) }} 전</span>
       <template v-if="task.implementation?.prUrl">
         <span class="dot">·</span>
         <a
@@ -186,6 +195,8 @@ function segStyle(state: string, color: string) {
       >
       <q-icon name="chevron_right" size="20px" />
     </div>
+
+    <WorkRecordLine v-if="task.workRecord" :view="task.workRecord" />
   </div>
 </template>
 

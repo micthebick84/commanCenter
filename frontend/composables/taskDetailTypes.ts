@@ -3,6 +3,7 @@ import type { CloseView } from './taskClose'
 import type { FixView } from './taskFix'
 import type { RefRepoView } from './refRepos'
 import type { EnvVar } from './deployEnvForm'
+import type { WorkRecordView } from './workRecord'
 
 export interface AnalysisView {
   markdownResult: string
@@ -118,4 +119,6 @@ export interface TaskResponse {
   taskType?: string | null
   /** 이 작업 인터뷰의 superpowers 켬/끔 (설계 2026-11-03 interview-superpowers-toggle §4) — false(간단 인터뷰)일 때만 칩을 그린다. null·없음은 켬이다. */
   interviewSuperpowersEnabled?: boolean | null
+  /** 직접 작업 기록 (설계 2026-12-26 §5.10) — 직접 작업 카드, 또는 세션이 붙은 보통 작업. */
+  workRecord?: WorkRecordView | null
 }

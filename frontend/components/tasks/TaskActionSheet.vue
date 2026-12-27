@@ -11,6 +11,7 @@ import {
 } from '~/composables/taskStages'
 import type { CardTask } from '~/components/tasks/TaskCardCompact.vue'
 import { mrRef } from '~/composables/mergeRequestLabel'
+import { cardBranch, isRecordOnly } from '~/composables/workRecord'
 
 // viewerId = 보는 사람의 requesterId 값(상세 화면 myRequesterId와 같은 규칙) — DB 작업 PR생성의 종료 요청 항목을 등록자에게 보일 때 쓴다
 const props = defineProps<{ task: CardTask | null; isAdmin: boolean; viewerId?: string }>()
@@ -35,6 +36,7 @@ const move = computed(() =>
 const canRequestClose = computed(
   () =>
     !!props.task &&
+    !isRecordOnly(props.task) &&
     isDbWorkPrCreated(props.task) &&
     (props.isAdmin || (!!props.viewerId && props.task.requesterId === props.viewerId)),
 )
@@ -71,7 +73,7 @@ const moveIcon = computed(() =>
           }}</span>
           <span class="text-caption text-grey-7"
             >{{ task.repoAlias ?? task.githubRepo }} ·
-            {{ task.githubBranch }}</span
+            {{ cardBranch(task) }}</span
           >
         </div>
       </div>

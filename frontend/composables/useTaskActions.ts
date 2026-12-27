@@ -9,6 +9,7 @@ import { fetchDeferredWarning } from '~/composables/taskDbChanges'
 import { isDbWorkPrCreated, DB_WORK_CLOSE_REQUEST_CONFIRM } from '~/composables/taskStages'
 import { BASE_SYNC_ABORT_CONFIRM, SYNC_BASE_CONFIRM, canAbortFix, canSyncBase, isBaseSyncRound, type FixView } from '~/composables/taskFix'
 import { canSkipArtifact, canSkipPatch, isKeepBranchClose, MAIL_STATUS_LABEL, type CloseView } from '~/composables/taskClose'
+import type { WorkRecordView } from '~/composables/workRecord'
 
 export interface ActionTask {
   id: number
@@ -17,6 +18,7 @@ export interface ActionTask {
   close?: CloseView | null
   fix?: FixView | null
   taskType?: string | null
+  workRecord?: WorkRecordView | null
 }
 
 export interface TaskActions {

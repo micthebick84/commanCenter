@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   STAGES, CHIP, MOVES, buildStages, moveFor, stageAccepts, ageOf, agePct, ageColor,
   attentionGroup, sortForMobile, stageSteps, nextAction, cancelable, DEPLOY_ACTIVE_STATUSES,
+  type StageCardTask,
 } from './taskStages'
+import type { WorkRecordView } from './workRecord'
 
 // entity/TaskStatus.java 의 전체 상태. 백엔드에 상태를 추가하면 여기도 추가해야 하고,
 // 그러면 아래 커버리지 테스트가 "어느 단계에도 안 들어간다"고 바로 잡아준다.
@@ -434,14 +436,14 @@ describe('DB 작업 PR생성의 "확인 완료 — 종료 요청" (스펙 2026-1
 })
 
 // ── 직접 작업 (설계 2026-12-26 §5.10) ────────────────────────────────
-const record = (over: Record<string, unknown> = {}) => ({
+const record = (over: Partial<WorkRecordView> = {}): WorkRecordView => ({
   recordOnly: true, activity: 'WORKING', lastSignalAt: '2026-07-30T00:00:00Z', pcs: ['사무실 PC'], branch: 'fix/a',
   commitSha: '1a2b3c4d5e6f', commitTitle: '고침', stepsDone: null, stepsTotal: null, planWritten: false, designed: false,
   landed: false, landedBranch: null, mr: null, continuedFromTaskId: null, stagePinned: false, checkError: null,
   sessions: [], ...over,
-}) as any
-const direct = (status: string, over: Record<string, unknown> = {}) => task({ status, workRecord: record(over) })
-const states = (t: any) => stageSteps(t).map((s) => s.state)
+})
+const direct = (status: string, over: Partial<WorkRecordView> = {}) => task({ status, workRecord: record(over) })
+const states = (t: Parameters<typeof stageSteps>[0]) => stageSteps(t).map((s) => s.state)
 const PROGRESS_TEXT = 'PC에서 진행 중입니다 — 기준 브랜치에 들어가면 저절로 끝납니다'
 
 describe('taskStages — 직접 작업', () => {
@@ -479,10 +481,10 @@ describe('taskStages — 직접 작업', () => {
   })
 
   it('작업종료: MR 병합 → 반영 커밋 → 사람이 끝냄', () => {
-    const mr = (state: string) => ({ iid: 12, url: 'https://git.example.com/group/app/-/merge_requests/12', state, target: 'main' })
+    const mr = (state: 'OPEN' | 'MERGED' | 'CLOSED') => ({ iid: 12, url: 'https://git.example.com/group/app/-/merge_requests/12', state, target: 'main' })
     const landed = { landed: true, landedBranch: 'main' }
     expect(nextAction(direct('CLOSED', { mr: mr('MERGED'), ...landed }), true)).toEqual({ text: '작업 종료 — !12 병합' })
-    for (const state of ['OPEN', 'CLOSED']) {
+    for (const state of ['OPEN', 'CLOSED'] as const) {
       expect(nextAction(direct('CLOSED', { mr: mr(state), ...landed }), true)).toEqual({ text: '작업 종료 — main 반영 · 1a2b3c4d' })
       expect(nextAction(direct('CLOSED', { mr: mr(state) }), true)).toEqual({ text: '작업 종료 — 사람이 끝냄' })
     }
@@ -509,7 +511,7 @@ describe('taskStages — 직접 작업', () => {
         expect(attentionGroup(withSession, isAdmin)).toBe(attentionGroup(plain, isAdmin))
         expect(nextAction(withSession, isAdmin, isOwner)).toEqual(nextAction(plain, isAdmin, isOwner))
       }
-      const cards = (t: any) => buildStages([t], { isAdmin: true, now: NOW })
+      const cards = (t: StageCardTask) => buildStages([t], { isAdmin: true, now: NOW })
         .flatMap((s) => s.groups.flatMap((g) => g.cards.map(({ task: _, ...rest }) => rest)))
       expect(cards(withSession)).toEqual(cards(plain))
     }

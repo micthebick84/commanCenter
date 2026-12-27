@@ -33,9 +33,9 @@ const t = (id: number, extra: Record<string, unknown> = {}) => ({
 })
 
 const TITLE = '<img src=x onerror="alert(1)">'
-// 81: 직접 작업 · 82: 세션이 붙은 보통 작업 · 83: 보통 작업
+// 81: 직접 작업(DB_WORK — 직접 작업 기준이 없으면 시트에 종료 요청이 나올 모양) · 82: 세션이 붙은 보통 작업 · 83: 보통 작업
 const tasks = [
-  t(81, { title: TITLE, workRecord: record() }),
+  t(81, { title: TITLE, taskType: 'DB_WORK', workRecord: record() }),
   t(82, {
     implementation: { prUrl: 'https://git.example.com/group/app/-/merge_requests/3', prNumber: 3, headBranch: 'feature/b', headSha: 's' },
     workRecord: record({ recordOnly: false, activity: 'ASKING', branch: null, stepsDone: null, stepsTotal: null, planWritten: false }),

@@ -6,6 +6,7 @@ import com.hamonsoft.netismaker.workrecord.CompletionRule.Decision;
 import jakarta.persistence.EntityManager;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,23 +29,6 @@ public class WorkRecordCompletionService {
 
     private static final String BROKEN = "확인하는 중 오류";
 
-    /**
-     * 볼 때가 된 카드. 빈 카드인지는 {@link Card#empty()}와 같게 가린다 — 빈 카드는 GitLab에 물을 것이 없어 치울 때만 본다.
-     * 카탈로그에서 없어진 레포는 물을 곳을 몰라 보지 않는다.
-     */
-    private static final String DUE = """
-            SELECT r.taskId FROM WorkRecord r JOIN Task t ON t.id = r.taskId
-            WHERE t.deletedAt IS NULL AND t.status <> com.hamonsoft.netismaker.entity.TaskStatus.CLOSED
-              AND r.repoCatalogId IS NOT NULL
-              AND (r.lastCheckedAt IS NULL OR r.lastCheckedAt <= :checkedBy)
-              AND (r.handAdjusted = false AND r.lastSignalAt <= :signalledBy
-                   OR EXISTS (SELECT 1 FROM WorkRecordLine l WHERE l.taskId = r.taskId
-                              AND (r.handAdjusted = true OR l.dirty = true
-                                   OR l.ownAt IS NOT NULL AND (r.baseAt IS NULL OR l.ownAt > r.baseAt)
-                                      AND (l.baseAt IS NULL OR l.ownAt > l.baseAt))))
-            ORDER BY r.lastCheckedAt NULLS FIRST, r.taskId
-            """;
-
     private final EntityManager em;
     private final JpaCardStore store;
     private final WorkRecordLocks locks;
@@ -65,10 +49,8 @@ public class WorkRecordCompletionService {
 
     /** 이번 회차에 볼 카드, 확인한 지 오래된 것부터. */
     public List<Long> dueCards(OffsetDateTime now) {
-        return em.createQuery(DUE, Long.class)
-                .setParameter("checkedBy", now.minus(WorkRecordLimits.RECHECK_AFTER))
-                .setParameter("signalledBy", now.minus(WorkRecordLimits.EMPTY_CARD_TTL))
-                .setMaxResults(WorkRecordLimits.CHECK_BATCH).getResultList();
+        return records.findDue(now.minus(WorkRecordLimits.RECHECK_AFTER), now.minus(WorkRecordLimits.EMPTY_CARD_TTL),
+                Limit.of(WorkRecordLimits.CHECK_BATCH));
     }
 
     /** 물은 카드와, 그 답이 기대는 값. */

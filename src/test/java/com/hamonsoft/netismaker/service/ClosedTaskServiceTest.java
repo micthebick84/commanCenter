@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.service;
 
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import com.hamonsoft.netismaker.dto.ClosedTaskResponse;
 import com.hamonsoft.netismaker.entity.Task;
 import com.hamonsoft.netismaker.entity.TaskStatus;
@@ -43,7 +44,7 @@ class ClosedTaskServiceTest {
     void setUp() {
         taskRepo = mock(TaskRepository.class);
         usageRepo = mock(TaskStageUsageRepository.class);
-        service = new ClosedTaskService(taskRepo, usageRepo);
+        service = new ClosedTaskService(taskRepo, usageRepo, mock(WorkRecordViewLoader.class));
         when(taskRepo.findClosed(any(), any(), any(), any(), any())).thenReturn(Page.empty());
     }
 

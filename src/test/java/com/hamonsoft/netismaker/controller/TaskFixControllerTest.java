@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import com.hamonsoft.netismaker.dto.FixRequestApproveRequest;
 import com.hamonsoft.netismaker.dto.FixRequestCreateRequest;
 import com.hamonsoft.netismaker.dto.FixRequestRejectRequest;
@@ -174,7 +175,8 @@ class TaskFixControllerTest {
     void 작업_상세는_회차_현황을_싣고_목록은_싣지_않는다() {
         TaskService ts = mock(TaskService.class);
         TaskFixService fs = mock(TaskFixService.class);
-        TaskController tc = new TaskController(ts, mock(DeployLogStreamService.class), mock(InterviewService.class), fs);
+        TaskController tc = new TaskController(ts, mock(DeployLogStreamService.class), mock(InterviewService.class), fs,
+                mock(WorkRecordViewLoader.class));
         task.setStatus(TaskStatus.APPROVED);
         when(ts.getForView(eq(5L), anyString(), anyBoolean())).thenReturn(task);
         when(ts.list(anyString(), anyBoolean(), anyBoolean(), any(), any(), anyBoolean(), any())).thenReturn(new PageImpl<>(List.of(task)));

@@ -61,6 +61,11 @@ public class LandingChecker {
      */
     public record Answer(Map<LineKey, LandingState> landing, String error) {}
 
+    /** 이 카드의 레포를 물을 수 있는가. 아니면 기다려도 답이 UNKNOWN이다. */
+    public boolean canAsk(CardRepo repo) {
+        return projectOf(repo) != null;
+    }
+
     /** 까닭이 필요 없을 때의 {@link #ask}. */
     public Map<LineKey, LandingState> check(CardRepo repo, Collection<CardLine> lines, Integer knownMr) {
         return ask(repo, lines, knownMr).landing();
@@ -189,7 +194,7 @@ public class LandingChecker {
 
         /** ref에 own이 들어 있는가. ref가 서버에 없으면 빈 값. */
         private Optional<Boolean> holds(String ref, String own) {
-            Raw raw = get("/repository/merge_base?refs%5B%5D=" + enc(ref) + "&refs%5B%5D=" + enc(own));
+            Raw raw = get("/repository/merge_base", "?refs%5B%5D=" + enc(ref) + "&refs%5B%5D=" + enc(own));
             String message = raw.body().path("message").asText("");
             // 둘 다 없으면 "refs: X, Y"로 온다
             if (raw.status() == 400 && message.startsWith("Could not find ref")) {
@@ -202,7 +207,7 @@ public class LandingChecker {
         }
 
         private List<MergeRequest> mergeRequestsFrom(String branch) {
-            JsonNode list = okay(get("/merge_requests?source_branch=" + enc(branch)
+            JsonNode list = okay(get("/merge_requests", "?source_branch=" + enc(branch)
                     + "&state=all&scope=all&per_page=" + WorkRecordLimits.LANDING_MRS_MAX));
             if (!list.isArray()) throw Stop.unreadable();
             // 다음 쪽에 열린 MR이 있을 수 있다
@@ -212,10 +217,11 @@ public class LandingChecker {
             return mrs;
         }
 
-        private Raw get(String pathAndQuery) {
+        /** 브랜치와 커밋은 query에만 싣는다. 조회가 실패하면 path가 로그에 남는다. */
+        private Raw get(String path, String query) {
             if (!down) {
-                Raw raw = answers.computeIfAbsent(pathAndQuery,
-                        key -> gitlab.getRaw("/api/v4/projects/" + enc(project) + key, ""));
+                Raw raw = answers.computeIfAbsent(path + query,
+                        key -> gitlab.getRaw("/api/v4/projects/" + enc(project) + path, query));
                 if (raw.status() != 0) return raw;
                 // 느린 GitLab을 줄마다 기다리면 카드 한 장이 몇 분을 잡는다. 남은 줄도 묻지 않는다
                 down = true;

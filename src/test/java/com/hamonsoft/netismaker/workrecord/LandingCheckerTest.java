@@ -1,5 +1,8 @@
 package com.hamonsoft.netismaker.workrecord;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.hamonsoft.netismaker.entity.MrState;
@@ -17,6 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -560,5 +564,34 @@ class LandingCheckerTest {
     void 물을_줄이_없으면_아무것도_읽지_않는다() {
         assertThat(checker.ask(CardFixtures.REPO, List.of(), 3)).isEqualTo(new Answer(Map.of(), null));
         verifyNoInteractions(catalog);
+    }
+
+    @Test
+    void 카탈로그에_있는_우리_GitLab_레포만_물을_수_있다() {
+        assertThat(checker.canAsk(CardFixtures.REPO)).isTrue();
+        catalogUrl("https://github.com/group/alpha.git");
+        assertThat(checker.canAsk(CardFixtures.REPO)).isFalse();
+        assertThat(checker.canAsk(new CardRepo(0, "알파", "group/alpha", "https://git.example.com/group/alpha.git", "main")))
+                .isFalse();
+    }
+
+    @Test
+    void 조회가_실패해도_로그에_브랜치_이름과_커밋_번호는_남지_않는다() {
+        // JSON이 아닌 답이면 조회 실패로 로그에 경로가 남는다
+        routes.put(mrsOf("fix/secret-branch"), new Reply(502, "<html>bad gateway</html>"));
+        routes.put(baseOf("main", OWN), new Reply(502, "<html>bad gateway</html>"));
+        Logger logger = (Logger) LoggerFactory.getLogger(GitLabProjectClient.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            checker.ask(CardFixtures.REPO, List.of(line("fix/secret-branch")), null);
+            checker.ask(CardFixtures.REPO, List.of(line("main")), null);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        assertThat(logs.list).hasSize(2).allSatisfy(event -> assertThat(event.getFormattedMessage())
+                .contains("GitLab 조회 실패").doesNotContain("secret-branch", OWN, "source_branch", "refs"));
     }
 }

@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import com.hamonsoft.netismaker.config.CorsConfig;
 import com.hamonsoft.netismaker.config.SecurityConfig;
 import com.hamonsoft.netismaker.config.WorkerApiKeyFilter;
@@ -56,6 +57,9 @@ class TaskControllerSseResolverTest {
 
     @MockBean
     private UserProvisioner userProvisioner;
+
+    @MockBean
+    private WorkRecordViewLoader workRecordViewLoader;
 
     @MockBean
     private TaskService taskService;

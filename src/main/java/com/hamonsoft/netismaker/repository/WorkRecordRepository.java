@@ -28,6 +28,25 @@ public interface WorkRecordRepository extends JpaRepository<WorkRecord, Long> {
             """)
     List<WorkRecord> findOpen(@Param("userId") String userId, @Param("catalogId") Long catalogId);
 
+    /**
+     * 끝났는지 볼 때가 된 카드, 확인한 지 오래된 것부터. 빈 카드인지는 Card#empty()와 같게 가린다 —
+     * 빈 카드는 GitLab에 물을 것이 없어 치울 때만 본다. 카탈로그에서 없어진 레포는 물을 곳을 몰라 보지 않는다.
+     */
+    @Query("""
+            SELECT r.taskId FROM WorkRecord r JOIN Task t ON t.id = r.taskId
+            WHERE t.deletedAt IS NULL AND t.status <> com.hamonsoft.netismaker.entity.TaskStatus.CLOSED
+              AND r.repoCatalogId IS NOT NULL
+              AND (r.lastCheckedAt IS NULL OR r.lastCheckedAt <= :checkedBy)
+              AND (r.handAdjusted = false AND r.lastSignalAt <= :signalledBy
+                   OR EXISTS (SELECT 1 FROM WorkRecordLine l WHERE l.taskId = r.taskId
+                              AND (r.handAdjusted = true OR l.dirty = true
+                                   OR l.ownAt IS NOT NULL AND (r.baseAt IS NULL OR l.ownAt > r.baseAt)
+                                      AND (l.baseAt IS NULL OR l.ownAt > l.baseAt))))
+            ORDER BY r.lastCheckedAt NULLS FIRST, r.taskId
+            """)
+    List<Long> findDue(@Param("checkedBy") OffsetDateTime checkedBy, @Param("signalledBy") OffsetDateTime signalledBy,
+                       Limit limit);
+
     /** 그 줄이 적힌 카드, 그 줄을 나중에 적은 순. 끝난 것과 지운 것도 준다. */
     @Query("""
             SELECT r FROM WorkRecord r JOIN WorkRecordLine l ON l.taskId = r.taskId

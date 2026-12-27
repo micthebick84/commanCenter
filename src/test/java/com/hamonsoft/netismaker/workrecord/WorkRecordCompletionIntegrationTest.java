@@ -84,6 +84,8 @@ class WorkRecordCompletionIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ApplicationEvents events;
 
+    /** 가짜 GitLab이 받은 MR 번호. */
+    private final List<Integer> askedMr = new ArrayList<>();
     private WorkRecordRows rows;
     private String user;
     private CardRepo repo;
@@ -385,6 +387,14 @@ class WorkRecordCompletionIntegrationTest {
         assertThat(completion.dueCards(now)).doesNotContainAnyElementsOf(cards);
     }
 
+    @Test
+    void 카드에_적힌_MR_번호를_함께_묻는다() {
+        long task = committedCard();
+        jdbc.update("UPDATE com.work_record SET mr_iid = 9 WHERE task_id = ?", task);
+        check(task, NOT_LANDED);
+        assertThat(askedMr).containsExactly(9);
+    }
+
     // ── 확인하기 ──────────────────────────────────────────────
 
     private static Runnable nothing() {
@@ -401,6 +411,7 @@ class WorkRecordCompletionIntegrationTest {
             @Override
             public Answer ask(CardRepo repo, Collection<CardLine> lines, Integer knownMr) {
                 assertThat(TransactionSynchronizationManager.isActualTransactionActive()).as("DB 연결을 쥐고 묻는다").isFalse();
+                askedMr.add(knownMr);
                 meanwhile.run();
                 return new Answer(lines.stream().collect(Collectors.toMap(line -> line.key, line -> state)), error);
             }

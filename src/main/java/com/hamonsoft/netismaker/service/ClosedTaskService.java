@@ -2,9 +2,11 @@ package com.hamonsoft.netismaker.service;
 
 import com.hamonsoft.netismaker.dto.ClosedRepoCount;
 import com.hamonsoft.netismaker.dto.ClosedTaskResponse;
+import com.hamonsoft.netismaker.dto.WorkRecordView;
 import com.hamonsoft.netismaker.entity.Task;
 import com.hamonsoft.netismaker.repository.TaskRepository;
 import com.hamonsoft.netismaker.repository.TaskStageUsageRepository;
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -40,9 +42,13 @@ public class ClosedTaskService {
     private final TaskRepository taskRepo;
     private final TaskStageUsageRepository stageUsageRepo;
 
-    public ClosedTaskService(TaskRepository taskRepo, TaskStageUsageRepository stageUsageRepo) {
+    private final WorkRecordViewLoader workRecords;
+
+    public ClosedTaskService(TaskRepository taskRepo, TaskStageUsageRepository stageUsageRepo,
+                             WorkRecordViewLoader workRecords) {
         this.taskRepo = taskRepo;
         this.stageUsageRepo = stageUsageRepo;
+        this.workRecords = workRecords;
     }
 
     /**
@@ -64,8 +70,10 @@ public class ClosedTaskService {
                 from == null ? MIN : startOfDay(from),
                 to == null ? MAX : startOfDay(to.plusDays(1)),
                 PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_SIZE)));
-        Map<Long, BigDecimal> costs = costTotals(tasks.getContent().stream().map(Task::getId).toList());
-        return tasks.map(t -> ClosedTaskResponse.of(t, costs.get(t.getId())));
+        List<Long> ids = tasks.getContent().stream().map(Task::getId).toList();
+        Map<Long, BigDecimal> costs = costTotals(ids);
+        Map<Long, WorkRecordView> views = workRecords.forList(ids);
+        return tasks.map(t -> ClosedTaskResponse.of(t, costs.get(t.getId()), views.get(t.getId())));
     }
 
     /** 종료 작업이 있는 레포 이름과 건수 — 이름순. 볼 수 있는 작업만 센다. */

@@ -87,7 +87,9 @@ public record TaskResponse(
         /** 확정 때 구현에 넘기기로 한 인터뷰 목업 id (스펙 2026-11-03 §7) — 항상 non-null(없으면 []). */
         List<Long> implementationMockupIds,
         /** 배포 때 DB 자리마다 고른 연결(스펙 2026-11-24). 항상 non-null, 접속정보 없음. */
-        List<com.hamonsoft.netismaker.entity.DeployDbChoice> deployDbSelection
+        List<com.hamonsoft.netismaker.entity.DeployDbChoice> deployDbSelection,
+        /** 직접 작업의 화면용 묶음(설계 2026-12-26 §5.10). 직접 작업도 붙은 세션도 없으면 null — 목록·상세 응답과 직접 작업 동작의 응답에만 채운다. */
+        WorkRecordView workRecord
 ) {
     public record AnalysisView(
             String markdownResult,
@@ -282,7 +284,8 @@ public record TaskResponse(
                 r.taskType(),
                 r.interviewSuperpowersEnabled(),
                 r.implementationMockupIds(),
-                r.deployDbSelection()
+                r.deployDbSelection(),
+                r.workRecord()
         );
     }
 
@@ -293,7 +296,7 @@ public record TaskResponse(
                 model, effort, designRequested, analysis, design, implementation, deployment, interviewSessionId,
                 attachments, stageUsage, totalCostUsd, totalTokens, close, repoCatalogId, dbConnectionIds,
                 implementationMode, implementationAttempt, claimedAt, implementationTimeoutMinutes,
-                refViews(refs), sourceQuestionId, sourceRequestId, fix, taskType, interviewSuperpowersEnabled, implementationMockupIds, deployDbSelection);
+                refViews(refs), sourceQuestionId, sourceRequestId, fix, taskType, interviewSuperpowersEnabled, implementationMockupIds, deployDbSelection, workRecord);
     }
 
     /** 수정 요청 회차 현황만 바꾼 사본 — 작업 상세 응답이 싣는다(목록은 null). */
@@ -303,7 +306,7 @@ public record TaskResponse(
                 model, effort, designRequested, analysis, design, implementation, deployment, interviewSessionId,
                 attachments, stageUsage, totalCostUsd, totalTokens, close, repoCatalogId, dbConnectionIds,
                 implementationMode, implementationAttempt, claimedAt, implementationTimeoutMinutes,
-                refRepos, sourceQuestionId, sourceRequestId, fixView, taskType, interviewSuperpowersEnabled, implementationMockupIds, deployDbSelection);
+                refRepos, sourceQuestionId, sourceRequestId, fixView, taskType, interviewSuperpowersEnabled, implementationMockupIds, deployDbSelection, workRecord);
     }
 
     /**
@@ -316,7 +319,17 @@ public record TaskResponse(
                 model, effort, designRequested, analysis, design, implementation, deployment, interviewSessionId,
                 attachments, stageUsage, totalCostUsd, totalTokens, close, repoCatalogId, dbConnectionIds,
                 implementationMode, implementationAttempt, claimedAt, implementationTimeoutMinutes,
-                refRepos, sourceQuestionId, sourceRequestId, fix, taskType, enabled, implementationMockupIds, deployDbSelection);
+                refRepos, sourceQuestionId, sourceRequestId, fix, taskType, enabled, implementationMockupIds, deployDbSelection, workRecord);
+    }
+
+    /** 직접 작업 묶음만 바꾼 사본. null이면 없음. */
+    public TaskResponse withWorkRecord(WorkRecordView view) {
+        return new TaskResponse(id, githubRepo, repoAlias, githubBranch, title, description, status, statusLabel,
+                requesterId, retryCount, maxRetry, failureReason, mcpsExtra, envVars, createdAt, updatedAt,
+                model, effort, designRequested, analysis, design, implementation, deployment, interviewSessionId,
+                attachments, stageUsage, totalCostUsd, totalTokens, close, repoCatalogId, dbConnectionIds,
+                implementationMode, implementationAttempt, claimedAt, implementationTimeoutMinutes,
+                refRepos, sourceQuestionId, sourceRequestId, fix, taskType, interviewSuperpowersEnabled, implementationMockupIds, deployDbSelection, view);
     }
 
     /** JSONB로 읽은 List<Long>은 Integer를 담아 올 수 있다(코드베이스 선례) — Number로 받아 Long으로 바꾼다. */
@@ -346,7 +359,7 @@ public record TaskResponse(
                 model, effort, designRequested, analysis, design, implementation, deployment, interviewSessionId,
                 attachments, stageUsage, totalCostUsd, totalTokens, close, repoCatalogId, dbConnectionIds,
                 implementationMode, implementationAttempt, claimedAt, implementationTimeoutMinutes,
-                refRepos, sourceQuestionId, sourceRequestId, fix, taskType, interviewSuperpowersEnabled, implementationMockupIds, deployDbSelection);
+                refRepos, sourceQuestionId, sourceRequestId, fix, taskType, interviewSuperpowersEnabled, implementationMockupIds, deployDbSelection, workRecord);
     }
 
     private static TaskResponse build(Task t, TaskAnalysis a, TaskDesign d, Long interviewSessionId,
@@ -431,7 +444,8 @@ public record TaskResponse(
                 t.getTaskType() == null ? null : t.getTaskType().name(),
                 null,
                 mockupIdsOf(t),
-                t.getDeployDbSelection() == null ? List.of() : List.copyOf(t.getDeployDbSelection())
+                t.getDeployDbSelection() == null ? List.of() : List.copyOf(t.getDeployDbSelection()),
+                null
         );
     }
 }

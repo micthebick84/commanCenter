@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import com.hamonsoft.netismaker.dto.InterviewResponse;
 import com.hamonsoft.netismaker.dto.TaskResponse;
 import com.hamonsoft.netismaker.entity.EnvVar;
@@ -57,7 +58,7 @@ class TaskControllerRefReposTest {
         taskService = mock(TaskService.class);
         interviewService = mock(InterviewService.class);
         controller = new TaskController(taskService, mock(DeployLogStreamService.class), interviewService,
-                mock(TaskFixService.class));
+                mock(TaskFixService.class), mock(WorkRecordViewLoader.class));
         task = Task.create("owner/repo", "main", "T", "desc", "user1", 3, List.of(), "claude-opus-5-5", "high");
         ReflectionTestUtils.setField(task, "id", 5L);
         task.setRefRepos(new ArrayList<>(List.of(REF11)));

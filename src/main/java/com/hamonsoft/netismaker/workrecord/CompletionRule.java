@@ -26,7 +26,7 @@ public final class CompletionRule {
     private static final Decision UNCHANGED = new Decision(false, null);
 
     /** 카드에 적을 MR — 열린 것, 병합된 것, 닫힌 것 순이고 같으면 번호가 큰 것. 줄을 읽은 순서에 기대지 않는다. */
-    private static final Comparator<Mr> MR_ORDER =
+    static final Comparator<Mr> MR_ORDER =
             Comparator.comparing(Mr::state, Comparator.<MrState>reverseOrder()).thenComparing(Mr::iid);
 
     private CompletionRule() {}
@@ -46,13 +46,12 @@ public final class CompletionRule {
     public static Decision apply(Card card, Map<LineKey, LandingState> landing, List<SessionState> attached,
                                  OffsetDateTime now) {
         if (!card.open()) return UNCHANGED;
-        List<CardLine> own = card.lines.keySet().stream().map(card::ownLine).flatMap(Optional::stream).toList();
-        List<CardLine> known = own.stream().filter(line -> kindOf(landing, line) != Kind.UNKNOWN).toList();
+        List<CardLine> own = ownLines(card);
 
         List<Object> before = written(card);
-        known.forEach(line -> noteLanding(line, landing.get(line.key), now));
-        List<Mr> mrs = known.stream().map(line -> landing.get(line.key).mr()).filter(Objects::nonNull).toList();
-        String reason = followMr(card, mrs, known.size() < own.size());
+        own.stream().filter(line -> kindOf(landing, line) != Kind.UNKNOWN)
+                .forEach(line -> noteLanding(line, landing.get(line.key), now));
+        String reason = followMr(card, landing);
         // 저장된 값이 아니라 지금 받은 답으로만 끝낸다
         if (!own.isEmpty() && own.stream().allMatch(line -> kindOf(landing, line) == Kind.LANDED)
                 && settled(card, attached, now)) {
@@ -61,6 +60,11 @@ public final class CompletionRule {
                     .collect(Collectors.joining(", ")) + "에 들어감";
         }
         return new Decision(!written(card).equals(before), reason);
+    }
+
+    /** 내 커밋이 있는 줄. GitLab에 묻는 것은 이 줄뿐이다. */
+    static List<CardLine> ownLines(Card card) {
+        return card.lines.keySet().stream().map(card::ownLine).flatMap(Optional::stream).toList();
     }
 
     private static Kind kindOf(Map<LineKey, LandingState> landing, CardLine line) {
@@ -81,38 +85,55 @@ public final class CompletionRule {
         line.landedBranch = landed ? state.branch() : null;
     }
 
-    /** MR의 상태가 바뀌면 사람이 고정한 단계도 풀린다. */
-    private static void noteMr(Card card, Mr mr) {
-        if (card.mrState != mr.state()) card.stagePinned = false;
-        card.mrIid = mr.iid();
-        card.mrUrl = mr.url();
-        card.mrTarget = mr.target();
-        card.mrState = mr.state();
-        card.titleFrom(TitleSource.MR, mr.title());
+    /** 내 커밋이 있는 줄의 답에 온 MR. */
+    private static List<Mr> mrsIn(Card card, Map<LineKey, LandingState> landing) {
+        return ownLines(card).stream().filter(line -> kindOf(landing, line) != Kind.UNKNOWN)
+                .map(line -> landing.get(line.key).mr()).filter(Objects::nonNull).toList();
     }
 
     /**
-     * 답에 온 MR 가운데 하나를 카드에 적고, 단계를 거기에 맞춘다.
+     * 답에 온 MR 가운데 하나를 카드에 적는다. MR의 상태가 바뀌면 사람이 고정한 단계도 풀린다.
      *
-     * @param unsure 묻지 못한 줄이 있다
+     * @return 적은 MR
+     */
+    static Optional<Mr> noteMr(Card card, Map<LineKey, LandingState> landing) {
+        List<Mr> mrs = mrsIn(card, landing);
+        // 적혀 있던 MR은 묻지 못한 줄의 것일 수 있다. 다른 줄의 것으로 바꾸면 다음 답에서 되돌아온다
+        boolean unsure = ownLines(card).stream().anyMatch(line -> kindOf(landing, line) == Kind.UNKNOWN);
+        if (unsure && card.mrIid != null && mrs.stream().noneMatch(mr -> card.mrIid.equals(mr.iid()))) {
+            return Optional.empty();
+        }
+
+        Optional<Mr> chosen = mrs.stream().max(MR_ORDER);
+        chosen.ifPresent(mr -> {
+            if (card.mrState != mr.state()) card.stagePinned = false;
+            card.mrIid = mr.iid();
+            card.mrUrl = mr.url();
+            card.mrTarget = mr.target();
+            card.mrState = mr.state();
+            card.titleFrom(TitleSource.MR, mr.title());
+        });
+        return chosen;
+    }
+
+    /**
+     * 답에 온 MR을 카드에 적고, 단계를 거기에 맞춘다.
+     *
      * @return 단계를 옮긴 까닭. 그대로면 null
      */
-    private static String followMr(Card card, List<Mr> mrs, boolean unsure) {
+    private static String followMr(Card card, Map<LineKey, LandingState> landing) {
         Integer recorded = card.mrIid;
-        List<MrState> answered = mrs.stream().filter(mr -> Objects.equals(mr.iid(), recorded))
+        List<MrState> answered = mrsIn(card, landing).stream().filter(mr -> Objects.equals(mr.iid(), recorded))
                 .map(Mr::state).toList();
-        // 적혀 있던 MR은 묻지 못한 줄의 것일 수 있다. 다른 줄의 것으로 바꾸면 다음 답에서 되돌아온다
-        if (unsure && recorded != null && answered.isEmpty()) return null;
-
-        mrs.stream().max(MR_ORDER).ifPresent(mr -> noteMr(card, mr));
-        if (card.stagePinned) return null;
-        if (card.mrState == MrState.OPEN && card.status != TaskStatus.PR_CREATED) {
+        // 카드에 적힌 상태가 아니라 이번 답의 MR로만 옮긴다 — 더 묻지 않는 MR은 열림으로 남아 있을 수 있다
+        MrState noted = noteMr(card, landing).map(Mr::state).orElse(null);
+        if (noted == null || card.stagePinned) return null;
+        if (noted == MrState.OPEN && card.status != TaskStatus.PR_CREATED) {
             card.status = TaskStatus.PR_CREATED;
             return "MR !" + card.mrIid + " 열림";
         }
         // 병합된 다른 MR을 적었더라도, 닫힌 MR의 일은 아직 남아 있다
-        if (card.mrState != MrState.OPEN && answered.contains(MrState.CLOSED)
-                && card.status == TaskStatus.PR_CREATED) {
+        if (noted != MrState.OPEN && answered.contains(MrState.CLOSED) && card.status == TaskStatus.PR_CREATED) {
             card.status = TaskStatus.IMPLEMENTING;
             return "MR !" + recorded + " 닫힘(병합 안 됨)";
         }

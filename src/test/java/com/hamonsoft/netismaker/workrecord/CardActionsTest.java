@@ -1,10 +1,12 @@
 package com.hamonsoft.netismaker.workrecord;
 
+import com.hamonsoft.netismaker.entity.MrState;
 import com.hamonsoft.netismaker.entity.RemovedReason;
 import com.hamonsoft.netismaker.entity.TaskStatus;
 import com.hamonsoft.netismaker.entity.TitleSource;
 import com.hamonsoft.netismaker.service.TaskException;
 import com.hamonsoft.netismaker.workrecord.LandingState.Kind;
+import com.hamonsoft.netismaker.workrecord.LandingState.Mr;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -85,6 +87,22 @@ class CardActionsTest {
         CardActions.stage(card, INTERVIEWING, Map.of(X, LANDED), at(100));
 
         assertThat(card.lines.get(X).baseAt).isEqualTo(at(30));
+    }
+
+    @Test
+    void 단계를_바꾸면_그때_물은_MR을_적은_뒤에_고정한다() {
+        committed(card, FIX, 10);
+        card.mrIid = 3;
+        card.mrState = MrState.OPEN;
+        Mr merged = new Mr(3, "https://git.example.com/group/alpha/-/merge_requests/3", MrState.MERGED, "main",
+                "MR 3의 제목");
+
+        CardActions.stage(card, DESIGNING, Map.of(FIX, new LandingState(Kind.LANDED, "main", merged)), at(100));
+
+        assertThat(card.mrState).as("지난 일이 된 줄은 다시 묻지 않는다").isEqualTo(MrState.MERGED);
+        assertThat(card.ownLine(FIX)).isEmpty();
+        assertThat(card.status).isEqualTo(DESIGNING);
+        assertThat(card.stagePinned).isTrue();
     }
 
     @Test

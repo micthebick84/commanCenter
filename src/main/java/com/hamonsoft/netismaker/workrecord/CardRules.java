@@ -31,7 +31,7 @@ public final class CardRules {
 
     private static final String DEFAULT_DESCRIPTION = "직접 작업 기록입니다.";
 
-    /** @param unknownRepos 카탈로그에 없어 건너뛴 레포 표시 */
+    /** @param unknownRepos 카탈로그에 없거나 기본 브랜치가 없다고 GitLab이 답해 건너뛴 레포 표시 */
     public record Outcome(Code code, Set<String> unknownRepos) {}
 
     /** 한 건을 통째로 그만두고 나온다. */

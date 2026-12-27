@@ -45,7 +45,9 @@ public class TestcontainersConfig implements ApplicationContextInitializer<Confi
                 // 슬라이드 렌더링 잡 차단 — 통합 테스트가 실제 soffice를 띄우지 않게 한다(켜짐 여부는 soffice 유무에 달림)
                 "app.attachment.render.enabled=false",
                 // 앱 로그 중계 차단 — 통합 테스트가 실제 docker 프로세스를 띄우지 않게 한다(켜짐 여부는 docker 유무에 달림). 위 렌더링 차단과 같은 이유
-                "app.app-log.enabled=false"
+                "app.app-log.enabled=false",
+                // 직접 작업 완료 판정 차단 — 뒤에서 도는 회차가 시험이 만든 카드를 끝내거나 지우지 않게 한다. 판정은 checkOne 직접 호출로 검증한다
+                "app.work-record.completion-job-enabled=false"
         ).applyTo(ctx.getEnvironment());
     }
 }

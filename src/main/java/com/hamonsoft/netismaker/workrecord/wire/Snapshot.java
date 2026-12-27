@@ -9,7 +9,7 @@ import java.util.List;
  * PC가 보내는 한 번의 전송(형식 1). 칸 이름이 곧 JSON 이름이고, 플러그인과의 약속은
  * claude-plugin/symphony-record/contract/snapshot-v1.json이 고정한다. 시각은 epoch 밀리초로 받는다.
  *
- * @param probe 카탈로그에 있는지만 묻는 레포 표시
+ * @param probe 기록을 받는지만 묻는 레포 표시
  */
 public record Snapshot(int format, String plugin, List<Item> items, List<String> probe) {
 

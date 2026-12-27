@@ -357,6 +357,21 @@ class CompletionRuleTest {
         assertThat(card.status).isEqualTo(IMPLEMENTING);
     }
 
+    /** 그 MR이 GitLab에서 지워졌거나, 그 줄이 지난 일이 되어 더 묻지 않으면 이렇게 된다. */
+    @Test
+    void 적힌_MR이_열림이어도_이번_답에_MR이_없으면_PR생성으로_옮기지_않는다() {
+        committed(card, FIX_A, 10);
+        card.mrIid = 3;
+        card.mrState = MrState.OPEN;
+        landing.put(FIX_A, NOT_LANDED);
+
+        assertThat(check(100)).isEqualTo(UNCHANGED);
+        assertThat(card.status).isEqualTo(IMPLEMENTING);
+
+        card.status = PR_CREATED;
+        assertThat(check(105)).as("이미 PR생성인 카드").isEqualTo(UNCHANGED);
+    }
+
     /** 수정을 되돌리고 떠난 브랜치의 커밋이, 그 카드가 다른 브랜치의 일로 끝난 뒤에 도착하면 이렇게 된다. */
     @Test
     void MR이_둘이면_열린_것을_적고_다음_확인에서도_그대로다() {

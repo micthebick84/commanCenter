@@ -37,3 +37,5 @@ K38 두 브랜치의 일이 한 카드에 있으면 열린 MR이 병합된 MR보
 K39 이름을 다시 쓴 브랜치의 옛 MR은 새 카드에 적히지 않아 사람이 고른 단계를 풀지 않는다 | switch X fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a merged; check 25-100; 110 S2 edit X; 120 S2 commit X; 125 stage 2 디자인중; check 130-130; 140 S2 edit X | 작업종료, 디자인중
 K40 열린 MR이 병합 없이 닫히면 구현중으로 돌아온다 | switch X fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a open; check 25-30; mr fix/a closed; check 35-40 | 구현중
 K41 두 브랜치의 일이 한 카드에 있을 때 열린 MR이 닫히면 병합된 MR이 있어도 구현중으로 돌아온다 | switch X fix/a; 10 S1 edit X; undo X; 15 S1 look X; switch X fix/b; 20 S1 edit X; 30 S1 commit X; mr fix/b merged; offline; switch X fix/a; 40 S1 edit X; 50 S1 commit X; check 55-120; 125 S1 look X; online; mr fix/a open; check 126-131; mr fix/a closed; check 136-141 | 구현중
+K42 병합 직후 사람이 단계를 바꾼 카드는 그 MR이 아직 열려 있다고 보지 않는다 | switch X fix/a; 10 S1 edit X; switch X fix/b; 30 S1 commit X; mr fix/b open; offline; switch X fix/a; 50 S1 commit X; 60 finish 1; online; check 70-70; mr fix/b merged; 75 stage 1 디자인중; 90 S1 commit X; check 95-95 | 구현중
+K43 사람이 단계를 바꾸기 전에 열린 MR은 그 뒤의 확인에서 고정을 풀지 않는다 | switch X fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a open; 25 stage 1 디자인중; check 30-35 | 디자인중

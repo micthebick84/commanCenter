@@ -86,8 +86,12 @@ public final class CardActions {
         if (c.status == TaskStatus.CLOSED) throw TaskException.conflict("이미 작업종료인 작업입니다");
     }
 
-    /** 이미 올라간 커밋은 지난 일로 돌린다. 그대로 세면 다음 판정이 이 카드를 곧바로 끝낸다. */
+    /**
+     * 이미 올라간 커밋은 지난 일로 돌린다. 그대로 세면 다음 판정이 이 카드를 곧바로 끝낸다.
+     * MR은 그보다 먼저 적는다 — 지난 일이 된 줄은 다시 묻지 않는다. 적으면서 풀린 고정은 그 뒤에 건다.
+     */
     private static void setByHand(Card c, TaskStatus to, Map<LineKey, LandingState> landing) {
+        CompletionRule.noteMr(c, landing);
         landing.forEach((key, state) -> {
             if (state.kind() == Kind.LANDED) c.ownLine(key).ifPresent(line -> line.baseAt = line.ownAt);
         });

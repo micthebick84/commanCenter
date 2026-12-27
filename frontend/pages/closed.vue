@@ -5,6 +5,7 @@ import { useQuasar } from 'quasar'
 import { failMsg } from '~/composables/failMessage'
 import { confirmDialog } from '~/composables/confirmDialog'
 import { mrRef } from '~/composables/mergeRequestLabel'
+import { isRecordOnly, landedText } from '~/composables/workRecord'
 import { taskTypeLabel } from '~/composables/taskType'
 import { patchButtonState, startPatchDownload, isKeepBranchClose, KEEP_BRANCH_CHIP } from '~/composables/taskClose'
 import { useOneTimeDownload, downloadErrorMessage } from '~/composables/useOneTimeDownload'
@@ -139,6 +140,9 @@ const emptyText = computed(() =>
       ? '조건에 맞는 종료 작업이 없습니다'
       : '종료된 작업이 없습니다',
 )
+
+// 직접 작업(설계 2026-12-26 §5.10) — PR 자리에 MR, 없으면 올라간 커밋. 납품 파일·부분 패치 단추는 없다.
+const manualText = (t: ClosedTask) => (t.workRecord ? landedText(t.workRecord) : null) ?? '사람이 끝냄'
 
 // ── 한 줄의 동작 ─────────────────────────────────────────────────
 function open(t: ClosedTask) {
@@ -299,11 +303,17 @@ const columns = computed(() => [
               <span v-if="t.taskType" class="closed-chip" data-test="task-type-chip">{{ taskTypeLabel(t.taskType) }}</span>
               <span v-if="isKeepBranchClose(t.close)" class="closed-chip" data-test="closed-keep-chip">{{ KEEP_BRANCH_CHIP }}</span>
               <span v-if="costText(t.totalCostUsd)" class="text-caption">{{ costText(t.totalCostUsd) }}</span>
-              <a v-if="t.prUrl" :href="t.prUrl" target="_blank" rel="noopener" class="closed-link" @click.stop>
+              <template v-if="isRecordOnly(t)">
+                <a v-if="t.workRecord!.mr" :href="t.workRecord!.mr.url" target="_blank" rel="noopener" class="closed-link" @click.stop>
+                  {{ mrRef(t.workRecord!.mr.url, t.workRecord!.mr.iid) }}<q-icon name="open_in_new" size="13px" />
+                </a>
+                <span v-else class="text-caption text-grey-8" data-test="closed-result">{{ manualText(t) }}</span>
+              </template>
+              <a v-else-if="t.prUrl" :href="t.prUrl" target="_blank" rel="noopener" class="closed-link" @click.stop>
                 {{ mrRef(t.prUrl, t.prNumber!) }}<q-icon name="open_in_new" size="13px" />
               </a>
               <q-btn
-                v-if="patchButtonState(t.close) === 'download'"
+                v-if="!isRecordOnly(t) && patchButtonState(t.close) === 'download'"
                 dense
                 flat
                 no-caps
@@ -315,7 +325,7 @@ const columns = computed(() => [
                 data-test="closed-patch-download"
                 @click.stop="downloadPatch(t)"
               />
-              <span v-else-if="patchButtonState(t.close) === 'empty'" class="text-caption text-grey-8" data-test="closed-patch-empty">패치 변경 없음</span>
+              <span v-else-if="!isRecordOnly(t) && patchButtonState(t.close) === 'empty'" class="text-caption text-grey-8" data-test="closed-patch-empty">패치 변경 없음</span>
             </div>
           </q-card-section>
         </q-card>
@@ -356,11 +366,17 @@ const columns = computed(() => [
         </template>
         <template #body-cell-result="props">
           <q-td :props="props" @click.stop>
-            <a v-if="props.row.prUrl" :href="props.row.prUrl" target="_blank" rel="noopener" class="closed-link">
+            <template v-if="isRecordOnly(props.row)">
+              <a v-if="props.row.workRecord.mr" :href="props.row.workRecord.mr.url" target="_blank" rel="noopener" class="closed-link">
+                {{ mrRef(props.row.workRecord.mr.url, props.row.workRecord.mr.iid) }}<q-icon name="open_in_new" size="13px" />
+              </a>
+              <span v-else class="text-grey-8" data-test="closed-result">{{ manualText(props.row) }}</span>
+            </template>
+            <a v-else-if="props.row.prUrl" :href="props.row.prUrl" target="_blank" rel="noopener" class="closed-link">
               {{ mrRef(props.row.prUrl, props.row.prNumber) }}<q-icon name="open_in_new" size="13px" />
             </a>
             <q-btn
-              v-if="patchButtonState(props.row.close) === 'download'"
+              v-if="!isRecordOnly(props.row) && patchButtonState(props.row.close) === 'download'"
               dense
               flat
               no-caps
@@ -373,7 +389,7 @@ const columns = computed(() => [
               data-test="closed-patch-download"
               @click="downloadPatch(props.row)"
             />
-            <span v-else-if="patchButtonState(props.row.close) === 'empty'" class="text-grey-8 q-ml-sm" data-test="closed-patch-empty">패치 변경 없음</span>
+            <span v-else-if="!isRecordOnly(props.row) && patchButtonState(props.row.close) === 'empty'" class="text-grey-8 q-ml-sm" data-test="closed-patch-empty">패치 변경 없음</span>
           </q-td>
         </template>
         <template #body-cell-actions="props">

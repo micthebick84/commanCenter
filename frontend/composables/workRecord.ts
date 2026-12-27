@@ -29,7 +29,7 @@ export interface HasWorkRecord {
 
 export const DIRECT_CHIP = '직접 작업'
 
-const ACTIVITY_LABEL = { WORKING: '작업 중', ASKING: '답 기다리는 중', IDLE: '쉬는 중' } as const
+export const ACTIVITY_LABEL = { WORKING: '작업 중', ASKING: '답 기다리는 중', IDLE: '쉬는 중' } as const
 
 /** 직접 작업 카드인가. 보통 작업도 세션이 붙으면 workRecord가 있으므로, 숨기고 바꾸는 기준은 이 함수 하나다. */
 export function isRecordOnly(task: HasWorkRecord): boolean {
@@ -63,4 +63,10 @@ export function workRecordLine(v: WorkRecordView, now = Date.now()): string {
 export function landedText(v: WorkRecordView): string | null {
   if (!v.landed || !v.landedBranch) return null
   return [`${v.landedBranch} 반영`, v.commitSha?.slice(0, 8)].filter(Boolean).join(' · ')
+}
+
+/** 상세의 MR 조각 — 병합됐는데 카드가 안 끝났을 때 어느 브랜치로 들어갔는지 보이게 대상 브랜치를 붙인다. */
+export function mrText(mr: NonNullable<WorkRecordView['mr']>): string {
+  const state = { OPEN: '열림', MERGED: `병합됨 → ${mr.target}`, CLOSED: '닫힘' }[mr.state]
+  return `!${mr.iid} ${state}`
 }

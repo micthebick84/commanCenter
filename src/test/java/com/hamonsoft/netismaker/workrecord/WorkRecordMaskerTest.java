@@ -28,6 +28,18 @@ class WorkRecordMaskerTest {
                         .isEqualTo(c.get("expected").textValue())));
     }
 
+    @TestFactory
+    Stream<DynamicTest> 가린_글을_다시_가려도_그대로다() throws IOException {
+        JsonNode cases = new ObjectMapper().readTree(
+                Path.of("claude-plugin", "symphony-record", "contract", "secret-mask.json").toFile());
+        return StreamSupport.stream(cases.spliterator(), false).map(c -> DynamicTest.dynamicTest(
+                c.get("name").asText(), () -> {
+                    int max = c.get("max").intValue();
+                    String once = WorkRecordMasker.clean(c.get("text").textValue(), max);
+                    assertThat(WorkRecordMasker.clean(once, max)).isEqualTo(once);
+                }));
+    }
+
     @Test
     void null은_null() {
         assertThat(WorkRecordMasker.clean(null, 200)).isNull();

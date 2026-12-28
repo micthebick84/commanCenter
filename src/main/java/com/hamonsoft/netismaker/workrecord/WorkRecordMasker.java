@@ -2,6 +2,7 @@ package com.hamonsoft.netismaker.workrecord;
 
 import com.hamonsoft.netismaker.util.SecretMasks;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -35,13 +36,34 @@ public final class WorkRecordMasker {
 
     private WorkRecordMasker() {}
 
+    /**
+     * {@code 키=값}의 값을 가린다. PC가 가린 글을 API가 한 번 더 가리므로 이미 {@code ***}로 시작하는 값은 그대로 두고,
+     * 그 뒤에 붙은 글은 이어서 다시 살핀다.
+     */
+    private static String maskAssignments(String s) {
+        Matcher m = ASSIGNMENT.matcher(s);
+        StringBuilder out = new StringBuilder();
+        int copied = 0;
+        int from = 0;
+        while (m.find(from)) {
+            if (s.startsWith("***", m.end(1))) {
+                from = m.end(1) + 3;
+                continue;
+            }
+            out.append(s, copied, m.end(1)).append("***");
+            copied = m.end();
+            from = m.end();
+        }
+        return out.append(s, copied, s.length()).toString();
+    }
+
     /** 가리고 → 공백 정리 → 자르기. 남는 글이 없으면 null. */
     public static String clean(String text, int maxCodePoints) {
         if (text == null) return null;
         String s = SecretMasks.maskUrlAndTokens(text);
         s = URL_USER.matcher(s).replaceAll("***@");
         s = DEVICE_TOKEN.matcher(s).replaceAll("***");
-        s = ASSIGNMENT.matcher(s).replaceAll("$1***");
+        s = maskAssignments(s);
         s = SPACES.matcher(s).replaceAll(" ").strip();
         if (s.codePointCount(0, s.length()) > maxCodePoints) {
             s = s.substring(0, s.offsetByCodePoints(0, maxCodePoints)).strip();

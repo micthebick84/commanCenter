@@ -26,5 +26,12 @@
   {"name":"경로 안 공백","url":"https://git.example.com/group/my repo.git","normalized":null,"sha256":null},
   {"name":"ASCII가 아닌 경로","url":"https://git.example.com/group/저장소.git","normalized":null,"sha256":null},
   {"name":"쿼리가 붙은 주소","url":"https://git.example.com/group/repo.git?ref=main","normalized":null,"sha256":null},
-  {"name":"빈 글","url":"","normalized":null,"sha256":null}
+  {"name":"빈 글","url":"","normalized":null,"sha256":null},
+  {"name":"경로에 #","url":"https://git.example.com/group/repo#main","normalized":null,"sha256":null},
+  {"name":"경로에 역슬래시","url":"https://git.example.com/group\\repo.git","normalized":null,"sha256":null},
+  {"name":"앞에 U+00A0이 붙은 https","url":"\u00a0https://git.example.com/group/sub/repo.git","normalized":null,"sha256":null},
+  {"name":"뒤에 U+00A0이 붙은 https","url":"https://git.example.com/group/sub/repo.git\u00a0","normalized":null,"sha256":null},
+  {"name":"앞에 U+FEFF가 붙은 https","url":"\ufeffhttps://git.example.com/group/sub/repo.git","normalized":null,"sha256":null},
+  {"name":"뒤에 U+FEFF가 붙은 scp 모양","url":"git@git.example.com:group/sub/repo.git\ufeff","normalized":null,"sha256":null},
+  {"name":"앞에 U+00A0이 붙은 scp 모양은 사용자 칸에 든다","url":"\u00a0git@git.example.com:group/sub/repo.git","normalized":"git.example.com/group/sub/repo","sha256":"6224190ed6fa84706416182a57a2f964de01c2b285c6995f846a88dc8411c176"}
 ]

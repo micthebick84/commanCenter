@@ -1,6 +1,7 @@
 // 종료 작업 화면(/closed)의 순수 로직 — 주소 쿼리 ↔ 조건, API 파라미터, 날짜 표시. 화면·API 호출은 없다.
 // 조건은 주소에 둔다: 상세를 보고 뒤로 돌아오면 그대로 남고, 링크로 넘길 수도 있다.
 import type { CloseView } from './taskClose'
+import type { WorkRecordView } from './workRecord'
 
 /** `GET /api/tasks/closed` 한 줄 (서버 ClosedTaskResponse). */
 export interface ClosedTask {
@@ -16,6 +17,8 @@ export interface ClosedTask {
   prNumber: number | null
   totalCostUsd: number | null
   close: CloseView | null
+  /** 직접 작업 묶음 — 직접 작업도 세션이 붙은 보통 작업도 아니면 null */
+  workRecord?: WorkRecordView | null
 }
 
 export interface ClosedPage {

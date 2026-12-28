@@ -9,6 +9,7 @@ import com.hamonsoft.netismaker.dto.RejectDesignRequest;
 import com.hamonsoft.netismaker.dto.TaskCreateRequest;
 import com.hamonsoft.netismaker.dto.TaskHistoryResponse;
 import com.hamonsoft.netismaker.dto.TaskResponse;
+import com.hamonsoft.netismaker.dto.WorkRecordView;
 import com.hamonsoft.netismaker.entity.Task;
 import com.hamonsoft.netismaker.entity.TaskAttachment;
 import com.hamonsoft.netismaker.entity.TaskStatus;
@@ -18,6 +19,7 @@ import com.hamonsoft.netismaker.service.TaskException;
 import com.hamonsoft.netismaker.service.TaskFixService;
 import com.hamonsoft.netismaker.service.TaskService;
 import com.hamonsoft.netismaker.service.TaskTypeFilter;
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import jakarta.validation.Valid;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.FileSystemResource;
@@ -63,13 +65,16 @@ public class TaskController {
     private final DeployLogStreamService deployLogStream;
     private final InterviewService interviewService;
     private final TaskFixService fixService;
+    private final WorkRecordViewLoader workRecords;
 
     public TaskController(TaskService taskService, DeployLogStreamService deployLogStream,
-                          InterviewService interviewService, TaskFixService fixService) {
+                          InterviewService interviewService, TaskFixService fixService,
+                          WorkRecordViewLoader workRecords) {
         this.taskService = taskService;
         this.deployLogStream = deployLogStream;
         this.interviewService = interviewService;
         this.fixService = fixService;
+        this.workRecords = workRecords;
     }
 
     /**
@@ -122,10 +127,11 @@ public class TaskController {
         boolean isAdmin = AuthContext.isAdmin(auth);
         Page<Task> page = taskService.list(userId, isAdmin, mine, status, TaskTypeFilter.parse(type),
                 excludeClosed, pageable);
-        Map<Long, BigDecimal> totals = taskService.costTotals(
-                page.getContent().stream().map(Task::getId).toList());
+        List<Long> ids = page.getContent().stream().map(Task::getId).toList();
+        Map<Long, BigDecimal> totals = taskService.costTotals(ids);
+        Map<Long, WorkRecordView> views = workRecords.forList(ids);
         return page.map(t -> {
-            TaskResponse base = TaskResponse.of(t, null);
+            TaskResponse base = TaskResponse.of(t, null).withWorkRecord(views.get(t.getId()));
             BigDecimal total = totals.get(t.getId());
             return forViewer(total == null ? base : TaskResponse.withTotalCost(base, total), isAdmin);
         });
@@ -150,6 +156,7 @@ public class TaskController {
         r = r.withInterviewSuperpowersEnabled(latest.map(InterviewService.LatestSession::superpowersEnabled).orElse(null));
         // 수정 요청 회차 현황은 상세에서만 — 목록은 null (스펙 2026-11-03 §6)
         r = r.withFix(fixService.fixViewOf(t));
+        r = r.withWorkRecord(workRecords.detail(id));
         return forViewer(r, isAdmin);
     }
 

@@ -1,0 +1,61 @@
+01 끝난 뒤 같은 세션에서 새 인터뷰 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 110 S1 interview X; 120 S1 look X; check 125-900 | 작업종료, 인터뷰중
+02 스펙 문서만 올림 | 10 S1 interview; 30 S1 plan; check 35-900 | 인터뷰중
+03 구현하는 세션 옆에서 인터뷰 | 10 S1 edit X; 12 S2 interview X; 20 S1 commit X; 21 S2 look X; 22 S1 look X; push X; check 25-300 | 작업종료, 인터뷰중
+03-2 옆 인터뷰 세션이 커밋을 먼저 알림(17) | 10 S1 edit X; 12 S2 interview X; 20 - commit X; 21 S2 look X; push X; check 25-300 | 작업종료, 인터뷰중
+04 MR 병합 뒤 main으로 돌아와 pull | switch X fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a open; check 25-40; mr fix/a merged; push X; switch X main; 45 S1 look X; check 50-300 | 작업종료
+05 어제 수정을 오늘 손으로 커밋 | 10 S1 edit X; check 15-1400; 1450 - commit X; push X; 1500 S2 look X; 1520 S2 look X; check 1525-1700 | 작업종료
+06 올린 뒤 새 일로 알리고 이어 고침 | 10 S1 edit X; 20 S1 commit X; push X; 40 S1 newjob X; 45 S1 edit X; check 46-60; 70 S1 commit X; push X; check 75-300 | 작업종료, 작업종료
+06-2 새 일만 알리고 자리 비움 | 10 S1 edit X; 20 S1 commit X; push X; 40 S1 newjob X; check 45-900 | 작업종료, 인터뷰중
+07 7개 중 3개만 올림 | 10 S1 edit X; steps X 3/7; 20 S1 commit X; push X; check 25-1400 | 구현중
+08 두 PC가 같은 브랜치, 한쪽만 올림 | switch X fix/a; switch B:Y fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a merged; 30 S2 edit B:Y; 35 S2 commit B:Y; 500 S3 look B:Y; check 505-900 | 구현중
+09 계획을 새 세션에서 실행 | 10 S1 interview; 30 S1 plan; 100 S2 exec; 110 S2 edit X; check 115-400 | 구현중
+10 다시 열고 그대로 둠 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 100 reopen 1; check 105-1500 | 구현중
+10-2 인터뷰중으로 되돌리고 그대로 둠 | 10 S1 edit X; 20 S1 commit X; push X; 22 stage 1 인터뷰중; check 25-1500 | 인터뷰중
+10-3 다시 연 카드는 14일이 지나도 남음 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 100 reopen 1; check 105-21700 | 구현중
+11 안 올린 커밋, 다음 날 새 세션 | 10 S1 edit X; 20 S1 commit X; 1500 S2 look X; check 1505-2500 | 구현중
+12 끝난 폴더에서 고쳤다 되돌리고 다음 일 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 110 S1 edit X; undo X; 120 S1 look X; check 125-900; 1000 S2 edit X; check 1005-1100 | 작업종료, 구현중, 구현중
+12-2 새 커밋을 reset으로 버림 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 110 S1 edit X; 115 S1 commit X; drop X; 120 S1 look X; check 125-1500 | 작업종료, 구현중
+13 커밋 전에 브랜치를 만듦 | 10 S1 edit X; switch X fix/a; 15 S1 edit X; 20 S1 commit X; mr fix/a merged; check 25-300 | 작업종료
+14 이틀 끊긴 사이 두 가지 일 | offline; 10 S1 interview; 20 S1 edit X; 30 S1 commit X; 1500 S2 interview; 1510 S2 edit X; 1520 S2 commit X; push X; online; check 2900-3100 | 작업종료, 작업종료
+15 한 세션이 두 worktree를 고침 | switch X f1; switch Y f2; 10 S1 edit X; steps X 3/7; 12 S1 commit X; 14 S1 edit Y; 16 S1 commit Y; push X; push Y; check 20-400 | 구현중, 작업종료
+16 끝난 뒤 커밋하고 같은 턴에 새 인터뷰 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 110 - commit X; push X; 120 S1 interview X; check 121-400 | 작업종료, 인터뷰중, 작업종료
+16-2 커밋하고 같은 턴에 새 일, 이어 고침 | 10 S1 edit X; 20 - commit X; push X; 40 S1 newjob X; 45 S1 edit X; 50 S1 commit X; push X; check 51-300 | 작업종료, 작업종료
+16-3 amend하고 같은 턴에 새 인터뷰 | 10 S1 edit X; 20 S1 commit X; drop X; 35 - commit X; push X; 40 S1 interview X; 45 S1 look X; check 46-300 | 작업종료, 인터뷰중
+18 일하던 세션이 SDD를 다시 시작, 남의 계획 카드 하나 | 1 S0 interview; 2 S0 plan; 10 S1 edit X; 20 S1 commit X; push X; 30 S1 exec X; 35 S1 edit X; check 36-100 | 인터뷰중, 구현중
+18-2 보고를 먼저 하고 계획을 실행 | 1 S0 interview; 2 S0 plan; 10 S2 newjob; 11 S2 exec; 35 S2 edit X; check 36-100 | 구현중, 삭제(합침)
+19 병합된 브랜치에서 남은 수정을 들고 main으로 | switch X fix/a; 10 S1 edit X; 20 S1 commit X; 30 S1 edit X; mr fix/a merged; push X; switch X main; 40 S1 look X; check 45-400 | 작업종료, 구현중
+20 MR을 기다리는 동안 main에서 다른 일 | 10 S1 edit X; switch X fix/a; 15 S1 edit X; 20 S1 commit X; mr fix/a open; switch X main; 200 S2 edit X; 210 S2 commit X; push X; 220 S2 edit X; undo X; 230 S2 look X; check 235-900 | PR생성, 작업종료
+21 다시 연 카드를 새 세션이 이어 고침 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 100 reopen 1; 200 S2 edit X; check 205-400 | 구현중
+31 늦게 온 수정은 끝난 카드를 다시 염 | 10 S1 edit X; 20 S1 commit X; push X; offline; 50 S1 edit X; check 55-120; online; check 125-300 | 구현중
+32 답을 기다리는 중이면 끝나지 않음 | 10 S1 edit X; 20 S1 commit X asking; push X; check 25-300 | 구현중
+33 수정이 섞인 채 새 일 | 10 S1 edit X; 20 S1 newjob X; 25 S1 edit X; check 30-200 | 구현중, 삭제(합침)
+34 커밋 안 한 채 새 인터뷰, 그 뒤 앞 일 커밋 | 10 S1 edit X; 40 S1 interview X; 50 S1 commit X; push X; check 52-300 | 작업종료, 삭제(합침)
+35 사람이 지운 뒤 같은 세션은 안 만들고 새 세션은 만듦 | 10 S1 edit X; 15 delete 1; 20 S1 edit X; 30 S2 edit X; check 35-100 | 삭제(사람), 구현중
+36 지운 카드의 세션이 커밋한 뒤 새 인터뷰 | 10 S1 edit X; 15 delete 1; 25 S1 commit X; push X; 40 S1 interview X; check 41-300 | 삭제(사람), 인터뷰중
+37 앞 일의 남은 진행 기록, 다음 일 | 10 S1 edit X; 20 S1 commit X; push X; 24 S1 look X; steps X 3/7; 26 S1 look X; 60 finish 1; 100 S2 edit X; 110 S2 commit X; push X; check 111-900 | 작업종료, 작업종료
+38 두 PC, 단계를 바로잡고 이어 올림 | switch X fix/a; switch B:Y fix/a; 12 S2 edit B:Y; 15 S2 commit B:Y; 16 S1 edit X; 20 S1 commit X; push X; check 25-100; 100 stage 1 구현중; 150 S1 commit X; push X; check 155-400 | 구현중
+38-2 다른 PC 것도 올리면 끝남 | switch X fix/a; switch B:Y fix/a; 12 S2 edit B:Y; 15 S2 commit B:Y; 16 S1 edit X; 20 S1 commit X; push X; check 25-100; 100 stage 1 구현중; 150 S1 commit X; push X; check 155-400; push B:Y; check 405-500 | 작업종료
+39 안 올린 채 바로잡고 나중에 push만 | 10 S1 edit X; 20 S1 commit X; 21 stage 1 구현중; push X; check 25-900 | 작업종료
+40 열쇠를 놓은 카드도 붙은 세션이 일하면 기다림 | 10 S1 edit X working; 12 S2 interview; 20 S1 commit X working; push X; 25 S2 edit X; check 26-40 | 구현중, 구현중
+41 인터뷰만 하고 14일 | 10 S1 interview; check 15-20200 | 삭제(14일)
+51 끊김: 커밋하고 같은 턴에 새 일, 이어 고침 | offline; 10 S1 edit X; 20 - commit X; push X; 40 S1 newjob X; 45 S1 edit X; 50 S1 commit X; push X; online; check 51-300 | 작업종료, 작업종료
+52 끊김: 커밋하고 같은 턴에 새 인터뷰 | offline; 10 S1 edit X; 20 - commit X; push X; 40 S1 interview X; online; check 45-300 | 작업종료, 인터뷰중
+53 끊김: 구현하는 세션 옆에서 인터뷰 | offline; 10 S1 edit X; 12 S2 interview X; 20 S1 commit X; 21 S2 look X; 22 S1 look X; push X; online; check 25-300 | 작업종료, 인터뷰중
+54 끊김: 계획한 세션이 실행 세션보다 늦게까지 열림 | offline; 10 S1 interview; 30 S1 plan; 100 S2 exec; 110 S2 edit X; 120 S1 look; online; check 125-400 | 구현중
+55 끊김: 먼저 연 세션이 옛 값을 들고 있음 | offline; 10 S1 edit X; 30 S2 commit X; push X; 200 S1 look; online; check 205-500 | 작업종료
+56 끊김: 커밋 전에 브랜치를 만듦 | offline; 10 S1 edit X; switch X fix/a; 15 S1 edit X; 20 S1 commit X; mr fix/a merged; online; check 25-300 | 작업종료
+42 올린 뒤 60분 안에 이어 고치면 한 카드 | 10 S1 edit X; 20 S1 commit X; push X; check 25-40; 45 S1 edit X; 50 S1 commit X; push X; check 55-300 | 작업종료
+43 새 인터뷰 뒤 고쳤다 되돌리면 끝나지 않음 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 110 S1 interview X; 120 S1 edit X; undo X; 130 S1 look X; check 135-900 | 작업종료, 구현중
+44 열쇠를 놓은 카드는 60분을 기다리지 않음 | 10 S1 edit X; 20 S1 commit X; push X; 40 S1 newjob X; 45 S1 edit X; check 46-60 | 작업종료, 구현중
+57 끊김: 두 세션이 같은 폴더를 번갈아 고침 | offline; 10 S1 edit X; 20 S2 edit X; 30 S1 commit X; push X; 40 S2 look; online; check 45-300 | 작업종료
+36-2 지운 뒤 새 인터뷰로 만든 카드가 끝나고, 같은 세션의 그다음 수정 | 10 S1 edit X; 15 delete 1; 40 S1 interview X; 50 S1 edit X; 60 S1 commit X; push X; check 61-200; 300 S1 edit X; check 301-320 | 삭제(사람), 작업종료, 구현중
+33-2 다른 PC에 커밋 안 한 수정이 있는 브랜치에서 새 인터뷰 | switch X fix/a; switch B:Y fix/a; 10 S1 edit X; 12 S2 edit B:Y; 14 S1 commit X; 20 S3 interview X; 25 S3 edit X; check 30-400 | 구현중, 삭제(합침)
+58 끊김: 한 건에 두 줄, 오래된 줄이 인터뷰 카드를 가져감 | switch X f1; switch Y f2; offline; 20 S1 interview; 25 S1 look X; 30 S1 edit Y; 35 S1 commit Y; push Y; 40 S1 edit X; online; check 50-300 | 작업종료, 구현중
+59 고치고 올린 뒤 끊긴 채 보고 | offline; 10 S1 edit X; 20 S1 commit X; push X; 30 S1 report; online; check 35-300 | 작업종료
+60 다시 연 카드의 세션이 새 인터뷰 | 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 100 reopen 1; 110 S1 interview X; 120 S1 edit X; check 125-300 | 구현중, 구현중
+61 인터뷰중으로 바로잡은 뒤 새 커밋 | 10 S1 edit X; 20 S1 commit X; push X; 22 stage 1 인터뷰중; 30 S1 edit X; 40 S1 commit X; check 45-900 | 구현중
+62 인터뷰 카드를 끝냈다 다시 열고 고침 | 10 S1 interview; 20 finish 1; 30 reopen 1; 40 S1 edit X; check 45-300 | 구현중
+63 단계를 바로잡은 인터뷰 카드에서 고침 | 10 S1 interview; 20 stage 1 디자인중; 40 S1 edit X; 50 S1 commit X; push X; check 55-300 | 작업종료
+64 지운 기억이 풀린 뒤의 보고 | 10 S1 edit X; 15 delete 1; 40 S1 interview X; 50 S1 edit X; 60 S1 commit X; push X; check 61-200; 300 S1 report; check 301-320 | 삭제(사람), 작업종료, 인터뷰중
+65 끊긴 사이 자기 일 뒤 남의 계획 실행 | 1 S0 interview; 2 S0 plan; offline; 10 S1 edit X; 20 S1 commit X; push X; 30 S1 exec X; online; check 36-100 | 인터뷰중, 작업종료
+66 바로잡은 인터뷰 카드는 14일이 지나도 남음 | 10 S1 interview; 20 stage 1 디자인중; check 25-21000 | 디자인중

@@ -11,6 +11,7 @@ import RefRepoChips from '~/components/RefRepoChips.vue'
 // DetailTask는 defineProps 타입에 쓰이므로 상대 경로 — vitest는 .nuxt 없이 돌아 SFC 매크로 타입의 `~/` import를 못 푼다.
 import { taskRefContext, type RefRepoView } from '../../composables/refRepos'
 import { taskTypeLabel } from '../../composables/taskType'
+import { cardBranch, isRecordOnly, type WorkRecordView } from '../../composables/workRecord'
 
 // [id].vue의 TaskResponse 중 이 컴포넌트가 읽는 부분집합
 export interface DetailTask {
@@ -48,6 +49,8 @@ export interface DetailTask {
   taskType?: string | null
   /** 이 작업 인터뷰의 superpowers 켬/끔(설계 2026-11-03 interview-superpowers-toggle §4) — false(간단 인터뷰)일 때만 정보 영역에 줄을 그린다. null·없음은 켬이다. */
   interviewSuperpowersEnabled?: boolean | null
+  /** 직접 작업 묶음 — recordOnly면 워커·배포의 칸(구현·배포·지난 인터뷰·모델)을 그리지 않는다. */
+  workRecord?: WorkRecordView | null
 }
 
 const props = defineProps<{
@@ -70,6 +73,7 @@ const emit = defineEmits<{
   (e: 'download', attachment: { id: number; fileName: string; sizeBytes: number }): void
 }>()
 
+const recordOnly = computed(() => isRecordOnly(props.task))
 const currentKey = computed(() => props.steps.find((s) => s.state === 'current' || s.state === 'failed')?.key ?? 'analysis')
 const open = reactive<Record<string, boolean>>({
   history: false, request: false,
@@ -148,7 +152,7 @@ const deployCaption = computed(() => {
         <q-item clickable class="acc-header" role="button" :aria-expanded="open.request" :aria-controls="contentId('request')" @click="open.request = !open.request">
           <q-item-section>
             <q-item-label>요청 상세</q-item-label>
-            <q-item-label caption>{{ task.repoAlias ?? task.githubRepo }} · {{ task.githubBranch }}</q-item-label>
+            <q-item-label caption>{{ task.repoAlias ?? task.githubRepo }} · {{ cardBranch(task) }}</q-item-label>
           </q-item-section>
           <!-- 타입 칩 — 접힌 채로도 보이게 첫 섹션 머리에 둔다. 타입 없음(기존 작업 전부)이면 칩을 그리지 않는다 -->
           <q-item-section v-if="task.taskType" side>
@@ -200,7 +204,7 @@ const deployCaption = computed(() => {
         </q-slide-transition>
       </div>
 
-      <div class="acc-section" data-test="section-impl">
+      <div v-if="!recordOnly" class="acc-section" data-test="section-impl">
         <q-item clickable class="acc-header" role="button" :aria-expanded="open.impl" :aria-controls="contentId('impl')" @click="open.impl = !open.impl">
           <q-item-section>
             <q-item-label>구현 결과</q-item-label>
@@ -220,7 +224,7 @@ const deployCaption = computed(() => {
         </q-slide-transition>
       </div>
 
-      <div class="acc-section" data-test="section-deploy">
+      <div v-if="!recordOnly" class="acc-section" data-test="section-deploy">
         <q-item clickable class="acc-header" role="button" :aria-expanded="open.deploy" :aria-controls="contentId('deploy')" @click="open.deploy = !open.deploy">
           <q-item-section>
             <q-item-label>배포</q-item-label>
@@ -277,7 +281,7 @@ const deployCaption = computed(() => {
         </q-slide-transition>
       </div>
 
-      <div class="acc-section" data-test="section-interviews">
+      <div v-if="!recordOnly" class="acc-section" data-test="section-interviews">
         <q-item clickable class="acc-header" role="button" :aria-expanded="open.interviews" :aria-controls="contentId('interviews')" @click="open.interviews = !open.interviews">
           <q-item-section><q-item-label>지난 인터뷰</q-item-label></q-item-section>
           <q-item-section side><q-icon :name="open.interviews ? 'expand_less' : 'expand_more'" /></q-item-section>
@@ -293,16 +297,16 @@ const deployCaption = computed(() => {
         <q-item clickable class="acc-header" role="button" :aria-expanded="open.info" :aria-controls="contentId('info')" @click="open.info = !open.info">
           <q-item-section>
             <q-item-label>정보</q-item-label>
-            <q-item-label caption>모델 · 사용량 · 첨부</q-item-label>
+            <q-item-label caption>{{ recordOnly ? '사용량 · 첨부' : '모델 · 사용량 · 첨부' }}</q-item-label>
           </q-item-section>
           <q-item-section side><q-icon :name="open.info ? 'expand_less' : 'expand_more'" /></q-item-section>
         </q-item>
         <q-slide-transition>
           <div v-if="open.info" class="q-expansion-item__content" :id="contentId('info')">
             <q-card-section class="kv">
-              <div><span class="k">모델</span>{{ task.model }} · {{ task.effort }}</div>
+              <div v-if="!recordOnly"><span class="k">모델</span>{{ task.model }} · {{ task.effort }}</div>
               <div v-if="task.interviewSuperpowersEnabled === false" data-test="info-simple-interview"><span class="k">인터뷰</span>{{ SIMPLE_INTERVIEW_LABEL }}</div>
-              <div v-if="modeText" data-test="info-impl-mode"><span class="k">구현</span>{{ modeText }}</div>
+              <div v-if="modeText && !recordOnly" data-test="info-impl-mode"><span class="k">구현</span>{{ modeText }}</div>
               <div v-if="task.totalCostUsd != null"><span class="k">사용량</span>{{ fmtTokens(task.totalTokens ?? 0) }} 토큰 · ${{ Number(task.totalCostUsd).toFixed(2) }}</div>
               <div v-if="task.mcpsExtra.length"><span class="k">MCP</span>{{ task.mcpsExtra.map((m) => m.name).join(', ') }}</div>
               <div v-if="task.dbConnectionIds?.length" data-test="task-db-caption"><span class="k">DB</span>{{ task.dbConnectionIds.length }}개 연결 ({{ dbWritable ? '구현 단계에서는 쓰기 가능' : '읽기 전용' }})</div>

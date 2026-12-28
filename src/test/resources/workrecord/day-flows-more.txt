@@ -1,0 +1,43 @@
+T1 이어받은 계획 옆에서 앞 세션이 새 인터뷰 | 1 S1 interview X; 2 S1 plan X; 10 S2 exec X; 20 S1 interview X; 30 S2 edit X; 40 S2 commit X; push X; check 45-200 | 작업종료, 인터뷰중
+T2 이어받은 계획이 있을 때 앞 세션이 다른 폴더를 고침 | 1 S1 interview X; 2 S1 plan X; 10 S2 exec X; 20 S1 edit Y; 25 S1 commit Y; push Y; 30 S2 edit X; check 35-200 | 구현중, 작업종료
+T3 앞 세션이 섞인 폴더를 고쳐도 이어받은 카드는 남음 | 1 S3 edit X; 2 S1 plan X; 10 S2 exec Y; 20 S1 edit X; 30 S2 edit Y; check 35-60 | 구현중, 구현중
+T4 앞 세션이 다시 실행해 되받음 | 1 S1 interview X; 2 S1 plan X; 10 S2 exec X; 20 S1 exec X; 30 S1 edit X; check 35-60 | 구현중
+T5 합친 카드에 붙어 있던 앞 세션의 보고 | 1 S3 edit X; 2 S1 plan X; 10 S2 exec X; 20 S2 edit X; 30 S1 report X; check 35-60 | 구현중, 삭제(합침)
+K1 이어받은 자리의 앞 카드(구경만) | 10 S1 interview; 12 S2 edit X; 20 S2 commit X; push X; check 25-90; 100 S1 edit X; 110 S1 commit X; push X; check 115-300; 310 S3 look X; check 315-500 | 작업종료, 작업종료
+K2 이어받은 자리의 앞 카드(다시 열림) | 10 S1 interview; 12 S2 edit X; 20 S2 commit X; push X; 70 S1 edit X; 75 S1 commit X; push X; check 80-300; 310 S3 look X | 작업종료, 작업종료
+P1 옛 커밋이 있는 줄이 처음 적혀도 고정은 그대로 | 10 S1 edit X; 20 S1 commit X; push X; check 25-90; 100 S2 interview; 105 stage 2 디자인중; 110 S2 edit X; check 115-130 | 작업종료, 디자인중
+P2 고정한 인터뷰 카드에 첫 커밋이 오면 풀림 | 10 S1 interview; 15 stage 1 디자인중; offline; 20 S1 edit X; 30 S1 commit X; online; check 35-60 | 구현중
+K9 끊긴 사이 두 세션이 한 폴더에서 수정을 들고 브랜치를 오감 | offline; 10 S1 look X; switch X fix/a; 20 S1 edit X; 30 S2 look X; switch X main; 40 S1 look X; online; 50 S1 commit X; push X; check 55-3000 | 작업종료
+K10 한 턴에 브랜치를 만들어 커밋하고 main으로 돌아옴 | 10 S1 edit X; switch X fix/a; 11 - commit X; push X; mr fix/a open; switch X main; 12 S1 look X; mr fix/a merged; check 20-3000 | 작업종료
+K11 한 턴에 브랜치 둘에 커밋하고 main으로 돌아옴 | switch X fix/a; 10 S1 edit X; 11 - commit X; push X; switch X fix/b; 12 S1 edit X; 13 - commit X; push X; switch X main; 14 S1 look X; mr fix/a merged; mr fix/b merged; check 20-3000 | 작업종료, 작업종료
+K12 세션 밖에서 커밋하고 브랜치를 옮긴 뒤 같은 세션이 이어 봄 | 10 S1 edit X; 20 - commit X; push X; switch X fix/b; 30 S1 look X; check 100-3000 | 작업종료
+K13 다른 PC가 앉은 카드에 앞일의 줄이 들어옴: 앞일의 진행 수 3/7은 이 카드 것이 아니다 | switch X fix/a; switch B:X fix/a; 10 S1 edit X; steps X 3/7; 20 S1 commit X; push X; 30 finish 1; 100 S2 edit B:X; 110 S2 commit B:X; push B:X; 120 S1 edit X; 130 S1 commit X; push X; check 135-400 | 작업종료, 작업종료
+K14 같은 자리에서 사람이 고정한 단계는 앞일의 커밋이 풀지 않는다 | switch X fix/a; switch B:X fix/a; 10 S1 edit X; 20 S1 commit X; push X; 30 finish 1; 100 S2 edit B:X; 105 stage 2 디자인중; 120 S1 edit X; check 125-130 | 작업종료, 디자인중
+K15 고쳤다 되돌리기만 한 카드는 앞일의 커밋으로 끝나지 않는다 | switch X fix/a; switch B:X fix/a; 10 S1 edit X; 20 S1 commit X; push X; check 25-100; 110 S2 edit B:X; 120 S1 edit X; undo X; undo B:X; 125 S1 look X; 126 S2 look B:X; check 130-400 | 작업종료, 구현중
+K16 그 카드에 옛 줄이 이미 있어도 그 뒤 다른 카드에 적혔으면 같다 | switch X fix/a; switch B:X fix/a; 10 S1 edit X; 20 S2 edit B:X; undo X; undo B:X; 30 S1 look X; 31 S2 look B:X; 100 S3 edit X; 110 S3 commit X; push X; 200 S2 edit B:X; 210 S3 edit X; undo X; undo B:X; 220 S3 look X; 221 S2 look B:X; check 225-500 | 구현중, 작업종료
+K17 끝나지 않은 앞 카드에서 옮겨 온 줄도 같다 | switch X fix/a; switch B:X fix/a; 10 S1 edit X; 20 S2 edit B:X; 35 S1 commit X; push X; 40 S2 commit B:X; push B:X; 100 S1 newjob X; 110 S1 edit X; 120 S2 edit B:X; undo X; undo B:X; 125 S1 look X; 126 S2 look B:X; check 130-500 | 작업종료, 구현중
+K19 섞인 자리에 합칠 때도 같다 | switch X fix/a; switch B:X fix/a; 10 S1 edit X; steps X 3/7; 20 S1 commit X; push X; 30 finish 1; 100 S2 edit B:X; 105 S1 interview X; 120 S1 edit X; 130 S1 commit X; push X; 140 S2 commit B:X; push B:X; check 145-400 | 작업종료, 작업종료, 삭제(합침)
+K22 카드를 지운 세션이 남의 계획을 이어받아 고친 것은 이어받은 카드에 적힌다 | 10 S1 edit X; 15 delete 1; 20 S0 interview Y; 22 S0 plan Y; 30 S1 exec X; 40 S1 edit X; 50 S1 commit X; push X; check 55-300 | 삭제(사람), 작업종료
+K23 카드를 지운 세션은 남의 빈 카드가 앉은 자리에서도 새 카드를 만들지 않고, 그 자리를 비우지도 않는다 | 10 S1 edit X; 15 delete 1; 20 S2 edit X; undo X; 25 S2 look X; 40 S1 edit X; check 45-50; 60 S2 edit X; check 65-70 | 삭제(사람), 구현중
+K24 카드를 지운 세션이 남의 카드에 붙어 고치다 새 브랜치로 옮기면 그 카드가 따라간다 | 10 S1 edit X; 15 delete 1; 20 S2 edit Y; 30 S1 edit Y; switch Y fix/n; 40 S1 edit Y; 50 S1 commit Y; push Y; check 55-300 | 삭제(사람), 작업종료
+K25 이어받으면 지운 기억이 풀려, 그 뒤 다른 브랜치의 수정에도 카드가 생긴다 | 10 S1 edit X; 15 delete 1; 20 S0 interview Y; 22 S0 plan Y; 30 S1 exec X; 40 S1 edit X; 50 S1 commit X; push X; check 55-300; switch X fix/b; 310 S1 edit X; check 315-320 | 삭제(사람), 작업종료, 구현중
+K26 지운 뒤 이어받기 전에 고친 것은 이어받은 카드로 들어가지 않는다 | 10 S1 edit X; 15 delete 1; 20 S0 interview Y; 22 S0 plan Y; 25 S1 edit X; 30 S1 exec X; 35 S1 look X; check 40-45 | 삭제(사람), 인터뷰중
+K27 카드를 지운 뒤 스스로 쓴 계획을 실행하면 남의 계획을 이어받지 않는다 | 10 S1 edit X; 15 delete 1; 20 S1 plan X; 22 S0 plan Y; 30 S1 exec X; 40 S1 edit X; check 45-50 | 삭제(사람), 인터뷰중
+K28 지운 때보다 이른 실행 신호가 늦게 오면 이어받지 않는다 | 10 S1 edit X; 12 S0 plan Y; offline; 14 S1 exec X; 16 delete 1; online; 20 S1 edit X; check 25-30 | 삭제(사람), 인터뷰중
+K29 지운 기억이 있어도 끝난 카드의 늦은 수정은 그 카드를 다시 연다 | 10 S1 edit X; 20 S1 commit X; push X; 22 S1 interview Y; 23 delete 2; offline; 30 S1 edit X; check 40-100; online; check 105-110 | 구현중, 삭제(사람)
+K30 지운 일의 커밋은 같은 세션의 다음 카드를 끝내지 않는다 | 10 S1 edit X; 15 delete 1; 20 S1 commit X; push X; 40 S1 interview X; 50 S1 edit X; undo X; 55 S1 look X; check 60-300 | 삭제(사람), 구현중
+K31 지운 일의 커밋은 같은 폴더를 고친 다른 세션의 카드도 끝내지 않는다 | 10 S1 edit X; 15 delete 1; 20 S1 commit X; push X; 40 S2 edit X; undo X; 45 S2 look X; check 50-300 | 삭제(사람), 구현중
+K32 지운 일의 커밋은 이어받은 남의 계획 카드도 끝내지 않는다 | 10 S1 edit X; 15 delete 1; 20 S1 commit X; push X; 22 S0 interview Y; 24 S0 plan Y; 30 S1 exec X; 40 S1 edit X; undo X; 45 S1 look X; check 50-300 | 삭제(사람), 구현중
+K33 지운 일의 커밋은 그 자리에 앉은 남의 빈 카드도 끝내지 않는다 | 10 S1 edit X; 15 delete 1; 20 S2 edit X; undo X; 25 S2 look X; 30 S1 edit X; 35 S1 commit X; push X; 50 S2 edit X; undo X; 55 S2 look X; check 60-300 | 삭제(사람), 구현중
+K34 카드를 지운 세션이 그사이 남의 카드에 붙었어도 같다 | 10 S1 edit X; 15 delete 1; 20 S2 edit Y; 25 S1 edit Y; switch X fix/z; 30 S1 commit X; push X; 40 S3 edit X; undo X; 45 S3 look X; check 50-300 | 삭제(사람), 구현중, 구현중
+K35 지운 일의 진행 수는 다음 카드에 안 온다 | 10 S1 edit X; 15 delete 1; steps X 3/7; 20 S1 commit X; push X; 40 S2 edit X; 50 S2 commit X; push X; check 55-300 | 삭제(사람), 작업종료
+K36 지운 뒤 이어받기 전에 한 커밋이 실행 신호와 함께 와도 이어받은 카드를 끝내지 않는다 | 10 S1 edit X; 15 delete 1; 20 S0 interview Y; 22 S0 plan Y; 25 - commit X; push X; 30 S1 exec X; 35 S1 look X; check 40-300 | 삭제(사람), 인터뷰중
+K37 앞 카드가 끝난 뒤 다음 일이 진행 기록부터 새로 쓰면 그 0/5는 다음 카드의 것이다 | 10 S1 edit X; 12 S1 commit X; push X; 15 finish 1; 30 S2 look X; steps X 0/5; 31 S2 look X; 40 S2 edit X; 50 S2 commit X; push X; check 55-300 | 작업종료, 구현중
+K38 두 브랜치의 일이 한 카드에 있으면 열린 MR이 병합된 MR보다 먼저다 | switch X fix/a; 10 S1 edit X; undo X; 15 S1 look X; switch X fix/b; 20 S1 edit X; 30 S1 commit X; mr fix/b merged; offline; switch X fix/a; 40 S1 edit X; 50 S1 commit X; check 55-120; 125 S1 look X; online; mr fix/a open; check 196-201 | PR생성
+K39 이름을 다시 쓴 브랜치의 옛 MR은 새 카드에 적히지 않아 사람이 고른 단계를 풀지 않는다 | switch X fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a merged; check 25-100; 110 S2 edit X; 120 S2 commit X; 125 stage 2 디자인중; check 130-130; 140 S2 edit X | 작업종료, 디자인중
+K40 열린 MR이 병합 없이 닫히면 구현중으로 돌아온다 | switch X fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a open; check 25-30; mr fix/a closed; check 35-40 | 구현중
+K41 두 브랜치의 일이 한 카드에 있을 때 열린 MR이 닫히면 병합된 MR이 있어도 구현중으로 돌아온다 | switch X fix/a; 10 S1 edit X; undo X; 15 S1 look X; switch X fix/b; 20 S1 edit X; 30 S1 commit X; mr fix/b merged; offline; switch X fix/a; 40 S1 edit X; 50 S1 commit X; check 55-120; 125 S1 look X; online; mr fix/a open; check 126-131; mr fix/a closed; check 136-141 | 구현중
+K42 병합 직후 사람이 단계를 바꾼 카드는 그 MR이 아직 열려 있다고 보지 않는다 | switch X fix/a; 10 S1 edit X; switch X fix/b; 30 S1 commit X; mr fix/b open; offline; switch X fix/a; 50 S1 commit X; 60 finish 1; online; check 70-70; mr fix/b merged; 75 stage 1 디자인중; 90 S1 commit X; check 95-95 | 구현중
+K43 사람이 단계를 바꾸기 전에 열린 MR은 그 뒤의 확인에서 고정을 풀지 않는다 | switch X fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a open; 25 stage 1 디자인중; check 30-35 | 디자인중
+K44 첫 수정을 보낸 뒤 끊김: 커밋하고 같은 턴에 새 일, 이어 고침 | 10 S1 edit X; offline; 20 - commit X; push X; 40 S1 newjob X; 45 S1 edit X; 50 S1 commit X; push X; online; check 51-300 | 작업종료, 작업종료
+K45 끊김: 손으로 커밋하고 새 세션이 다음 일 | offline; 10 S1 edit X; 20 - commit X; push X; 40 S2 interview X; 45 S2 edit X; 50 S2 commit X; push X; online; check 51-300 | 작업종료, 작업종료

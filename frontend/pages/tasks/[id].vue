@@ -21,6 +21,8 @@ import AppLogCard from '~/components/tasks/AppLogCard.vue'
 import { appLogViewable } from '~/composables/appLog'
 import TaskInterviewMockups from '~/components/tasks/TaskInterviewMockups.vue'
 import TaskDbChanges from '~/components/tasks/TaskDbChanges.vue'
+import WorkRecordCard from '~/components/tasks/WorkRecordCard.vue'
+import { isRecordOnly } from '~/composables/workRecord'
 import { stageSteps, nextAction, ageOf, isDbWorkPrCreated, type NextActionKind } from '~/composables/taskStages'
 import { renderMarkdown } from '~/composables/useMarkdown'
 import { mrNoun, mrRef } from '~/composables/mergeRequestLabel'
@@ -62,9 +64,14 @@ const $q = useQuasar()
 const auth = useAuthStore()
 const taskId = computed(() => route.params.id as string)
 
-const { data: task, refresh } = useTaskPolling<TaskResponse>(() =>
+const { data: task, error, refresh } = useTaskPolling<TaskResponse>(() =>
   useApi(`/api/tasks/${taskId.value}`),
 )
+// 보던 작업도 없어질 수 있다(직접 작업 카드는 서버가 합치거나 지운다). 404만 그렇게 본다 — 네트워크·5xx는 앞 데이터를 두고 계속 다시 읽는다.
+const notFound = computed(() => {
+  const e = error.value as { statusCode?: number; response?: { status?: number }; status?: number } | null
+  return (e?.statusCode ?? e?.response?.status ?? e?.status) === 404
+})
 
 // 확인창·알림·API 호출·버튼 조건은 처리함과 공용이다(composables/useTaskActions.ts) — 템플릿이 쓰는 이름으로 연결한다.
 const actions = useTaskActions(task, refresh)
@@ -76,6 +83,9 @@ const {
   baseSyncOpen, abortLabel,
 } = actions
 
+// 직접 작업 카드(설계 2026-12-26 §5.10)는 워커·배포·종료의 것을 보이지도 조회하지도 않는다. 세션이 붙은 보통 작업은 해당하지 않는다.
+const recordOnly = computed(() => !!task.value && isRecordOnly(task.value))
+
 const dbChips = ref<string[]>([])
 // 배포 때 고른 DB 연결 칩 (스펙 2026-11-24) — 같은 연결 목록 조회를 같이 쓴다.
 const deployDbChips = ref<string[]>([])
@@ -86,6 +96,7 @@ const deployDbKey = () => (task.value?.deployDbSelection ?? []).map((s) => s.con
 watch(
   [() => task.value?.repoCatalogId, () => task.value?.dbConnectionIds?.join(',') ?? '', deployDbKey],
   async ([repoId, key, dKey]) => {
+    if (recordOnly.value) return
     const ids = task.value?.dbConnectionIds ?? []
     const selection = task.value?.deployDbSelection ?? []
     if (!ids.length && !selection.some((s) => s.connectionId != null)) {
@@ -179,7 +190,7 @@ function openDeployDialog(mode: 'deploy' | 'redeploy') {
 }
 
 // DB 작업 PR생성에서 관리자의 주 행동은 종료 요청(스펙 2026-11-03 §6.9)이라 배포는 보조 버튼 — DB 작업도 앱을 다시 띄우고 싶을 수 있어 길은 그대로 둔다
-const canAdminDeploySecondary = computed(() => auth.isAdmin && !!task.value && isDbWorkPrCreated(task.value))
+const canAdminDeploySecondary = computed(() => auth.isAdmin && !!task.value && !recordOnly.value && isDbWorkPrCreated(task.value))
 
 const liveLog = ref('')
 let logSource: EventSource | null = null
@@ -218,7 +229,7 @@ onUnmounted(() => closeLog())
 
 // 배포된 앱 로그 (스펙 2026-11-03 §5) — 허용 상태이고 배포 기록이 있을 때만 카드(칸)를 보인다. 연결은 카드가 마운트될 때(= 펼칠 때)만 열린다.
 // 폴링이 task 객체를 통째로 바꾸지만 이 computed는 불리언이라 값이 바뀔 때만 아래 watch가 돈다.
-const appLogVisible = computed(() => appLogViewable(task.value))
+const appLogVisible = computed(() => !recordOnly.value && appLogViewable(task.value))
 // 데스크톱 "앱 로그" 칸의 펼침. 모바일 칸의 펼침은 TaskDetailMobile이 들고 있다.
 const appLogOpen = ref(false)
 // 재배포·중지가 시작돼 허용 밖이 되면 접는다 — 카드가 언마운트되며 연결이 닫히고, 빌드 로그가 그 자리를 이어받는다. 다시 보여도 접힌 채다.
@@ -285,8 +296,8 @@ const isOwner = computed(() => !!task.value && myRequesterId.value != null && ta
 const action = computed(() => (task.value ? nextAction(task.value, auth.isAdmin, isOwner.value) : null))
 // 배포 뒤 수정 요청 (스펙 2026-11-03 §6·§7) — 요청·승인·반려·철회·중단·이력. 액션은 종료 액션과 같은 POST → 알림 → 재조회 흐름이라 closeAction을 쓴다.
 const showFixRequest = ref(false)
-const canFixRequest = computed(() => !!task.value && canRequestFix(task.value, auth.isAdmin, isOwner.value))
-const showFollowUp = computed(() => !!task.value && canFollowUp(task.value, auth.isAdmin, isOwner.value))
+const canFixRequest = computed(() => !!task.value && !recordOnly.value && canRequestFix(task.value, auth.isAdmin, isOwner.value))
+const showFollowUp = computed(() => !!task.value && !recordOnly.value && canFollowUp(task.value, auth.isAdmin, isOwner.value))
 const followUpHref = computed(() => (task.value ? followUpPath(task.value) : '/tasks'))
 const fixNextRound = computed(() => (task.value?.fix?.approvedRounds ?? 0) + 1)
 // 상한 안내 — 한도를 다 쓴 배포 계열 작업에서만(종료된 작업은 링크만)
@@ -298,7 +309,7 @@ const fixLimitNote = computed(() => {
 // 수정 회차 진행 안내 — 열린 회차가 있을 때(승인 대기 중에는 "다음 할 일" 문구가 같은 말을 한다)
 const fixBannerText = computed(() => {
   const f = task.value?.fix
-  if (f?.activeRound == null) return null
+  if (recordOnly.value || f?.activeRound == null) return null
   if (isBaseSyncRound(task.value as { fix?: FixView | null })) return `기준 브랜치 반영 ${f.activeRound}회차 진행 중 — 끝나면 자동으로 다시 배포됩니다`
   const mode = f.activeMode ? ` (${implementationModeLabel(f.activeMode)})` : ''
   return `수정 ${f.activeRound}회차 진행 중${mode} — 같은 브랜치에서 이어 고친 뒤 자동으로 다시 배포해요.`
@@ -409,7 +420,12 @@ function onAction(kind: NextActionKind) {
 
 <template>
   <q-page padding :style="$q.screen.lt.md ? 'padding-bottom: 88px' : ''">
-    <div v-if="!task" class="flex flex-center q-pa-xl">
+    <div v-if="notFound" class="text-center text-grey-7 q-pa-xl" data-test="task-not-found">
+      <q-icon name="search_off" size="40px" class="q-mb-sm" />
+      <div>작업을 찾을 수 없습니다. 지웠거나 다른 작업에 합쳐졌을 수 있습니다</div>
+      <q-btn flat no-caps color="primary" label="작업 목록으로" class="q-mt-sm" @click="navigateTo('/tasks')" />
+    </div>
+    <div v-else-if="!task" class="flex flex-center q-pa-xl">
       <q-spinner-dots color="primary" size="3em" />
     </div>
     <template v-else>
@@ -433,10 +449,10 @@ function onAction(kind: NextActionKind) {
         >{{ elapsed.text }}</span>
         <!-- 모델/effort/비용 칩은 데스크톱 전용 — 모바일에서는 정보 섹션(section-info)이 대신 보여준다 -->
         <div v-if="!$q.screen.lt.md" class="row items-center conv-header-chips">
-          <q-chip dense size="sm" outline icon="smart_toy" :label="task.model" class="q-ml-sm" />
-          <q-chip dense size="sm" outline icon="tune" :label="task.effort" />
+          <q-chip v-if="!recordOnly" dense size="sm" outline icon="smart_toy" :label="task.model" class="q-ml-sm" />
+          <q-chip v-if="!recordOnly" dense size="sm" outline icon="tune" :label="task.effort" />
           <q-chip v-if="task.taskType" dense size="sm" outline :label="taskTypeLabel(task.taskType)" data-test="task-type-chip" />
-          <q-chip v-if="modeChip" dense size="sm" outline icon="account_tree" :label="modeChip" data-test="impl-mode-chip" />
+          <q-chip v-if="modeChip && !recordOnly" dense size="sm" outline icon="account_tree" :label="modeChip" data-test="impl-mode-chip" />
           <q-chip v-if="task.interviewSuperpowersEnabled === false" dense size="sm" outline :label="SIMPLE_INTERVIEW_LABEL" data-test="simple-interview-chip" />
           <q-chip v-if="task.totalCostUsd != null" dense size="sm" outline
                   icon="paid" color="primary"
@@ -459,8 +475,8 @@ function onAction(kind: NextActionKind) {
               {{ task.failureReason }}
             </div>
           </div>
-          <q-separator :vertical="!$q.screen.lt.md" />
-          <div :class="$q.screen.lt.md ? '' : 'col-4'">
+          <q-separator v-if="!recordOnly" :vertical="!$q.screen.lt.md" />
+          <div v-if="!recordOnly" :class="$q.screen.lt.md ? '' : 'col-4'">
             <!-- 모바일은 하단 액션 바(variant="bar")가 이미 같은 주 행동을 노출하므로 배너 쪽은
                  문구만 남긴다 — 중복 노출 정리 (리뷰 파인딩 1) -->
             <TaskNextAction :action="action" variant="banner" :hide-primary="$q.screen.lt.md" @act="onAction">
@@ -483,7 +499,7 @@ function onAction(kind: NextActionKind) {
       <div v-if="fixLimitNote" class="q-mb-md text-caption text-grey-8" data-test="fix-limit-note">{{ fixLimitNote }}</div>
 
       <!-- 작업 종료 카드 — 데스크톱·모바일 공용(진행 카드 바로 아래). 반려·종료 취소 버튼은 모바일에서는 하단 더 보기 메뉴로 간다. -->
-      <q-card v-if="task.close" flat bordered class="q-mb-md" data-test="close-card">
+      <q-card v-if="task.close && !recordOnly" flat bordered class="q-mb-md" data-test="close-card">
         <q-card-section class="row items-center" style="gap: 8px">
           <q-icon name="task_alt" color="primary" size="sm" />
           <div class="text-h6">작업 종료</div>
@@ -616,6 +632,13 @@ function onAction(kind: NextActionKind) {
         </q-card-section>
       </q-card>
 
+      <WorkRecordCard
+        v-if="recordOnly"
+        :task="{ id: task.id, title: task.title, status: task.status, workRecord: task.workRecord! }"
+        :can-act="auth.isAdmin || isOwner"
+        @changed="refresh"
+      />
+
       <template v-if="$q.screen.lt.md">
         <TaskDetailMobile
           :task="task"
@@ -650,7 +673,7 @@ function onAction(kind: NextActionKind) {
             </div>
           </template>
         </TaskDetailMobile>
-        <FixRequestHistory v-if="task.fix" class="q-mt-md" :task-id="String(task.id)" :refresh-key="fixHistoryKey" />
+        <FixRequestHistory v-if="task.fix && !recordOnly" class="q-mt-md" :task-id="String(task.id)" :refresh-key="fixHistoryKey" />
         <TaskInterviewMockups
           v-if="task.implementationMockupIds?.length && task.interviewSessionId"
           class="q-mt-md"
@@ -658,7 +681,7 @@ function onAction(kind: NextActionKind) {
           :ids="task.implementationMockupIds"
         />
         <!-- DB 변경 (스펙 2026-11-03 §6.5) — 수정 요청 기록 옆. 기록이 없으면 카드 자체가 없다 -->
-        <TaskDbChanges class="q-mt-md" :task-id="String(task.id)" :is-admin="auth.isAdmin" :refresh-key="dbChangesKey" @changed="refresh" />
+        <TaskDbChanges v-if="!recordOnly" class="q-mt-md" :task-id="String(task.id)" :is-admin="auth.isAdmin" :refresh-key="dbChangesKey" @changed="refresh" />
         <!-- 좁은 화면: 인라인 패널은 하단 액션 바와 겹쳐 입력이 답답하다 → 카드에는 열기 버튼만, 대화는 전체화면 시트(스펙 §4.2) -->
         <q-card v-if="isInterviewPhase && task.interviewSessionId" id="interview-card" flat bordered class="q-mt-md">
           <q-card-section class="row items-center no-wrap q-gutter-sm">
@@ -703,7 +726,7 @@ function onAction(kind: NextActionKind) {
         </q-dialog>
         <TaskNextAction :action="action" variant="bar" @act="onAction">
           <template #extra>
-            <q-btn outline color="grey-7" icon="more_vert" aria-label="더 보기" class="bar-more" data-test="bar-more">
+            <q-btn v-if="!recordOnly" outline color="grey-7" icon="more_vert" aria-label="더 보기" class="bar-more" data-test="bar-more">
               <q-menu anchor="top right" self="bottom right">
                 <q-list style="min-width: 200px">
                   <q-item v-if="task.implementation?.prUrl" v-close-popup clickable tag="a" :href="task.implementation.prUrl" target="_blank" rel="noopener" data-test="bar-more-pr">
@@ -970,7 +993,7 @@ function onAction(kind: NextActionKind) {
       </div>
 
       <!-- 지난 인터뷰 이력 — 인터뷰 phase 여부와 무관하게 항상 마운트 (카드 스스로 숨김 판단) -->
-      <InterviewHistoryCard :task-id="task.id" :task-status="task.status" />
+      <InterviewHistoryCard v-if="!recordOnly" :task-id="task.id" :task-status="task.status" />
 
       <!-- 구현에 넘긴 인터뷰 목업 — 링크만(스펙 2026-11-03 인터뷰 목업 §6) -->
       <TaskInterviewMockups
@@ -1067,11 +1090,11 @@ function onAction(kind: NextActionKind) {
       </q-card>
 
       <!-- DB 변경 카드 (스펙 2026-11-03 §6.5) — 구현 결과 카드 뒤. 구현이 PR 없이 실패했어도 쓴 SQL이 있으면 보이도록 구현 결과 카드 조건과 따로 둔다 -->
-      <TaskDbChanges :task-id="String(task.id)" :is-admin="auth.isAdmin" :refresh-key="dbChangesKey" @changed="refresh" />
+      <TaskDbChanges v-if="!recordOnly" :task-id="String(task.id)" :is-admin="auth.isAdmin" :refresh-key="dbChangesKey" @changed="refresh" />
 
       <!-- 배포 카드 -->
       <q-card
-        v-if="task.status === 'PR_CREATED' || task.deployment || task.status === 'FIX_REVIEW' || task.fix?.activeRound != null"
+        v-if="!recordOnly && (task.status === 'PR_CREATED' || task.deployment || task.status === 'FIX_REVIEW' || task.fix?.activeRound != null)"
         flat
         bordered
         class="q-mb-md"
@@ -1235,7 +1258,7 @@ function onAction(kind: NextActionKind) {
         </q-card-section>
       </q-card>
 
-      <FixRequestHistory v-if="task.fix" :task-id="String(task.id)" :refresh-key="fixHistoryKey" />
+      <FixRequestHistory v-if="task.fix && !recordOnly" :task-id="String(task.id)" :refresh-key="fixHistoryKey" />
 
       <div v-if="usageByStage['DESIGN']" class="row items-center q-mb-xs">
         <q-chip dense size="sm" outline icon="bolt"
@@ -1332,35 +1355,37 @@ function onAction(kind: NextActionKind) {
       </q-card>
       </template>
 
-      <ApproveDialog v-model="showApprove" :task="task" @approved="onApproved" />
+      <template v-if="!recordOnly">
+        <ApproveDialog v-model="showApprove" :task="task" @approved="onApproved" />
 
-      <ImplementationRetryDialog
-        v-model="showImplRetry"
-        :task-id="String(task.id)"
-        :current-mode="task.fix?.activeRound != null ? (task.fix.activeMode ?? 'REVIEW') : (task.implementationMode ?? 'DIRECT')"
-        :ref-repos="task.refRepos ?? []"
-        :failure-reason="task.failureReason"
-        :fix-round="task.fix?.activeRound ?? null"
-        :fix-kind="task.fix?.activeKind ?? null"
-        @submitted="refresh"
-      />
+        <ImplementationRetryDialog
+          v-model="showImplRetry"
+          :task-id="String(task.id)"
+          :current-mode="task.fix?.activeRound != null ? (task.fix.activeMode ?? 'REVIEW') : (task.implementationMode ?? 'DIRECT')"
+          :ref-repos="task.refRepos ?? []"
+          :failure-reason="task.failureReason"
+          :fix-round="task.fix?.activeRound ?? null"
+          :fix-kind="task.fix?.activeKind ?? null"
+          @submitted="refresh"
+        />
 
-      <FixRequestDialog
-        v-model="showFixRequest"
-        :task-id="String(task.id)"
-        :is-admin="auth.isAdmin"
-        :next-round="fixNextRound"
-        :max-rounds="task.fix?.maxRounds ?? 0"
-        @submitted="refresh"
-      />
+        <FixRequestDialog
+          v-model="showFixRequest"
+          :task-id="String(task.id)"
+          :is-admin="auth.isAdmin"
+          :next-round="fixNextRound"
+          :max-rounds="task.fix?.maxRounds ?? 0"
+          @submitted="refresh"
+        />
 
-      <DeployEnvDialog
-        v-model="envDialog"
-        :task-id="taskId"
-        :mode="envMode"
-        :saved-env-vars="task.envVars ?? []"
-        @submitted="refresh"
-      />
+        <DeployEnvDialog
+          v-model="envDialog"
+          :task-id="taskId"
+          :mode="envMode"
+          :saved-env-vars="task.envVars ?? []"
+          @submitted="refresh"
+        />
+      </template>
 
     </template>
   </q-page>

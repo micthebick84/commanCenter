@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.repository;
 
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import com.hamonsoft.netismaker.TestcontainersConfig;
 import com.hamonsoft.netismaker.entity.Task;
 import com.hamonsoft.netismaker.entity.TaskStatus;
@@ -38,6 +39,7 @@ class ClosedTaskQueryIntegrationTest {
     @Autowired private TaskDesignRepository designRepo;
     @Autowired private InterviewSessionRepository sessionRepo;
     @Autowired private TaskStageUsageRepository usageRepo;
+    @Autowired private WorkRecordViewLoader workRecords;
     @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach
@@ -58,7 +60,7 @@ class ClosedTaskQueryIntegrationTest {
 
     /** 서비스를 직접 만든다 — 시험 컨텍스트의 프로파일과 무관하게 날짜 변환까지 함께 본다. */
     private ClosedTaskService service() {
-        return new ClosedTaskService(taskRepo, usageRepo);
+        return new ClosedTaskService(taskRepo, usageRepo, workRecords);
     }
 
     private List<Long> ids(String viewer, boolean admin, String repo, LocalDate from, LocalDate to) {

@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import com.hamonsoft.netismaker.entity.Task;
 import com.hamonsoft.netismaker.entity.TaskStatus;
 import com.hamonsoft.netismaker.entity.TaskType;
@@ -48,7 +49,7 @@ class TaskControllerTypeFilterTest {
     void setUp() {
         taskService = mock(TaskService.class);
         controller = new TaskController(taskService, mock(DeployLogStreamService.class), mock(InterviewService.class),
-                mock(TaskFixService.class));
+                mock(TaskFixService.class), mock(WorkRecordViewLoader.class));
         Task task = Task.create("owner/repo", "main", "T", "desc", "user1", 3, List.of(), "claude-opus-5-5", "high");
         ReflectionTestUtils.setField(task, "id", 5L);
         when(taskService.list(anyString(), anyBoolean(), anyBoolean(), any(), any(), anyBoolean(), any()))

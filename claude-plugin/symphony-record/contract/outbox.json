@@ -1,0 +1,240 @@
+[
+  {
+    "name": "16-2 커밋하고 같은 턴에 새 일, 이어 고침",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "sent": true },
+      { "at": 40, "session": "S1", "signal": "newjob", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "sent": true },
+      { "at": 45, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": true, "ownSha": "c1", "ownAt": 20 } ] },
+      { "sent": true },
+      { "at": 50, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "seq": 2, "session": { "id": "S1", "newJobAt": 40 }, "lines": [
+        { "seq": 2, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 3, "session": { "id": "S1", "newJobAt": 40 }, "lines": [
+        { "seq": 3, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": true, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 4, "session": { "id": "S1", "newJobAt": 40 }, "lines": [
+        { "seq": 4, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] }
+    ]
+  },
+  {
+    "name": "51 끊김: 커밋하고 같은 턴에 새 일, 이어 고침",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 40, "session": "S1", "signal": "newjob", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 45, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": true, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 50, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 2, "session": { "id": "S1", "newJobAt": 40 }, "lines": [
+        { "seq": 2, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] }
+    ]
+  },
+  {
+    "name": "52 끊김: 커밋하고 같은 턴에 새 인터뷰",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 40, "session": "S1", "signal": "interview", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 2, "session": { "id": "S1", "interviewAt": 40 }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] }
+    ]
+  },
+  {
+    "name": "53 끊김: 구현하는 세션 옆에서 인터뷰",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 12, "session": "S2", "signal": "interview", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 20, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 21, "session": "S2", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 22, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 2, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 1, "session": { "id": "S2", "interviewAt": 12 }, "lines": [] }
+    ]
+  },
+  {
+    "name": "54 끊김: 계획한 세션이 실행 세션보다 늦게까지 열림",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "interview", "observed": [] },
+      { "at": 30, "session": "S1", "signal": "plan", "observed": [] },
+      { "at": 100, "session": "S2", "signal": "exec", "observed": [] },
+      { "at": 110, "session": "S2", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S2", "editedAt": 110, "dirty": true } ] },
+      { "at": 120, "session": "S1", "signal": "look", "observed": [] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 2, "session": { "id": "S1", "interviewAt": 10, "planWrittenAt": 30 }, "lines": [] },
+      { "seq": 1, "session": { "id": "S2", "planExecAt": 100 }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S2", "editedAt": 110, "dirty": true } ] }
+    ]
+  },
+  {
+    "name": "55 끊김: 먼저 연 세션이 옛 값을 들고 있음",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 30, "session": "S2", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 30 } ] },
+      { "at": 200, "session": "S1", "signal": "look", "observed": [] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 2, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "seq": 1, "session": { "id": "S2" }, "lines": [
+        { "seq": 2, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 30 } ] }
+    ]
+  },
+  {
+    "name": "56 끊김: 커밋 전에 브랜치를 만듦",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 15, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "dirty": false },
+        { "checkout": "X", "branch": "fix/a", "session": "S1", "editedAt": 15, "dirty": true } ] },
+      { "at": 20, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "fix/a", "session": "S1", "editedAt": 15, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "dirty": false },
+        { "seq": 1, "checkout": "X", "branch": "fix/a", "session": "S1", "editedAt": 15, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] }
+    ]
+  },
+  {
+    "name": "57 끊김: 두 세션이 같은 폴더를 번갈아 고침",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 20, "session": "S2", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S2", "editedAt": 20, "dirty": true } ] },
+      { "at": 30, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S2", "editedAt": 20, "dirty": false, "ownSha": "c1", "ownAt": 30 } ] },
+      { "at": 40, "session": "S2", "signal": "look", "observed": [] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S2", "editedAt": 20, "dirty": false, "ownSha": "c1", "ownAt": 30 } ] },
+      { "seq": 2, "session": { "id": "S2" }, "lines": [] }
+    ]
+  },
+  {
+    "name": "59 고치고 올린 뒤 끊긴 채 보고",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 20, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 30, "session": "S1", "signal": "report", "observed": [] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1", "reportAt": 30 }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] }
+    ]
+  },
+  {
+    "name": "65 끊긴 사이 자기 일 뒤 남의 계획 실행",
+    "events": [
+      { "at": 1, "session": "S0", "signal": "interview", "observed": [] },
+      { "sent": true },
+      { "at": 2, "session": "S0", "signal": "plan", "observed": [] },
+      { "sent": true },
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 20, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 30, "session": "S1", "signal": "exec", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S0", "interviewAt": 1 }, "lines": [] },
+      { "seq": 2, "session": { "id": "S0", "interviewAt": 1, "planWrittenAt": 2 }, "lines": [] },
+      { "seq": 3, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 4, "session": { "id": "S1", "planExecAt": 30 }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] }
+    ]
+  },
+  {
+    "name": "K44 첫 수정을 보낸 뒤 끊김: 커밋하고 같은 턴에 새 일, 이어 고침",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "sent": true },
+      { "at": 40, "session": "S1", "signal": "newjob", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 45, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": true, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 50, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "seq": 2, "session": { "id": "S1", "newJobAt": 40 }, "lines": [
+        { "seq": 2, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 3, "session": { "id": "S1", "newJobAt": 40 }, "lines": [
+        { "seq": 3, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] }
+    ]
+  },
+  {
+    "name": "K45 끊김: 손으로 커밋하고 새 세션이 다음 일",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 40, "session": "S2", "signal": "interview", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 45, "session": "S2", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S2", "editedAt": 45, "dirty": true, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 50, "session": "S2", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S2", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "seq": 2, "session": { "id": "S2", "interviewAt": 40 }, "lines": [
+        { "seq": 2, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 3, "session": { "id": "S2", "interviewAt": 40 }, "lines": [
+        { "seq": 3, "checkout": "X", "branch": "main", "session": "S2", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] }
+    ]
+  }
+]

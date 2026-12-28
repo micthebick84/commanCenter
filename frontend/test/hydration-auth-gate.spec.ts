@@ -96,7 +96,7 @@ describe('layouts/default — 하이드레이션 전에는 SSR(비로그인)과 
 
     hydration.isHydrated.value = true
     await flushPromises()
-    expect(w.findAll('.q-header .q-tab-stub')).toHaveLength(8)
+    expect(w.findAll('.q-header .q-tab-stub')).toHaveLength(9)
     expect(w.find('[data-test="toolbar-user"]').text()).toContain('admin')
     w.unmount()
   })

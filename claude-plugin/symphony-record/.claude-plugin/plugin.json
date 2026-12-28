@@ -1,0 +1,21 @@
+{
+  "name": "symphony-record",
+  "version": "0.1.0",
+  "description": "직접 하는 Claude 작업을 심포니 작업 탭에 남깁니다.",
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "심포니 주소",
+      "description": "심포니 화면 주소. 예: https://symphony.example.com"
+    },
+    "token": {
+      "type": "string",
+      "title": "기록 토큰",
+      "description": "관리 화면의 \"기록 연결\"에서 만든 토큰",
+      "sensitive": true
+    }
+  },
+  "author": {
+    "name": "Symphony"
+  }
+}

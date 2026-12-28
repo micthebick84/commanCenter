@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   STAGES, CHIP, MOVES, buildStages, moveFor, stageAccepts, ageOf, agePct, ageColor,
   attentionGroup, sortForMobile, stageSteps, nextAction, cancelable, DEPLOY_ACTIVE_STATUSES,
+  type StageCardTask,
 } from './taskStages'
+import type { WorkRecordView } from './workRecord'
 
 // entity/TaskStatus.java 의 전체 상태. 백엔드에 상태를 추가하면 여기도 추가해야 하고,
 // 그러면 아래 커버리지 테스트가 "어느 단계에도 안 들어간다"고 바로 잡아준다.
@@ -430,5 +432,88 @@ describe('DB 작업 PR생성의 "확인 완료 — 종료 요청" (스펙 2026-1
     const deploy = (status: string) => stageSteps({ status, taskType: 'DB_WORK', deployment: { deployUrl: null } }).find((s) => s.key === 'deploy')!.state
     expect(deploy('DEPLOYING')).toBe('current')
     expect(deploy('DEPLOY_FAILED')).toBe('failed')
+  })
+})
+
+// ── 직접 작업 (설계 2026-12-26 §5.10) ────────────────────────────────
+const record = (over: Partial<WorkRecordView> = {}): WorkRecordView => ({
+  recordOnly: true, activity: 'WORKING', lastSignalAt: '2026-07-30T00:00:00Z', pcs: ['사무실 PC'], branch: 'fix/a',
+  commitSha: '1a2b3c4d5e6f', commitTitle: '고침', stepsDone: null, stepsTotal: null, planWritten: false, designed: false,
+  landed: false, landedBranch: null, mr: null, continuedFromTaskId: null, stagePinned: false, checkError: null,
+  sessions: [], ...over,
+})
+const direct = (status: string, over: Partial<WorkRecordView> = {}) => task({ status, workRecord: record(over) })
+const states = (t: Parameters<typeof stageSteps>[0]) => stageSteps(t).map((s) => s.state)
+const PROGRESS_TEXT = 'PC에서 진행 중입니다 — 기준 브랜치에 들어가면 저절로 끝납니다'
+
+describe('taskStages — 직접 작업', () => {
+  it('단계 막대: 배포는 늘 건너뜀, 디자인은 거친 적이 있을 때만 완료', () => {
+    expect(states(direct('INTERVIEWING'))).toEqual(['current', 'skipped', 'future', 'skipped', 'future'])
+    expect(states(direct('DESIGNING'))).toEqual(['done', 'current', 'future', 'skipped', 'future'])
+    expect(states(direct('IMPLEMENTING'))).toEqual(['done', 'skipped', 'current', 'skipped', 'future'])
+    expect(states(direct('PR_CREATED', { designed: true }))).toEqual(['done', 'done', 'current', 'skipped', 'future'])
+    expect(states(direct('CLOSED'))).toEqual(['done', 'skipped', 'done', 'skipped', 'done'])
+    expect(states(direct('CLOSED', { designed: true }))).toEqual(['done', 'done', 'done', 'skipped', 'done'])
+  })
+
+  it('PR생성은 완료가 아니라 진행 묶음이다', () => {
+    for (const isAdmin of [true, false]) {
+      for (const status of ['INTERVIEWING', 'DESIGNING', 'IMPLEMENTING', 'PR_CREATED']) {
+        expect(attentionGroup(direct(status), isAdmin)).toBe('active')
+      }
+      expect(attentionGroup(direct('CLOSED'), isAdmin)).toBe('done')
+    }
+    expect(sortForMobile([{ ...direct('PR_CREATED'), updatedAt: '2026-07-01T00:00:00Z' }], true).map((g) => g.key))
+      .toEqual(['active'])
+  })
+
+  it('끌기·승인 동작이 없다', () => {
+    for (const status of ['INTERVIEWING', 'DESIGNING', 'IMPLEMENTING', 'PR_CREATED', 'CLOSED']) {
+      expect(moveFor(direct(status))).toBeNull()
+    }
+  })
+
+  it('다음 할 일은 언제나 글만 있다 — 진행 중', () => {
+    for (const status of ['INTERVIEWING', 'DESIGNING', 'IMPLEMENTING', 'PR_CREATED']) {
+      expect(nextAction(direct(status), true, true)).toEqual({ text: PROGRESS_TEXT })
+      expect(nextAction(direct(status), false)).toEqual({ text: PROGRESS_TEXT })
+    }
+  })
+
+  it('작업종료: MR 병합 → 반영 커밋 → 사람이 끝냄', () => {
+    const mr = (state: 'OPEN' | 'MERGED' | 'CLOSED') => ({ iid: 12, url: 'https://git.example.com/group/app/-/merge_requests/12', state, target: 'main' })
+    const landed = { landed: true, landedBranch: 'main' }
+    expect(nextAction(direct('CLOSED', { mr: mr('MERGED'), ...landed }), true)).toEqual({ text: '작업 종료 — !12 병합' })
+    for (const state of ['OPEN', 'CLOSED'] as const) {
+      expect(nextAction(direct('CLOSED', { mr: mr(state), ...landed }), true)).toEqual({ text: '작업 종료 — main 반영 · 1a2b3c4d' })
+      expect(nextAction(direct('CLOSED', { mr: mr(state) }), true)).toEqual({ text: '작업 종료 — 사람이 끝냄' })
+    }
+    expect(nextAction(direct('CLOSED'), false)).toEqual({ text: '작업 종료 — 사람이 끝냄' })
+  })
+
+  it('데스크톱 카드의 작은 막대도 건너뛴 단계를 초록으로 칠하지 않는다', () => {
+    const card = buildStages([direct('PR_CREATED')], { isAdmin: true, now: NOW })
+      .find((s) => s.key === 'impl')!.groups[0].cards[0]
+    // 분석(완료)·디자인(건너뜀)·구현(현재)·배포(건너뜀)·종료(대기)
+    expect(card.steps.map((s) => s.bg)).toEqual(['#a5d6a7', '#eeeeee', '#00695c', '#eeeeee', '#eeeeee'])
+    expect(card.steps.map((s) => s.weight)).toEqual(['400', '400', '700', '400', '400'])
+    expect(card.move).toBeNull()
+  })
+
+  it('세션이 붙은 보통 작업은 결과가 예전과 같다', () => {
+    const attached = record({ recordOnly: false, designed: true, mr: null })
+    for (const status of ALL_STATUSES) {
+      const plain = task({ status, updatedAt: '2026-07-01T00:00:00Z' })
+      const withSession = { ...plain, workRecord: attached }
+      expect(stageSteps(withSession)).toEqual(stageSteps(plain))
+      expect(moveFor(withSession)).toEqual(moveFor(plain))
+      for (const [isAdmin, isOwner] of [[true, false], [false, true], [false, false]]) {
+        expect(attentionGroup(withSession, isAdmin)).toBe(attentionGroup(plain, isAdmin))
+        expect(nextAction(withSession, isAdmin, isOwner)).toEqual(nextAction(plain, isAdmin, isOwner))
+      }
+      const cards = (t: StageCardTask) => buildStages([t], { isAdmin: true, now: NOW })
+        .flatMap((s) => s.groups.flatMap((g) => g.cards.map(({ task: _, ...rest }) => rest)))
+      expect(cards(withSession)).toEqual(cards(plain))
+    }
   })
 })

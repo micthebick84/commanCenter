@@ -20,7 +20,10 @@ public class TestcontainersConfig implements ApplicationContextInitializer<Confi
             .withDatabaseName("netismaker_test")
             .withUsername("test")
             .withPassword("test")
-            .withInitScript("init-test-schema.sql");
+            .withInitScript("init-test-schema.sql")
+            // 설정이 다른 컨텍스트는 저마다 연결 풀을 열어 끝까지 쥔다(풀마다 5~10개). 기본 한도 100이면 스무 개쯤에서
+            // "too many clients"로 뒤의 컨텍스트가 못 뜬다. fsync=off는 PostgreSQLContainer의 기본 명령에 있던 것
+            .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=200");
 
     static {
         POSTGRES.start();
@@ -45,7 +48,9 @@ public class TestcontainersConfig implements ApplicationContextInitializer<Confi
                 // 슬라이드 렌더링 잡 차단 — 통합 테스트가 실제 soffice를 띄우지 않게 한다(켜짐 여부는 soffice 유무에 달림)
                 "app.attachment.render.enabled=false",
                 // 앱 로그 중계 차단 — 통합 테스트가 실제 docker 프로세스를 띄우지 않게 한다(켜짐 여부는 docker 유무에 달림). 위 렌더링 차단과 같은 이유
-                "app.app-log.enabled=false"
+                "app.app-log.enabled=false",
+                // 직접 작업 완료 판정 차단 — 뒤에서 도는 회차가 시험이 만든 카드를 끝내거나 지우지 않게 한다. 판정은 checkOne 직접 호출로 검증한다
+                "app.work-record.completion-job-enabled=false"
         ).applyTo(ctx.getEnvironment());
     }
 }

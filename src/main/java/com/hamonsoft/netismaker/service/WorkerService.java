@@ -27,6 +27,7 @@ import com.hamonsoft.netismaker.repository.TaskStatusHistoryRepository;
 import com.hamonsoft.netismaker.repository.WorkerHeartbeatRepository;
 import com.hamonsoft.netismaker.util.DbScriptDir;
 import com.hamonsoft.netismaker.util.NoteFolderPath;
+import com.hamonsoft.netismaker.workrecord.DirectWork;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -488,6 +489,7 @@ public class WorkerService {
         // 않게 한다 — 404는 워커 쪽에서 4xx 영구 거부로 dead-letter에 보존된다.
         Task t = taskRepo.findActiveByIdForUpdate(taskId)
                 .orElseThrow(TaskException::notFound);
+        DirectWork.reject(t);
 
         TaskStatus current = t.getStatus();
 

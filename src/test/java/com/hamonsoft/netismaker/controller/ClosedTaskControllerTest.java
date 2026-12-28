@@ -1,5 +1,6 @@
 package com.hamonsoft.netismaker.controller;
 
+import com.hamonsoft.netismaker.workrecord.WorkRecordViewLoader;
 import com.hamonsoft.netismaker.dto.ClosedRepoCount;
 import com.hamonsoft.netismaker.dto.ClosedTaskResponse;
 import com.hamonsoft.netismaker.service.ClosedTaskService;
@@ -48,12 +49,12 @@ class ClosedTaskControllerTest {
         taskService = mock(TaskService.class);
         mvc = MockMvcBuilders.standaloneSetup(new ClosedTaskController(service),
                         new TaskController(taskService, mock(DeployLogStreamService.class), mock(InterviewService.class),
-                                mock(TaskFixService.class)))
+                                mock(TaskFixService.class), mock(WorkRecordViewLoader.class)))
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .build();
         ClosedTaskResponse row = new ClosedTaskResponse(7L, "제목", "Widgets", "user1", "BUG_FIX",
                 OffsetDateTime.parse("2026-12-20T10:00:00+09:00"), OffsetDateTime.parse("2026-12-24T10:00:00+09:00"),
-                null, null, null, null);
+                null, null, null, null, null);
         when(service.list(any(), anyBoolean(), anyBoolean(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new PageImpl<>(List.of(row), PageRequest.of(0, 20), 1));
         when(service.repos(any(), anyBoolean(), anyBoolean())).thenReturn(List.of(new ClosedRepoCount("Widgets", 5L)));

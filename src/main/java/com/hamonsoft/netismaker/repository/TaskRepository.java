@@ -35,6 +35,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                            com.hamonsoft.netismaker.entity.TaskStatus.IN_PROGRESS,
                            com.hamonsoft.netismaker.entity.TaskStatus.COMPLETED,
                            com.hamonsoft.netismaker.entity.TaskStatus.FAILED)
+          AND t.recordOnly = false
     """)
     long countActiveByRequester(@Param("requesterId") String requesterId);
 
@@ -128,6 +129,11 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     @Query("SELECT t FROM Task t WHERE t.id = :id AND t.deletedAt IS NULL")
     Optional<Task> findActiveByIdForUpdate(@Param("id") Long id);
 
+    /** {@link #findActiveByIdForUpdate}와 같은 잠금 조회인데 soft-delete된 행도 준다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Task t WHERE t.id = :id")
+    Optional<Task> findByIdForUpdate(@Param("id") Long id);
+
     /**
      * 같은 레포에서 이 브랜치를 기준(github_branch)으로 쓰는 다른 작업 — 종료된 작업 제외.
      * 종료가 head 브랜치를 지울 때 그 브랜치에 기대던 작업의 기준을 옮기는 데 쓴다. 호스트 비교는 호출부에서 한다.
@@ -139,6 +145,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
           AND t.githubRepo = :githubRepo
           AND t.githubBranch = :branch
           AND t.status <> com.hamonsoft.netismaker.entity.TaskStatus.CLOSED
+          AND t.recordOnly = false
         ORDER BY t.id
         """)
     List<Task> findActiveByBaseBranch(@Param("githubRepo") String githubRepo, @Param("branch") String branch,
@@ -156,6 +163,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
           AND (:excludeId IS NULL OR t.id <> :excludeId)
           AND t.status NOT IN (com.hamonsoft.netismaker.entity.TaskStatus.CLOSED,
                                com.hamonsoft.netismaker.entity.TaskStatus.CANCELLED)
+          AND t.recordOnly = false
         ORDER BY t.id
         """)
     List<Task> findOpenByRepo(@Param("githubRepo") String githubRepo, @Param("excludeId") Long excludeId);
@@ -445,6 +453,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                            com.hamonsoft.netismaker.entity.TaskStatus.DEPLOYING,
                            com.hamonsoft.netismaker.entity.TaskStatus.UNDEPLOYING)
           AND t.deletedAt IS NULL
+          AND t.recordOnly = false
     """)
     List<Task> findWorktreeActive();
 

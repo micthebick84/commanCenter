@@ -143,11 +143,12 @@ describe('layouts/default — 하단 내비 (스펙 2026-09-06 §4.4, 결정 4)'
     }
   })
 
-  it('데스크톱: 관리자 헤더 탭 8개(작업 다음에 처리함·종료 작업), 하단 내비 없음', async () => {
+  it('데스크톱: 관리자 헤더 탭 9개(작업 다음에 처리함·종료 작업, 마지막은 기록 연결), 하단 내비 없음', async () => {
     const w = mountLayout()
     await flushPromises()
-    expect(w.findAll('.q-header .q-tab-stub')).toHaveLength(8)
+    expect(w.findAll('.q-header .q-tab-stub')).toHaveLength(9)
     expect(w.findAll('.q-header .q-tab-stub')[1].text()).toBe('처리함')
+    expect(w.findAll('.q-header .q-tab-stub')[8].text()).toBe('기록 연결')
     expect(w.find('[data-test="bottom-nav"]').exists()).toBe(false)
     w.unmount()
   })

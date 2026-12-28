@@ -285,3 +285,42 @@ describe('pages/closed — 종료 작업', () => {
     })
   })
 })
+
+describe('pages/closed — 직접 작업의 결과물', () => {
+  const MR = 'https://git.example.com/group/app/-/merge_requests/12'
+  const record = (over: Record<string, unknown> = {}) => ({
+    recordOnly: true, landed: true, landedBranch: 'main', commitSha: '1a2b3c4d5e6f', mr: null, pcs: [], sessions: [], ...over,
+  })
+  // 부분 패치를 채워 둔다 — 직접 작업이 아니면 단추가 나올 모양이다
+  const rows = [
+    row(1, { close: closeWith({ patch }), workRecord: record({ mr: { iid: 12, url: MR, state: 'MERGED', target: 'main' } }) }),
+    row(2, { close: closeWith({ patch }), workRecord: record() }),
+    row(3, { close: closeWith({ patch }), workRecord: record({ landed: false, landedBranch: null }) }),
+    row(4, { close: closeWith({ patch }), prUrl: MR, prNumber: 12, workRecord: record({ recordOnly: false }) }),
+  ]
+  beforeEach(() => {
+    authStub.isAdmin = false
+    route.query = {}
+  })
+  afterEach(async () => {
+    await setViewportWidth(1024)
+    document.body.innerHTML = ''
+  })
+
+  it.each([1280, 390])('MR 링크 · 반영 · 사람이 끝냄, 패치 단추 없음 (%ipx)', async (width) => {
+    await setViewportWidth(width)
+    stubApi(rows)
+    const w = await mountPage()
+    const lineOf = (id: number) =>
+      width < 1024
+        ? w.find(`[data-test="closed-row-${id}"]`)
+        : w.findAll('tbody tr').find((tr) => tr.find(`[data-test="closed-row-${id}"]`).exists())!
+    expect(lineOf(1).find(`a[href="${MR}"]`).text()).toContain('MR !12')
+    expect(lineOf(2).find('[data-test="closed-result"]').text()).toBe('main 반영 · 1a2b3c4d')
+    expect(lineOf(3).find('[data-test="closed-result"]').text()).toBe('사람이 끝냄')
+    for (const id of [1, 2, 3]) expect(lineOf(id).find('[data-test="closed-patch-download"]').exists(), `#${id}`).toBe(false)
+    expect(lineOf(4).find('[data-test="closed-patch-download"]').exists()).toBe(true)
+    expect(lineOf(4).find('[data-test="closed-result"]').exists()).toBe(false)
+    w.unmount()
+  })
+})

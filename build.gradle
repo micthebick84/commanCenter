@@ -85,6 +85,7 @@ tasks.named('test') {
     systemProperty 'contract.fixtures', System.getProperty('contract.fixtures', 'false')
     inputs.dir('worker-rs/contract').optional()   // 계약 파일만 바뀌어도 시험을 다시 돈다
     inputs.dir('usage-rs/contract').optional()    // usage-rs 계약 파일(UsageRsContractTest·UsageRsCasesTest)도 같다
+    inputs.dir('claude-plugin/symphony-record/contract').optional()   // 직접 작업 기록 플러그인과 함께 읽는 계약 파일
 
     // 시스템 Java 26과 Testcontainers/docker-java 호환성 이슈 회피용 launcher 강제
     javaLauncher = javaToolchains.launcherFor {

@@ -107,6 +107,7 @@ function handleLogout() {
           <q-route-tab v-if="isAdmin" to="/admin/workers" label="워커 헬스" />
           <q-route-tab v-if="isAdmin" to="/admin/mcp-catalog" label="MCP 카탈로그" />
           <q-route-tab v-if="isAdmin" to="/admin/repo-catalog" label="레포 카탈로그" />
+          <q-route-tab v-if="isAdmin" to="/admin/work-record-devices" label="기록 연결" />
         </q-tabs>
         <q-space />
         <!-- xs(<600px)에서는 사용자명을 숨기고 역할 칩만 남긴다 — 사용자 블록이 두 줄로 꺾여 툴바가 깨지던 것 방지 -->

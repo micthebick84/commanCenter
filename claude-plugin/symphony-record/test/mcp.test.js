@@ -228,12 +228,12 @@ describe('check', { concurrency: 4 }, () => {
   })
 
   const failures = {
-    '401': [{ status: 401 }, /됨$/, '토큰: 거절됨'],
-    '404': [{ status: 404 }, /404/, '토큰: 확인하지 못함'],
-    '500': [{ status: 500 }, /HTTP 500/, '토큰: 확인하지 못함'],
-    '끊김': [{ drop: true }, /연결 안 됨/, '토큰: 확인하지 못함'],
-    '답을 안 함': [{ stall: true }, /5초 안에 답이 없음\(주소는 맞을 수 있음 — 잠시 뒤 다시\)/, '토큰: 확인하지 못함'],
-    '기록 서버가 아닌 200': [{ body: '<html>' }, /기록 서버의 것이 아님/, '토큰: 확인하지 못함'],
+    '401': [{ status: 401 }, '됨', '토큰: 거절됨'],
+    '404': [{ status: 404 }, '기록을 받는 주소가 없음(404) — 서버의 기록 기능이 꺼져 있거나 주소가 틀림', '토큰: 확인하지 못함'],
+    '500': [{ status: 500 }, '서버가 HTTP 500로 답함', '토큰: 확인하지 못함'],
+    '끊김': [{ drop: true }, '연결 안 됨', '토큰: 확인하지 못함'],
+    '답을 안 함': [{ stall: true }, '5초 안에 답이 없음(주소는 맞을 수 있음 — 잠시 뒤 다시)', '토큰: 확인하지 못함'],
+    '기록 서버가 아닌 200': [{ body: '<html>' }, '답이 기록 서버의 것이 아님 — 주소 확인', '토큰: 확인하지 못함'],
   }
   for (const [name, [answer, connection, token]] of Object.entries(failures)) {
     test(`${name}: 그렇다고 말하고 거절 표시와 멈춤은 그대로 둔다`, async (t) => {
@@ -245,7 +245,7 @@ describe('check', { concurrency: 4 }, () => {
         store.pause(REPO, Date.now() + 3_600_000)
       })
       const lines = await check(t, { url: server.url, home }, { folder: shop(t).root })
-      assert.match(lineOf(lines, '서버 연결'), connection)
+      assert.equal(lineOf(lines, '서버 연결'), `서버 연결: ${connection}`)
       assert.equal(lineOf(lines, '토큰'), token)
       assert.equal(lineOf(lines, '이 폴더의 레포'), '이 폴더의 레포: 확인하지 못함')
       assert.match(lineOf(lines, '멈춘 레포'), /^멈춘 레포: 1개/)
@@ -281,6 +281,28 @@ describe('check', { concurrency: 4 }, () => {
     assert.match(lineOf(lines, '멈춘 레포'), /^멈춘 레포: 1개/)
     assert.deepEqual(Object.keys(store.paused()), [other])
     assert.ok(!lines.join('\n').includes(other))
+  })
+
+  test('기록하지 않는 레포의 멈춤은 그대로 둔다', async (t) => {
+    const home = path.join(folder(t), 'home')
+    const store = openStore(home)
+    await store.update(() => store.pause(REPO, Date.now() + 3_600_000))
+    const server = await serve(t, { unknownRepos: [REPO] })
+    const lines = await check(t, { url: server.url, home }, { folder: shop(t).root })
+    assert.match(lineOf(lines, '멈춘 레포'), /^멈춘 레포: 1개/)
+    assert.deepEqual(Object.keys(store.paused()), [REPO])
+  })
+
+  test('보관함의 잠금을 못 잡으면 반영하지 못했다고 말한다', async (t) => {
+    const home = path.join(folder(t), 'home')
+    const store = openStore(home)
+    await store.update(() => store.rejectToken('f'.repeat(64)))
+    fs.writeFileSync(path.join(home, 'lock'), `${process.pid}-held`) // 살아 있는 프로세스의 새 잠금
+    const server = await serve(t)
+    const lines = await check(t, { url: server.url, home }, { folder: folder(t) })
+    assert.equal(lineOf(lines, '토큰'), '토큰: 맞음')
+    assert.ok(lines.includes('보관함에 반영하지 못함 — 잠시 뒤 다시 점검'), lines.join('\n'))
+    assert.equal(store.rejectedToken(), 'f'.repeat(64))
   })
 
   test('읽을 수 없는 보관함: 그렇다고 말하고 경로를 찍지 않는다', async (t) => {

@@ -2,7 +2,7 @@
 
 Claude Code로 직접 한 작업을 심포니 작업 탭에 카드로 남기는 플러그인입니다. 훅이 저절로 기록하고, 끊긴 동안의 것은 PC에 두었다가 다시 보냅니다. 레포 카탈로그에 있는 레포의 작업만 카드가 됩니다.
 
-필요한 것: Node 18 이상(`node -v`), git, 심포니 계정, 서버에서 기록 기능이 켜져 있을 것.
+필요한 것: Node 18 이상(`node -v`), git, 심포니 관리자 계정(토큰 발급은 관리자만 됩니다), 서버에서 기록 기능이 켜져 있을 것.
 
 ## 설치
 
@@ -20,13 +20,24 @@ Claude Code로 직접 한 작업을 심포니 작업 탭에 카드로 남기는 
    claude plugin install symphony-record@symphony --scope user
    ```
 
-3. 주소와 토큰을 넣습니다. 심포니의 **관리 > 기록 연결**에서 `발급`을 눌러 이 PC의 토큰을 만들고 `복사`한 뒤, PowerShell에서 아래를 그대로 실행합니다. 토큰을 글로 치거나 `--config`로 넘기지 않습니다(셸 기록과 프로세스 목록에 남습니다).
+3. 주소와 토큰을 넣습니다. 아래 명령의 `https://symphony.example.com`을 **먼저 심포니 주소로 바꿉니다**. 주소는 https여야 합니다. 순서가 중요합니다. 명령을 먼저 붙여 넣고, 토큰은 그 뒤에 복사합니다.
 
-   ```powershell
-   @{ server_url = 'https://symphony.example.com'; token = (Get-Clipboard) } | ConvertTo-Json -Compress | claude plugin configure symphony-record@symphony --values-stdin
+   1. PowerShell에 아래 한 줄을 붙여 넣고 Enter를 누릅니다. 명령이 입력을 기다립니다.
+
+      ```powershell
+      $null = Read-Host '관리 화면에서 토큰을 복사한 뒤 Enter'; $t = "$(Get-Clipboard)".Trim(); if ($t -clike 'swr_*') { @{ server_url = 'https://symphony.example.com'; token = $t } | ConvertTo-Json -Compress | claude plugin configure symphony-record@symphony --values-stdin } else { '클립보드에 토큰(swr_)이 없어 저장하지 않았습니다' }
+      ```
+
+   2. 심포니의 **관리 > 기록 연결**에서 `발급`을 눌러 이 PC의 토큰을 만들고 `복사`합니다. **PC마다 다른 이름**을 씁니다. 같은 계정에서 같은 이름으로 다시 발급하면 앞의 토큰은 못 씁니다.
+   3. PowerShell로 돌아와 Enter를 누릅니다.
+
+   bash나 zsh에서는 아래 한 줄을 붙여 넣고, `token:`이 나오면 복사한 토큰을 붙여 넣은 뒤 Enter를 누릅니다. 붙여 넣은 토큰은 화면에 보이지 않습니다.
+
+   ```sh
+   printf 'token: '; read -rs t; echo; t=${t%$'\r'}; case $t in swr_*) printf '{"server_url":"%s","token":"%s"}' 'https://symphony.example.com' "$t" | claude plugin configure symphony-record@symphony --values-stdin ;; *) echo 'swr_ 토큰이 아니어서 저장하지 않았습니다' ;; esac; unset t
    ```
 
-   `claude plugin configure symphony-record@symphony`를 값 없이 실행하면 칸마다 넣었는지(`set`/`unset`)만 보입니다. 다른 셸에서는 `{"server_url":"…","token":"…"}` 한 줄을 표준 입력으로 넘깁니다. 주소는 https여야 합니다.
+   토큰을 글로 치거나 `--config`로 넘기지 않습니다(셸 기록과 프로세스 목록에 남습니다). `claude plugin configure symphony-record@symphony`를 값 없이 실행하면 칸마다 넣었는지(`set`/`unset`)만 보입니다.
 
 4. Claude Code를 새로 열고 `/symphony-record:check`를 실행합니다. 서버 연결, 토큰, 지금 폴더의 레포, 못 보낸 기록을 알려 줍니다. 데스크톱 앱에서는 `/reload-plugins`만으로 도구가 붙지 않으니 새 세션을 엽니다.
 

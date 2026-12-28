@@ -72,7 +72,7 @@ function when(ms) {
 }
 
 /**
- * 보관함에서 점검 결과를 반영하고 두 줄을 준다. 서버가 받는다고 한 토큰은 앞서의 거절을, 받는다고 한 레포는
+ * 보관함에 점검 결과를 반영하고 보관함의 줄들을 준다. 서버가 받는다고 한 토큰은 앞서의 거절을, 받는다고 한 레포는
  * 하루 멈춤을 푼다. 보관함이 없으면 만들지 않는다.
  */
 async function storeLines(isAccepted, knownRepo) {
@@ -80,8 +80,9 @@ async function storeLines(isAccepted, knownRepo) {
   try {
     if (!fs.existsSync(dir)) return ['못 보낸 토막: 아직 기록한 것이 없음', '멈춘 레포: 없음']
     const store = openStore(dir)
+    let isStored = true
     if (isAccepted) {
-      await store.update(() => {
+      isStored = await store.update(() => {
         if (store.rejectedToken()) store.rejectToken(null)
         if (knownRepo) store.unpause(knownRepo)
       })
@@ -91,6 +92,7 @@ async function storeLines(isAccepted, knownRepo) {
     return [
       `못 보낸 토막: ${count}개${count ? `, 가장 오래된 것 ${when(oldestAt)}` : ''}`,
       `멈춘 레포: ${until.length ? `${until.length}개, 늦어도 ${when(Math.max(...until))}에 풀림` : '없음'}`,
+      ...(isStored ? [] : ['보관함에 반영하지 못함 — 잠시 뒤 다시 점검']),
     ]
   } catch {
     return ['못 보낸 토막: 보관함을 읽을 수 없음', '멈춘 레포: 확인하지 못함']

@@ -84,6 +84,16 @@ describe('설치 정보', () => {
     assert.match(skill, /^name: check$/m)
   })
 
+  test('손으로 베낀 설치 이름이 매니페스트와 같다', () => {
+    const id = `${plugin().name}@${json(MARKETPLACE_DIR, 'marketplace.json').name}`
+    for (const parts of [['mcp', 'server.js'], ['skills', 'check', 'SKILL.md'], ['README.md']]) {
+      const named = text(PLUGIN, ...parts).match(/symphony[\w-]*@[\w-]+/g) ?? []
+      assert.ok(named.length, parts.join('/'))
+      for (const name of named) assert.equal(name, id, parts.join('/'))
+    }
+    assert.deepEqual(text(PLUGIN, 'README.md').match(/mcp__\w[\w-]*/g), [fullName('report_work')])
+  })
+
   test('도구의 입력 칸이 훅이 읽는 칸과 같다', () => {
     const { TOOLS } = require('../mcp/server')
     const [, fields] = text(PLUGIN, 'lib', 'track.js').match(/function readReport\(\{([^}]*)\}/)

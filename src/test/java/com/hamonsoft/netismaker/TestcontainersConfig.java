@@ -20,7 +20,10 @@ public class TestcontainersConfig implements ApplicationContextInitializer<Confi
             .withDatabaseName("netismaker_test")
             .withUsername("test")
             .withPassword("test")
-            .withInitScript("init-test-schema.sql");
+            .withInitScript("init-test-schema.sql")
+            // 설정이 다른 컨텍스트는 저마다 연결 풀을 열어 끝까지 쥔다(풀마다 5~10개). 기본 한도 100이면 스무 개쯤에서
+            // "too many clients"로 뒤의 컨텍스트가 못 뜬다. fsync=off는 PostgreSQLContainer의 기본 명령에 있던 것
+            .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=200");
 
     static {
         POSTGRES.start();

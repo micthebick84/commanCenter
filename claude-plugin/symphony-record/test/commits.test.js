@@ -1,5 +1,6 @@
 'use strict'
 const { test } = require('node:test')
+const { execFileSync } = require('node:child_process')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -626,4 +627,139 @@ repoTest('세션 밖에서 amend한 것을 reset으로 버리면 앞의 내 커�
   const result = await own(repo, later, { branch: 'feat', prev: first.counted })
   assert.equal(result.own.title, 'older')
   assert.equal(result.counted.length, 1)
+})
+
+const OTHER = 'other <other@example.com>'
+
+/** 남의 커밋(다른 작성자, 또는 세션 전)처럼 세지 않을 것을 곁가지에서 만들어 빨리 감기로 들인다. */
+function bringIn(repo, message, ...options) {
+  repo.git('checkout', '-q', '-b', 'incoming')
+  repo.write(`incoming-${message}.js`)
+  repo.git('add', '-A')
+  repo.git('commit', '-q', '-m', message, ...options)
+  repo.git('checkout', '-q', 'feat')
+  repo.git('merge', '-q', 'incoming')
+}
+
+/** main을 한 커밋 앞서게 하고 feat로 돌아온다. */
+function moveMain(repo) {
+  repo.git('checkout', '-q', 'main')
+  repo.commit('upstream')
+  repo.git('checkout', '-q', 'feat')
+}
+
+const todo = (script) => ['-c', `sequence.editor=sed -i -e '${script}'`]
+
+repoTest('남의 커밋 위의 내 커밋을 skip하면 남의 것을 세지 않는다', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  repo.write('coworker.js')
+  repo.git('add', '-A')
+  repo.git('commit', '-q', '-m', 'coworker', '--author', OTHER)
+  const since = repo.now()
+  repo.write('base.js', 'mine\n')
+  repo.git('commit', '-q', '-a', '-m', 'mine')
+  const first = await own(repo, since, { branch: 'feat' })
+  repo.git('checkout', '-q', 'main')
+  repo.write('base.js', 'theirs\n')
+  repo.git('commit', '-q', '-a', '-m', 'theirs')
+  repo.git('checkout', '-q', 'feat')
+  repo.fail('rebase', 'main')
+  repo.git('rebase', '--skip')
+  assert.deepEqual(await own(repo, since, { branch: 'feat', prev: first.counted }), NONE)
+  assert.deepEqual(await own(repo, since, { branch: 'feat' }), NONE)
+})
+
+repoTest('세션 전의 내 커밋 위의 것을 -i로 drop하면 세지 않는다', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  repo.commit('before')
+  const since = repo.now()
+  repo.commit('mine')
+  const first = await own(repo, since, { branch: 'feat' })
+  moveMain(repo)
+  repo.git(...todo('/mine/d'), 'rebase', '-q', '-i', 'main')
+  assert.equal(repo.git('log', '-1', '--format=%s'), 'before')
+  assert.deepEqual(await own(repo, since, { branch: 'feat', prev: first.counted }), NONE)
+})
+
+repoTest('내 커밋 위에 남의 커밋이 있어도 짝은 내 커밋이다', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  const since = repo.now()
+  repo.commit('mine')
+  const first = await own(repo, since, { branch: 'feat' })
+  bringIn(repo, 'theirs', '--author', OTHER)
+  moveMain(repo)
+  repo.git('rebase', '-q', 'main')
+  const expected = { sha: repo.head('HEAD~1'), at: first.own.at, title: 'mine' }
+  assert.deepEqual(await own(repo, since, { branch: 'feat', prev: first.counted }), { counted: [expected], own: expected })
+  assert.deepEqual((await own(repo, since, { branch: 'feat' })).own, expected)
+})
+
+repoTest('같은 제목의 커밋 둘 가운데 작성 시각이 같은 쪽이 짝이다', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  const since = repo.now()
+  repo.commit('same', 'mine.js')
+  const first = await own(repo, since, { branch: 'feat' })
+  bringIn(repo, 'same')
+  moveMain(repo)
+  repo.git('rebase', '-q', 'main')
+  assert.equal((await own(repo, since, { branch: 'feat', prev: first.counted })).own.sha, repo.head('HEAD~1'))
+})
+
+repoTest('충돌을 git commit으로 풀어 작성 시각이 바뀌어도 제목으로 찾는다', async (repo) => {
+  const since = repo.now()
+  conflicting(repo)
+  const first = await own(repo, since, { branch: 'feat' })
+  repo.fail('rebase', 'main')
+  repo.write('base.js', 'resolved\n')
+  repo.git('add', '-A')
+  repo.git('commit', '-q', '--no-edit')
+  repo.git('rebase', '--continue')
+  assert.notEqual(repo.git('log', '-1', '--format=%at'), String(first.own.at / 1000))
+  const result = await own(repo, since, { branch: 'feat', prev: first.counted })
+  assert.deepEqual(result.own, { sha: repo.head(), at: first.own.at, title: 'conflict' })
+})
+
+repoTest('reword하면 새 번호와 새 제목', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  const since = repo.now()
+  repo.commit('mine')
+  const first = await own(repo, since, { branch: 'feat' })
+  bringIn(repo, 'theirs', '--author', OTHER)
+  moveMain(repo)
+  // 시험 도구는 GIT_EDITOR를 막아 두므로 제목을 바꾸는 편집기를 따로 준다.
+  execFileSync('git', [...todo('s/^pick \\(.*mine\\)$/reword \\1/'), 'rebase', '-q', '-i', 'main'], {
+    cwd: repo.root,
+    env: { ...process.env, GIT_EDITOR: "sed -i -e '1s/.*/reworded/'", GIT_COMMITTER_DATE: `${repo.now() / 1000} +0000` },
+    stdio: 'pipe',
+  })
+  assert.equal(repo.git('log', '-1', '--format=%s', 'HEAD~1'), 'reworded')
+  const result = await own(repo, since, { branch: 'feat', prev: first.counted })
+  assert.deepEqual(result.own, { sha: repo.head('HEAD~1'), at: first.own.at, title: 'reworded' })
+})
+
+repoTest('새 것을 앞 것에 fixup하면 앞 것의 새 번호', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  const since = repo.now()
+  repo.commit('a', 'a.js')
+  const one = await own(repo, since, { branch: 'feat' })
+  repo.write('a.js', 'more\n')
+  repo.git('commit', '-q', '-a', '--fixup', 'HEAD')
+  const two = await own(repo, since, { branch: 'feat', prev: one.counted })
+  repo.git('rebase', '-q', '-i', '--autosquash', 'main')
+  const expected = { sha: repo.head(), at: one.own.at, title: 'a' }
+  assert.deepEqual(await own(repo, since, { branch: 'feat', prev: two.counted }), { counted: [expected], own: expected })
+})
+
+repoTest('하위 에이전트 병합을 센 뒤 rebase하면 들어온 커밋의 새 번호', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  const since = repo.now()
+  agentBranch(repo, 'worktree-agent-ab12', ['agent work'])
+  repo.git('checkout', '-q', 'feat')
+  repo.git('merge', '-q', '--no-ff', '--no-edit', 'worktree-agent-ab12')
+  const first = await own(repo, since, { branch: 'feat' })
+  bringIn(repo, 'theirs', '--author', OTHER)
+  moveMain(repo)
+  repo.git('rebase', '-q', 'main')
+  const result = await own(repo, since, { branch: 'feat', prev: first.counted })
+  assert.deepEqual(result.own, { sha: repo.head('HEAD~1'), at: first.own.at, title: 'agent work' })
 })

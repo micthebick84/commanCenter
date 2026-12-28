@@ -21,7 +21,8 @@ function remove(dir) {
 function isolate() {
   const dir = tempDir()
   const config = path.join(dir, 'gitconfig')
-  fs.writeFileSync(config, '')
+  // 시험의 시각이 옛날이라 git의 자동 정비가 돌면 reflog 줄이 만료돼 사라진다.
+  fs.writeFileSync(config, '[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n')
   Object.assign(process.env, {
     GIT_CONFIG_GLOBAL: config,
     GIT_CONFIG_NOSYSTEM: '1',

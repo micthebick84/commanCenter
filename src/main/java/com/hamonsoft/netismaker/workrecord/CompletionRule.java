@@ -168,9 +168,9 @@ public final class CompletionRule {
         return later(stepsAt, cardBaseAt) && later(stepsAt, stepsBaseAt);
     }
 
-    /** 아무것도 하지 않은 카드를 치운다. 사람이 손댄 카드는 지우지 않는다. */
+    /** 아무것도 하지 않은 카드를 치운다. 사람이 손대거나 제목을 바꾼 카드는 지우지 않는다. */
     public static Decision expire(Card card, OffsetDateTime now) {
-        if (!card.open() || card.handAdjusted || !card.empty()
+        if (!card.open() || card.handAdjusted || card.titleSource == TitleSource.HUMAN || !card.empty()
                 || now.isBefore(card.lastSignalAt.plus(WorkRecordLimits.EMPTY_CARD_TTL))) return UNCHANGED;
         card.removed = true;
         card.removedReason = RemovedReason.EXPIRED;

@@ -508,6 +508,16 @@ class CompletionRuleTest {
         assertThat(expire(100 * DAY)).as("커밋 안 한 수정").isEqualTo(UNCHANGED);
     }
 
+    @Test
+    void 사람이_제목을_바꾼_빈_카드는_14일이_지나도_남는다() {
+        card.lastSignalAt = at(5);
+        CardActions.rename(card, "다음 주에 할 일");
+        assertThat(expire(100 * DAY)).isEqualTo(UNCHANGED);
+
+        card.titleSource = TitleSource.TOOL;
+        assertThat(expire(100 * DAY).changed()).as("사람이 쓴 제목이 아니면").isTrue();
+    }
+
     // ---- 도우미 ----
 
     private static void steps(CardLine line, int done, int total, int t) {

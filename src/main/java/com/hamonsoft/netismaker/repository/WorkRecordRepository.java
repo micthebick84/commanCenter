@@ -30,14 +30,16 @@ public interface WorkRecordRepository extends JpaRepository<WorkRecord, Long> {
 
     /**
      * 끝났는지 볼 때가 된 카드, 확인한 지 오래된 것부터. 빈 카드인지는 Card#empty()와 같게 가린다 —
-     * 빈 카드는 GitLab에 물을 것이 없어 치울 때만 본다. 카탈로그에서 없어진 레포는 물을 곳을 몰라 보지 않는다.
+     * 빈 카드는 GitLab에 물을 것이 없어 치울 때만 본다. 치우지 않는 것(사람이 손대거나 제목을 바꾼 것)은 보지 않는다.
+     * 카탈로그에서 없어진 레포는 물을 곳을 몰라 보지 않는다.
      */
     @Query("""
             SELECT r.taskId FROM WorkRecord r JOIN Task t ON t.id = r.taskId
             WHERE t.deletedAt IS NULL AND t.status <> com.hamonsoft.netismaker.entity.TaskStatus.CLOSED
               AND r.repoCatalogId IS NOT NULL
               AND (r.lastCheckedAt IS NULL OR r.lastCheckedAt <= :checkedBy)
-              AND (r.handAdjusted = false AND r.lastSignalAt <= :signalledBy
+              AND (r.handAdjusted = false AND r.titleSource <> com.hamonsoft.netismaker.entity.TitleSource.HUMAN
+                      AND r.lastSignalAt <= :signalledBy
                    OR EXISTS (SELECT 1 FROM WorkRecordLine l WHERE l.taskId = r.taskId
                               AND (r.handAdjusted = true OR l.dirty = true
                                    OR l.ownAt IS NOT NULL AND (r.baseAt IS NULL OR l.ownAt > r.baseAt)

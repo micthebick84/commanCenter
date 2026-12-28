@@ -348,6 +348,11 @@ class WorkRecordCompletionIntegrationTest {
                 card -> CardFixtures.edited(card, x, 10).dirty = false,
                 card -> { },
                 card -> card.handAdjusted = true,
+                card -> card.titleSource = TitleSource.HUMAN,
+                card -> {
+                    CardFixtures.committed(card, x, 10);
+                    card.titleSource = TitleSource.HUMAN;
+                },
                 card -> {
                     CardFixtures.edited(card, x, 10).dirty = false;
                     card.handAdjusted = true;

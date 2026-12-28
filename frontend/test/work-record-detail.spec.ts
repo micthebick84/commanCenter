@@ -110,11 +110,10 @@ describe.each([1280, 390])('직접 작업 상세 (%ipx)', (width) => {
     const card = w.find('[data-test="work-record-card"]')
     const text = card.text()
     for (const piece of ['사무실 PC, 집 PC', 'fix/login-text', '1a2b3c4d', EVIL, 'release/x', '7개 중 4개',
-      '노트북 · 답 기다리는 중 · 5분 전', '작업 #7에서 이어짐', '단계 고정됨', 'GitLab을 확인하지 못했습니다']) {
+      '노트북 · 답 기다리는 중 · 5분 전', '작업 #7에서 이어짐', '단계 고정됨']) {
       expect(text).toContain(piece)
     }
     expect(text).not.toContain('1a2b3c4d5')
-    expect(text).not.toContain('502')
     expect(card.find('img').exists()).toBe(false)
     const mr = card.find('[data-test="work-mr"]')
     expect(mr.text()).toBe('!12 열림')
@@ -122,6 +121,28 @@ describe.each([1280, 390])('직접 작업 상세 (%ipx)', (width) => {
     expect(card.find('[data-test="work-continued"]').attributes('href')).toBe('/tasks/7')
     expect(w.find('[data-test="progress-card"]').exists()).toBe(true)
     expect(w.find(mobile ? '[data-test="section-history"]' : '[data-test="history-desktop"]').exists()).toBe(true)
+  })
+
+  it('판정 오류는 까닭과 할 일을 말하고, 까닭은 글자로만 그린다', async () => {
+    let w = await open(direct({}, { checkError: `GitLab 응답 403 ${EVIL}` }), width)
+    const banner = w.find('[data-test="work-check-error"]')
+    expect(banner.text()).toContain(`끝났는지 확인하지 못했습니다: GitLab 응답 403 ${EVIL}`)
+    expect(banner.text()).toContain('계속되면 "끝났다고 표시"로 끝낼 수 있습니다')
+    expect(banner.find('img').exists()).toBe(false)
+    w.unmount()
+    document.body.innerHTML = ''
+
+    w = await open(direct({}, { checkError: null }), width)
+    expect(w.find('[data-test="work-check-error"]').exists()).toBe(false)
+  })
+
+  it('끝난 카드에는 판정 오류와 단계 고정이 없다', async () => {
+    const w = await open(direct({ status: 'CLOSED', statusLabel: '작업종료' }), width)
+    const card = w.find('[data-test="work-record-card"]')
+    expect(card.find('[data-test="work-check-error"]').exists()).toBe(false)
+    expect(card.text()).not.toContain('확인하지 못했습니다')
+    expect(card.text()).not.toContain('단계 고정됨')
+    expect(card.text()).toContain('작업 #7에서 이어짐')
   })
 
   it('모바일 "요청 상세"의 브랜치는 작업 브랜치다 — 보통 작업은 기준 브랜치', async () => {

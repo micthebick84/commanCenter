@@ -64,9 +64,14 @@ const $q = useQuasar()
 const auth = useAuthStore()
 const taskId = computed(() => route.params.id as string)
 
-const { data: task, refresh } = useTaskPolling<TaskResponse>(() =>
+const { data: task, error, refresh } = useTaskPolling<TaskResponse>(() =>
   useApi(`/api/tasks/${taskId.value}`),
 )
+// 보던 작업도 없어질 수 있다(직접 작업 카드는 서버가 합치거나 지운다). 404만 그렇게 본다 — 네트워크·5xx는 앞 데이터를 두고 계속 다시 읽는다.
+const notFound = computed(() => {
+  const e = error.value as { statusCode?: number; response?: { status?: number }; status?: number } | null
+  return (e?.statusCode ?? e?.response?.status ?? e?.status) === 404
+})
 
 // 확인창·알림·API 호출·버튼 조건은 처리함과 공용이다(composables/useTaskActions.ts) — 템플릿이 쓰는 이름으로 연결한다.
 const actions = useTaskActions(task, refresh)
@@ -415,7 +420,12 @@ function onAction(kind: NextActionKind) {
 
 <template>
   <q-page padding :style="$q.screen.lt.md ? 'padding-bottom: 88px' : ''">
-    <div v-if="!task" class="flex flex-center q-pa-xl">
+    <div v-if="notFound" class="text-center text-grey-7 q-pa-xl" data-test="task-not-found">
+      <q-icon name="search_off" size="40px" class="q-mb-sm" />
+      <div>작업을 찾을 수 없습니다. 지웠거나 다른 작업에 합쳐졌을 수 있습니다</div>
+      <q-btn flat no-caps color="primary" label="작업 목록으로" class="q-mt-sm" @click="navigateTo('/tasks')" />
+    </div>
+    <div v-else-if="!task" class="flex flex-center q-pa-xl">
       <q-spinner-dots color="primary" size="3em" />
     </div>
     <template v-else>

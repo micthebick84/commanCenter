@@ -42,13 +42,15 @@ describe('workRecordLine — 직접 작업', () => {
 
 describe('workRecordLine — 세션이 붙은 보통 작업', () => {
   const ordinary = { recordOnly: false, branch: null, commitSha: null, stepsDone: null, stepsTotal: null, planWritten: false }
-  it('직접 작업 중 · PC · 나이 (활동의 종류와 무관)', () => {
-    for (const activity of ['WORKING', 'ASKING', 'IDLE'] as const) {
+  it('일하거나 답을 기다리는 중이면 직접 작업 중 · PC · 나이', () => {
+    for (const activity of ['WORKING', 'ASKING'] as const) {
       expect(line({ ...ordinary, activity })).toBe('직접 작업 중 · 사무실 PC · 3분 전')
     }
   })
-  it('활동이 null이면 직접 작업', () => {
-    expect(line({ ...ordinary, activity: null })).toBe('직접 작업 · 사무실 PC · 3분 전')
+  it('쉬는 중이거나 활동이 null이면 직접 작업', () => {
+    for (const activity of ['IDLE', null] as const) {
+      expect(line({ ...ordinary, activity })).toBe('직접 작업 · 사무실 PC · 3분 전')
+    }
   })
 })
 

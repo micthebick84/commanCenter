@@ -56,12 +56,14 @@ function submitStage() {
     <q-card-section class="row items-center" style="gap: 8px">
       <q-icon name="terminal" color="primary" size="sm" />
       <div class="text-h6">직접 작업</div>
-      <q-chip v-if="record.stagePinned" dense color="orange-2" text-color="orange-10">단계 고정됨</q-chip>
+      <q-chip v-if="!closed && record.stagePinned" dense color="orange-2" text-color="orange-10">단계 고정됨</q-chip>
     </q-card-section>
 
-    <q-banner v-if="record.checkError" dense class="bg-orange-1 text-deep-orange-10">
+    <!-- 끝난 카드는 다시 확인하지 않아 마지막 값이 남아 있다 -->
+    <q-banner v-if="!closed && record.checkError" dense class="bg-orange-1 text-deep-orange-10" data-test="work-check-error">
       <template #avatar><q-icon name="warning" color="deep-orange-10" /></template>
-      GitLab을 확인하지 못했습니다
+      <div>끝났는지 확인하지 못했습니다: {{ record.checkError }}</div>
+      <div>계속되면 "끝났다고 표시"로 끝낼 수 있습니다</div>
     </q-banner>
 
     <q-separator />

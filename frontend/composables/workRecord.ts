@@ -55,7 +55,7 @@ export function workRecordLine(v: WorkRecordView, now = Date.now()): string {
         v.landed && v.landedBranch ? `${v.landedBranch} 반영됨` : null,
         age,
       ]
-    : [v.activity ? '직접 작업 중' : DIRECT_CHIP, pc, age]
+    : [v.activity === 'WORKING' || v.activity === 'ASKING' ? '직접 작업 중' : DIRECT_CHIP, pc, age]
   return pieces.filter(Boolean).join(' · ')
 }
 

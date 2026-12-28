@@ -42,6 +42,10 @@ const AUTH_PATHS = [
   '/tasks/11',
   // 작업종료 + 부분 패치(스펙 2026-11-10) — 상세(1280/390)의 종료 카드 패치 줄·내려받기 버튼
   '/tasks/12',
+  // 직접 작업 기록(스펙 2026-12-26) — 상세: 직접 작업 카드 절(작업 중·진행 수 / MR·반영됨)과 작업종료한 직접 작업
+  '/tasks/14',
+  '/tasks/15',
+  '/tasks/16',
   // 종료 작업 — 표(1280)·카드(820/390), 조건이 걸린 주소로 바로 들어온 경우(서버도 쿼리를 읽어 필터 칸을 채운다)
   '/closed',
   '/closed?repo=Widgets&from=2026-12-01&to=2026-12-24&mine=1&page=2',
@@ -56,6 +60,8 @@ const AUTH_PATHS = [
   '/admin/repo-catalog',
   '/admin/mcp-catalog',
   '/admin/workers',
+  // 직접 작업 기록의 PC 토큰 — 표(1280)·카드(820/390)
+  '/admin/work-record-devices',
   // 처리함(스펙 2026-11-23) — 목록·자동 선택 / ?task=2는 승인대기(AWAITING_APPROVAL)라 승인 폼(ApproveForm)을 그린다
   '/inbox',
   '/inbox?task=2',
@@ -70,6 +76,7 @@ const task = (id, status, statusLabel, extra = {}) => ({
   effort: 'medium', designRequested: false, analysis: null, design: null, implementation: null, deployment: null, close: null,
   interviewSessionId: null, attachments: [], stageUsage: [], totalCostUsd: null, totalTokens: null,
   implementationMode: 'DIRECT', implementationAttempt: 1, claimedAt: null, implementationTimeoutMinutes: null,
+  workRecord: null, // 직접 작업도 붙은 세션도 없으면 null
   deployDbSelection: [], // 배포 때 고른 DB 연결 (스펙 2026-11-24) — 서버는 늘 배열로 준다, 칩은 고른 연결이 있을 때만
   sourceRequestId: null, // 요청 게시판에서 이어진 작업이 아니면 null — 출처 요청 줄은 값이 있을 때만 그린다
   ...extra,
@@ -80,6 +87,14 @@ const REF_REPOS = [
   { catalogId: 3, alias: '공통 UI', branch: 'main', sha: null, fetchedAt: null, error: null },
   { catalogId: 5, alias: '인증 서버', branch: 'develop', sha: null, fetchedAt: null, error: 'fatal: Remote branch develop not found in upstream origin' },
 ]
+// 직접 작업(스펙 2026-12-26)의 화면용 묶음 — 서버 WorkRecordView와 같은 칸. 직접 작업은 워커 칸(구현·종료·claim)이 비어 있다
+const workRecord = (extra = {}) => ({
+  recordOnly: true, activity: null, lastSignalAt: NOW, pcs: ['smoke-pc'], branch: 'fix/smoke-text', commitSha: null, commitTitle: null,
+  stepsDone: null, stepsTotal: null, planWritten: false, designed: false, landed: false, landedBranch: null, mr: null,
+  continuedFromTaskId: null, stagePinned: false, checkError: null,
+  sessions: [{ pcName: 'smoke-pc', activity: null, lastSignalAt: NOW }],
+  ...extra,
+})
 const TASKS = [
   task(1, 'PR_CREATED', 'PR생성', {
     implementation: { prUrl: 'https://github.com/acme/widgets/pull/1', prNumber: 1, headBranch: 'netismaker/task-1', headSha: 'abc123', implementationLog: '완료' },
@@ -123,6 +138,27 @@ const TASKS = [
   }),
   // 구현중 작업 — 경과 문구는 마운트 뒤에만 그려지므로(useNowTick) 하이드레이션 불일치가 없어야 한다
   task(9, 'IMPLEMENTING', '구현중', { implementationMode: 'REVIEW', claimedAt: NOW, implementationTimeoutMinutes: 80 }),
+  // 직접 작업 두 장 — 목록 카드의 칩·브랜치·마지막 줄. 14는 여러 PC에서 작업 중(진행 수), 15는 MR이 열려 있고 확인 오류가 있다
+  task(14, 'IMPLEMENTING', '구현중', {
+    workRecord: workRecord({
+      activity: 'WORKING', pcs: ['smoke-pc', 'smoke-laptop'], planWritten: true, designed: true, stepsDone: 2, stepsTotal: 5,
+      commitSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', commitTitle: 'fix: 스모크 문구', continuedFromTaskId: 12,
+      sessions: [{ pcName: 'smoke-pc', activity: 'WORKING', lastSignalAt: NOW }, { pcName: 'smoke-laptop', activity: 'IDLE', lastSignalAt: NOW }],
+    }),
+  }),
+  task(15, 'PR_CREATED', 'PR생성', {
+    workRecord: workRecord({
+      activity: 'ASKING', commitSha: 'b2c3d4e5f60718293a4b5c6d7e8f9012345678a1', commitTitle: 'feat: 스모크 화면', stagePinned: true,
+      mr: { iid: 15, url: 'https://gitlab.example/shared/ui/-/merge_requests/15', state: 'OPEN', target: 'main' },
+      checkError: 'GitLab에 연결하지 못함',
+    }),
+  }),
+  // 작업종료한 직접 작업 — 기준 브랜치에 반영돼 끝남(종료 카드·PR 링크 없음)
+  task(16, 'CLOSED', '작업종료', {
+    workRecord: workRecord({
+      commitSha: 'c3d4e5f60718293a4b5c6d7e8f9012345678a1b2', commitTitle: 'docs: 스모크 안내', landed: true, landedBranch: 'main',
+    }),
+  }),
 ]
 const MOCKUPS = [
   { id: 1, n: 1, name: 'a-plan', version: 1, title: 'A안', description: '왼쪽 메뉴형', turnSeq: 1, turnKind: 'design', createdAt: NOW },
@@ -194,6 +230,17 @@ const CLOSED_TASKS = [
     prUrl: null, prNumber: null, totalCostUsd: null,
     close: { progress: [], mergeCommitSha: null, notePath: null, artifactMode: null, artifact: null, mail: null, patchMode: null, patch: null, keepBranch: true },
   },
+  // 직접 작업 — 종료 정보가 없고 결과 자리에 'main 반영 · 커밋'을 그린다
+  {
+    id: 16, title: '스모크 작업 16', repo: 'Widgets', requesterId: 'admin', taskType: null, createdAt: NOW, closedAt: NOW,
+    prUrl: null, prNumber: null, totalCostUsd: null, close: null, workRecord: TASKS.find((t) => t.id === 16).workRecord,
+  },
+]
+
+// 직접 작업 기록의 PC 토큰 목록(서버 WorkRecordDeviceDto.View) — 신호가 온 PC, 거절된 적 있는 폐기 PC
+const DEVICES = [
+  { id: 1, userId: 'admin', pcName: 'smoke-pc', pluginVersion: '0.1.0', lastSignalAt: NOW, lastRejectReason: null, lastRejectAt: null, revoked: false, createdAt: NOW },
+  { id: 2, userId: 'admin', pcName: 'smoke-laptop', pluginVersion: null, lastSignalAt: null, lastRejectReason: 'BAD_FORMAT', lastRejectAt: NOW, revoked: true, createdAt: NOW },
 ]
 
 /** pathname → 응답 본문. 목록에 없는 /api/ 요청은 null(200)로 답하고 보고서에 남긴다. */
@@ -205,6 +252,11 @@ function apiResponse(path) {
   const t = path.match(/^\/api\/tasks\/(\d+)$/)
   if (t) return TASKS.find((x) => x.id === Number(t[1])) ?? null
   if (/^\/api\/tasks\/\d+\/(history|interviews)$/.test(path)) return []
+  // 직접 작업의 동작(누를 때만) — 바뀐 작업을 돌려준다
+  const wra = path.match(/^\/api\/tasks\/(\d+)\/work-record\/(title|stage|finish|reopen)$/)
+  if (wra) return TASKS.find((x) => x.id === Number(wra[1])) ?? null
+  if (path === '/api/admin/work-record-devices') return DEVICES
+  if (/^\/api\/admin\/work-record-devices\/\d+$/.test(path)) return null // 폐기(DELETE)
   // 배포 환경변수·DB 연결 선택 제안 (스펙 2026-11-24) — 배포 다이얼로그가 열 때 부른다
   if (/^\/api\/tasks\/\d+\/deploy-env$/.test(path)) return { rows: [], templateCount: 0, previousTaskId: null, databases: [] }
   // 수정 요청 기록(최신순) — 작업 상세 카드

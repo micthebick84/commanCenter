@@ -115,18 +115,22 @@ async function describe(root, revision, ...options) {
 }
 
 /**
- * rebase가 옮긴 범위(`onto..end`)에서 `sha`의 짝. 작성자 메일과 작성 시각이 같은 것, 없으면 메일과 제목이 같은 것이다
- * (충돌을 `git commit`으로 풀면 시각이 바뀐다). 병합은 rebase하면 사라지므로 그 병합이 들여온 커밋의 짝을 찾는다.
+ * rebase가 옮긴 범위(`onto..end`)에서 `sha`의 짝. 작성자 메일과 작성 시각이 같은 것, 없으면 메일이 같고 이 rebase 동안
+ * 새로 쓴 것(작성 시각이 `started`, 곧 브랜치의 바로 앞 기록보다 늦은 것)이다 — 충돌을 `git commit`으로 풀면 시각도
+ * 제목도 바뀔 수 있다. 제목만 같은 것은 버린 것과 다른 커밋일 수 있어 보지 않는다. 여럿이면 제목이 같은 것, 아니면
+ * 위의 것. 병합은 rebase하면 사라지므로 그 병합이 들여온 커밋의 짝을 찾는다.
  * 짝이 없으면 false, 알 수 없으면 null.
  */
-async function mateOf(root, sha, onto, end) {
+async function mateOf(root, sha, onto, end, started) {
   const own = await describe(root, sha)
   const wanted = own && (own[0].merge ? await describe(root, `${sha}^1..${sha}`, '--no-merges') : own)
   const moved = wanted && (await describe(root, `${onto}..${end}`, '--no-merges'))
   if (!moved) return null
   const same = (key) => (c) => wanted.some((w) => c.mail === w.mail && c[key] === w[key])
-  const timed = moved.filter(same('authored'))
-  return timed.find(same('title')) ?? timed[0] ?? moved.find(same('title')) ?? false
+  const written = (c) => wanted.some((w) => c.mail === w.mail) && Number(c.authored) > seconds(started)
+  let found = moved.filter(same('authored'))
+  if (!found.length) found = moved.filter(written)
+  return found.find(same('title')) ?? found[0] ?? false
 }
 
 /**
@@ -149,7 +153,7 @@ async function followMoved(root, log, commit, ref) {
       const carried = await isAncestor(root, sha, before)
       if (carried === null) return null
       if (carried !== 0) continue
-      const mate = await mateOf(root, sha, onto[1], log[i].sha)
+      const mate = await mateOf(root, sha, onto[1], log[i].sha, log[i + 1].at)
       if (mate === null) return null
       if (mate) ({ sha, title } = mate)
     } else if (log[i].action.startsWith('commit (amend):') && before === sha) {

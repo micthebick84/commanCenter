@@ -763,3 +763,48 @@ repoTest('하위 에이전트 병합을 센 뒤 rebase하면 들어온 커밋의
   const result = await own(repo, since, { branch: 'feat', prev: first.counted })
   assert.deepEqual(result.own, { sha: repo.head('HEAD~1'), at: first.own.at, title: 'agent work' })
 })
+
+repoTest('충돌을 git commit -m 새 글로 풀면 rebase 동안 새로 쓴 그 커밋이 짝이다', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  const since = repo.now()
+  repo.commit('merged')
+  repo.git('checkout', '-q', 'main')
+  repo.git('merge', '-q', 'feat') // 앞 커밋은 이미 병합됐다
+  repo.git('checkout', '-q', 'feat')
+  repo.write('base.js', 'mine\n')
+  repo.git('commit', '-q', '-a', '-m', 'conflict')
+  const first = await own(repo, since, { branch: 'feat' })
+  repo.commit('later') // 뒤따라 옮겨지는 커밋. 작성 시각이 남으므로 새로 쓴 것이 아니다
+  const laterAuthored = repo.git('log', '-1', '--format=%at')
+  repo.git('checkout', '-q', 'main')
+  repo.write('base.js', 'theirs\n')
+  repo.git('commit', '-q', '-a', '-m', 'theirs')
+  repo.git('checkout', '-q', 'feat')
+  repo.fail('rebase', 'main')
+  repo.write('base.js', 'resolved\n')
+  repo.git('add', '-A')
+  repo.git('commit', '-q', '-m', '새 제목')
+  repo.git('rebase', '--continue')
+  // 시험 도구가 주는 작성 시각이 옮겨지는 다른 커밋의 것을 덮지 않는다
+  assert.equal(repo.git('log', '-1', '--format=%at'), laterAuthored)
+  assert.ok(Number(repo.git('log', '-1', '--format=%at', 'HEAD~1')) > Number(laterAuthored))
+  const result = await own(repo, repo.now(), { branch: 'feat', prev: first.counted })
+  assert.deepEqual(result.own, { sha: repo.head('HEAD~1'), at: first.own.at, title: '새 제목' })
+})
+
+repoTest('버린 것과 제목만 같은 내 다른 커밋은 짝이 아니다', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  repo.commit('wip', 'before.js') // 세션 전
+  const since = repo.now()
+  repo.write('base.js', 'mine\n')
+  repo.git('commit', '-q', '-a', '-m', 'wip')
+  const first = await own(repo, since, { branch: 'feat' })
+  repo.git('checkout', '-q', 'main')
+  repo.write('base.js', 'theirs\n')
+  repo.git('commit', '-q', '-a', '-m', 'theirs')
+  repo.git('checkout', '-q', 'feat')
+  repo.fail('rebase', 'main')
+  repo.git('rebase', '--skip')
+  assert.deepEqual(await own(repo, since, { branch: 'feat', prev: first.counted }), NONE)
+  assert.deepEqual(await own(repo, since, { branch: 'feat' }), NONE)
+})

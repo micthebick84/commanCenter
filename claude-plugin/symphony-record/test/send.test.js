@@ -314,6 +314,17 @@ describe('모르는 레포', { concurrency: 4 }, () => {
     assert.deepEqual(store.outbox.list(), [], '신호가 없는 세션은 들고 있지 않는다')
   })
 
+  test('방금 보낸 토막에 없던 레포는 답에 있어도 상관하지 않는다', async (t) => {
+    const strangers = Array.from({ length: 3000 }, (_, i) => i.toString(16).padStart(64, '0'))
+    const server = await serve(t, (body) => ok(body, [...strangers, REPO]))
+    const store = tempStore(t)
+    await fill(store, 1, { session: { repo: OTHER }, lines: () => [line(1)] })
+    const started = performance.now()
+    await send(store, server.url)
+    assert.ok(performance.now() - started < 2000)
+    assert.deepEqual(store.paused(NOW), { [REPO]: NOW + DAY })
+  })
+
   test('세션 신호는 OK를 받아도 들고 있고, 뒤 토막을 막지 않는다', async (t) => {
     const server = await serve(t, (body) => ok(body, [REPO]))
     for (const repo of [REPO, undefined]) {
@@ -359,6 +370,47 @@ describe('모르는 레포', { concurrency: 4 }, () => {
     await send(store, server.url)
     assert.equal(server.requests.at(-1).body.items[0].session.activity, 'IDLE')
     assert.equal(store.outbox.list().length, 1)
+  })
+})
+
+describe('들고 있던 토막', { concurrency: 4 }, () => {
+  const PLACE = { checkout: 'c'.repeat(32), branch: 'main' }
+
+  /** `session`이 줄을 보고 그 값을 제 토막에 실었다. */
+  const look = (store, session, extra) => store.update(() => {
+    const seen = { ...PLACE, repo: REPO, session: 'S1', editedAt: 5, dirty: true, seq: store.nextSeq(NOW), ...extra }
+    store.saveLine({ ...PLACE, repo: seen.repo, files: {}, counted: [], seq: seen.seq })
+    store.outbox.observe(session, [seen], { now: NOW })
+  })
+  const sentLines = (server) => server.requests.flatMap((r) => r.body.items).map((i) => [i.session.id, i.lines.map((l) => l.editedAt)])
+
+  for (const [name, isOffline] of [['받아진 뒤 옆 세션이 새 값을 보냈으면', false], ['끊긴 사이 옆 세션이 새 값을 실었으면', true]]) {
+    test(`${name} 옛 줄 값을 다시 보내지 않는다`, async (t) => {
+      const server = await serve(t)
+      const store = tempStore(t)
+      const s1 = { id: 'S1', reportAt: 5 } // 레포를 몰라 들고 있게 된다
+      await look(store, s1, { editedAt: 5 })
+      if (!isOffline) await send(store, server.url)
+      await look(store, { id: 'S2' }, { editedAt: 9 })
+      await send(store, server.url)
+      await store.update(() => store.outbox.add({ ...s1, activity: 'IDLE' }, { now: NOW + 50 }))
+      await send(store, server.url)
+      assert.deepEqual(sentLines(server), [['S1', [5]], ['S2', [9]], ['S1', []]])
+    })
+  }
+
+  test('더 새 값이 없는 줄은 그대로 싣는다', async (t) => {
+    const server = await serve(t, (body, nth) => ok(body, nth === 1 ? [REPO] : []))
+    const store = tempStore(t)
+    await look(store, { id: 'S1', reportAt: 5 }, { editedAt: 5 })
+    await store.update(() => store.pause(REPO, NOW + 10))
+    await send(store, server.url)
+    await store.update(() => {
+      store.unpause(REPO)
+      store.outbox.add({ id: 'S1', reportAt: 5, repo: OTHER }, { now: NOW + 50 })
+    })
+    await send(store, server.url)
+    assert.deepEqual(sentLines(server), [['S1', []], ['S1', [5]]], '레포가 풀려 이제야 나간다')
   })
 })
 

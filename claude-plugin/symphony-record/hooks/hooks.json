@@ -45,7 +45,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "AskUserQuestion|ExitPlanMode",
+        "matcher": "AskUserQuestion",
         "hooks": [
           {
             "type": "command",
@@ -60,7 +60,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|NotebookEdit|Skill|AskUserQuestion|ExitPlanMode|mcp__plugin_symphony-record_record__report_work",
+        "matcher": "Edit|Write|NotebookEdit|Skill|AskUserQuestion|mcp__plugin_symphony-record_record__report_work",
         "hooks": [
           {
             "type": "command",

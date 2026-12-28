@@ -12,6 +12,10 @@ const FOLDERS = ['lines', 'sessions', 'outbox']
 /** 세션이 한 일. 서버는 앞서 처리한 시각보다 늦은 것만 새 일로 본다. */
 const SIGNALS = ['interviewAt', 'planWrittenAt', 'planExecAt', 'designAt', 'planApprovedAt', 'reportAt', 'newJobAt']
 const hasSignal = (session) => SIGNALS.some((field) => session[field])
+/** 앞일과 한 토막에 실리면 서버가 어디까지가 앞일인지 가를 수 없는 신호. 새 토막을 연다. */
+const OPENERS = ['interviewAt', 'planExecAt', 'newJobAt']
+/** 마지막으로 새 토막을 연 신호의 시각. */
+const openedAt = (session) => Math.max(...OPENERS.map((field) => session[field] ?? 0))
 const SECRET = /^[0-9a-f]{64}$/
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -64,6 +68,24 @@ function parse(text, valid) {
   }
 }
 
+/**
+ * 없던 파일을 내용까지 한 번에 만든다. 이미 있으면 EEXIST를 던진다. 만들고 나서 쓰면, 그 사이에 죽은 훅이
+ * 누구 것인지 모르는 빈 파일을 남긴다.
+ */
+function createWhole(file, text) {
+  const fresh = `${file}.${process.pid}.tmp`
+  unlink(fresh) // 같은 번호의 죽은 훅이 남긴 것이면 `file`과 한 몸이라 덮어쓰면 안 된다
+  fs.writeFileSync(fresh, text)
+  try {
+    fs.linkSync(fresh, file)
+  } catch (error) {
+    if (error.code === 'EEXIST' || (process.platform === 'win32' && isBusy(error))) throw error
+    fs.copyFileSync(fresh, file, fs.constants.COPYFILE_EXCL) // 링크가 없는 파일 시스템
+  } finally {
+    unlink(fresh)
+  }
+}
+
 function writeWhole(file, text) {
   stubborn(() => fs.writeFileSync(`${file}.tmp`, text))
   stubborn(() => fs.renameSync(`${file}.tmp`, file))
@@ -96,7 +118,7 @@ function clearStale(file) {
   if (token === null) return false
   const guard = `${file}.steal`
   try {
-    fs.writeFileSync(guard, String(process.pid), { flag: 'wx' })
+    createWhole(guard, String(process.pid))
   } catch {
     if (staleToken(guard) !== null) unlink(guard)
     return false
@@ -116,7 +138,7 @@ async function lockFile(file, waitMs) {
   const deadline = performance.now() + waitMs
   for (;;) {
     try {
-      fs.writeFileSync(file, token, { flag: 'wx' })
+      createWhole(file, token)
       break
     } catch (error) {
       if (error.code !== 'EEXIST' && !isBusy(error)) throw error
@@ -154,14 +176,10 @@ function readSecret(dir) {
     const stored = readText(file)
     if (stored !== null && SECRET.test(stored)) return stored
     if (stored !== null) stubborn(() => fs.renameSync(file, `${file}.bad`))
-    const fresh = `${file}.${process.pid}.tmp`
-    fs.writeFileSync(fresh, crypto.randomBytes(32).toString('hex'))
     try {
-      fs.linkSync(fresh, file) // 이미 있으면 실패한다. 내용까지 한 번에 생겨 반쯤 쓴 값이 보이지 않는다
+      stubborn(() => createWhole(file, crypto.randomBytes(32).toString('hex')))
     } catch (error) {
-      if (error.code !== 'EEXIST') fs.copyFileSync(fresh, file, fs.constants.COPYFILE_EXCL)
-    } finally {
-      unlink(fresh)
+      if (error.code !== 'EEXIST') throw error
     }
   }
   throw new Error('보관함의 id를 읽을 수 없다')
@@ -225,8 +243,8 @@ function openStore(dir) {
   }
 
   /**
-   * `work`(동기 함수)가 바꾼 것을 한꺼번에 적는다. 5초 안에 잠금을 못 잡으면 아무것도 하지 않고 false.
-   * 잠금을 빼앗기면 `work`를 처음부터 다시 부르므로, 밖의 변수에는 결과를 넣기만 한다.
+   * `work`(동기 함수)가 바꾼 것을 한꺼번에 적는다. 5초 안에 잠금을 못 잡거나, 다른 프로그램이 쥔 파일이 그때까지
+   * 안 풀리면 아무것도 하지 않고 false. 그사이 `work`를 처음부터 다시 부르기도 하므로, 밖의 변수에는 결과를 넣기만 한다.
    */
   async function update(work) {
     const deadline = performance.now() + LIMITS.lockWaitMs
@@ -248,10 +266,14 @@ function openStore(dir) {
           }
         }
         return true
+      } catch (error) {
+        if (!isBusy(error)) throw error
       } finally {
         writes = null
         lock.release()
       }
+      if (performance.now() >= deadline) return false
+      await wait(50) // 쥔 채로 기다리면 다른 훅에게 낡은 잠금으로 보인다
     }
   }
 
@@ -292,11 +314,15 @@ function openStore(dir) {
   const lines = (checkout) => loadAll('lines', isLine, checkout && `${checkout}.`)
   const sessions = () => loadAll('sessions', isSession)
 
-  /** 못 보낸 토막과 조용한 세션을 버린다. */
+  /** 못 보낸 토막과 조용한 세션, 잠금을 만들다 죽은 훅의 임시 파일을 버린다. */
   function purge(now) {
     const old = (at) => !(now - at <= LIMITS.keepMs)
     for (const item of outbox.list()) if (old(item.changedAt)) outbox.remove(item)
     for (const session of sessions()) if (old(session.seenAt)) save(`sessions/${session.id}.json`, null)
+    for (const name of fs.readdirSync(dir)) {
+      const file = path.join(dir, name)
+      if (/\.\d+\.tmp$/.test(name) && staleToken(file) !== null) unlink(file)
+    }
   }
 
   // --- 보낼 토막. 처음 만들어진 순서(order)로 나가고, seq는 바뀔 때마다 새 번호다. 규칙은 contract/outbox.json이 정한다.
@@ -319,21 +345,13 @@ function openStore(dir) {
       outbox.save(item)
     },
 
-    /**
-     * 세션의 지금 값을 그 세션의 마지막 토막에 적는다. `opens`면 새 토막에 적는다 — 앞일과 한 토막에 실리면
-     * 서버가 어디까지가 앞일인지 가를 수 없다. 적은 토막의 차례 번호를 준다.
-     */
+    /** 세션의 지금 값을 그 세션의 마지막 토막에 적는다. `opens`면 새 토막에 적는다. 적은 토막의 차례 번호를 준다. */
     add(session, { opens = false, now }) {
-      let item = opens ? undefined : outbox.ofSession(session.id).pop()
-      if (!item) {
-        const seq = nextSeq(now)
-        item = { order: seq, seq, createdAt: now, changedAt: now, session, lines: [] }
-        outbox.save(item)
-        return item.order
-      }
-      item.session = session
-      outbox.touch(item, now)
-      return item.order
+      const last = opens ? undefined : outbox.ofSession(session.id).pop()
+      if (!last) return open(session, now).order
+      last.session = session
+      outbox.touch(last, now)
+      return last.order
     },
 
     /**
@@ -343,15 +361,15 @@ function openStore(dir) {
     observe(session, seen, { opened, now }) {
       const mine = outbox.ofSession(session.id)
       const at = mine.findIndex((item) => item.order === opened)
-      if (at > 0) put(mine[at - 1], seen, now)
-      let target = at >= 0 ? mine[at] : mine[mine.length - 1]
-      if (!target) {
-        const order = outbox.add(session, { now })
-        target = outbox.ofSession(session.id).find((item) => item.order === order)
+      if (at > 0) {
+        const front = mine[at - 1]
+        const rest = put(front, seen, now)
+        // 이미 끼운 토막이 가득 찼으면 더 끼울 자리가 없다. 그 줄은 연 토막에만 실린다
+        if (rest.length && front.order < opened - 1) put(open(front.session, now, opened - 1), rest, now)
       }
+      let target = (at >= 0 ? mine[at] : mine[mine.length - 1]) ?? open(session, now)
       for (let rest = put(target, seen, now); rest.length; rest = put(target, rest, now)) {
-        const order = outbox.add(target.session, { opens: true, now })
-        target = outbox.ofSession(session.id).find((item) => item.order === order)
+        target = open(target.session, now)
       }
     },
 
@@ -362,12 +380,34 @@ function openStore(dir) {
     },
   }
 
-  /** 줄을 토막에 싣고, 자리가 없어 못 실은 줄을 돌려준다. */
+  /** 새 토막. 만들 때마다 번호를 둘 쓰므로(order와 seq) 바로 앞 번호는 비어 있다 — 토막 하나를 끼울 자리다. */
+  function open(session, now, order = nextSeq(now)) {
+    const item = { order, createdAt: now, session, lines: [] }
+    outbox.touch(item, now)
+    return item
+  }
+
+  /** 줄 값이 말하는 일을 한 때. */
+  const workedAt = (line) => Math.max(line.editedAt ?? 0, line.ownAt ?? 0)
+
+  /**
+   * `item`을 연 신호 앞의 일이 어떻게 끝났는지를 이 토막만 알고 있는가. 신호 뒤에 한 일의 값(`line`)으로 덮으면 서버는
+   * 앞일이 커밋된 줄 모르고 두 일을 합친다. 들고 있던 토막은 옛 값을 빼고 나가므로 앞에 있어도 전하지 못한다.
+   */
+  function closesEarlierWork(item, old, line) {
+    const signalAt = openedAt(item.session)
+    if (!workedAt(old) || workedAt(old) > signalAt || workedAt(line) <= signalAt) return false
+    return !outbox.list().some((front) =>
+      front.order < item.order && front.held === undefined && front.lines.some((l) => samePlace(l)(old) && l.seq === old.seq))
+  }
+
+  /** 줄을 토막에 싣고, 다음 토막에 실어야 하는 줄을 돌려준다: 자리가 없거나 앞일의 값을 덮는 것. */
   function put(item, seen, now) {
     const rest = []
     for (const line of seen) {
       const i = item.lines.findIndex(samePlace(line))
-      if (i >= 0) item.lines[i] = line
+      if (i >= 0 && closesEarlierWork(item, item.lines[i], line)) rest.push(line)
+      else if (i >= 0) item.lines[i] = line
       else if (item.lines.length < LIMITS.linesPerItem) item.lines.push(line)
       else rest.push(line)
     }
@@ -388,7 +428,9 @@ function openStore(dir) {
     update,
     nextSeq,
     paused,
-    pause: (repo, until) => change({ paused: { ...state().paused, [repo]: until } }),
+    /** 레포 하나나 여럿. */
+    pause: (repos, until) =>
+      change({ paused: { ...state().paused, ...Object.fromEntries([repos].flat().map((repo) => [repo, until])) } }),
     unpause,
     rejectedToken: () => state().rejectedToken ?? null,
     rejectToken: (hash) => change({ rejectedToken: hash }),
@@ -405,4 +447,4 @@ function openStore(dir) {
   }
 }
 
-module.exports = { openStore, SIGNALS, hasSignal }
+module.exports = { openStore, SIGNALS, OPENERS, hasSignal, openedAt }

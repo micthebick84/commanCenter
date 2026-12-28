@@ -76,11 +76,13 @@ function sendable(store, now) {
   return store.outbox.list().filter((item) => item.held !== item.seq || isUsable(item.session.repo))
 }
 
-function wireItem({ seq, session: { repo, ...session }, lines }, isUsable) {
+function wireItem(store, { seq, session: { repo, ...session }, lines, held }, isUsable) {
+  // 한 번 받아진 뒤 들고 있는 사이에, 뒤 토막이 같은 줄의 새 값을 먼저 전했을 수 있다
+  const isOld = (line) => held !== undefined && store.line(line)?.seq > line.seq
   return {
     seq,
     session: isUsable(repo) ? { ...session, repo } : session,
-    lines: lines.filter((line) => isUsable(line.repo)),
+    lines: lines.filter((line) => isUsable(line.repo) && !isOld(line)),
   }
 }
 
@@ -92,7 +94,7 @@ async function nextBatch(store, now, most) {
     batch = []
     let bytes = 200 // 토막 밖의 칸
     for (const item of sendable(store, now)) {
-      const wire = wireItem(item, isUsable)
+      const wire = wireItem(store, item, isUsable)
       bytes += Buffer.byteLength(JSON.stringify(wire)) + 1
       if (batch.length && (batch.length >= most || bytes > LIMITS.postBytes)) break
       batch.push({ order: item.order, wire })
@@ -105,10 +107,11 @@ async function nextBatch(store, now, most) {
 async function settle(store, batch, reply, now) {
   let isDone = false
   const codes = new Map(reply.results.map((result) => [result?.seq, result?.code]))
-  const unknown = Array.isArray(reply.unknownRepos) ? reply.unknownRepos.filter((repo) => REPO.test(repo)) : []
+  const sent = new Set(batch.flatMap(({ wire }) => [wire.session.repo, ...wire.lines.map((line) => line.repo)]))
+  const unknown = Array.isArray(reply.unknownRepos) ? reply.unknownRepos.filter((repo) => REPO.test(repo) && sent.has(repo)) : []
   const isWritten = await store.update(() => {
     isDone = false
-    for (const repo of unknown) store.pause(repo, now + LIMITS.pauseMs)
+    if (unknown.length) store.pause(unknown, now + LIMITS.pauseMs)
     const isUsable = usable(store, now)
     const items = new Map(store.outbox.list().map((item) => [item.order, item]))
     for (const { order, wire } of batch) {

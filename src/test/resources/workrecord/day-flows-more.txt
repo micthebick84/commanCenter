@@ -39,3 +39,5 @@ K40 열린 MR이 병합 없이 닫히면 구현중으로 돌아온다 | switch X
 K41 두 브랜치의 일이 한 카드에 있을 때 열린 MR이 닫히면 병합된 MR이 있어도 구현중으로 돌아온다 | switch X fix/a; 10 S1 edit X; undo X; 15 S1 look X; switch X fix/b; 20 S1 edit X; 30 S1 commit X; mr fix/b merged; offline; switch X fix/a; 40 S1 edit X; 50 S1 commit X; check 55-120; 125 S1 look X; online; mr fix/a open; check 126-131; mr fix/a closed; check 136-141 | 구현중
 K42 병합 직후 사람이 단계를 바꾼 카드는 그 MR이 아직 열려 있다고 보지 않는다 | switch X fix/a; 10 S1 edit X; switch X fix/b; 30 S1 commit X; mr fix/b open; offline; switch X fix/a; 50 S1 commit X; 60 finish 1; online; check 70-70; mr fix/b merged; 75 stage 1 디자인중; 90 S1 commit X; check 95-95 | 구현중
 K43 사람이 단계를 바꾸기 전에 열린 MR은 그 뒤의 확인에서 고정을 풀지 않는다 | switch X fix/a; 10 S1 edit X; 20 S1 commit X; mr fix/a open; 25 stage 1 디자인중; check 30-35 | 디자인중
+K44 첫 수정을 보낸 뒤 끊김: 커밋하고 같은 턴에 새 일, 이어 고침 | 10 S1 edit X; offline; 20 - commit X; push X; 40 S1 newjob X; 45 S1 edit X; 50 S1 commit X; push X; online; check 51-300 | 작업종료, 작업종료
+K45 끊김: 손으로 커밋하고 새 세션이 다음 일 | offline; 10 S1 edit X; 20 - commit X; push X; 40 S2 interview X; 45 S2 edit X; 50 S2 commit X; push X; online; check 51-300 | 작업종료, 작업종료

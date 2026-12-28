@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { spawn } = require('node:child_process')
+const { execFileSync, spawn } = require('node:child_process')
 const fs = require('node:fs')
 const http = require('node:http')
 const path = require('node:path')
@@ -243,6 +243,122 @@ describe('보내기', { concurrency: 4 }, () => {
   })
 })
 
+describe('겹친 훅', { concurrency: 4 }, () => {
+  const REPORT = 'mcp__plugin_symphony-record_record__report_work'
+  const report = (cwd, input) => event('PostToolUse', cwd, { tool_name: REPORT, tool_input: input })
+  const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+
+  /** `code`를 먼저 부르는 훅의 환경. */
+  function preload(dir, name, code) {
+    const file = path.join(dir, `${name}.js`)
+    fs.writeFileSync(file, `const fs = require('node:fs')\nconst path = require('node:path')\n${code}`)
+    return { NODE_OPTIONS: `--require "${file.replaceAll('\\', '/')}"` }
+  }
+
+  /** `git status`를 부르기 직전에 멈춰 서는 훅. `release()`를 부르면 이어 간다. */
+  function heldAtStatus(dir) {
+    const gate = path.join(dir, 'gate').replaceAll('\\', '/')
+    const env = preload(dir, 'hold', `
+      const childProcess = require('node:child_process')
+      const { execFile } = childProcess
+      childProcess.execFile = (file, args, ...rest) => {
+        if (args.includes('status') && !fs.existsSync('${gate}.open')) {
+          fs.writeFileSync('${gate}.reached', '')
+          while (!fs.existsSync('${gate}.open')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+        }
+        return execFile(file, args, ...rest)
+      }`)
+    return {
+      env,
+      reached: async () => { while (!fs.existsSync(`${gate}.reached`)) await pause(20) },
+      release: () => fs.writeFileSync(`${gate}.open`, ''),
+    }
+  }
+
+  for (const isOnline of [true, false]) {
+    test(`새 일 훅이 git을 보는 사이에 온 수정은 새 일의 값으로 나뉘어 나간다(${isOnline ? '이어짐' : '끊김'})`, async (t) => {
+      const repo = repoWithRemote(t)
+      const dir = folder(t)
+      const home = path.join(dir, 'home')
+      const server = await serve(t)
+      const options = { home, url: isOnline ? server.url : undefined }
+      const git = (...args) => execFileSync('git', args, { cwd: repo.root, encoding: 'utf8' }).trim()
+      assertQuiet(await runHook(t, event('UserPromptSubmit', repo.root), options))
+      assertQuiet(await runHook(t, edit(repo.root, repo.write('a.js')), options))
+      git('add', '-A')
+      git('commit', '-q', '-m', '앞일')
+      const sha = git('rev-parse', 'HEAD')
+
+      const hold = heldAtStatus(dir)
+      const opener = spawnHook(t, report(repo.root, { new_job: true, title: '새 일' }), { ...options, env: hold.env })
+      await hold.reached()
+      const { newJobAt } = openStore(home).session('S1')
+      assertQuiet(await runHook(t, edit(repo.root, repo.write('b.js')), options))
+      hold.release()
+      assertQuiet(await opener.done)
+      assertQuiet(await runHook(t, event('Stop', repo.root), { home, url: server.url }))
+
+      const values = server.items().flatMap((i) => i.lines.map((l) => ({ isNew: Boolean(i.session.newJobAt), ...l })))
+      const closing = values.findIndex((l) => l.ownSha === sha && !l.dirty && l.editedAt < newJobAt)
+      const next = values.findIndex((l) => l.editedAt > newJobAt)
+      assert.ok(closing >= 0 && next > closing, JSON.stringify(values, null, 1))
+      assert.ok(values.slice(next).every((l) => l.isNew && l.ownSha === sha && l.dirty))
+    })
+  }
+
+  test('나중에 시작한 보고가 먼저 적혀도 먼저 시작한 보고의 새 일과 제목이 남는다', async (t) => {
+    const repo = repoWithRemote(t)
+    const home = path.join(folder(t), 'home')
+    const server = await serve(t)
+    const options = { home, url: server.url }
+    const first = spawnHook(t, report(repo.root, { new_job: true, title: '새 일' }), { ...options, keepOpen: true })
+    await pause(300) // 시작한 시각이 뒤의 것보다 앞서게
+    assertQuiet(await runHook(t, report(repo.root, { design: true, summary: '설명' }), options))
+    first.child.stdin.end()
+    assertQuiet(await first.done)
+    const { newJobAt, designAt, reportTitle, reportSummary } = server.items().at(-1).session
+    assert.ok(newJobAt < designAt, `${newJobAt} ${designAt}`)
+    assert.deepEqual([reportTitle, reportSummary], ['새 일', '설명'])
+  })
+
+  test('다른 프로그램이 옆 세션의 파일을 쥐고 있는 동안 온 신호도 남는다', async (t) => {
+    const dir = folder(t)
+    const home = path.join(dir, 'home')
+    const gate = path.join(dir, 'free').replaceAll('\\', '/')
+    const env = preload(dir, 'busy', `
+      const { renameSync } = fs
+      fs.renameSync = (from, to) => {
+        if (path.basename(to) !== 'S2.json' || fs.existsSync('${gate}')) return renameSync(from, to)
+        throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+      }`)
+    assertQuiet(await runHook(t, { ...event('UserPromptSubmit', dir), session_id: 'S2' }, { home, env }))
+    const skill = event('PostToolUse', dir, { tool_name: 'Skill', tool_input: { skill: 'superpowers:brainstorming' } })
+    const { done } = spawnHook(t, skill, { home, env })
+    await pause(2000)
+    fs.writeFileSync(gate, '')
+    assertQuiet(await done)
+    const store = openStore(home)
+    assert.ok(store.session('S1')?.interviewAt)
+    assert.equal(store.session('S2').activity, 'WORKING')
+  })
+
+  test('잠금을 만들다 죽은 훅 바로 뒤의 신호도 남는다', async (t) => {
+    const dir = folder(t)
+    const home = path.join(dir, 'home')
+    const env = preload(dir, 'die', `
+      const { writeFileSync } = fs
+      fs.writeFileSync = (file, text, options) => {
+        if (!path.basename(file).startsWith('lock')) return writeFileSync(file, text, options)
+        writeFileSync(file, '', options)
+        process.kill(process.pid, 'SIGKILL')
+      }`)
+    await runHook(t, event('UserPromptSubmit', dir), { home, env })
+    const skill = event('PostToolUse', dir, { tool_name: 'Skill', tool_input: { skill: 'superpowers:brainstorming' } })
+    assertQuiet(await runHook(t, skill, { home }))
+    assert.ok(openStore(home).session('S1')?.interviewAt)
+  })
+})
+
 describe('시간', () => {
   test('Interrupt는 1초 안에 끝나고 보내지 않는다', async (t) => {
     const dir = folder(t)
@@ -301,8 +417,8 @@ test('hooks.json은 우리가 아는 사건에만 훅을 건다', () => {
     SessionStart: undefined,
     UserPromptSubmit: undefined,
     UserPromptExpansion: '^superpowers:',
-    PreToolUse: 'AskUserQuestion|ExitPlanMode',
-    PostToolUse: 'Edit|Write|NotebookEdit|Skill|AskUserQuestion|ExitPlanMode|mcp__plugin_symphony-record_record__report_work',
+    PreToolUse: 'AskUserQuestion',
+    PostToolUse: 'Edit|Write|NotebookEdit|Skill|AskUserQuestion|mcp__plugin_symphony-record_record__report_work',
     Stop: undefined,
     StopFailure: undefined,
     Interrupt: undefined,

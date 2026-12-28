@@ -8,6 +8,7 @@ import com.hamonsoft.netismaker.workrecord.wire.Snapshot.SessionSignal;
 import java.time.OffsetDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -17,7 +18,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** 하루 흐름 시험의 PC 한 대. 폴더마다 git에 보일 줄 값을 쥐고, 신호가 나면 그때 본 것을 토막으로 쌓는다. */
 final class FakePc {
@@ -172,6 +175,13 @@ final class FakePc {
             private long seq;
             private SessionSignal session;
             private final Map<Place, LineSignal> lines = new LinkedHashMap<>();
+
+            /** 이 토막을 연 신호 뒤에 한 일의 값인가. */
+            private boolean isAfterSignal(LineSignal line) {
+                OffsetDateTime worked = workedAt(line);
+                return worked != null && Stream.of(session.interviewAt(), session.planExecAt(), session.newJobAt())
+                        .filter(Objects::nonNull).allMatch(worked::isAfter);
+            }
         }
 
         private final String repo;
@@ -212,6 +222,12 @@ final class FakePc {
             return items;
         }
 
+        /** 줄 값이 말하는 일을 한 때. 아무 근거도 없으면 null. */
+        private static OffsetDateTime workedAt(LineSignal line) {
+            return Stream.of(line.editedAt(), line.ownAt()).filter(Objects::nonNull)
+                    .max(Comparator.naturalOrder()).orElse(null);
+        }
+
         /** 한 번 본 값은 두 토막에 실려도 번호가 하나다. */
         private LineSignal numbered(LineSignal l) {
             return new LineSignal(++seq, repo, l.checkout(), l.branch(), l.session(), l.editedAt(), l.dirty(),
@@ -223,16 +239,32 @@ final class FakePc {
                     .reduce((earlier, later) -> later).orElse(null);
         }
 
+        /** 앞일의 끝을 이 토막만 알면 새 일의 값으로 덮지 않고 다음 토막을 연다. */
         private void put(Chunk chunk, List<LineSignal> seen) {
             chunk.seq = ++seq;
+            List<LineSignal> newWork = seen.stream().filter(line -> closesEarlierWork(chunk, line)).toList();
             List<Chunk> after = waiting.subList(waiting.indexOf(chunk) + 1, waiting.size());
             for (LineSignal line : seen) {
+                if (newWork.contains(line)) continue;
                 Place place = new Place(line.checkout(), line.branch());
                 chunk.lines.put(place, line);
                 // 뒤에 나갈 토막의 옛 값이 새 값 다음에 닿으면 서버가 새 일로 본다
                 after.forEach(later -> later.lines.computeIfPresent(place,
                         (key, old) -> old.seq() < line.seq() ? null : old));
             }
+            if (newWork.isEmpty()) return;
+            Chunk next = new Chunk();
+            next.session = chunk.session;
+            waiting.add(next);
+            put(next, newWork);
+        }
+
+        /** 덮일 값이 이 토막을 연 신호 앞의 일이고, 먼저 나갈 토막에는 없는가. */
+        private boolean closesEarlierWork(Chunk chunk, LineSignal line) {
+            LineSignal old = chunk.lines.get(new Place(line.checkout(), line.branch()));
+            return old != null && workedAt(old) != null && !chunk.isAfterSignal(old) && chunk.isAfterSignal(line)
+                    && waiting.subList(0, waiting.indexOf(chunk)).stream()
+                            .noneMatch(front -> front.lines.containsValue(old));
         }
     }
 }

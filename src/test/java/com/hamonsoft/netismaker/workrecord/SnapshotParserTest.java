@@ -153,7 +153,7 @@ class SnapshotParserTest {
 
     /** 이 파일을 실제로 읽는 시험은 PC 쪽 토막을 만드는 곳에 둔다 — 여기서는 읽히는지와 사례 이름만 고정한다. */
     @Test
-    void 보관함_계약은_열_사례() throws IOException {
+    void 보관함_계약은_열두_사례() throws IOException {
         JsonNode cases = contract("outbox.json");
 
         assertThat(stream(cases).map(c -> c.get("name").asText())).containsExactly(
@@ -166,7 +166,9 @@ class SnapshotParserTest {
                 "56 끊김: 커밋 전에 브랜치를 만듦",
                 "57 끊김: 두 세션이 같은 폴더를 번갈아 고침",
                 "59 고치고 올린 뒤 끊긴 채 보고",
-                "65 끊긴 사이 자기 일 뒤 남의 계획 실행");
+                "65 끊긴 사이 자기 일 뒤 남의 계획 실행",
+                "K44 첫 수정을 보낸 뒤 끊김: 커밋하고 같은 턴에 새 일, 이어 고침",
+                "K45 끊김: 손으로 커밋하고 새 세션이 다음 일");
         assertThat(cases).allSatisfy(c -> {
             assertThat(c.get("events").size()).isPositive();
             assertThat(c.get("expectedItems").size()).isPositive();

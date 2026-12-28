@@ -191,5 +191,50 @@
       { "seq": 4, "session": { "id": "S1", "planExecAt": 30 }, "lines": [
         { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] }
     ]
+  },
+  {
+    "name": "K44 첫 수정을 보낸 뒤 끊김: 커밋하고 같은 턴에 새 일, 이어 고침",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "sent": true },
+      { "at": 40, "session": "S1", "signal": "newjob", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 45, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": true, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 50, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "seq": 2, "session": { "id": "S1", "newJobAt": 40 }, "lines": [
+        { "seq": 2, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 3, "session": { "id": "S1", "newJobAt": 40 }, "lines": [
+        { "seq": 3, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] }
+    ]
+  },
+  {
+    "name": "K45 끊김: 손으로 커밋하고 새 세션이 다음 일",
+    "events": [
+      { "at": 10, "session": "S1", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "at": 40, "session": "S2", "signal": "interview", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 45, "session": "S2", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S2", "editedAt": 45, "dirty": true, "ownSha": "c1", "ownAt": 20 } ] },
+      { "at": 50, "session": "S2", "signal": "look", "observed": [
+        { "checkout": "X", "branch": "main", "session": "S2", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] },
+      { "sent": true }
+    ],
+    "expectedItems": [
+      { "seq": 1, "session": { "id": "S1" }, "lines": [
+        { "seq": 1, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": true } ] },
+      { "seq": 2, "session": { "id": "S2", "interviewAt": 40 }, "lines": [
+        { "seq": 2, "checkout": "X", "branch": "main", "session": "S1", "editedAt": 10, "dirty": false, "ownSha": "c1", "ownAt": 20 } ] },
+      { "seq": 3, "session": { "id": "S2", "interviewAt": 40 }, "lines": [
+        { "seq": 3, "checkout": "X", "branch": "main", "session": "S2", "editedAt": 45, "dirty": false, "ownSha": "c2", "ownAt": 50 } ] }
+    ]
   }
 ]

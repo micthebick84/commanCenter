@@ -1,4 +1,5 @@
 'use strict'
+const { execFileSync } = require('node:child_process')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -186,4 +187,18 @@ test('git 저장소가 아니면 dirtyOf는 null', async () => {
   } finally {
     remove(dir)
   }
+})
+
+test('저장소 안에 든 git.exe를 실행하지 않는다', {
+  skip: process.platform !== 'win32' && 'Windows가 프로그램을 찾는 순서',
+}, (t) => {
+  const repo = tempRepo()
+  t.after(repo.cleanup)
+  // 이름만 git인 다른 프로그램. 이것이 돌면 브랜치 이름이 나오지 않는다
+  fs.copyFileSync(path.join(process.env.SystemRoot, 'System32', 'whoami.exe'), path.join(repo.root, 'git.exe'))
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^NoDefaultCurrentDirectoryInExePath$/i.test(name)))
+  const code = `require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'git.js'))})
+    .git(process.argv[1], ['symbolic-ref', '--short', 'HEAD']).then((result) => process.stdout.write(JSON.stringify(result)))`
+  const out = execFileSync(process.execPath, ['-e', code, repo.root], { env, encoding: 'utf8' })
+  assert.deepEqual(JSON.parse(out), { code: 0, out: 'main\n' })
 })

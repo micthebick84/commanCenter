@@ -98,6 +98,61 @@ for (const c of CASES) {
   })
 }
 
+/** 한 줄을 본 신호 하나. */
+const work = (extra) => ({ checkout: 'X', branch: 'main', session: 'S1', dirty: false, ...extra })
+async function signal(store, session, seen, { opens = false, now }) {
+  const order = await within(store, () => store.outbox.add(session, { opens, now }))
+  await within(store, () => store.outbox.observe(session, [{ ...seen, seq: store.nextSeq(now) }], { opened: opens ? order : undefined, now }))
+}
+const shape = (items) => items.map((i) => [i.session.newJobAt, ...i.lines.map((l) => [l.editedAt, l.ownSha])])
+
+test('끊긴 채 새 일을 거듭 시작해도 일마다 끝난 값이 남는다', async (t) => {
+  const store = tempStore(t)
+  await signal(store, { id: 'S1', newJobAt: 40 }, work({ editedAt: 10, ownSha: 'c1', ownAt: 20 }), { opens: true, now: 1000 })
+  // 둘째 일을 고치고 커밋하기까지 한 번도 보지 못했고, 셋째 일을 시작하며 처음 본다
+  await signal(store, { id: 'S1', newJobAt: 60 }, work({ editedAt: 45, ownSha: 'c2', ownAt: 50 }), { opens: true, now: 1000 })
+  await signal(store, { id: 'S1', newJobAt: 60 }, work({ editedAt: 65, dirty: true, ownSha: 'c2', ownAt: 50 }), { now: 1000 })
+  const items = store.outbox.list()
+  assert.deepEqual(shape(items), [[40, [10, 'c1']], [40, [45, 'c2']], [60, [65, 'c2']]])
+  const orders = items.map((i) => i.order)
+  assert.equal(new Set(orders).size, orders.length)
+})
+
+test('끼운 토막이 가득 차도 그 토막을 덮어쓰지 않는다', async (t) => {
+  const store = tempStore(t)
+  const job = async (newJobAt, ...folders) => {
+    const session = { id: 'S1', newJobAt }
+    const opened = await within(store, () => store.outbox.add(session, { opens: true, now: 1000 }))
+    for (const lines of folders) {
+      await within(store, () => store.outbox.observe(session, lines.map((l) => ({ ...l, seq: store.nextSeq(1000) })), { opened, now: 1000 }))
+    }
+  }
+  const full = (editedAt) => Array.from({ length: LIMITS.linesPerItem }, (_, i) => work({ branch: `b${i}`, editedAt }))
+  await job(40, full(10))
+  await job(60, full(45), [work({ checkout: 'Y', editedAt: 45 })])
+  const between = store.outbox.list().filter((i) => i.session.newJobAt === 40 && i.lines.some((l) => l.editedAt === 45))
+  assert.ok(between.some((i) => i.lines.length === LIMITS.linesPerItem))
+})
+
+test('한 일이 없는 줄 값은 새 일의 값으로 덮는다', async (t) => {
+  const store = tempStore(t)
+  await signal(store, { id: 'S1', newJobAt: 40 }, work(), { opens: true, now: 1000 })
+  await signal(store, { id: 'S1', newJobAt: 40 }, work({ editedAt: 45, dirty: true }), { now: 1000 })
+  assert.deepEqual(shape(store.outbox.list()), [[40, [45, undefined]]])
+})
+
+test('들고 있는 앞 토막은 앞일의 값을 대신 전하지 않는다', async (t) => {
+  const store = tempStore(t)
+  await signal(store, { id: 'S1', reportAt: 5 }, work({ editedAt: 4, dirty: true }), { now: 1000 })
+  await within(store, () => {
+    const [item] = store.outbox.list()
+    store.outbox.save({ ...item, held: item.seq })
+  })
+  await signal(store, { id: 'S1', reportAt: 5, newJobAt: 40 }, work({ editedAt: 10, ownSha: 'c1', ownAt: 20 }), { opens: true, now: 1000 })
+  await signal(store, { id: 'S1', reportAt: 5, newJobAt: 40 }, work({ editedAt: 45, dirty: true, ownSha: 'c1', ownAt: 20 }), { now: 1000 })
+  assert.deepEqual(shape(store.outbox.list()).slice(1), [[40, [10, 'c1']], [40, [45, 'c1']]])
+})
+
 test('20줄이 넘으면 같은 세션 값으로 토막을 하나 더 연다', async (t) => {
   const store = tempStore(t)
   const session = { id: 'S1', interviewAt: 5 }
@@ -270,6 +325,83 @@ test('보내다 죽은 훅의 잠금은 다음 훅이 바로 이어받는다', a
   assert.ok(!fs.existsSync(file))
 })
 
+/** 잠금 파일에 내용을 쓰는 도중에 죽은 훅. 파일만 생기고 내용은 없다. */
+const DIE_WRITING = `
+const fs = require('node:fs')
+const { writeFileSync } = fs
+fs.writeFileSync = (file, text, options) => {
+  if (!require('node:path').basename(file).startsWith(process.argv[3])) return writeFileSync(file, text, options)
+  writeFileSync(file, '', options)
+  process.exit(7)
+}
+const store = require(process.argv[1]).openStore(process.argv[2])
+if (process.argv[4] === 'send') store.lockSending()
+else store.update(() => {})
+`
+
+test('잠금을 쓰다 죽은 훅은 주인 모르는 빈 잠금을 남기지 않는다', async (t) => {
+  const lib = path.join(__dirname, '..', 'lib', 'store.js')
+  for (const [name, { how = 'update', stale } = {}] of [['lock'], ['send.lock', { how: 'send' }], ['lock.steal', { stale: true }]]) {
+    await t.test(name, async (t) => {
+      const store = tempStore(t)
+      if (stale) fs.writeFileSync(path.join(store.dir, 'lock'), `${DEAD_PID}-gone`)
+      assert.equal((await child(DIE_WRITING, [lib, store.dir, name, how])).code, 7)
+      assert.ok(!fs.existsSync(path.join(store.dir, name)))
+      const started = performance.now()
+      assert.ok(how === 'send' ? await store.lockSending() : await store.update(() => store.saveSession({ id: 'S1' })))
+      assert.ok(performance.now() - started < 1000)
+    })
+  }
+  await t.test('남은 임시 파일은 세션을 열 때 치운다', async (t) => {
+    const store = tempStore(t)
+    const old = new Date(Date.now() - LIMITS.lockStaleMs - 1000)
+    for (const name of ['lock.1.tmp', 'send.lock.22.tmp', 'lock.steal.3.tmp', 'id.4.tmp']) {
+      fs.writeFileSync(path.join(store.dir, name), '')
+      fs.utimesSync(path.join(store.dir, name), old, old)
+    }
+    fs.writeFileSync(path.join(store.dir, 'lock.5.tmp'), '') // 지금 잠금을 잡으려는 훅
+    await within(store, () => store.purge(Date.now()))
+    assert.deepEqual(fs.readdirSync(store.dir).sort(), ['id', 'lines', 'lock.5.tmp', 'outbox', 'sessions'])
+  })
+})
+
+/** 다른 프로그램이 `name` 파일을 쥐고 있는 것처럼 만든다. `release`를 부를 때까지 그 파일은 바뀌지 않는다. */
+function hold(t, name) {
+  const { renameSync } = fs
+  fs.renameSync = (from, to) => {
+    if (path.basename(to) === name) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+    return renameSync(from, to)
+  }
+  const release = () => { fs.renameSync = renameSync }
+  t.after(release)
+  return release
+}
+
+test('다른 프로그램이 보관함 파일을 쥐고 있는 동안', async (t) => {
+  await t.test('풀릴 때까지 5초는 기다렸다 적는다', async (t) => {
+    const store = tempStore(t)
+    const release = hold(t, 'S2.json')
+    assert.equal(await store.update(() => store.saveSession({ id: 'S2', n: 1 })), true)
+    assert.ok(fs.existsSync(path.join(store.dir, 'journal.json')), '적다 막힌 것은 저널에 남는다')
+    setTimeout(release, 1500)
+    assert.equal(await store.update(() => store.saveSession({ id: 'S1' })), true)
+    assert.deepEqual([store.session('S1'), store.session('S2')], [{ id: 'S1' }, { id: 'S2', n: 1 }])
+    assert.ok(!fs.existsSync(path.join(store.dir, 'lock')))
+  })
+  await t.test('그래도 안 풀리면 잠금을 못 잡은 때처럼 이번 신호를 버린다', async (t) => {
+    const store = tempStore(t)
+    const release = hold(t, 'S2.json')
+    await store.update(() => store.saveSession({ id: 'S2', n: 1 }))
+    const started = performance.now()
+    assert.equal(await store.update(() => store.saveSession({ id: 'S1' })), false)
+    const took = performance.now() - started
+    assert.ok(took >= 4500 && took < 7000, `${took}ms`)
+    release()
+    await within(store, () => {})
+    assert.deepEqual([store.session('S1'), store.session('S2')], [null, { id: 'S2', n: 1 }], '앞 훅의 것은 남는다')
+  })
+})
+
 test('쓰기 직전에 잠금을 빼앗겼으면 처음부터 다시 한다', async (t) => {
   const store = tempStore(t)
   let runs = 0
@@ -290,7 +422,7 @@ test('쓰기 직전에 잠금을 빼앗겼으면 처음부터 다시 한다', as
 
 /** 파일을 바꾸는 `n`번째 호출에서 프로세스가 죽은 것처럼 만든다. 죽은 뒤에는 어떤 호출도 되지 않는다. */
 function dieAt(n) {
-  const names = ['writeFileSync', 'renameSync', 'unlinkSync']
+  const names = ['writeFileSync', 'linkSync', 'copyFileSync', 'renameSync', 'unlinkSync']
   const real = names.map((name) => fs[name])
   let calls = 0
   names.forEach((name, i) => {
@@ -322,11 +454,9 @@ test('어느 단계에서 죽어도 앞 상태 아니면 새 상태다', async (
       store.outbox.add({ id: 'S1', v: 'old' }, { now: 1000 })
     })
     const revive = dieAt(n)
-    let died = false
-    await write(store).catch(() => { died = true })
+    await write(store).catch(() => {})
     const calls = revive()
     if (calls < n) break
-    void died
     const lock = path.join(store.dir, 'lock')
     if (fs.existsSync(lock)) fs.writeFileSync(lock, `${DEAD_PID}-gone`)
     const after = openStore(store.dir)

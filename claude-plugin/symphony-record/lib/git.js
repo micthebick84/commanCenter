@@ -3,6 +3,9 @@
 const { execFile } = require('node:child_process')
 const LIMITS = require('./limits')
 
+// Windows는 PATH보다 현재 폴더에서 먼저 프로그램을 찾는다. 저장소에 든 git.exe가 돌지 않게 한다.
+process.env.NoDefaultCurrentDirectoryInExePath = '1'
+
 const ALLOWED = {
   'rev-parse': () => true,
   'symbolic-ref': () => true,

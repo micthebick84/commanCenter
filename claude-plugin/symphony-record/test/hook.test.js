@@ -50,7 +50,7 @@ async function serve(t, { stall = false } = {}) {
 }
 
 /** 진짜 훅처럼 띄운다. 시험을 돌리는 Claude Code의 환경과 진짜 보관함은 물려주지 않는다. */
-function spawnHook(t, input, { home, url = 'http://127.0.0.1:1', script = HOOK, env = {}, keepOpen = false }) {
+function spawnHook(t, input, { home, url = 'http://127.0.0.1:1', script = HOOK, env = {}, cwd, keepOpen = false }) {
   const inherited = Object.entries(process.env).filter(([name]) => !/^(CLAUDE|SYMPHONY|NODE_)/i.test(name))
   const own = {
     SYMPHONY_RECORD_HOME: home,
@@ -65,6 +65,7 @@ function spawnHook(t, input, { home, url = 'http://127.0.0.1:1', script = HOOK, 
   const started = performance.now()
   const child = spawn(process.execPath, [script], {
     env: { ...Object.fromEntries(inherited.filter(([name]) => !names.has(name.toUpperCase()))), ...own },
+    cwd,
     windowsHide: true,
   })
   t.after(() => child.kill('SIGKILL'))
@@ -222,6 +223,25 @@ describe('보내기', { concurrency: 4 }, () => {
     assertQuiet(result)
     assert.ok(result.took < 20_000, `${result.took}ms`)
     assert.equal(openStore(home).outbox.list().length, 1)
+  })
+
+  test('답을 기다리는 동안 세션의 폴더를 지울 수 있다', async (t) => {
+    const dir = folder(t)
+    const work = path.join(dir, 'work')
+    fs.mkdirSync(work)
+    const server = await serve(t, { stall: true })
+    const { done } = spawnHook(t, event('UserPromptSubmit', work), { home: path.join(dir, 'home'), url: server.url, cwd: work })
+    await Promise.race([server.received(), done])
+    assert.equal(server.bodies.length, 1)
+    let refused = null
+    try {
+      fs.rmdirSync(work) // Windows는 어느 프로세스의 현재 폴더이면 거절한다
+    } catch ({ code }) {
+      refused = code
+    }
+    assertQuiet(await done)
+    assert.equal(refused, null)
+    assert.ok(!fs.existsSync(work))
   })
 
   test('보내다 죽어도 신호가 남고 다음 훅이 보낸다', async (t) => {

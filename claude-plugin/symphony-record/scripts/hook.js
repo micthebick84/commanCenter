@@ -15,6 +15,12 @@ const stopAfter = (ms) => setTimeout(() => process.exit(0), ms - performance.now
 
 async function main() {
   stopAfter(LIMITS.hookMs)
+  // Windows는 어느 프로세스의 현재 폴더이면 지우지 못한다. 서버를 기다리는 동안 세션의 worktree를 붙잡지 않는다
+  try {
+    process.chdir(os.homedir())
+  } catch {
+    // 사용자 폴더로 갈 수 없으면 있던 자리에서 한다
+  }
   // 기록하지 않을 때도 끝까지 읽는다. 먼저 끝나면 쓰던 쪽이 오류를 본다
   let text = ''
   for await (const part of process.stdin.setEncoding('utf8')) text += part

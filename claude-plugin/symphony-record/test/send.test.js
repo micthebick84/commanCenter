@@ -414,6 +414,81 @@ describe('들고 있던 토막', { concurrency: 4 }, () => {
   })
 })
 
+describe('보내는 사이 바뀐 토막이 받아지면', { concurrency: 4 }, () => {
+  const X = { checkout: 'c'.repeat(32), branch: 'main' }
+  const Y = { checkout: 'd'.repeat(32), branch: 'main' }
+
+  /** `session`이 `place`를 보고 그 값을 실었다. 보관함을 잡은 채 부른다. */
+  function look(store, session, place, editedAt, opened) {
+    const seen = { ...place, repo: REPO, session: session.id, editedAt, dirty: true, seq: store.nextSeq(NOW) }
+    store.saveLine({ ...place, repo: REPO, files: {}, counted: [], seq: seen.seq })
+    store.outbox.observe(session, [seen], { opened, now: NOW })
+  }
+
+  /** `place`의 값을 받은 순서대로: [세션, 수정 시각]. */
+  const received = (server, place) => server.requests.flatMap((r) => r.body.items)
+    .flatMap((i) => i.lines.filter((l) => l.checkout === place.checkout).map((l) => [i.session.id, l.editedAt]))
+
+  function assertForward(server) {
+    const last = new Map()
+    for (const { checkout, seq } of server.requests.flatMap((r) => r.body.items).flatMap((i) => i.lines)) {
+      assert.ok(seq >= (last.get(checkout) ?? 0), '같은 줄의 순번이 뒤로 갔다')
+      last.set(checkout, seq)
+    }
+  }
+
+  test('옆 세션의 새 값 뒤에 옛 줄 값을 다시 보내지 않는다', async (t) => {
+    const store = tempStore(t)
+    const s1 = { id: 'S1', repo: REPO, activity: 'WORKING', activityAt: 1 }
+    const server = await serve(t, async (body, nth) => {
+      if (nth === 1) await store.update(() => store.outbox.add({ ...s1, activity: 'ASKING', activityAt: 9 }, { now: NOW + 9 }))
+      return ok(body)
+    })
+    await store.update(() => {
+      look(store, s1, X, 5)
+      look(store, { id: 'S2', repo: REPO }, X, 9)
+    })
+    await send(store, server.url)
+    assertForward(server)
+    assert.deepEqual(received(server, X), [['S1', 5], ['S2', 9]])
+    assert.equal(server.requests.at(-1).body.items[0].session.activity, 'ASKING', '바뀐 값은 나간다')
+    assert.deepEqual(store.outbox.list(), [])
+  })
+
+  test('한 세션이 저장소 둘을 써도 새 값 뒤에 옛 줄 값을 다시 보내지 않는다', async (t) => {
+    const store = tempStore(t)
+    const s1 = { id: 'S1', repo: REPO }
+    let opened
+    const server = await serve(t, async (body, nth) => {
+      // 새 일 훅이 둘째 저장소를 이제야 다 보아 앞 토막에도 싣는다
+      if (nth === 1) await store.update(() => look(store, s1, Y, 7, opened))
+      return ok(body)
+    })
+    await store.update(() => {
+      look(store, s1, X, 5)
+      opened = store.outbox.add({ ...s1, newJobAt: 6 }, { opens: true, now: NOW })
+      look(store, s1, X, 9)
+    })
+    await send(store, server.url)
+    assertForward(server)
+    assert.deepEqual(received(server, Y), [['S1', 7], ['S1', 7]], '그사이 실린 줄은 나간다')
+    assert.deepEqual(store.outbox.list(), [])
+  })
+
+  test('RETRY를 처음 받은 때도 잊는다', async (t) => {
+    const store = tempStore(t)
+    const server = await serve(t, async (body, nth) => {
+      if (nth === 2) await store.update(() => store.outbox.add({ id: 'S1', activity: 'IDLE', activityAt: 9 }, { now: NOW + 9 }))
+      return codes(nth === 2 ? 'OK' : 'RETRY')(body)
+    })
+    await fill(store, 1)
+    await send(store, server.url)
+    await send(store, server.url, { now: NOW + DAY })
+    assert.equal(server.requests.length, 3)
+    assert.equal(store.outbox.list().length, 1, '새 값은 RETRY를 한 번 받았을 뿐이다')
+  })
+})
+
 describe('post', { concurrency: 4 }, () => {
   const to = (serverUrl) => post({ format: 1, items: [] }, { serverUrl, token: TOKEN })
 

@@ -77,7 +77,7 @@ function sendable(store, now) {
 }
 
 function wireItem(store, { seq, session: { repo, ...session }, lines, held }, isUsable) {
-  // 받아진 뒤 들고 있는 사이에, 뒤 토막이 같은 줄의 새 값을 먼저 전했을 수 있다. 받아진 뒤에 실린 값은 나간 적이 없다
+  // 한 번 받아진 토막이 다시 나갈 때는, 뒤 토막이 같은 줄의 새 값을 먼저 전했을 수 있다. 받아진 뒤에 실린 값은 나간 적이 없다
   const isOld = (line) => line.seq <= held && store.line(line)?.seq > line.seq
   return {
     seq,
@@ -130,7 +130,11 @@ async function settle(store, batch, reply, now) {
           if (line) store.saveLine({ ...line, sentAt: now })
         }
       }
-      if (!isSame) continue
+      if (!isSame) {
+        // 받아진 값은 기억한다. 잊으면 뒤 토막의 새 값이 나간 다음에 옛 줄 값이 다시 나간다
+        if (code === 'OK' && item) store.outbox.save({ ...item, held: wire.seq, retryAt: undefined })
+        continue
+      }
       const isHeld = code === 'OK' && hasSignal(item.session) && !isUsable(item.session.repo)
       if (isHeld) store.outbox.save({ ...item, held: item.seq, retryAt: undefined })
       else store.outbox.remove(item)

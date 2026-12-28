@@ -227,6 +227,41 @@ describe('check', { concurrency: 4 }, () => {
     assert.deepEqual(server.requests.map((r) => r.body.probe), [[], []])
   })
 
+  for (const [name, condition, repoLine] of [
+    ['status만', "args.includes('status')", '이 폴더의 레포: 카탈로그에 있음'],
+    ['git마다', 'true', '이 폴더의 레포: 원격을 셀 수 없음(git 저장소가 아니거나 원격 주소를 셀 수 없음)'],
+  ]) {
+    test(`${name} 끝나지 않는 저장소면 기록하지 못한다고 말한다`, async (t) => {
+      const file = path.join(folder(t), 'slow.js')
+      fs.writeFileSync(file, `
+        const childProcess = require('node:child_process')
+        const { execFile } = childProcess
+        childProcess.execFile = (file, args, options, done) => (file === 'git' && ${condition}
+          ? execFile(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], options, done)
+          : execFile(file, args, options, done))`)
+      const server = await serve(t)
+      const env = { NODE_OPTIONS: `--require "${file.replaceAll('\\', '/')}"` }
+      assert.deepEqual(await check(t, { url: server.url, env }, { folder: shop(t).root }), [
+        `플러그인 ${VERSION} · Node ${process.versions.node}`,
+        '서버 연결: 됨',
+        '토큰: 맞음',
+        repoLine,
+        '이 폴더의 git이 3초 안에 답하지 않아 기록하지 못함',
+        '못 보낸 토막: 아직 기록한 것이 없음',
+        '멈춘 레포: 없음',
+      ])
+    })
+  }
+
+  test('git status가 바로 실패하는 저장소에서는 느리다고 하지 않는다', async (t) => {
+    const repo = shop(t)
+    fs.writeFileSync(path.join(repo.root, '.git', 'index'), 'broken')
+    const server = await serve(t)
+    const lines = await check(t, { url: server.url }, { folder: repo.root })
+    assert.equal(lineOf(lines, '이 폴더의 레포'), '이 폴더의 레포: 카탈로그에 있음')
+    assert.equal(lineOf(lines, '이 폴더의 git'), undefined)
+  })
+
   const failures = {
     '401': [{ status: 401 }, '됨', '토큰: 거절됨'],
     '404': [{ status: 404 }, '기록을 받는 주소가 없음(404) — 서버의 기록 기능이 꺼져 있거나 주소가 틀림', '토큰: 확인하지 못함'],

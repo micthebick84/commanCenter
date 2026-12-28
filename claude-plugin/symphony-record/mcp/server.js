@@ -4,7 +4,8 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { repoOf, repoHash } = require('../lib/repo')
+const LIMITS = require('../lib/limits')
+const { repoOf, repoHash, editedSince } = require('../lib/repo')
 const { post } = require('../lib/send')
 const { openStore } = require('../lib/store')
 const { version } = require('../package.json')
@@ -99,9 +100,20 @@ async function storeLines(isAccepted, knownRepo) {
   }
 }
 
+/**
+ * 훅이 폴더를 볼 때와 같은 물음을 같은 제한으로 한 번 한다. `isSlow`면 git이 제때 답하지 않아 훅이 이 폴더에서 한 일을 적지 못한다.
+ * git이 없거나 저장소가 아니어서 바로 실패한 것은 느린 것이 아니다.
+ */
+async function lookOnce(dir) {
+  const asked = performance.now()
+  const found = await repoOf(dir)
+  const edited = await editedSince(found?.root ?? dir, Date.now())
+  return { hash: repoHash(found?.remoteUrl), isSlow: !edited && performance.now() - asked >= LIMITS.gitTimeoutMs }
+}
+
 async function check({ folder }) {
   const dir = (typeof folder === 'string' && folder) || process.env.CLAUDE_PROJECT_DIR || process.cwd()
-  const hash = repoHash((await repoOf(dir))?.remoteUrl)
+  const { hash, isSlow } = await lookOnce(dir)
   const settings = {
     serverUrl: setting(process.env.SYMPHONY_RECORD_SERVER_URL),
     token: setting(process.env.SYMPHONY_RECORD_TOKEN),
@@ -118,6 +130,7 @@ async function check({ folder }) {
     `서버 연결: ${connection}`,
     `토큰: ${token}`,
     `이 폴더의 레포: ${repo}`,
+    ...(isSlow ? [`이 폴더의 git이 ${LIMITS.gitTimeoutMs / 1000}초 안에 답하지 않아 기록하지 못함`] : []),
     ...(await storeLines(Boolean(unknownRepos), isKnown ? hash : null)),
   ]
   if (!settings.serverUrl || !settings.token) {

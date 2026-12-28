@@ -403,7 +403,8 @@ function openStore(dir) {
 
   /**
    * `item`을 연 신호 앞의 일이 어떻게 끝났는지를 이 토막만 알고 있는가. 신호 뒤에 한 일의 값(`line`)으로 덮으면 서버는
-   * 앞일이 커밋된 줄 모르고 두 일을 합친다. 들고 있던 토막은 옛 값을 빼고 나가므로 앞에 있어도 전하지 못한다.
+   * 앞일이 커밋된 줄 모르고 두 일을 합친다. 한 번 받아진 앞 토막(`held`)은, 받아질 때 들어 있던 값이 옛 값이 되면 그것을
+   * 빼고 나간다. 받아진 뒤에 실린 값은 그대로 나가지만 여기서는 가르지 않고, 그런 토막은 전하지 못하는 것으로 본다.
    */
   function closesEarlierWork(item, old, line) {
     const signalAt = openedAt(item.session)

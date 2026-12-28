@@ -77,8 +77,8 @@ function sendable(store, now) {
 }
 
 function wireItem(store, { seq, session: { repo, ...session }, lines, held }, isUsable) {
-  // 한 번 받아진 뒤 들고 있는 사이에, 뒤 토막이 같은 줄의 새 값을 먼저 전했을 수 있다
-  const isOld = (line) => held !== undefined && store.line(line)?.seq > line.seq
+  // 받아진 뒤 들고 있는 사이에, 뒤 토막이 같은 줄의 새 값을 먼저 전했을 수 있다. 받아진 뒤에 실린 값은 나간 적이 없다
+  const isOld = (line) => line.seq <= held && store.line(line)?.seq > line.seq
   return {
     seq,
     session: isUsable(repo) ? { ...session, repo } : session,
@@ -186,7 +186,7 @@ async function flush(store, { serverUrl, token, pluginVersion, now, always = fal
       result = await drain(store, lock, { serverUrl, token, pluginVersion, now, always: always && isFirst })
       if (result.status === 401) await store.update(() => store.rejectToken(hash))
     } finally {
-      lock.release()
+      await lock.release()
     }
     if (isFirst || result.status !== 'idle') status = result.status
     // 잠금을 놓기 직전에 적고 잠금을 못 잡아 돌아간 훅이 있을 수 있다

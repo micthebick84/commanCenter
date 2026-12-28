@@ -306,6 +306,36 @@ describe('겹친 훅', { concurrency: 4 }, () => {
     })
   }
 
+  test('새 일 토막이 레포를 모른 채 먼저 나갔어도 뒤에 실린 앞일의 끝난 값이 나간다', async (t) => {
+    const repo = repoWithRemote(t)
+    const dir = folder(t)
+    const home = path.join(dir, 'home')
+    const server = await serve(t)
+    const options = { home, url: server.url }
+    assertQuiet(await runHook(t, event('UserPromptSubmit', dir), options))
+    assertQuiet(await runHook(t, edit(dir, repo.write('a.js')), options))
+    repo.git('add', '-A')
+    repo.git('commit', '-q', '-m', '앞일')
+
+    const hold = heldAtStatus(dir)
+    const opener = spawnHook(t, report(dir, { new_job: true, title: '새 일' }), { ...options, env: hold.env })
+    await hold.reached()
+    const isHeld = () => openStore(home).outbox.list().some((item) => item.held !== undefined)
+    assertQuiet(await runHook(t, { ...event('UserPromptSubmit', dir), session_id: 'S2' }, options))
+    assert.ok(isHeld(), '옆 세션의 훅이 레포 없는 새 일 토막을 보냈다')
+    assertQuiet(await runHook(t, edit(dir, repo.write('b.js')), { home }))
+    hold.release()
+    assertQuiet(await opener.done)
+
+    const lines = server.items().flatMap((i) => i.lines)
+    const { newJobAt } = openStore(home).session('S1')
+    const closing = lines.findIndex((l) => !l.dirty && l.editedAt < newJobAt)
+    const next = lines.findIndex((l) => l.editedAt > newJobAt)
+    assert.ok(closing >= 0 && next > closing, JSON.stringify(server.items(), null, 1))
+    const seqs = lines.map((l) => l.seq)
+    assert.deepEqual(seqs, [...seqs].sort((a, b) => a - b))
+  })
+
   test('나중에 시작한 보고가 먼저 적혀도 먼저 시작한 보고의 새 일과 제목이 남는다', async (t) => {
     const repo = repoWithRemote(t)
     const home = path.join(folder(t), 'home')
@@ -357,6 +387,41 @@ describe('겹친 훅', { concurrency: 4 }, () => {
     assertQuiet(await runHook(t, skill, { home }))
     assert.ok(openStore(home).session('S1')?.interviewAt)
   })
+})
+
+describe('git이 3초를 넘기는 폴더 다섯을 들른 턴', { concurrency: 2 }, () => {
+  for (const [name, last] of [
+    ['Stop', {}],
+    ['새 일', { tool_name: 'mcp__plugin_symphony-record_record__report_work', tool_input: { new_job: true } }],
+  ]) {
+    test(`${name} 훅은 고친 폴더의 커밋부터 싣는다`, async (t) => {
+      const repo = repoWithRemote(t)
+      const dir = folder(t)
+      const slow = Array.from({ length: 5 }, () => repoWithRemote(t).root)
+      const file = path.join(dir, 'slow.js')
+      fs.writeFileSync(file, `
+        const childProcess = require('node:child_process')
+        const { execFile } = childProcess
+        childProcess.execFile = (file, args, options, done) => {
+          const isSlow = args.includes('status') && ${JSON.stringify(slow)}.includes(options.cwd)
+          return isSlow ? execFile(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], options, done) : execFile(file, args, options, done)
+        }`)
+      const server = await serve(t)
+      const options = { home: path.join(dir, 'home'), url: server.url, env: { NODE_OPTIONS: `--require "${file.replaceAll('\\', '/')}"` } }
+      assertQuiet(await runHook(t, event('UserPromptSubmit', dir), options))
+      for (const root of slow) assertQuiet(await runHook(t, event('PostToolUse', root, { tool_name: 'AskUserQuestion' }), options))
+      assertQuiet(await runHook(t, edit(dir, repo.write('a.js')), options))
+      const git = (...args) => execFileSync('git', args, { cwd: repo.root, encoding: 'utf8' }).trim()
+      git('add', '-A')
+      git('commit', '-q', '-m', '이 턴에')
+      const sha = git('rev-parse', 'HEAD')
+
+      assertQuiet(await runHook(t, event(name === 'Stop' ? 'Stop' : 'PostToolUse', dir, last), options))
+      const line = server.items().flatMap((i) => i.lines).at(-1)
+      assert.deepEqual([line.ownSha, line.dirty], [sha, false])
+      if (name === 'Stop') assert.equal(openStore(options.home).session('S1').turnAt, null)
+    })
+  }
 })
 
 describe('시간', () => {

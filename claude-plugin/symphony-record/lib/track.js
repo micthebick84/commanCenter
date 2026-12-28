@@ -169,6 +169,7 @@ class Hook {
   /** 줄을 저장하고, 보낼 만한 것은 새 순번으로 토막에 싣는다. */
   emit(s, lines, opened) {
     const { store, now } = this
+    this.giveRepo(s) // 레포를 모르던 신호를 방금 찾은 셸 수정이 알려 줄 수 있다
     const seen = []
     for (const line of lines) {
       if (isWorthSending(line)) {
@@ -304,13 +305,13 @@ class Hook {
   }
 
   /**
-   * 다른 세션이 작업 중인 폴더와 그 턴이 시작된 때. 그 뒤에 고친 파일은 누가 고쳤는지 알 수 없고, 그 세션이 곧 자기
-   * Stop에서 센다.
+   * 다른 세션이 턴 도중인 폴더와 그 턴이 시작된 때. 답을 기다리는 것도 턴 도중이다. 그 뒤에 고친 파일은 누가 고쳤는지
+   * 알 수 없고, 그 세션이 곧 자기 Stop에서 센다.
    */
   busyFolders() {
     const busy = new Map()
     for (const s of this.store.sessions()) {
-      if (s.id === this.id || s.activity !== 'WORKING' || this.now - s.activityAt >= LIMITS.neighbourMs) continue
+      if (s.id === this.id || !['WORKING', 'ASKING'].includes(s.activity) || this.now - s.activityAt >= LIMITS.neighbourMs) continue
       const root = snapshot.rootOf(s.work?.path)
       const checkout = root && this.checkoutOf(root)
       if (root) busy.set(checkout, Math.min(busy.get(checkout) ?? Infinity, turnFrom(s)))
@@ -319,8 +320,8 @@ class Hook {
   }
 
   /**
-   * 이 세션이 고친 폴더와 이 턴에 현재 폴더였던 곳을 본다. `complete`는 셸로 고친 것까지 모두 봤는가 — 거쳐 가기만 한
-   * 폴더는 따지지 않는다. `from`은 언제부터 고친 것을 봤는가.
+   * 이 세션이 고친 폴더와 현재 폴더를 먼저, 이 턴에 거쳐 간 폴더를 나중에 본다. 시간이 모자라면 뒤의 것을 못 본다.
+   * `complete`는 셸로 고친 것까지 모두 봤는가 — 거쳐 가기만 한 폴더는 따지지 않는다. `from`은 언제부터 고친 것을 봤는가.
    */
   async lookAround({ steps = false } = {}) {
     const s = this.store.session(this.id)
@@ -331,7 +332,7 @@ class Hook {
     const visited = byCheckout(Object.keys(s.visited ?? {}))
     const busy = this.busyFolders()
     let complete = true
-    for (const [checkout, root] of new Map([...visited, ...held])) {
+    for (const [checkout, root] of new Map([...held, ...visited])) {
       const isSeen = await this.lookAt(root, {
         editedFrom: from, editedUntil: busy.get(checkout), stepsFrom: steps ? from : undefined,
       })
@@ -348,10 +349,10 @@ class Hook {
     const { folders, visited } = this.store.session(this.id)
     const mine = new Set([...folders, ...Object.keys(visited ?? {})].map((root) => this.checkoutOf(root)))
     const busy = this.busyFolders()
-    const recent = this.store.lines().filter((line) => line.sentAt > this.now - LIMITS.revisitMs)
+    const recent = this.store.lines()
+      .filter((line) => line.sentAt > this.now - LIMITS.revisitMs && !busy.has(line.checkout))
       .sort((a, b) => b.sentAt - a.sentAt).slice(0, LIMITS.revisitLines)
     for (const checkout of new Set(recent.map((line) => line.checkout))) {
-      if (busy.has(checkout)) continue
       const lines = recent.filter((line) => line.checkout === checkout)
       await this.lookAt(lines[0].root, { branches: lines.map((line) => line.branch), isVisit: !mine.has(checkout) })
     }

@@ -951,6 +951,50 @@ describe('브랜치', { concurrency: 4 }, () => {
       assert.deepEqual([p.lines()['fix/a'].ownSha, p.lines()['fix/a'].session], [sha, 'S1'])
     })
 
+    test('답을 기다리는 세션의 턴도 끝나지 않았다', async (t) => {
+      const repo = repoAt(t)
+      const p = pc(t, repo.root)
+      await p.prompt()
+      await p.edit(repo.write('a.js'))
+      await p.sent()
+      repo.git('checkout', '-q', '-b', 'fix/a')
+      repo.write('b.js')
+      const sha = repo.commit('셸로', 'b.js')
+      repo.git('checkout', '-q', 'main')
+      await pause(1100) // 브랜치를 옮긴 시각은 초까지만 안다
+      await p.ask()
+      await p.fire('SessionStart', { session_id: 'S2', source: 'startup' })
+      await p.tool('AskUserQuestion', {})
+      await p.stop()
+      assert.deepEqual([p.lines()['fix/a']?.ownSha, p.lines()['fix/a']?.session], [sha, 'S1'])
+    })
+
+    test('열어만 둔 세션은 작업 중이 아니다', async (t) => {
+      const repo = repoAt(t)
+      const p = pc(t, repo.root)
+      await p.prompt()
+      await p.fire('SessionStart', { session_id: 'S2', source: 'startup' })
+      repo.write('a.js')
+      await p.stop()
+      assert.equal(p.lines().main?.session, 'S1')
+    })
+
+    test('작업 중인 폴더의 줄은 10개에 들지 않는다', async (t) => {
+      const { p, theirs, compact } = await neighbours(t)
+      const busy = repoAt(t, 'busy')
+      const other = { session_id: 'S3', cwd: busy.root }
+      await p.fire('UserPromptSubmit', other)
+      await p.edit(busy.write('a.js'), other)
+      await p.sent()
+      await p.store.update(() => {
+        const line = p.store.lines().find((l) => l.root === busy.root)
+        for (let i = 0; i < 10; i++) p.store.saveLine({ ...line, branch: `b${i}`, head: false, files: {}, sentAt: Date.now() + i })
+      })
+      const sha = theirs.commit('남은 수정')
+      await compact()
+      assert.deepEqual(p.items().flatMap((i) => i.lines).map((l) => l.ownSha), [sha])
+    })
+
     test('자기가 일한 폴더에서는 압축 때도 셸로 한 커밋을 센다', async (t) => {
       const repo = repoAt(t)
       const p = pc(t, repo.root)
@@ -1534,6 +1578,22 @@ describe('세션 신호의 레포', { concurrency: 4 }, () => {
       await p.stop()
       await p.report({ title: '끝난 일' })
       assert.equal(p.last().repo, repoHash(url('b')))
+    })
+
+    test('신호 뒤 셸로만 고쳤어도 그 Stop에서 신호에 레포가 붙는다', async (t) => {
+      const p = await outside(t)
+      const a = repoAt(t, 'a')
+      await p.edit(a.write('x.js'))
+      await p.report({ title: '새 일', new_job: true })
+      await p.stop()
+      assert.equal(p.last().repo, undefined, '신호 앞에 고친 것으로는 붙이지 않는다')
+      await p.prompt()
+      await pause(20)
+      a.write('y.js')
+      await pause(20)
+      await p.stop()
+      assert.ok(p.items().filter((i) => i.session.newJobAt).every((i) => i.session.repo === repoHash(url('a'))))
+      assert.equal(p.last().repo, repoHash(url('a')))
     })
 
     test('먼저 셸로 고친 것은 마지막으로 고친 줄을 바꾸지 않는다', async (t) => {

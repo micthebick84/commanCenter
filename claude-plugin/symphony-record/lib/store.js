@@ -59,6 +59,16 @@ function unlink(file) {
   })
 }
 
+/** 지웠으면 true, 다른 프로그램이 쥐고 있으면 false. */
+function discard(file) {
+  try {
+    unlink(file)
+    return true
+  } catch {
+    return false
+  }
+}
+
 function parse(text, valid) {
   try {
     const value = JSON.parse(text)
@@ -73,8 +83,9 @@ function parse(text, valid) {
  * 누구 것인지 모르는 빈 파일을 남긴다.
  */
 function createWhole(file, text) {
-  const fresh = `${file}.${process.pid}.tmp`
-  unlink(fresh) // 같은 번호의 죽은 훅이 남긴 것이면 `file`과 한 몸이라 덮어쓰면 안 된다
+  let fresh = `${file}.${process.pid}.tmp`
+  // 앞서 못 지운 것은 살아 있는 잠금과 한 몸일 수 있어 덮어쓰면 안 된다
+  if (!discard(fresh)) fresh = `${file}.${crypto.randomInt(2 ** 40)}.tmp`
   fs.writeFileSync(fresh, text)
   try {
     fs.linkSync(fresh, file)
@@ -82,7 +93,7 @@ function createWhole(file, text) {
     if (error.code === 'EEXIST' || (process.platform === 'win32' && isBusy(error))) throw error
     fs.copyFileSync(fresh, file, fs.constants.COPYFILE_EXCL) // 링크가 없는 파일 시스템
   } finally {
-    unlink(fresh)
+    discard(fresh) // 못 지워도 `file`은 만들어졌다. 남은 것은 purge가 치운다
   }
 }
 
@@ -120,15 +131,13 @@ function clearStale(file) {
   try {
     createWhole(guard, String(process.pid))
   } catch {
-    if (staleToken(guard) !== null) unlink(guard)
+    if (staleToken(guard) !== null) discard(guard)
     return false
   }
   try {
-    if (staleToken(file) !== token) return false
-    unlink(file)
-    return true
+    return staleToken(file) === token && discard(file)
   } finally {
-    unlink(guard)
+    discard(guard)
   }
 }
 
@@ -163,8 +172,10 @@ async function lockFile(file, waitMs) {
       fs.utimesSync(file, now, now)
       return true
     },
-    release() {
-      if (mine()) unlink(file)
+    /** 다른 프로그램이 쥐고 있으면 풀릴 때까지 기다린다. 끝내 못 지운 것은 이 프로세스가 끝난 뒤 다음 훅이 치운다. */
+    async release() {
+      const deadline = performance.now() + LIMITS.lockWaitMs
+      while (mine() && !discard(file) && performance.now() < deadline) await wait(50)
     },
   }
 }
@@ -270,7 +281,7 @@ function openStore(dir) {
         if (!isBusy(error)) throw error
       } finally {
         writes = null
-        lock.release()
+        await lock.release()
       }
       if (performance.now() >= deadline) return false
       await wait(50) // 쥔 채로 기다리면 다른 훅에게 낡은 잠금으로 보인다
@@ -321,7 +332,7 @@ function openStore(dir) {
     for (const session of sessions()) if (old(session.seenAt)) save(`sessions/${session.id}.json`, null)
     for (const name of fs.readdirSync(dir)) {
       const file = path.join(dir, name)
-      if (/\.\d+\.tmp$/.test(name) && staleToken(file) !== null) unlink(file)
+      if (/\.\d+\.tmp$/.test(name) && staleToken(file) !== null) discard(file)
     }
   }
 

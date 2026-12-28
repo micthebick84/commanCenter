@@ -377,6 +377,57 @@ function hold(t, name) {
   return release
 }
 
+test('잠금은 됐는데 임시 파일을 못 지워도 잠금을 잡은 것이다', async (t) => {
+  /** 다른 프로그램이 `ms` 동안 쥐어, 이름이 `held`에 맞는 파일을 못 지운다. */
+  function block(t, held, ms = Infinity) {
+    const { unlinkSync } = fs
+    const until = performance.now() + ms
+    fs.unlinkSync = (file) => {
+      if (performance.now() < until && held.test(path.basename(file))) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+      return unlinkSync(file)
+    }
+    const release = () => { fs.unlinkSync = unlinkSync }
+    t.after(release)
+    return release
+  }
+  const temporary = (store) => fs.readdirSync(store.dir).filter((name) => name.endsWith('.tmp'))
+
+  await t.test('이어서 적고, 남은 임시 파일은 다음에 적는 것을 막지 않는다', async (t) => {
+    const store = tempStore(t)
+    const release = block(t, /\.tmp$/)
+    const started = performance.now()
+    for (const id of ['S1', 'S2']) assert.equal(await store.update(() => store.saveSession({ id })), true)
+    await within(store, () => store.purge(Date.now() + LIMITS.keepMs))
+    assert.ok(performance.now() - started < LIMITS.lockWaitMs)
+    assert.ok(temporary(store).length > 0)
+    release()
+    const old = new Date(Date.now() - LIMITS.lockStaleMs - 1000)
+    for (const name of temporary(store)) fs.utimesSync(path.join(store.dir, name), old, old)
+    await within(store, () => store.purge(Date.now()))
+    assert.deepEqual(temporary(store), [])
+  })
+  await t.test('살아 있는 잠금과 한 몸인 임시 파일을 덮어쓰지 않는다', async (t) => {
+    const store = tempStore(t)
+    const release = block(t, /\.tmp$/)
+    const lock = await store.lockSending()
+    assert.ok(lock)
+    assert.equal(temporary(store).length, 1)
+    assert.equal(await store.lockSending(), null)
+    assert.ok(lock.touch(), '아직 내 잠금이다')
+    release()
+    assert.equal(await store.lockSending(), null)
+    assert.ok(lock.touch())
+    lock.release()
+    assert.ok(await store.lockSending())
+  })
+  await t.test('잠금과 임시 파일이 함께 잠깐 막혀도 적은 것은 적은 것이다', async (t) => {
+    const store = tempStore(t)
+    block(t, /^lock/, 1500)
+    assert.equal(await store.update(() => store.saveSession({ id: 'S1' })), true)
+    assert.ok(!fs.existsSync(path.join(store.dir, 'lock')))
+  })
+})
+
 test('다른 프로그램이 보관함 파일을 쥐고 있는 동안', async (t) => {
   await t.test('풀릴 때까지 5초는 기다렸다 적는다', async (t) => {
     const store = tempStore(t)

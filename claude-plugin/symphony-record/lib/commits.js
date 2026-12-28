@@ -1,0 +1,184 @@
+'use strict'
+// 이 사람의 커밋 세기. 근거는 그 브랜치의 reflog뿐이다 — 거기에는 이 PC에서 그 브랜치를 움직인 일이 남는다.
+const { git } = require('./git')
+const { isAgentBranch, isProductFile, toGitPath } = require('./repo')
+const LIMITS = require('./limits')
+
+const COUNTED = new Set([
+  'commit', 'commit (initial)', 'commit (amend)', 'commit (cherry-pick)', 'revert', 'cherry-pick',
+])
+const MERGE = /^merge ([^:]+): /
+const RESOLVED_MERGE = /^commit \(merge\): Merge (?:branch ('[^']+')|branches ('[^']+'(?:, '[^']+')* and '[^']+'))(?: into \S+)?$/
+
+const seconds = (ms) => Math.floor(ms / 1000)
+const lines = (out) => out.split('\n').filter(Boolean)
+
+/** 최근 것부터. `%gd`의 `@{…}` 안이 기록된 시각이다. */
+async function reflog(root, ref, format) {
+  const result = await git(root, [
+    'reflog', 'show', '--date=unix', `--format=${format}`, '-n', String(LIMITS.reflogEntries), ref, '--',
+  ])
+  return result && result.code === 0 ? lines(result.out).map((line) => line.split('\0')) : null
+}
+
+const recordedAt = (selector) => Number(/@\{(\d+)/.exec(selector)[1])
+
+async function localBranches(root, pattern) {
+  const result = await git(root, ['for-each-ref', '--format=%(refname)', pattern])
+  return result && result.code === 0 ? new Set(lines(result.out)) : null
+}
+
+/** `sinceMs` 뒤에 이 작업 폴더의 HEAD가 거쳐 간 로컬 브랜치. 최근 것부터 10개, 지금 브랜치는 뺀다. */
+async function visitedBranches(root, sinceMs, current) {
+  const entries = await reflog(root, 'HEAD', '%gd%x00%gs')
+  const branches = entries && (await localBranches(root, 'refs/heads'))
+  if (!branches) return []
+  const found = new Set()
+  for (const [selector, action] of entries) {
+    if (recordedAt(selector) < seconds(sinceMs)) continue
+    const moved = /^checkout: moving from (\S+) to (\S+)$/.exec(action)
+    if (!moved) continue
+    for (const name of [moved[2], moved[1]]) {
+      if (name !== current && branches.has(`refs/heads/${name}`)) found.add(name)
+    }
+  }
+  return [...found].slice(0, LIMITS.visitedBranches)
+}
+
+/** 하위 에이전트의 임시 브랜치만을 병합한 줄인가. 그 커밋은 이 세션이 시킨 일이다. */
+function mergesAgents(action) {
+  let names
+  const merge = MERGE.exec(action)
+  if (merge) {
+    names = merge[1].split(' ')
+  } else {
+    const resolved = RESOLVED_MERGE.exec(action)
+    if (!resolved) return false
+    names = (resolved[1] ?? resolved[2]).match(/'[^']+'/g).map((quoted) => quoted.slice(1, -1))
+  }
+  return names.every((name) => isAgentBranch(name.replace(/^refs\/heads\//, '')))
+}
+
+const isRebaseFinish = (action) => /^(rebase|pull)/.test(action) && action.includes(' (finish): ')
+
+/** 그 줄이 브랜치에 들여온 제품 파일. git이 실패하면 null. */
+async function productFiles(root, entry, before) {
+  const show = ['show', '--name-only', '--no-renames', '--format=', '-z']
+  const args = before === undefined
+    ? [...show, entry.sha, '--']
+    : [...show, '-m', '--first-parent', `${before}..${entry.sha}`, '--']
+  const result = await git(root, args)
+  if (!result) return null
+  if (result.code !== 0) return []
+  return result.out.split('\0').map((p) => p.replace(/^\n+/, '')).filter((p) => p && isProductFile(p))
+}
+
+/** `log[i]`가 셀 커밋이면 `{ sha, at, title }`, 아니면 false, 알 수 없으면 null. */
+async function counts(root, log, i, rule) {
+  const entry = log[i]
+  if (isRebaseFinish(entry.action)) return false
+  const agent = mergesAgents(entry.action)
+  if (!agent && !COUNTED.has(entry.action.slice(0, entry.action.indexOf(':')))) return false
+  const inSession = seconds(entry.at) >= rule.sessionStart
+  const afterCheck = rule.dirty.size > 0 && seconds(entry.at) >= rule.checked
+  if (!inSession && !afterCheck) return false
+  const before = agent ? log[i + 1]?.sha : undefined
+  if (agent && before === undefined) return false
+  const files = await productFiles(root, entry, before)
+  if (!files) return null
+  if (!(inSession ? files.length > 0 : files.some((p) => rule.dirty.has(p)))) return false
+  let title = entry.title
+  if (agent) {
+    // 병합 커밋의 제목(Merge branch 'worktree-agent-…')은 쓸모가 없다 — 들어온 쪽의 제목을 쓴다.
+    const merged = await git(root, ['show', '-s', '--format=%s', `${entry.sha}^2`, '--'])
+    if (!merged) return null
+    if (merged.code === 0) title = merged.out.replace(/\r?\n$/, '')
+  }
+  return { sha: entry.sha, at: entry.at, title }
+}
+
+/** 0 닿는다, 1 안 닿는다, null 알 수 없다. */
+async function isAncestor(root, ancestor, descendant) {
+  if (ancestor === descendant) return 0
+  const result = await git(root, ['merge-base', '--is-ancestor', ancestor, descendant])
+  return result && (result.code === 0 || result.code === 1) ? result.code : null
+}
+
+/**
+ * 브랜치에서 닿지 않게 된 커밋을 rebase가 옮겼는지 본다. 그 뒤의 rebase 마침 줄을 오래된 것부터 따라가며,
+ * rebase하기 직전의 브랜치에 닿던 것만 옮긴 것으로 친다(reset으로 먼저 버린 것은 따라가지 않는다).
+ * 옮겼으면 새 번호(시각은 원래 것), 버려졌으면 false, 알 수 없으면 null.
+ */
+async function followRebase(root, log, commit, ref) {
+  const seen = log.findIndex((e) => e.sha === commit.sha)
+  let { sha, title } = commit
+  for (let i = (seen < 0 ? log.length : seen) - 1; i >= 0; i--) {
+    if (!isRebaseFinish(log[i].action) || !log[i + 1]) continue
+    const carried = await isAncestor(root, sha, log[i + 1].sha)
+    if (carried === null) return null
+    if (carried === 0) ({ sha, title } = log[i])
+  }
+  if (sha === commit.sha) return false
+  const reachable = await isAncestor(root, sha, ref)
+  if (reachable === null) return null
+  return reachable === 0 && { sha, at: commit.at, title }
+}
+
+const answer = (counted) => ({ counted, own: counted[0] ?? null })
+
+/**
+ * `branch`에서 이 사람이 한 커밋. 체크아웃돼 있지 않은 브랜치에도 답한다.
+ * `prev`는 앞 결과의 `counted`다. 읽지 못했으면 null — 부르는 쪽은 앞 값을 그대로 둔다.
+ */
+async function ownCommits({ root, branch, prev, sessionStartedAt, hadDirtyFiles, dirtyCheckedAt }) {
+  if (!branch) return null
+  const kept = prev ?? []
+  const ref = `refs/heads/${branch}`
+  const found = await localBranches(root, ref)
+  if (!found) return null
+  if (!found.has(ref)) return answer(kept) // 지운 브랜치(또는 첫 커밋 전)
+  const entries = await reflog(root, ref, '%H%x00%gd%x00%gs%x00%s')
+  if (!entries) return null
+  const log = entries.map(([sha, selector, action, title]) => ({ sha, at: recordedAt(selector) * 1000, action, title }))
+
+  const rule = {
+    sessionStart: seconds(sessionStartedAt),
+    checked: seconds(dirtyCheckedAt),
+    dirty: new Set((hadDirtyFiles ?? []).map(toGitPath)),
+  }
+  const candidates = new Map(kept.map((c) => [c.sha, c])) // 한 번 센 것은 다시 따지지 않는다
+  for (let i = 0; i < log.length; i++) {
+    if (candidates.has(log[i].sha)) continue
+    const commit = await counts(root, log, i, rule)
+    if (commit === null) return null
+    if (commit) candidates.set(commit.sha, commit)
+  }
+
+  // 최근 것부터. 같은 초면 기록에서 뒤에 남은 것이 최근이다.
+  const position = (c) => {
+    const i = log.findIndex((e) => e.sha === c.sha)
+    return i < 0 ? log.length : i
+  }
+  const sorted = [...candidates.values()].sort((a, b) => b.at - a.at || position(a) - position(b))
+
+  const counted = new Map()
+  let reached = false // 닿는 것을 하나 찾으면 더 오래된 것은 확인하지 않는다
+  for (let commit of sorted) {
+    if (!reached) {
+      const state = await isAncestor(root, commit.sha, ref)
+      if (state === 0) reached = true
+      if (state === 1) {
+        const moved = await followRebase(root, log, commit, ref)
+        if (moved === false) continue
+        if (moved) {
+          commit = moved
+          reached = true
+        }
+      }
+    }
+    if (!counted.has(commit.sha)) counted.set(commit.sha, commit)
+  }
+  return answer([...counted.values()].slice(0, LIMITS.countedCommits))
+}
+
+module.exports = { visitedBranches, ownCommits }

@@ -808,3 +808,34 @@ repoTest('버린 것과 제목만 같은 내 다른 커밋은 짝이 아니다',
   assert.deepEqual(await own(repo, since, { branch: 'feat', prev: first.counted }), NONE)
   assert.deepEqual(await own(repo, since, { branch: 'feat' }), NONE)
 })
+
+repoTest('rebase가 옮기지 않은 내 커밋은 그 rebase에서 새로 쓴 커밋으로 바뀌지 않는다', async (repo) => {
+  repo.git('checkout', '-q', '-b', 'feat')
+  const since = repo.now()
+  const merged = repo.commit('merged')
+  repo.git('checkout', '-q', 'main')
+  repo.git('merge', '-q', 'feat')
+  repo.git('checkout', '-q', 'feat')
+  const mine = repo.commit('mine')
+  const first = await own(repo, since, { branch: 'feat' })
+  assert.deepEqual(shas(first), [mine, merged])
+  bringIn(repo, 'coworker', '--author', OTHER)
+
+  // 위의 남의 커밋만 edit로 멈추고 하나를 더 쓴다. mine은 옮겨지지 않는다.
+  repo.git(...todo('s/^pick/edit/'), 'rebase', '-q', '-i', 'HEAD~1')
+  repo.commit('extra')
+  repo.git('rebase', '--continue')
+  assert.equal(repo.head('HEAD~2'), mine)
+  const edited = await own(repo, since, { branch: 'feat', prev: first.counted })
+  assert.deepEqual(edited.own, first.own)
+
+  moveMain(repo)
+  repo.git('rebase', '-q', 'main')
+  const expected = { sha: repo.head('HEAD~2'), at: first.own.at, title: 'mine' }
+  const rebased = await own(repo, since, { branch: 'feat', prev: edited.counted })
+  assert.deepEqual(rebased.own, expected)
+
+  repo.git('reset', '-q', '--hard', 'HEAD~1') // extra를 버린다
+  const after = await own(repo, since, { branch: 'feat', prev: rebased.counted })
+  assert.deepEqual(after.own, expected)
+})

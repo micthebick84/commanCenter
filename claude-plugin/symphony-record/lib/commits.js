@@ -136,6 +136,7 @@ async function mateOf(root, sha, onto, end, started) {
 /**
  * 브랜치에서 닿지 않게 된 커밋의 번호가 바뀐 것인지 본다. 그 뒤의 기록을 오래된 것부터 따라간다.
  * - rebase 마침 줄: rebase하기 직전의 브랜치에 닿던 것만 따진다(reset으로 먼저 버린 것은 따라가지 않는다).
+ *   끝 번호에서도 닿으면 그 rebase가 옮기지 않은 것이라 그대로 둔다 — 짝을 찾으면 새로 쓴 다른 커밋으로 바뀐다.
  *   끝 번호가 아니라 옮긴 커밋 가운데 짝을 따라간다 — 끝 번호를 쓰면 `rebase --skip`·`drop`으로 버린 일 대신
  *   남의 커밋이 내 것이 된다.
  * - amend 줄: 바로 앞 기록이 이 커밋이면 그것을 고쳐 쓴 것이다. 세션 밖의 amend는 따로 세지 않으니 여기서 따라간다.
@@ -153,6 +154,9 @@ async function followMoved(root, log, commit, ref) {
       const carried = await isAncestor(root, sha, before)
       if (carried === null) return null
       if (carried !== 0) continue
+      const stayed = await isAncestor(root, sha, log[i].sha)
+      if (stayed === null) return null
+      if (stayed === 0) continue
       const mate = await mateOf(root, sha, onto[1], log[i].sha, log[i + 1].at)
       if (mate === null) return null
       if (mate) ({ sha, title } = mate)

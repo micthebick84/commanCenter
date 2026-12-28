@@ -26,6 +26,6 @@ A3에서 함께 본 것: 모르는 훅 이름은 플러그인 전체를 거부�
 | B5 | 기록 도구의 권한 물음이 레포마다 한 번을 넘지 않는가 | | | 사용자에게 묻고, 원치 않으면 Task 16에서 `report_work`를 뺀다 |
 | B6 | 워커·인터뷰 서비스가 띄운 claude에서 신호가 0건인가(`CLAUDE_CODE_ENTRYPOINT`가 `sdk-`로 시작하는가) | 된다 | 세션 기록 파일의 `entrypoint` 값만 셌다(1,899개, 2026-12-27): 워커 작업 폴더의 세션 `sdk-cli` 34개, 인터뷰 체크아웃 폴더의 세션 `sdk-ts` 41개, 데스크톱 앱의 세션 `claude-desktop`. 훅이 보는 `CLAUDE_CODE_ENTRYPOINT`가 기록의 값과 같음은 앱 세션에서 확인했다. 그 밖에 워커는 `--setting-sources project`, 인터뷰 서비스는 `settingSources: []`라 사용자 범위로 설치한 플러그인은 애초에 붙지 않는다 | 두 서비스의 claude 자식 env에 `SYMPHONY_RECORD_OFF=1`을 넣고 훅이 그것을 본다 |
 | B7 | 서브에이전트가 만든 임시 worktree를 `agent_id`와 폴더·브랜치 이름으로 알아볼 수 있는가(실제 이름을 적는다) | 이름으로는 된다 | 서브에이전트 하나를 임시 worktree로 띄워 보았다(2026-12-27): 폴더 `<본 저장소>/.claude/worktrees/agent-<16진수 17자>`, 브랜치 `worktree-agent-<같은 값>`. 워크플로가 띄운 것은 폴더 `wf_<실행 번호>-<순번>`, 브랜치 `worktree-wf_<같은 값>`이다. 바꾼 것이 없으면 끝나고 둘 다 저절로 사라진다. 훅 입력의 `agent_id`는 문서의 공통 칸에 있고 실제 값은 설치할 때 함께 본다 | 알려진 한계로 README에 적는다 |
-| B8 | `ExitPlanMode`를 matcher에 넣으면 `/plan`의 동작이 달라지는가 | | | matcher에서 뺀다 — 계획 모드 승인은 카드를 만들지 않고 첫 수정이 만든다 |
+| B8 | `ExitPlanMode`를 matcher에 넣으면 `/plan`의 동작이 달라지는가 | 달라진다(문서로 확인) | 문서가 답한다: 플러그인의 훅이 이 이름을 matcher에 적어 두면, 사이드바로 열리던 `/plan`이 예전 계획 모드로 열린다. 화면에서 견줘 보지는 않았다. 그래서 뺐다 | matcher에서 뺀다 — 계획 모드 승인은 카드를 만들지 않고 첫 수정이 만든다 |
 | B9 | `Stop`이 끊김·오류 때 안 오고 `Interrupt`·`StopFailure`가 오는가. 다른 PC의 CLI 버전이 모르는 훅 이름 때문에 플러그인 전체를 거부하지 않는가 | | | 거부하면 README에 최소 CLI 버전을 적고 `check`가 알려 준다 |
 | B10 | 다른 PC에도 `.superpowers/sdd/<계획>/progress.md`가 생기는가 | | | 진행 수는 도구 보고만 쓴다 |

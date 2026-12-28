@@ -17,6 +17,16 @@ const HOUR = 60 * 60_000
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 /** 훅은 고친 뒤에 뜨는 프로세스다. Windows에서는 파일의 시각이 바로 뒤에 잰 시각보다 1ms쯤 앞서기도 한다. */
 const hookStart = () => Date.now() + 10
+/**
+ * 시계가 눈에 띄게 지날 때까지 기다린다. 잇달아 뜨는 훅은 따로 된 프로세스라 시작한 시각이 다르지만 시험은 같은 밀리초에
+ * 보낼 수 있다. 리눅스에서는 파일의 시각이 바로 앞에 잰 시각보다 몇 ms 이르기도 하다.
+ */
+async function tick() {
+  const from = Date.now()
+  while (Date.now() < from + 12) await pause(4)
+}
+/** `ms` 전의 시각. 초까지만 쓴다 — Node 18의 utimes는 밀리초를 1쯤 작게 적기도 한다. */
+const past = (ms) => new Date(Math.floor((Date.now() - ms) / 1000) * 1000)
 const REPORT = 'mcp__plugin_symphony-record_record__report_work'
 const url = (name) => `https://git.example.com/team/${name}.git`
 
@@ -73,11 +83,15 @@ function pc(t, cwd) {
       await fire()
       delete self.limits
     },
-    fire(name, extra = {}, now = Date.now()) {
-      return applyEvent(self.through ?? store, {
-        session_id: self.session, transcript_path: '/t/MARKtranscript.jsonl', cwd: self.cwd, permission_mode: 'default',
-        hook_event_name: name, ...extra,
-      }, now, self.limits)
+    async fire(name, extra = {}, now = Date.now()) {
+      try {
+        return await applyEvent(self.through ?? store, {
+          session_id: self.session, transcript_path: '/t/MARKtranscript.jsonl', cwd: self.cwd, permission_mode: 'default',
+          hook_event_name: name, ...extra,
+        }, now, self.limits)
+      } finally {
+        await tick()
+      }
     },
     start: (source = 'startup', now) => self.fire('SessionStart', { source }, now),
     prompt: (now) => self.fire('UserPromptSubmit', { prompt: 'MARKprompt 비밀 이야기' }, now),
@@ -514,7 +528,7 @@ describe('셸로 고친 파일', { concurrency: 4 }, () => {
     await p.prompt(started)
     await p.stop(RUNNING)
     assert.equal(p.saved().turnAt, started)
-    const at = new Date(Date.now() - HOUR / 2)
+    const at = past(HOUR / 2)
     fs.utimesSync(repo.write('a.js'), at, at)
     await p.prompt()
     await p.stop()
@@ -525,7 +539,7 @@ describe('셸로 고친 파일', { concurrency: 4 }, () => {
     const repo = repoAt(t)
     const p = pc(t, repo.root)
     await p.prompt(Date.now() - HOUR)
-    const at = new Date(Date.now() - HOUR / 2)
+    const at = past(HOUR / 2)
     fs.utimesSync(repo.write('a.js'), at, at)
     await p.fire('Interrupt', { interrupt_source: 'escape' })
     await p.prompt()
@@ -574,7 +588,7 @@ describe('셸로 고친 파일', { concurrency: 4 }, () => {
     const repo = repoAt(t)
     const p = pc(t, repo.root)
     await p.prompt(Date.now() - 2 * HOUR)
-    const mine = new Date(Date.now() - 1.5 * HOUR)
+    const mine = past(1.5 * HOUR)
     fs.utimesSync(repo.write('mine.js'), mine, mine)
     await p.fire('UserPromptSubmit', { session_id: 'S2' }, Date.now() - HOUR)
     repo.write('unknown.js')
@@ -647,7 +661,7 @@ describe('셸로 고친 파일', { concurrency: 4 }, () => {
     const p = pc(t, repo.root)
     await p.prompt()
     repo.write('a.js')
-    await pause(20)
+    await tick()
     await p.report({ new_job: true })
     const [before, after] = p.items()
     assert.equal(before.session.newJobAt, undefined)
@@ -695,7 +709,7 @@ describe('진행 기록', { concurrency: 4 }, () => {
     repo.commit('앞일')
     await p.stop()
     assert.deepEqual(steps(p.lines().main), [2, 3])
-    await pause(20)
+    await tick()
     await p.prompt()
     repo.git('checkout', '-q', '-b', 'next')
     await p.edit(repo.write('b.js'))
@@ -710,7 +724,7 @@ describe('진행 기록', { concurrency: 4 }, () => {
     await p.prompt()
     await p.edit(repo.write('a.js'))
     repo.write(LEDGER, ledger(2))
-    await pause(20)
+    await tick()
     p.session = 'S2'
     await p.start()
     await p.prompt()
@@ -1260,11 +1274,11 @@ describe('새 일을 알린 훅이 폴더를 보는 사이에 생긴 일', { con
     await p.edit(repo.write('a.js'))
     await deliver()
     before(repo)
-    await pause(20)
+    await tick()
 
     const openedAt = Date.now()
     const during = async () => {
-      await pause(20)
+      await tick()
       await work(p, repo)
       await deliver()
     }
@@ -1366,9 +1380,9 @@ describe('새 일을 알린 훅이 폴더를 보는 사이에 생긴 일', { con
     const sha = repo.commit('앞일')
     await p.sent()
     await p.minuteLater()
-    await pause(20)
+    await tick()
     await p.dying(1, () => p.report({ new_job: true, title: '새 일' }))
-    await pause(20)
+    await tick()
     await p.edit(repo.write('b.js'))
     const values = p.items().filter((i) => i.session.newJobAt).flatMap((i) => i.lines).map((l) => [l.dirty, l.ownSha])
     assert.deepEqual(values, [[false, sha], [true, sha]])
@@ -1380,9 +1394,9 @@ describe('새 일을 알린 훅이 폴더를 보는 사이에 생긴 일', { con
       const p = pc(t, repo.root)
       await p.prompt()
       await edit(p, repo.write('a.js'))
-      await pause(20)
+      await tick()
       await p.dying(1, () => p.report({ new_job: true }))
-      await pause(20)
+      await tick()
       repo.git('checkout', '-q', '-b', 'next')
       repo.write('b.js')
       await p.stop()
@@ -1412,9 +1426,9 @@ describe('새 일을 알린 훅이 폴더를 보는 사이에 생긴 일', { con
     await p.edit(repo.write('a.js'))
     const file = repo.write('a.js')
     const early = hookStart()
-    await pause(20)
+    await tick()
     await p.dying(1, () => p.report({ new_job: true }))
-    await pause(20)
+    await tick()
     const second = repo.write('b.js')
     const late = hookStart()
     await p.edit(second, {}, late)
@@ -1432,7 +1446,7 @@ describe('새 일을 알린 훅이 폴더를 보는 사이에 생긴 일', { con
     await p.prompt()
     await p.edit(repo.write('a.js'))
     await p.sent()
-    await pause(20)
+    await tick()
     let updates = 0
     p.through = {
       ...p.store,
@@ -1441,7 +1455,7 @@ describe('새 일을 알린 훅이 폴더를 보는 사이에 생긴 일', { con
           delete p.through
           repo.commit('앞일')
           await p.dying(1, () => p.report({ new_job: true }))
-          await pause(20)
+          await tick()
           await p.edit(repo.write('b.js'))
         }
         return p.store.update(change)
@@ -1588,9 +1602,9 @@ describe('세션 신호의 레포', { concurrency: 4 }, () => {
       await p.stop()
       assert.equal(p.last().repo, undefined, '신호 앞에 고친 것으로는 붙이지 않는다')
       await p.prompt()
-      await pause(20)
+      await tick()
       a.write('y.js')
-      await pause(20)
+      await tick()
       await p.stop()
       assert.ok(p.items().filter((i) => i.session.newJobAt).every((i) => i.session.repo === repoHash(url('a'))))
       assert.equal(p.last().repo, repoHash(url('a')))
@@ -1602,7 +1616,7 @@ describe('세션 신호의 레포', { concurrency: 4 }, () => {
       const b = repoAt(t, 'b')
       await p.edit(a.write('x.js'))
       a.write('y.js')
-      await pause(20)
+      await tick()
       await p.edit(b.write('x.js'))
       await p.stop()
       assert.equal(p.items().at(-1).lines.find((l) => l.repo === repoHash(url('a'))).dirty, true)

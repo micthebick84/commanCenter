@@ -1,0 +1,14 @@
+{
+  "name": "symphony",
+  "description": "심포니 사내 플러그인",
+  "owner": {
+    "name": "Symphony"
+  },
+  "plugins": [
+    {
+      "name": "symphony-record",
+      "source": "./claude-plugin/symphony-record",
+      "description": "직접 하는 Claude 작업을 심포니 작업 탭에 남깁니다."
+    }
+  ]
+}

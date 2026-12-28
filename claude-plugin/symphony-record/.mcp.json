@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "record": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp/server.js"
+      ],
+      "env": {
+        "SYMPHONY_RECORD_SERVER_URL": "${user_config.server_url}",
+        "SYMPHONY_RECORD_TOKEN": "${user_config.token}"
+      },
+      "alwaysLoad": true
+    }
+  }
+}

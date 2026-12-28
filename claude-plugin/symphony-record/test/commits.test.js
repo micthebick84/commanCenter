@@ -514,3 +514,116 @@ test('260자를 넘는 경로', { skip: process.platform !== 'win32' }, async ()
     repo.cleanup()
   }
 })
+
+/** feat에서 base.js를 고친 내 커밋을 만들고, main에도 같은 파일을 고쳐 rebase가 충돌하게 한다. */
+function conflicting(repo, ...before) {
+  repo.git('checkout', '-q', '-b', 'feat')
+  for (const [message, ...files] of before) repo.commit(message, ...files)
+  repo.write('base.js', 'mine\n')
+  repo.git('commit', '-q', '-a', '-m', 'conflict')
+  repo.git('checkout', '-q', 'main')
+  repo.write('base.js', 'theirs\n')
+  repo.git('commit', '-q', '-a', '-m', 'theirs')
+  repo.git('checkout', '-q', 'feat')
+}
+
+for (const [name, start] of [
+  ['rebase', (repo) => repo.fail('rebase', 'main')],
+  ['pull --rebase', (repo) => repo.fail('pull', '--rebase', '.', 'main')],
+]) {
+  repoTest(`${name}에서 내 커밋을 skip하면 남의 커밋을 세지 않는다`, async (repo) => {
+    const since = repo.now()
+    conflicting(repo)
+    const first = await own(repo, since, { branch: 'feat' })
+    start(repo)
+    repo.git('rebase', '--skip')
+    assert.equal(repo.head(), repo.head('main'))
+    assert.deepEqual(await own(repo, since, { branch: 'feat', prev: first.counted }), NONE)
+    assert.deepEqual(await own(repo, since, { branch: 'feat' }), NONE)
+
+    // 그 뒤에 새로 한 커밋은 센다. 다시 rebase해도 버린 것은 돌아오지 않는다.
+    const fresh = repo.commit('fresh')
+    const counted = await own(repo, since, { branch: 'feat', prev: first.counted })
+    assert.equal(counted.own.sha, fresh)
+    repo.git('checkout', '-q', 'main')
+    repo.commit('theirs2')
+    repo.git('checkout', '-q', 'feat')
+    repo.git('rebase', '-q', 'main')
+    const moved = await own(repo, since, { branch: 'feat', prev: first.counted })
+    assert.equal(moved.own.sha, repo.head())
+    assert.equal(moved.own.title, 'fresh')
+    repo.git('reset', '-q', '--hard', 'HEAD~1')
+    assert.deepEqual(await own(repo, repo.now(), { branch: 'feat', prev: moved.counted }), NONE)
+  })
+
+  repoTest(`${name}에서 둘 가운데 하나만 skip하면 남은 것의 새 번호`, async (repo) => {
+    const since = repo.now()
+    conflicting(repo, ['kept'])
+    const first = await own(repo, since, { branch: 'feat' })
+    start(repo)
+    repo.git('rebase', '--skip')
+    const result = await own(repo, since, { branch: 'feat', prev: first.counted })
+    // 닿는 것을 하나 찾으면 더 오래된 것은 확인하지 않고 남기므로 own만 본다
+    assert.equal(result.own.sha, repo.head())
+    assert.equal(result.own.title, 'kept')
+  })
+}
+
+repoTest('내 커밋을 skip하면 앞서 병합된 내 커밋으로 돌아간다', async (repo) => {
+  const since = repo.now()
+  repo.git('checkout', '-q', '-b', 'feat')
+  const merged = repo.commit('merged')
+  repo.git('checkout', '-q', 'main')
+  repo.git('merge', '-q', 'feat')
+  repo.git('checkout', '-q', 'feat')
+  repo.write('base.js', 'mine\n')
+  repo.git('commit', '-q', '-a', '-m', 'conflict')
+  const first = await own(repo, since, { branch: 'feat' })
+  repo.git('checkout', '-q', 'main')
+  repo.write('base.js', 'theirs\n')
+  repo.git('commit', '-q', '-a', '-m', 'theirs')
+  repo.git('checkout', '-q', 'feat')
+  repo.fail('rebase', 'main')
+  repo.git('rebase', '--skip')
+  assert.deepEqual(shas(await own(repo, since, { branch: 'feat', prev: first.counted })), [merged])
+})
+
+/** 세션에서 센 커밋 둘을 만든 뒤, 새 세션이 시작되기 전에 마지막 것을 amend한다. */
+async function amendedOutside(repo) {
+  repo.git('checkout', '-q', '-b', 'feat')
+  const since = repo.now()
+  repo.commit('older')
+  repo.commit('mine')
+  const first = await own(repo, since, { branch: 'feat' })
+  repo.write('mine.js', 'amended\n')
+  repo.git('commit', '-q', '-a', '--amend', '-m', 'mine amended')
+  return { first, later: repo.now() }
+}
+
+repoTest('세션 밖 amend는 번호와 제목만 바뀐 것이다', async (repo) => {
+  const { first, later } = await amendedOutside(repo)
+  const expected = { sha: repo.head(), at: first.own.at, title: 'mine amended' }
+  const result = await own(repo, later, { branch: 'feat', prev: first.counted })
+  assert.deepEqual(result.own, expected)
+
+  repo.git('commit', '-q', '--amend', '-m', 'mine twice')
+  const latest = repo.now() // 두 번째 amend도 세션 밖이다
+  assert.deepEqual((await own(repo, latest, { branch: 'feat', prev: result.counted })).own,
+    { sha: repo.head(), at: first.own.at, title: 'mine twice' })
+
+  // 그 뒤의 rebase도 따라간다
+  repo.git('checkout', '-q', 'main')
+  repo.commit('upstream')
+  repo.git('checkout', '-q', 'feat')
+  repo.git('rebase', '-q', 'main')
+  assert.deepEqual((await own(repo, latest, { branch: 'feat', prev: first.counted })).own,
+    { sha: repo.head(), at: first.own.at, title: 'mine twice' })
+})
+
+repoTest('세션 밖에서 amend한 것을 reset으로 버리면 앞의 내 커밋', async (repo) => {
+  const { first, later } = await amendedOutside(repo)
+  repo.git('reset', '-q', '--hard', 'HEAD~1')
+  const result = await own(repo, later, { branch: 'feat', prev: first.counted })
+  assert.equal(result.own.title, 'older')
+  assert.equal(result.counted.length, 1)
+})

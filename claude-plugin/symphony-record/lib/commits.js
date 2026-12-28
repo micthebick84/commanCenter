@@ -105,18 +105,28 @@ async function isAncestor(root, ancestor, descendant) {
 }
 
 /**
- * 브랜치에서 닿지 않게 된 커밋을 rebase가 옮겼는지 본다. 그 뒤의 rebase 마침 줄을 오래된 것부터 따라가며,
- * rebase하기 직전의 브랜치에 닿던 것만 옮긴 것으로 친다(reset으로 먼저 버린 것은 따라가지 않는다).
- * 옮겼으면 새 번호(시각은 원래 것), 버려졌으면 false, 알 수 없으면 null.
+ * 브랜치에서 닿지 않게 된 커밋의 번호가 바뀐 것인지 본다. 그 뒤의 기록을 오래된 것부터 따라간다.
+ * - rebase 마침 줄: rebase하기 직전의 브랜치에 닿던 것만 옮긴 것으로 친다(reset으로 먼저 버린 것은 따라가지 않는다).
+ *   끝 번호가 `onto`면 옮긴 것이 하나도 없다 — 따라가면 `rebase --skip`으로 버린 일 대신 남의 커밋이 내 것이 된다.
+ * - amend 줄: 바로 앞 기록이 이 커밋이면 그것을 고쳐 쓴 것이다. 세션 밖의 amend는 따로 세지 않으니 여기서 따라간다.
+ * 바뀌었으면 새 번호(시각은 원래 것), 버려졌으면 false, 알 수 없으면 null.
  */
-async function followRebase(root, log, commit, ref) {
+async function followMoved(root, log, commit, ref) {
   const seen = log.findIndex((e) => e.sha === commit.sha)
   let { sha, title } = commit
   for (let i = (seen < 0 ? log.length : seen) - 1; i >= 0; i--) {
-    if (!isRebaseFinish(log[i].action) || !log[i + 1]) continue
-    const carried = await isAncestor(root, sha, log[i + 1].sha)
-    if (carried === null) return null
-    if (carried === 0) ({ sha, title } = log[i])
+    const before = log[i + 1]?.sha
+    if (before === undefined) continue
+    let moved = false
+    if (isRebaseFinish(log[i].action)) {
+      if (log[i].action.endsWith(` onto ${log[i].sha}`)) continue
+      const carried = await isAncestor(root, sha, before)
+      if (carried === null) return null
+      moved = carried === 0
+    } else if (log[i].action.startsWith('commit (amend):')) {
+      moved = before === sha
+    }
+    if (moved) ({ sha, title } = log[i])
   }
   if (sha === commit.sha) return false
   const reachable = await isAncestor(root, sha, ref)
@@ -168,7 +178,7 @@ async function ownCommits({ root, branch, prev, sessionStartedAt, hadDirtyFiles,
       const state = await isAncestor(root, commit.sha, ref)
       if (state === 0) reached = true
       if (state === 1) {
-        const moved = await followRebase(root, log, commit, ref)
+        const moved = await followMoved(root, log, commit, ref)
         if (moved === false) continue
         if (moved) {
           commit = moved

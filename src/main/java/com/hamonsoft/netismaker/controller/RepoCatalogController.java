@@ -44,7 +44,8 @@ public class RepoCatalogController {
     public List<RepoCatalogDto.View> listForUsers() {
         return service.listEnabled().stream().map(service::toView)
                 .map(RepoCatalogDto.View::withoutRouteHint)
-                .map(RepoCatalogDto.View::withoutDeployConfig).toList();
+                .map(RepoCatalogDto.View::withoutDeployConfig)
+                .map(RepoCatalogDto.View::withoutPrebuildCommand).toList();
     }
 
     @GetMapping("/api/admin/repo-catalog")

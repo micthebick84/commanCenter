@@ -45,7 +45,7 @@ import {
   isKeepBranchClose,
   KEEP_BRANCH_CHIP,
   patchButtonState,
-  formatMb,
+  formatFileSize,
   startArtifactDownload,
   startPatchDownload,
   MAIL_STATUS_LABEL,
@@ -575,7 +575,7 @@ function onAction(kind: NextActionKind) {
             <template v-if="patchState === 'download'">
               <span class="text-caption">
                 부분 패치 <code>{{ task.close.patch!.name }}</code>
-                <template v-if="task.close.patch!.sizeBytes != null"> · {{ formatMb(task.close.patch!.sizeBytes) }}</template>
+                <template v-if="task.close.patch!.sizeBytes != null"> · {{ formatFileSize(task.close.patch!.sizeBytes) }}</template>
                 <template v-if="task.close.patch!.fileCount != null"> · 파일 {{ task.close.patch!.fileCount }}개</template>
               </span>
               <q-btn
@@ -594,7 +594,7 @@ function onAction(kind: NextActionKind) {
           </div>
           <div v-if="task.close.artifact" class="q-mt-sm row items-center" style="gap: 8px" data-test="close-artifact">
             <q-icon name="inventory_2" color="grey-7" />
-            <span class="text-caption">산출물 <code>{{ task.close.artifact.name }}</code> · {{ formatMb(task.close.artifact.sizeBytes) }}</span>
+            <span class="text-caption">산출물 <code>{{ task.close.artifact.name }}</code> · {{ formatFileSize(task.close.artifact.sizeBytes) }}</span>
             <q-btn
               v-if="canDownloadArtifact"
               dense

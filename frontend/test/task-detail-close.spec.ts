@@ -630,6 +630,14 @@ describe('pages/tasks/[id] — 작업 종료 (스펙 2026-10-13 §6)', () => {
       assign.mockRestore()
     })
 
+    it('1MB보다 작은 패치는 0.0 MB가 아니라 KB로 보인다', async () => {
+      setMe('alice')
+      const w = await mountWith({ ...closed, close: { ...emptyClose, patchMode: 'REQUIRED', patch: { ...patch, sizeBytes: 40_960 } } })
+      expect(w.find('[data-test="close-patch"]').text()).toContain('40 KB')
+      expect(w.find('[data-test="close-patch"]').text()).not.toContain('0.0 MB')
+      w.unmount()
+    })
+
     it('변경 없음이면 버튼 대신 글자를 보인다', async () => {
       setMe('alice')
       const w = await mountWith({

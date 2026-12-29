@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { closeSteps, obsidianLink, canSkipArtifact, canSkipPatch, patchButtonState, startPatchDownload, formatMb, startArtifactDownload, MAIL_STATUS_LABEL, isKeepBranchClose, KEEP_BRANCH_CHIP, type CloseView } from './taskClose'
+import { closeSteps, obsidianLink, canSkipArtifact, canSkipPatch, patchButtonState, startPatchDownload, formatFileSize, startArtifactDownload, MAIL_STATUS_LABEL, isKeepBranchClose, KEEP_BRANCH_CHIP, type CloseView } from './taskClose'
 
 describe('closeSteps', () => {
   it('끝난 단계는 done, 종료중이면 다음 단계가 current', () => {
@@ -100,8 +100,18 @@ describe('부분 패치 (스펙 2026-11-10)', () => {
 })
 
 describe('산출물 표시·내려받기', () => {
-  it('크기는 MB 소수 1자리, 메일 상태는 한국어', () => {
-    expect(formatMb(265_911_624)).toBe('253.6 MB')
+  it.each([
+    [265_911_624, '253.6 MB'],
+    [1_048_576, '1.0 MB'],
+    [1_048_575, '1.0 MB'], // 1024 KB로 적지 않는다
+    [52_000, '51 KB'],
+    [1_024, '1 KB'],
+    [800, '800 B'],
+    [0, '0 B'],
+  ])('크기 %i바이트는 %s', (bytes, label) => {
+    expect(formatFileSize(bytes)).toBe(label)
+  })
+  it('메일 상태는 한국어', () => {
     expect(MAIL_STATUS_LABEL.FAILED).toBe('메일 실패')
   })
   it('download-link를 POST하고 받은 주소로 이동한다', async () => {

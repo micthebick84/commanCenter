@@ -120,6 +120,22 @@ describe('DesignReviewCard — 크게 보기', () => {
     w.unmount()
   })
 
+  it.each(['null', '{}', '읽을 수 없음'])('목업 값이 목록이 아니면(%s) 목업 없이 설계 글을 보여 준다', (mockupFilesJson) => {
+    const w = mount(DesignReviewCard, {
+      props: {
+        taskId: 12,
+        status: 'DESIGN_REVIEW',
+        design: baseDesign({ mockupFilesJson }),
+        isAdmin: true,
+      },
+    })
+    expect(w.text()).toContain('# 설계')
+    expect(w.find('[data-test="design-approve"]').exists()).toBe(true)
+    expect(w.find('[data-test="design-open-large"]').exists()).toBe(false)
+    expect(w.find('iframe').exists()).toBe(false)
+    w.unmount()
+  })
+
   it('never shows the Claude Design link or the upload-failed chip, even for old rows with a designUrl', () => {
     const w = mount(DesignReviewCard, {
       props: {

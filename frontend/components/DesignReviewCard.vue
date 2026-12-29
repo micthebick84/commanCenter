@@ -37,7 +37,8 @@ const MAX_REJECTS = 3
 
 const mockups = computed<MockupFile[]>(() => {
   try {
-    return JSON.parse(props.design.mockupFilesJson) as MockupFile[]
+    const parsed = JSON.parse(props.design.mockupFilesJson)
+    return Array.isArray(parsed) ? parsed : []
   } catch {
     return []
   }

@@ -40,7 +40,7 @@
 
 ### Cloudflare HTTPS(실제 TLS 경로)
 
-이 브랜치의 `dns::Cloudflare`를 쓰는 작은 임시 프로그램으로 운영 API 주소에 가짜 토큰·가짜 존 id를 보냈다. 결과는 `Cloudflare API GET 실패 (HTTP 400): 9106 Authentication failed (status: 400)` — 인증서·TLS 오류 없이 HTTP 응답까지 갔다(native-tls/SChannel + OS 인증서 저장소, C 컴파일러 없이 빌드, `windows-sys` 0.59). 실제 토큰으로 레코드를 만들고 지우는 것은 라이브 전환 때 처음 돈다.
+이 브랜치의 `dns::Cloudflare`를 쓰는 작은 임시 프로그램으로 운영 API 주소에 가짜 토큰·가짜 존 id를 보냈다. 결과는 `Cloudflare API GET 실패 (HTTP 400): 9106 Authentication failed (status: 400)` — 인증서·TLS 오류 없이 HTTP 응답까지 갔다(native-tls/SChannel + OS 인증서 저장소, C 컴파일러 없이 빌드, `windows-sys` 0.59). 실제 토큰으로 레코드를 만들고 지우는 것은 라이브 전환 때 처음 돈다(그 뒤 확인됨 — 아래 "확인하지 못한 것").
 
 ## 정리
 
@@ -71,17 +71,17 @@
 ## 확인하지 못한 것
 
 - 실제 포트 충돌 문구(원격 서버의 다른 프로그램이 포트를 잡은 경우) — 가짜 도구 시험만 있다.
-- 실제 Cloudflare 레코드 만들기·지우기(실제 토큰) — 라이브 전환 때.
-- WAR 설정 파일 덮어쓰기를 Rust 경로로 실제 Tomcat에 적용 — Java 경로는 2026-11-24에 확인했다. Rust는 가짜 도구 시험과 같은 `docker create → cp → start` 순서만 확인했다.
-- JDK 8·Maven 도구(`jdk8-maven`) 미리 빌드 — 라이브 `~/.m2`를 같이 쓰지 않으려고 도구 없는 명령으로만 시험했다.
-- 리눅스 CI(`libssl-dev`·`pkg-config` 단계 포함) — 푸시 뒤 CI에서.
-- 배포 중 Rust 워커 상주 메모리 — 라이브 전환 뒤 잰다.
+- (확인됨) 실제 Cloudflare 레코드 만들기·지우기(실제 토큰) — 라이브 워커 로그에 만들기 2026-12-02부터 20회, 지우기 2026-12-03부터 12회(2026-12-29에 셈).
+- (확인됨, 2026-12-02 라이브 배포) WAR 설정 파일 덮어쓰기를 Rust 경로로 실제 Tomcat에 적용 — Java 경로는 2026-11-24에 확인했다. Rust는 가짜 도구 시험과 같은 `docker create → cp → start` 순서만 확인했다.
+- (확인됨, 라이브 배포·부분 패치 빌드) JDK 8·Maven 도구(`jdk8-maven`) 미리 빌드 — 라이브 `~/.m2`를 같이 쓰지 않으려고 도구 없는 명령으로만 시험했다.
+- (확인됨) 리눅스 CI(`libssl-dev`·`pkg-config` 단계 포함) — 푸시 뒤 CI에서 통과했다.
+- 배포 중 Rust 워커 상주 메모리 — 아직 재지 않았다. 배포 중이 아닐 때는 11.1 MB(private bytes, 2026-12-29, 켠 지 약 4.7일)였다.
 
 ## 측정(스펙 §13)
 
 | 항목 | 값 |
 |---|---|
-| Rust가 처리한 실제(라이브) 배포 | 0건 — 라이브 전환 전 |
+| Rust가 처리한 실제(라이브) 배포 | 이 문서를 쓸 때는 0건(라이브 전환 전). 2026-12-29 새벽 DB 백업 기준으로 Rust 워커가 보고한 배포완료 20건·배포실패 2건·배포 중지 2건. 실패 둘은 모두 2026-12-12이고, 하나는 오프라인 빌드에 필요한 라이브러리가 저장소에 없었고 하나는 원인을 확정하지 못했다 |
 | 격리 끝-끝 | 위 7가지 경우 모두 기대대로 |
 | 2단계 동안 Java 배포 코드가 바뀌어 계약 시험이 잡은 횟수 | 0회(분기 시점 `8e60748` 이후 main 변경 없음) |
 | 코드 줄 수(대략) | Rust 2단계 모듈 7개(`deploy`·`docker`·`dns`·`dockerfile`·`prebuild`·`overrides`·`worktree`, 모듈 안 단위 시험 포함) 3,981줄 / Rust 시험 파일 9,728줄 / 같은 범위 Java(`DeployService`·`DeployPrebuilder`·`deploy/` 12개 파일, Java에 남는 GC 계획 포함) 2,538줄 |

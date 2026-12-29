@@ -21,7 +21,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * closePatch를 알리지 않은 워커(Rust 워커 등)는 부분 패치(close_patch_mode=REQUIRED)를 만드는 종료대기를 claim하지 못한다 —
+ * closePatch를 알리지 않은 워커(구버전 워커)는 부분 패치(close_patch_mode=REQUIRED)를 만드는 종료대기를 claim하지 못한다 —
  * 패치 없이 병합해 버리기 때문. 패치 모드가 없는(null) 종료대기는 어느 종료 워커나 받는다.
  * RUN_TESTCONTAINERS=true 전용 (이 PC에는 Docker가 없어 CI가 돌린다).
  */

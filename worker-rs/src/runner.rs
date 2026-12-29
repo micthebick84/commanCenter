@@ -10,7 +10,8 @@
 //! group (see [`jobs`]); at shutdown the job threads are waited for at most 5 s.
 //! A claim of a kind this worker is not configured for is fatal too (fail-stop): [`run_with`]
 //! stops every thread and returns the reason, and `main` ends the process with exit code 1 -
-//! the server's dead-worker recovery then requeues what was captured.
+//! the server's dead-worker recovery then puts what was captured back in the queue or marks it
+//! failed, depending on its state.
 
 use crate::analysis::{self, Deps};
 use crate::api::ApiClient;
@@ -661,7 +662,7 @@ impl Shared<'_> {
                         // Fail-stop: a server that ignored `kinds` would otherwise hand this
                         // worker one foreign task per poll. Not processed, not reported.
                         log::error(&format!(
-                            "task {} has kind {} which this worker does not process - stopping; the server's dead-worker recovery requeues it",
+                            "task {} has kind {} which this worker does not process - stopping; the server's dead-worker recovery puts it back in the queue or marks it failed, depending on its state",
                             task.id, task.kind
                         ));
                         return Err(fatal_wrong_kind(&task.kind, task.id));

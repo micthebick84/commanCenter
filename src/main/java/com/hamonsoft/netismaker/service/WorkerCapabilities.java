@@ -18,7 +18,7 @@ package com.hamonsoft.netismaker.service;
  *                  모드를 몰라 그냥 병합해 버린다
  * @param deployOverrides 배포 설정이 있는 레포·고른 DB 연결이 있는 배포대기를 받을 수 있다 (스펙 2026-11-24) — 구버전 워커는
  *                  덮어쓰기 필드를 버리고 저장된 env로만 배포한다
- * @param closePatch 부분 패치(close_patch_mode=REQUIRED)를 만드는 종료대기를 받을 수 있다 — 이 토큰이 없는 워커(Rust 워커 등)에게
+ * @param closePatch 부분 패치(close_patch_mode=REQUIRED)를 만드는 종료대기를 받을 수 있다 — 이 토큰이 없는 워커(구버전 워커)에게
  *                  부분 패치 종료를 넘기면 패치 없이 병합해 버린다
  */
 public record WorkerCapabilities(boolean refRepos, boolean fixRounds, boolean dbWrite, boolean mockups,

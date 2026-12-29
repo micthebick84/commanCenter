@@ -1,7 +1,7 @@
 # Rust 워커 시범
 
 워커 데몬 일부를 Rust(`worker-rs/`)로 옮겨 보는 시범이다. 설계는 `docs/superpowers/specs/2026-11-28-rust-worker-skeleton-design.md`, 구현 계획은 `docs/superpowers/plans/2026-11-28-rust-worker-skeleton.md`.
-이 문서는 시범의 목적, 단계, 다음 단계로 가는 판단 기준과 측정 방법, 남긴 후속 항목을 모은다. 측정 결과는 `docs/rust-pilot/phase1-results.md`(1단계)·`docs/rust-pilot/phase2-results.md`(2단계)에 따로 적는다. 2단계 설계는 `docs/superpowers/specs/2026-11-29-rust-worker-deploy-design.md`, 계획은 `docs/superpowers/plans/2026-11-29-rust-worker-deploy.md`.
+이 문서는 시범의 목적, 단계, 다음 단계로 가는 판단 기준과 측정 방법, 남긴 후속 항목을 모은다. 측정 결과는 `docs/rust-pilot/phase1-results.md`(1단계)·`docs/rust-pilot/phase2-results.md`(2단계)·`docs/rust-pilot/worker-close-results.md`(종료 단계)·`docs/rust-pilot/phase3-results.md`(3단계)에 따로 적는다. 결과 문서는 그날 잰 기록이고, 지금 라이브에서 켜져 있는지는 아래 단계 표가 기준이다. 2단계 설계는 `docs/superpowers/specs/2026-11-29-rust-worker-deploy-design.md`, 계획은 `docs/superpowers/plans/2026-11-29-rust-worker-deploy.md`.
 
 ## 시범의 목적 (세 가지)
 
@@ -14,11 +14,11 @@
 | 단계 | 범위 | 상태 |
 |---|---|---|
 | 1단계 | 뼈대 + 분석(ANALYSIS) 경로: 하트비트, 기동 알림, 폴링, git 캐시, claude 실행, 결과 파싱, 보고 재시도, 유실 보고 재전송, claude 로그인 판정. 기본은 꺼짐(`WORKER_RS_ENABLED=true`일 때만 기동) | 병합됨(라이브, 2026-11-28) |
-| 2단계 | 배포(DEPLOY)·배포 중지(UNDEPLOY) 처리: 미리 빌드, Dockerfile 생성, 설정 파일 덮어쓰기, docker, 공개 주소(Cloudflare DNS). 기본은 꺼짐(`WORKER_RS_KINDS`에 `DEPLOY`를 넣어야 함) | 구현됨, 라이브 전환은 사용자 결정 |
-| 종료 단계 | 종료(CLOSE) 처리: 병합(GitLab REST·GitHub `gh`), 배포 중지, 납품 산출물 보관, 노트, 브랜치·worktree 정리. Java `TaskCloser`를 읽고 옮겨 단계 순서·재시도 건너뛰기·실패 문구를 맞췄고(계약 파일 `worker-rs/contract/`의 종료 파일들은 본문·문구·사례만 지킨다 — 순서·사전 확인·설정 기본값은 지키지 않는다, 아래 "종료 단계"의 계약 절), 부분 패치도 만든다(2026-12-15, 설계 `docs/superpowers/specs/2026-12-15-rust-worker-close-patch-design.md`). 기본은 꺼짐(`WORKER_RS_KINDS`에 `CLOSE`를 넣어야 함). 설계 `docs/superpowers/specs/2026-12-01-rust-worker-close-design.md` | 구현됨, 라이브 전환은 2단계 조건(Rust 처리 배포 10건, Rust 탓 실패 0)이 찬 뒤 사용자 결정 |
-| 3단계(B) | 사용량 이벤트 수집과 관리자 사용량 보고를 비동기 Rust 서비스(`usage-rs/`)로. 스위치 셋 모두 기본 꺼짐(아래 "3단계") | 구현됨, 라이브 전환은 단계마다 사용자 결정 |
-| 주기 작업 | 상태 대조·도커/DNS 정리·사용량 수집·worktree 정리·레포 캐시 정리. 기본은 꺼짐(`WORKER_RS_JOBS`가 빈 값이면 모두 Java, 아래 "주기 작업") | 구현됨, 라이브 전환은 단계마다 사용자 결정 |
-| 이후 | 구현·디자인 처리 여부 | 2단계·종료 단계 결과를 보고 결정 |
+| 2단계 | 배포(DEPLOY)·배포 중지(UNDEPLOY) 처리: 미리 빌드, Dockerfile 생성, 설정 파일 덮어쓰기, docker, 공개 주소(Cloudflare DNS). 기본은 꺼짐(`WORKER_RS_KINDS`에 `DEPLOY`를 넣어야 함) | 라이브(2026-11-30 배포 전담 전환, 첫 실제 배포 2026-12-02) |
+| 종료 단계 | 종료(CLOSE) 처리: 병합(GitLab REST·GitHub `gh`), 배포 중지, 납품 산출물 보관, 노트, 브랜치·worktree 정리. Java `TaskCloser`를 읽고 옮겨 단계 순서·재시도 건너뛰기·실패 문구를 맞췄고(계약 파일 `worker-rs/contract/`의 종료 파일들은 본문·문구·사례만 지킨다 — 순서·사전 확인·설정 기본값은 지키지 않는다, 아래 "종료 단계"의 계약 절), 부분 패치도 만든다(2026-12-15, 설계 `docs/superpowers/specs/2026-12-15-rust-worker-close-patch-design.md`). 기본은 꺼짐(`WORKER_RS_KINDS`에 `CLOSE`를 넣어야 함). 설계 `docs/superpowers/specs/2026-12-01-rust-worker-close-design.md` | 라이브(2026-12-10 전환, 첫 실제 종료 2026-12-15, 부분 패치는 2026-12-16에 켬). 2단계 조건의 배포 10건이 차기 전(그때 배포완료 7건)에 사용자 결정으로 앞당겼다 |
+| 3단계(B) | 사용량 이벤트 수집과 관리자 사용량 보고를 비동기 Rust 서비스(`usage-rs/`)로. 스위치 셋 모두 기본 꺼짐(아래 "3단계") | 라이브(2026-12-07, 스위치 셋 모두 켬) |
+| 주기 작업 | 상태 대조·도커/DNS 정리·사용량 수집·worktree 정리·레포 캐시 정리. 기본은 꺼짐(`WORKER_RS_JOBS`가 빈 값이면 모두 Java, 아래 "주기 작업") | 라이브(2026-12-23 1단계, 2026-12-24 2~4단계 — 이 PC의 Java 워커는 띄우지 않는다) |
+| 이후 | 구현·디자인 처리 여부 | 아직 정하지 않음 — 2단계·종료 단계 결과를 보고 결정(2026-12-24부터 구현·디자인은 다른 PC의 Java 워커가 맡는다) |
 
 숨기지 않을 사실: 분석 경로는 현재 운영에서 거의 도달하지 않는다(작업 등록은 승인대기 → 인터뷰로 가고, 워커 분석 큐는 `분석실패` 재시도 때만 생긴다). 1단계의 분석은 가장 짧은 끝-끝 경로라서 고른 시험용 레일이고, 실제 일감 검증은 2단계(배포)부터다.
 
@@ -54,7 +54,7 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN,CLOSE
 
 ## 종료 단계: 전환·되돌리기·주의
 
-Rust 워커가 종료(CLOSE)를 처리한다. 2단계와 같은 전담 방식이라 Java 워커는 종료를 내려놓는다(두 워커가 같은 레포의 MR 병합·브랜치 삭제를 동시에 돌리면 겹친다). 전환 조건은 2단계 조건이 찼고 진행 중인 종료(`종료중`)가 없을 때이며, 사용자 승인으로 한다.
+Rust 워커가 종료(CLOSE)를 처리한다. 2단계와 같은 전담 방식이라 Java 워커는 종료를 내려놓는다(두 워커가 같은 레포의 MR 병합·브랜치 삭제를 동시에 돌리면 겹친다). 전환 조건은 2단계 조건이 찼고 진행 중인 종료(`종료중`)가 없을 때이며, 사용자 승인으로 한다(실제로는 배포 10건이 차기 전에 앞당겨 전환했다 — 위 단계 표).
 
 **전환** — 진행 중인 종료가 없을 때 `public.env`의 두 줄을 아래 값으로 바꾸고 두 워커를 재기동한다(`stop-public.ps1 -Only worker-rs`·`-Only worker` → 작업 스케줄러).
 
@@ -89,11 +89,11 @@ WORKER_KINDS=ANALYSIS,IMPLEMENTATION,DESIGN
 
 **Java와 다르게 한 것**(의도한 차이, 목록은 `worker-rs/README.md` "Task close"): 예상 못 한 오류의 실패 사유에 Java 예외 클래스 이름이 없다(`<단계> 실패: <원인>`). 실패 사유·로그·노트 본문의 토큰은 길이를 자르기 전에 가리고, 설정된 토큰과 토큰 모양 문자열도 가린다(Java는 자른 뒤 가려 반쪽짜리 자격 증명 URL이 남을 수 있다). head sha가 비어 있으면 MR이 이미 병합됐어도 거부한다. 부분 패치의 `PATCH-INFO.txt` `빌드 명령:` 줄은 설정된 토큰·URL 자격 증명·토큰 모양 문자열을 가려 쓴다(Java는 그대로 쓴다). 사용량 비용은 JSON 숫자 글자 그대로 둔다.
 
-**계약** — `worker-rs/contract/`의 종료 파일은 Java가 만든다. 지키는 것은 본문·문구·사례다: claim·진행 보고·결과·산출물 업로드 요청의 본문, 고정 문구 조각(`close-texts.json` — 목록에 있는 리터럴마다 Java 소스에 나오는 횟수), 노트·폴더 프롬프트 전문, 순수 함수 사례(노트 쓰기·메타·정리, 폴더 고르기, 사용량 합, 배포한 적 없음, 산출물 고르기, 맨 토큰 가리기, GitLab·`gh` 요청 사례). 부분 패치는 `patch-texts.json`·`patch-constants.json`·`patch-calls.json`·`patch-manifest-java.json`·`cases/`의 패치 사례(`WorkerRsPatchContractTest`·`WorkerRsPatchCasesTest`·`WorkerRsPatchScanCasesTest`)가 같은 방식으로 지키고, `worker-rs/tests/patch_texts.rs`가 패치 문구를 Rust 소스와 양방향으로 대조한다. 이것들이 다루는 Java 코드를 바꾸면 `WorkerRsCloseContractTest`·`WorkerRsCloseCasesTest`·`WorkerRsCloseRequestCasesTest`·`WorkerRsPatch*`가 실패한다. **지키지 않는 것**: `TaskCloser.process`의 단계 순서·건너뛰기·사전 확인, 종료 설정 이름과 기본값(`application-worker.yml`의 `CLOSE_*`·`BRANCH_PREFIX`), `WorktreeService.discard`의 worktree 종류, `ClaudeExecAdapter.NO_TOOLS_ARGS`, `ArtifactPublisher`의 꺼내기 순서(`create` → `cp` → `rm -f`)와 시간 상한, 문구 목록에 없는 새 문구 — 이것들은 Rust 코드와 시험이 Java를 읽고 옮긴 것이라 Java가 바뀌어도 Java 시험은 초록이다. 그래서 Java 종료 코드(부분 패치 `workerdaemon/patch/*`·`DeployPrebuilder.buildOnly`·`GitRepoCache.fetchPatchCommits`·`WorktreeService.createAtCommit` 포함)를 바꾸는 PR은 같은 PR에서 `worker-rs`를 맞추고 `Worker RS (cargo test)` 잡(**필수 체크**, 2026-12-03부터)이 초록인 것을 보고 병합한다(`CLAUDE.md`). 그 잡이 필수라 Rust 종료 코드가 깨진 채 병합되지는 않지만, Java 종료 코드만 바뀐 PR은 계약 파일이 안 바뀌어 이 잡이 초록이다. 그 남은 빈틈(Java 쪽에 소스 지문·흐름 golden·새 문구 검사·설정 기본값 golden을 더하는 것)은 종료를 Rust로 전환하기 전에 할 후속 작업이다. 갱신은 `./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' --tests '*WorkerRsCloseContractTest' --tests '*WorkerRsCloseCasesTest' --tests '*WorkerRsCloseRequestCasesTest' --tests '*WorkerRsPatch*' -Dcontract.update=true --no-daemon` 뒤에 `cd worker-rs && cargo test --locked --features test-bins`. CI `Worker RS (cargo test)` 잡은 같은 `cargo test --locked --features test-bins`에 `--no-fail-fast`를 더해 돌리므로 새 시험 파일도 따로 설정 없이 돈다.
+**계약** — `worker-rs/contract/`의 종료 파일은 Java가 만든다. 지키는 것은 본문·문구·사례다: claim·진행 보고·결과·산출물 업로드 요청의 본문, 고정 문구 조각(`close-texts.json` — 목록에 있는 리터럴마다 Java 소스에 나오는 횟수), 노트·폴더 프롬프트 전문, 순수 함수 사례(노트 쓰기·메타·정리, 폴더 고르기, 사용량 합, 배포한 적 없음, 산출물 고르기, 맨 토큰 가리기, GitLab·`gh` 요청 사례). 부분 패치는 `patch-texts.json`·`patch-constants.json`·`patch-calls.json`·`patch-manifest-java.json`·`cases/`의 패치 사례(`WorkerRsPatchContractTest`·`WorkerRsPatchCasesTest`·`WorkerRsPatchScanCasesTest`)가 같은 방식으로 지키고, `worker-rs/tests/patch_texts.rs`가 패치 문구를 Rust 소스와 양방향으로 대조한다. 이것들이 다루는 Java 코드를 바꾸면 `WorkerRsCloseContractTest`·`WorkerRsCloseCasesTest`·`WorkerRsCloseRequestCasesTest`·`WorkerRsPatch*`가 실패한다. **지키지 않는 것**: `TaskCloser.process`의 단계 순서·건너뛰기·사전 확인, 종료 설정 이름과 기본값(`application-worker.yml`의 `CLOSE_*`·`BRANCH_PREFIX`), `WorktreeService.discard`의 worktree 종류, `ClaudeExecAdapter.NO_TOOLS_ARGS`, `ArtifactPublisher`의 꺼내기 순서(`create` → `cp` → `rm -f`)와 시간 상한, 문구 목록에 없는 새 문구 — 이것들은 Rust 코드와 시험이 Java를 읽고 옮긴 것이라 Java가 바뀌어도 Java 시험은 초록이다. 그래서 Java 종료 코드(부분 패치 `workerdaemon/patch/*`·`DeployPrebuilder.buildOnly`·`GitRepoCache.fetchPatchCommits`·`WorktreeService.createAtCommit` 포함)를 바꾸는 PR은 같은 PR에서 `worker-rs`를 맞추고 `Worker RS (cargo test)` 잡(**필수 체크**, 2026-12-03부터)이 초록인 것을 보고 병합한다(`CLAUDE.md`). 그 잡이 필수라 Rust 종료 코드가 깨진 채 병합되지는 않지만, Java 종료 코드만 바뀐 PR은 계약 파일이 안 바뀌어 이 잡이 초록이다. 그 남은 빈틈(Java 쪽에 소스 지문·흐름 golden·새 문구 검사·설정 기본값 golden을 더하는 것)은 종료를 Rust로 전환하기 전에 하려던 후속 작업인데, 하지 않은 채 2026-12-10에 전환했고 아직 남아 있다. 갱신은 `./gradlew test --tests '*WorkerRsContractTest' --tests '*WorkerRsDeployCasesTest' --tests '*WorkerRsCloseContractTest' --tests '*WorkerRsCloseCasesTest' --tests '*WorkerRsCloseRequestCasesTest' --tests '*WorkerRsPatch*' -Dcontract.update=true --no-daemon` 뒤에 `cd worker-rs && cargo test --locked --features test-bins`. CI `Worker RS (cargo test)` 잡은 같은 `cargo test --locked --features test-bins`에 `--no-fail-fast`를 더해 돌리므로 새 시험 파일도 따로 설정 없이 돈다.
 
 ## 주기 작업: 담당·켜는 순서·되돌리기·점검
 
-설계 `docs/superpowers/specs/2026-12-22-rust-worker-periodic-jobs-design.md`. Java 워커의 주기 작업 다섯 개를 worker-rs도 할 수 있게 했다. **병합만으로는 아무것도 켜지지 않는다** — `WORKER_RS_JOBS`가 비어 있으면 다섯 작업 모두 지금처럼 Java가 한다.
+설계 `docs/superpowers/specs/2026-12-22-rust-worker-periodic-jobs-design.md`. Java 워커의 주기 작업 다섯 개를 worker-rs도 할 수 있게 했다. **병합만으로는 아무것도 켜지지 않는다** — `WORKER_RS_JOBS`가 비어 있으면 다섯 작업 모두 Java가 한다.
 
 | `WORKER_RS_JOBS` 이름 | 작업 | 실행 때 | Java에서 끄는 스위치 |
 |---|---|---|---|
@@ -245,4 +245,4 @@ Get-ChildItem src\main\java\com\hamonsoft\netismaker\workerdaemon -Filter *.java
 - (고침, 2026-12-25) Java 워커가 사용량이 든 유실 보고 줄을 다시 읽지 못해 재전송 없이 바로 `<WORKER_ID>.dead.jsonl`로 옮기던 문제 — `SilentLossTracker`가 모르는 속성을 무시하고 읽는다. Java 워커마다 새 jar로 바꾸고 재기동해야 반영되고, 그 전에 dead 파일로 간 줄은 다시 보내지 않는다.
 - 유닉스에서의 Java·Rust 레포 잠금 호환(원격 macOS 워커로 넓힐 때). 호환 실측은 Windows에서만 했고, 유닉스에서는 두 쪽의 잠금 방식이 달라 캐시 공유가 보장되지 않는다.
 - 구현·디자인 이식(PC 단위 주기 작업의 담당은 위 "주기 작업"에서 정했다).
-- `Worker RS (cargo test)`·`Usage RS (cargo test)`를 main 브랜치 보호의 필수 체크로 넣는 저장소 설정은 병합 직후 사용자 확인을 받고 바꾼다(2026-12-03).
+- (고침, 2026-12-03) `Worker RS (cargo test)`·`Usage RS (cargo test)`를 main 브랜치 보호의 필수 체크로 넣었다.

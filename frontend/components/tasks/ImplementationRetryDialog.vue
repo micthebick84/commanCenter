@@ -103,7 +103,7 @@ const fullscreen = useFullscreenDialog()
       </q-card-section>
       <q-card-section v-else class="q-pt-none text-caption text-grey-8">
         베이스에서 처음부터 새 브랜치(시도 번호 접미사)로 다시 구현합니다. 이전 실패 사유와 브랜치는 진행 이력에 남아 있습니다.
-        push되지 않은 이전 부분 작업은 재시도하면 이 PC에서 지워질 수 있습니다.
+        push되지 않은 이전 부분 작업은 재시도하면 워커 PC에서 지워질 수 있습니다.
       </q-card-section>
       <q-card-section v-if="!isBaseSync">
         <ImplementationModePicker v-model="mode" :modes="inFixRound ? FIX_MODES : undefined" />

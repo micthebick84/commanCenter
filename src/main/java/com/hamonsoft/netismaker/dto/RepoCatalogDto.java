@@ -25,6 +25,7 @@ public class RepoCatalogDto {
             boolean artifactEnabled,
             String artifactPath,
             boolean prebuildEnabled,
+            /** 미리 빌드 명령(관리자 입력). 일반 사용자 목록에서는 withoutPrebuildCommand()로 비운다. */
             String prebuildCommand,
             String prebuildArtifact,
             String prebuildToolchain,
@@ -62,6 +63,14 @@ public class RepoCatalogDto {
                     createdBy, createdAt, updatedAt, artifactEnabled, artifactPath,
                     prebuildEnabled, prebuildCommand, prebuildArtifact, prebuildToolchain,
                     noteFolder, dbMigrationManaged, dbScriptDir, patchEnabled, routeHint, null, noteFolderPerTask);
+        }
+
+        /** 일반 사용자 목록용 — 관리자가 입력하는 미리 빌드 명령을 비운 사본. 배포 로그에는 명령이 그대로 나온다. */
+        public View withoutPrebuildCommand() {
+            return new View(id, alias, gitUrl, host, ownerRepo, defaultBranch, description, enabled,
+                    createdBy, createdAt, updatedAt, artifactEnabled, artifactPath,
+                    prebuildEnabled, null, prebuildArtifact, prebuildToolchain,
+                    noteFolder, dbMigrationManaged, dbScriptDir, patchEnabled, routeHint, deployConfig, noteFolderPerTask);
         }
 
         /** host/ownerRepo를 저장값 대신 현재 설정으로 재해석한 값으로 내보낸다(스펙 §3.3). */

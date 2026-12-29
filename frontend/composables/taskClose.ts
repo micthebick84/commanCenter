@@ -104,8 +104,12 @@ export const MAIL_STATUS_LABEL: Record<string, string> = {
   DISABLED: '메일 설정 없음',
 }
 
-export function formatMb(bytes: number): string {
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+/** 산출물·부분 패치 크기 — 작은 패치가 "0.0 MB"로 보이지 않게 1MB 아래는 KB·B로 적는다. */
+export function formatFileSize(bytes: number): string {
+  const kb = Math.round(bytes / 1024)
+  if (kb >= 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  if (bytes >= 1024) return `${kb} KB`
+  return `${bytes} B`
 }
 
 /**
